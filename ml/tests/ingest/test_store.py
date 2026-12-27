@@ -112,6 +112,43 @@ def test_a_withdrawal_during_the_work_throws_its_result_away() -> None:
     assert store.held() == 0
 
 
+def test_a_projection_is_dropped_without_a_new_epoch_and_stays_away() -> None:
+    store = ProjectionStore()
+    older, newer = projection(), projection(issuedAt=NOW, items=json.loads(remade())["items"][1:])
+    store.receive(older)
+    for item in held(store):
+        derive(store, item, lambda _: 1)
+    assert (store.drop("synthetic", "0" * 64), store.drop("other", older.digest)) == (0, 0)
+    assert store.drop("synthetic", older.digest) == 3 and store.held() == 0
+    raises("NOT_HELD", lambda: held(store))
+    raises("ACCESS_WITHDRAWN", lambda: store.receive(older))
+    assert store.receive(newer) == Received(2, 0, 0)
+    # The order to drop can come first.
+    late = projection(issuedAt=NOW, use="cite")
+    store.drop("synthetic", late.digest)
+    raises("ACCESS_WITHDRAWN", lambda: store.receive(late))
+
+
+def test_an_older_projection_brings_no_removed_record_back() -> None:
+    store = ProjectionStore()
+    store.receive(projection(items=json.loads(remade())["items"][1:]))
+    raises("STALE_PROJECTION", lambda: store.receive(projection(issuedAt=NOW - 1)))
+    assert len(held(store)) == 2
+
+
+def test_a_wrong_number_of_values_is_refused() -> None:
+    store = ProjectionStore()
+    store.receive(projection())
+    for count in (0, 2):
+
+        def compute(_: Sequence[Item], count: int = count) -> list[int]:
+            return [1] * count
+
+        with pytest.raises(Refusal, match="DERIVED_COUNT"):
+            store.derive("synthetic", "embed", held(store)[:1], "r", compute, epoch=4, now_ms=NOW)
+    assert store.held() == 0
+
+
 def test_the_cache_has_an_end() -> None:
     store = ProjectionStore(max_derived=2)
     store.receive(projection())

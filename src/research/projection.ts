@@ -5,7 +5,7 @@
 // symbol index already has.
 import { claimChunks, intact, subjectOf, type Chunk } from "../retrieval/corpus.ts";
 import { byText, canonicalJson, digestOf } from "./canonical.ts";
-import { admitted, allowed, requireThat, type AdmissionPort, type Classification, type PolicyPort, type Purpose } from "./ports.ts";
+import { admitted, CLASSIFICATIONS, requireThat, type AdmissionPort, type Classification, type PolicyDecision, type PolicyPort, type Purpose } from "./ports.ts";
 import type { Report } from "./reconcile.ts";
 import type { Invalidation } from "../policy/engine.ts";
 
@@ -14,13 +14,13 @@ export const USES = ["cite", "index", "embed", "evaluate", "train", "export"] as
 export type Use = (typeof USES)[number];
 /** Training and export have no way out from here, whatever anybody recorded. */
 const PURPOSE: Readonly<Record<Use, Purpose | null>> = Object.freeze({ cite: "retrieval", index: "retrieval", embed: "retrieval", evaluate: "evaluation", train: null, export: null });
-export const PROJECTION_LIMITS = Object.freeze({ items: 5_000, bytes: 4 * 1024 ** 2 });
+export const PROJECTION_LIMITS = Object.freeze({ items: 5_000, bytes: 4 * 1024 ** 2, text: 32 * 1024, field: 512, list: 5_000 });
 
 /** What an operator recorded about one subject. Nobody having recorded anything means no. */
 export interface UseRecord { readonly uses: readonly Use[]; readonly expiresAt: number }
 export type UseRecords = (project: string, subject: string) => UseRecord | null;
 
-export const WITHHELD = ["altered", "other-project", "source-not-allowed", "not-admitted", "rights-unknown", "use-not-granted", "rights-expired", "license-unknown"] as const;
+export const WITHHELD = ["altered", "other-project", "source-not-allowed", "not-admitted", "rights-unknown", "use-not-granted", "rights-expired", "license-unknown", "out-of-bounds"] as const;
 export type Withheld = (typeof WITHHELD)[number];
 
 export interface Candidate {
@@ -87,6 +87,18 @@ export interface ProjectOptions {
   readonly clock: () => number;
 }
 
+/** The same bounds as the Python reader, which refuses a whole projection for one field. Here only that record stays behind. */
+function fits(i: ProjectionItem): boolean {
+  const field = (t: string | null): boolean => t === null || (t.length > 0 && t.length <= PROJECTION_LIMITS.field), { startLine: from, endLine: to } = i.locator;
+  return [i.canonicalId, i.revision, i.locator.source, i.locator.revision, i.license, i.conflictGroup, ...i.corrections].every(field) && i.text.length > 0 && i.text.length <= PROJECTION_LIMITS.text
+    && i.sources.length <= PROJECTION_LIMITS.list && i.sources.every((x) => /^[0-9a-f]{64}$/.test(x)) && i.corrections.length <= PROJECTION_LIMITS.list
+    && i.classification.length > 0 && i.classification.length <= CLASSIFICATIONS.length && i.classification.every((c) => CLASSIFICATIONS.includes(c))
+    && (from === null ? to === null : Number.isSafeInteger(from) && from >= 1 && Number.isSafeInteger(to) && to! >= from);
+}
+
+/** Whether everything that a projection rests on still holds. Only projections made here have one. */
+const STILL = new WeakMap<Projection, (now: number) => boolean>();
+
 /**
  * One use, one project, one epoch. Every candidate gets exactly one outcome.
  * The outcomes and the projection are private; `projectionSummary` holds counts alone.
@@ -95,13 +107,18 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
   const purpose = Object.hasOwn(PURPOSE, o.use) ? PURPOSE[o.use] : null;
   requireThat(purpose !== null, "use-not-served", o.use);
   requireThat(new Set(candidates.map((c) => c.chunk.id)).size === candidates.length, "candidate-twice");
-  const epoch = o.admission.epoch(), now = o.clock(), files = new Map<string, boolean>();
-  const readable = (subject: string, chunk: Chunk): boolean => {
-    const known = files.get(subject);
-    if (known !== undefined) return known;
-    const ok = allowed(o.policy, { principal: o.principal, project: o.project, classification: chunk.classification, purpose, operation: "retrieve", origin: chunk.locator.source, subject, now });
-    files.set(subject, ok);
-    return ok;
+  requireThat(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(o.project), "invalid-project");
+  const epoch = o.admission.epoch(), now = o.clock(), decisions = new Map<string, PolicyDecision>();
+  // `again` asks whether the answer still holds: the decision itself where it can tell, else the policy anew.
+  const readable = (subject: string, chunk: Chunk, at: number, again = false): boolean => {
+    const key = canonicalJson([subject, chunk.classification, chunk.locator.source]), known = decisions.get(key);
+    try {
+      if (known?.allow === true && (!again || known.still?.() === true)) return true;
+      if (known && !again) return false;
+      const made = o.policy.decide({ principal: o.principal, project: o.project, classification: chunk.classification, purpose, operation: "retrieve", origin: chunk.locator.source, subject, now: at });
+      decisions.set(key, made);
+      return made.allow === true;
+    } catch { return false; }
   };
   const items: ProjectionItem[] = [];
   const outcomes = candidates.map(({ chunk, population, sources, corrections }): Outcome => {
@@ -109,17 +126,19 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
     if (!intact(chunk)) return say("altered");
     if (chunk.project !== o.project) return say("other-project");
     // A claim whose origin nobody can name could never be withdrawn.
-    if (sources.length === 0 || !sources.every((s) => readable(s, chunk))) return say("source-not-allowed");
+    if (sources.length === 0 || !sources.every((s) => readable(s, chunk, now))) return say("source-not-allowed");
     if (!admitted(o.admission, { subjectDigest: subject, project: o.project, purpose, now }, epoch)) return say("not-admitted");
     const record = o.records(o.project, subject);
     if (!record) return say("rights-unknown");
     if (!record.uses.includes(o.use)) return say("use-not-granted");
     if (!Number.isSafeInteger(record.expiresAt) || record.expiresAt <= now) return say("rights-expired");
     if (chunk.license === null && o.use !== "cite") return say("license-unknown");
-    items.push({
+    const item: ProjectionItem = {
       id: chunk.id, subject, kind: chunk.kind, canonicalId: chunk.locator.source, revision: chunk.version, locator: chunk.locator, text: chunk.text, textSha256: chunk.textDigest,
       sources, corrections, license: chunk.license, classification: chunk.classification, conflictGroup: chunk.conflictGroup, verification: chunk.kind === "claim" ? "unverified" : "source-text", expiresAt: record.expiresAt,
-    });
+    };
+    if (!fits(item)) return say("out-of-bounds");
+    items.push(item);
     return say("projected");
   });
   requireThat(items.length <= PROJECTION_LIMITS.items, "projection-too-large");
@@ -127,8 +146,13 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
   const projection: Projection = { ...body, digest: digestOf(body) };
   requireThat(encodeProjection(projection).length <= PROJECTION_LIMITS.bytes, "projection-too-large");
   // A withdrawal during the work makes all of it void, not only the item it was about.
-  files.clear();
-  requireThat(o.admission.epoch() === epoch && candidates.every((c, i) => outcomes[i]?.outcome !== "projected" || c.sources.every((s) => readable(s, c.chunk))), "access-withdrawn");
+  const used = candidates.filter((_, i) => outcomes[i]?.outcome === "projected").map(({ chunk, sources }) => ({ chunk, sources, subject: subjectOf(chunk) }));
+  const still = (at: number): boolean => o.admission.epoch() === epoch && used.every(({ chunk, sources, subject }) => {
+    const record = o.records(o.project, subject);
+    return record !== null && record.uses.includes(o.use) && record.expiresAt > at && sources.every((s) => readable(s, chunk, at, true));
+  });
+  requireThat(still(now), "access-withdrawn");
+  STILL.set(projection, still);
   return { projection, outcomes };
 }
 export const encodeProjection = (p: Projection): Buffer => Buffer.from(canonicalJson(p));
@@ -144,6 +168,9 @@ export function projectionSummary(outcomes: readonly Outcome[]): readonly Readon
   return [...by.entries()].sort(([a], [b]) => byText(a, b)).map(([, counts]) => counts);
 }
 
+/** A right that cannot be asked about has ended. A copy has no right of its own. */
+const holds = (p: Projection, now: number): boolean => { try { return STILL.get(p)?.(now) === true; } catch { return false; } };
+
 /** Gives the bytes to a worker, and remembers what it has to drop later. */
 export class ProjectionGate {
   readonly #admission: AdmissionPort;
@@ -156,13 +183,16 @@ export class ProjectionGate {
   #forget(which: (p: Projection) => boolean): number {
     const gone = [...this.#live.values()].filter(which);
     for (const p of gone) this.#live.delete(p.digest);
-    for (const p of gone) this.#drop(p);
+    // Every worker is told, also when telling one of them fails.
+    const failed: unknown[] = [];
+    for (const p of gone) try { this.#drop(p); } catch (error) { failed.push(error); }
+    if (failed.length) throw failed[0];
     return gone.length;
   }
   /** Whether results made from this projection may still be used. Asking also drops what no longer may. */
   live(digest: string): boolean {
     const epoch = this.#admission.epoch(), now = this.#clock();
-    this.#forget((p) => p.epoch !== epoch || p.expiresAt <= now);
+    this.#forget((p) => p.epoch !== epoch || p.expiresAt <= now || (p.digest === digest && !holds(p, now)));
     return this.#live.has(digest);
   }
   /** An empty projection is never sent: a worker that has nothing to do is not started. */
@@ -170,7 +200,9 @@ export class ProjectionGate {
     const { digest, ...body } = projection;
     requireThat(digestOf(body) === digest, "projection-altered");
     if (projection.items.length === 0) return null;
-    requireThat(projection.epoch === this.#admission.epoch() && projection.expiresAt > this.#clock(), "access-withdrawn");
+    // It may have been made before a withdrawal that nobody could tell this gate about.
+    const now = this.#clock();
+    requireThat(projection.epoch === this.#admission.epoch() && projection.expiresAt > now && holds(projection, now), "access-withdrawn");
     this.#live.set(digest, projection);
     return worker(encodeProjection(projection));
   }

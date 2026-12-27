@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { canonicalJson, digestOf, sha256 } from '../../src/research/canonical.ts';
 import { claimCandidates, encodeProjection, project, ProjectionGate, projectionSummary, USES, type Candidate, type ProjectOptions, type UseRecord } from '../../src/research/projection.ts';
+import { policyFrom } from '../../src/research/authority.ts';
+import { PolicyEngine } from '../../src/policy/index.ts';
 import { reconcile } from '../../src/research/reconcile.ts';
 import { chunk, subjectOf } from '../../src/retrieval/corpus.ts';
 import { COLUMNS, manifest, reader, syntheticRow, table, tsv, wave07, zip } from './fixtures.ts';
@@ -105,6 +107,65 @@ test('a projection dies with its epoch, its time, its project or any file that h
     if (name === 'epoch' || name === 'time') assert.throws(() => gate.send(projection, () => 0), code('access-withdrawn'), name);
     assert.throws(() => gate.send({ ...projection, project: 'else' }, () => 0), code('projection-altered'));
   }
+});
+
+test('a right that ended before the sending, or without an event, ends the projection', () => {
+  const list = claims().slice(0, 1), file = list[0]!.sources[0]!;
+  const setup = () => {
+    const time = { now: NOW }, engine = new PolicyEngine({ operators: [{ id: 'registrar', kind: 'service' }], clock: () => time.now });
+    engine.registerAsset('registrar', { project: 'synthetic', digest: file, origin: 'synthetic-fixture', synthetic: true, inspection: 'clean', rights: null, classification: ['internal'] });
+    engine.grant('registrar', { id: 'grant-one', principal: 'agent-one', project: 'synthetic', purpose: 'retrieval', operations: ['model-input'], expiresAt: NOW + 500 });
+    const o = options({ principal: 'agent-one', policy: policyFrom(engine, 'operator') }), dropped: string[] = [], gate = new ProjectionGate({ admission: o.admission, clock: () => time.now, drop: (p) => dropped.push(p.digest) });
+    return { time, engine, gate, dropped, o, projection: project(list, o).projection };
+  };
+  // Nothing tells the gate about it: it was not sent yet.
+  const a = setup();
+  assert.equal(a.projection.items.length, 1);
+  a.engine.withdrawAsset('registrar', 'synthetic', file);
+  let sent = 0;
+  assert.throws(() => a.gate.send(a.projection, () => { sent++; }), code('access-withdrawn'));
+  assert.deepEqual([sent, a.gate.live(a.projection.digest)], [0, false]);
+  // A grant that ends before the record of its use does.
+  const b = setup();
+  b.gate.send(b.projection, () => 0);
+  assert.equal(b.gate.live(b.projection.digest), true);
+  b.time.now += 500;
+  assert.deepEqual([b.gate.live(b.projection.digest), b.dropped], [false, [b.projection.digest]]);
+  // A copy has the right digest and no right.
+  const c = setup();
+  assert.throws(() => c.gate.send({ ...c.projection }, () => 0), code('access-withdrawn'));
+  let record: UseRecord | null = { uses: ['embed'], expiresAt: LATER };
+  const o = options({ records: () => record }), { projection } = project(list, o), gate = new ProjectionGate({ admission: o.admission, clock: () => NOW, drop() {} });
+  gate.send(projection, () => 0);
+  record = null;
+  assert.equal(gate.live(projection.digest), false);
+});
+
+test('an approval for one use is asked for once, and answers belong to class and place too', () => {
+  let left = 1, live = true;
+  const once = { decide: () => ({ allow: left-- > 0, reason: '', still: () => live }) }, o = options({ policy: once }), { projection } = project(claims().slice(0, 1), o);
+  const gate = new ProjectionGate({ admission: o.admission, clock: () => NOW, drop() {} });
+  assert.deepEqual([projection.items.length, gate.send(projection, () => 'sent'), gate.live(projection.digest)], [1, 'sent', true]);
+  live = false;
+  assert.equal(gate.live(projection.digest), false);
+  const [one, two] = claims() as [Candidate, Candidate], { id: _, textDigest: __, ...fields } = two.chunk, secret = { ...two, chunk: chunk({ ...fields, classification: ['confidential'] }) };
+  const byClass = { decide: (r: { classification: readonly string[] }) => ({ allow: !r.classification.includes('confidential'), reason: '' }) };
+  for (const order of [[one, secret], [secret, one]]) assert.deepEqual(project(order, options({ policy: byClass })).projection.items.map((i) => i.id), [one.chunk.id]);
+});
+
+test('a record outside the bounds of the reader stays behind alone', () => {
+  const [one, two] = claims() as [Candidate, Candidate], { id: _, textDigest: __, ...fields } = one.chunk;
+  for (const bad of [{ ...one, chunk: chunk({ ...fields, license: 'x'.repeat(616) }) }, { ...one, corrections: [''] }, { ...one, sources: ['not a digest'] }]) {
+    const r = project([bad, two], options());
+    assert.deepEqual([r.outcomes.map((x) => x.outcome), r.projection.items.length], [['out-of-bounds', 'projected'], 1]);
+  }
+});
+
+test('every worker is told, also when one of them cannot be', () => {
+  const told: string[] = [], o = options(), gate = new ProjectionGate({ admission: o.admission, clock: () => NOW, drop: (p) => { told.push(p.digest); throw new Error('gone'); } });
+  for (const c of claims()) gate.send(project([c], o).projection, () => 0);
+  assert.throws(() => gate.invalidate({ kind: 'all' }), /gone/);
+  assert.deepEqual([told.length, gate.invalidate({ kind: 'all' })], [3, 0]);
 });
 
 // The Python reader is tested with the same file: ml/tests/ingest/test_projection.py.
