@@ -24,6 +24,7 @@ const run = (name: string, seed: string, files: readonly string[]) => new Promis
   });
 });
 // Two at a time do not disturb each other. The measurement runs alone.
-const cases = await Promise.all(['1', '2'].map((seed) => run(`all cases, seed ${seed}`, seed, ['whole', 'chain'])));
-const size = await run('size and time', '1', ['size']);
-process.exitCode = cases.every(Boolean) && size ? 0 : 1;
+const results: boolean[] = [];
+for (const seed of ['1', '2']) results.push(...await Promise.all([run(`programs keep running, seed ${seed}`, seed, ['whole', 'chain']), run(`programs start again, seed ${seed}`, seed, ['restart'])]));
+results.push(await run('size and time', '1', ['size']));
+process.exitCode = results.every(Boolean) ? 0 : 1;

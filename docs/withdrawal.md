@@ -43,7 +43,7 @@ Unit tests with invented steps: `tests/research/lineage.test.ts`, `tests/memory/
 SCENO_ML_PYTHON=ml/.venv/bin/python SCENO_PRODUCT_PATH=/path/to/product SCENO_PRODUCT_MODULES=/path/to/product node bin/run.mjs scripts/withdrawal-chain.ts
 ```
 
-It takes about 45 seconds and fails if a program is missing. It runs everything twice in clean directories, with two seeds that choose where a withdrawal is interrupted.
+It takes about a minute and fails if a program is missing. It runs everything twice in clean directories, with two seeds that choose where a withdrawal is interrupted.
 
 `contracts/research/withdrawal-cases.v1.json` names nine moments and four ways, so 36 cases. In each, two projects hold the same bytes, and one of two files is withdrawn in one project. Then:
 
@@ -52,17 +52,19 @@ It takes about 45 seconds and fails if a program is missing. It runs everything 
 - a new request gives exactly what a project gives that never had the file: texts, places, scores, counts, receipts and notes;
 - the other project loses nothing.
 
-Measured on 27 December 2026 on a shared machine with 4 cores, one run each:
+Measured on 27 December 2026 on a shared machine with 4 cores, lowest and highest of four runs. The highest came while other work filled the machine:
 
 | | 10 records | 1,000 records |
 | --- | --- | --- |
 | Steps that ended | 23 | 158 |
-| Refused after | 1.0 ms | 1.6 ms |
-| Workers had forgotten after | 2.4 ms | 4.5 ms |
-| One check, middle / 95% | 0.04 / 0.09 ms | 0.36 / 0.57 ms |
+| Refused after | 1.0 ms | 0.7 to 10 ms |
+| Workers had forgotten after | 2.4 to 3.6 ms | 2.9 to 13 ms |
+| One check, middle | 0.04 ms | 0.36 to 0.52 ms |
+| One check, 95% | 0.09 to 0.13 ms | 0.57 to 1.1 ms |
 | Journal | 25 KB | 1.5 MB |
-| Journal read again after | 0.9 ms | 13 ms |
-| Most memory, control process / Python | 235 / 222 MB | 252 / 227 MB |
+| Journal read again after | 0.8 to 2.6 ms | 12 to 13 ms |
+| Most memory, control process | 232 to 235 MB | 232 to 252 MB |
+| Most memory, Python | 222 to 223 MB | 227 to 228 MB |
 
 The memory is that of the whole processes, with the test runner.
 
