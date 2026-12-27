@@ -20,6 +20,7 @@ from .scene import (
     Witness,
     apply_ops,
     constraint_failures,
+    cue_rule_failures,
     read_constraint,
     read_op,
     read_scene,
@@ -28,7 +29,7 @@ from .scene import (
     unknown_constraints,
 )
 
-SAMPLE_SCHEMA = "scenographist-model.scene-cue-sample/v1"
+SAMPLE_SCHEMA = "scenographist-model.scene-cue-sample/v2"
 LABEL_SCHEMA = "scenographist-model.scene-cue-labels/v1"
 MAX_CANDIDATES = 64
 MAX_BRIEF = 4000
@@ -98,6 +99,9 @@ class Sample:
     seed: str
     task: Task
     rights: Rights = Rights()
+    #: Which room and which variant of it the generator made. In the manifest only.
+    world: int | None = None
+    variant: int | None = None
 
     def to_json(self) -> dict[str, Json]:
         t = self.task
@@ -186,7 +190,7 @@ class Verdict:
 def judge(task: Task, candidate: Candidate) -> Verdict:
     """The hard checks. No score takes part in them."""
     cues = {**task.timing.cues, **candidate.cues}
-    out = timing_problems(cues, task.timing.duration)
+    out = timing_problems(cues, task.timing.duration) + cue_rule_failures(cues, task.constraints)
     for cue, tick in candidate.cues.items():
         if cue not in task.timing.cues:
             out.append({"code": "unknown-cue", "objects": [cue], "metres": None})
@@ -204,8 +208,10 @@ def judge(task: Task, candidate: Candidate) -> Verdict:
 
 def open_questions(task: Task, candidate: Candidate) -> list[str]:
     """Requirements that nobody has set and that this candidate touches. A person has to answer them first."""
-    touched = {o.target for o in candidate.ops}
-    return [f"{c.objects[0]} and {c.objects[1]}" for c in unknown_constraints(task.constraints) if touched & {*c.objects}]
+    # The names of cues and of objects are apart.
+    objects, cues = {o.target for o in candidate.ops}, {*candidate.cues}
+    asked = [c for c in unknown_constraints(task.constraints) if (cues if c.kind == "cue-gap" else objects) & {*c.objects}]
+    return [f"{c.objects[0]} and {c.objects[1]}" for c in asked]
 
 
 def cue_error_seconds(task: Task, cues: Mapping[str, int]) -> float | None:

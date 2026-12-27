@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import replace
+from random import Random
 from typing import Any
 
 import pytest
@@ -15,7 +16,10 @@ from scenographist_ml.data.scene import (
     apply_ops,
     box,
     constraint_failures,
+    cue_rule_failures,
+    eye,
     footprint_gap,
+    in_the_way,
     read_constraint,
     read_op,
     read_scene,
@@ -106,7 +110,9 @@ def test_operations_outside_the_vocabulary(value: object, code: str) -> None:
 
 
 def test_constraint_reading() -> None:
-    for c in (Constraint("min-clearance", ("a", "b"), None), Constraint("route-order", ("a", "b", "c")), Constraint("camera-inside", ("c",))):
+    for c in (Constraint("min-clearance", ("a", "b"), None), Constraint("route-order", ("a", "b", "c")), Constraint("camera-inside", ("c",)),
+              Constraint("sightline", ("a", "b")), Constraint("hidden", ("a", "b")), Constraint("inside-zone", ("z", "a")),
+              Constraint("outside-zone", ("z", "a")), Constraint("cue-gap", ("q", "r"), None, 5), Constraint("cue-gap", ("q", "r"))):  # fmt: skip
         assert read_constraint(c.to_json()) == c
     with pytest.raises(Refusal):
         read_constraint({"kind": "min-clearance", "between": ["a", "b"], "metres": -1})
@@ -122,3 +128,47 @@ def test_candidate_identity() -> None:
 
 def test_cues_stay_inside_the_piece() -> None:
     assert [p["objects"] for p in timing_problems({"a": 0, "b": 9, "c": 10, "d": -1}, 10)] == [["c"], ["d"]]
+
+
+def test_a_line_of_sight_agrees_with_walking_along_it() -> None:
+    """Every blocked line is found by 4000 steps along it, unless it only grazes a corner."""
+    r, blocked = Random(3), 0  # noqa: S311
+    for _ in range(300):
+        person = thing("p", r.uniform(-4, 4), r.uniform(-4, 4), (0.5, 0.3, 1.75), kind="figure")
+        camera = thing("c", r.uniform(-4, 4), r.uniform(-4, 4), (0.3, 0.3, 0.3), kind="camera")
+        wall = thing(
+            "w", r.uniform(-2, 2), r.uniform(-2, 2), (r.uniform(0.2, 3), 0.4, r.uniform(0.3, 2.5)), rotation=(0.0, r.choice((0.0, 90.0)), 0.0)
+        )
+        scene = room(person, camera, wall)
+        start, end, (low, high) = eye(person), eye(camera), box(wall)
+        steps = [tuple(a + (b - a) * k / 4000 for a, b in zip(start, end, strict=True)) for k in range(4001)]
+        inside = sum(all(lo < v < hi for lo, v, hi in zip(low, p, high, strict=True)) for p in steps)
+        assert bool(in_the_way(scene, person, camera)) == bool(in_the_way(scene, camera, person))
+        if inside != 1:
+            assert bool(in_the_way(scene, person, camera)) == bool(inside)
+        blocked += bool(inside)
+    assert 40 < blocked < 260
+
+
+def test_sight_zones_and_cue_gaps() -> None:
+    a, b = thing("a", -3, 0, (0.5, 0.3, 1.75), kind="figure"), thing("b", 3, 0, (0.5, 0.3, 1.75), kind="figure")
+    low, high = thing("low", 0, 0, (1, 1, 1.6)), thing("high", 0, 0, (1, 1, 1.7))
+    see, hide = Constraint("sightline", ("a", "b")), Constraint("hidden", ("a", "b"))
+    assert constraint_failures(room(a, b, low), [see]) == [] and constraint_failures(room(a, b, high), [hide]) == []
+    assert constraint_failures(room(a, b, high), [see]) == [{"code": "sightline", "objects": ["a", "b", "high"], "metres": None}]
+    assert [w["code"] for w in constraint_failures(room(a, b, low), [hide])] == ["hidden"]
+    # A volume and an open doorway stop nobody's view.
+    assert constraint_failures(room(a, b, replace(high, kind="volume")), [see]) == []
+    zone, chair = thing("z", 0, 0, (2, 2, 2), kind="volume"), thing("a", 1.5, 0)
+    assert constraint_failures(room(zone, chair), [Constraint("outside-zone", ("z", "a"))]) == []
+    assert constraint_failures(room(zone, chair), [Constraint("inside-zone", ("z", "a"))]) == [
+        {"code": "inside-zone", "objects": ["z", "a"], "metres": 1.0}
+    ]
+    half = replace(chair, position=(1.25, 0.5, 0.0))
+    assert constraint_failures(room(zone, half), [Constraint("outside-zone", ("z", "a"))])[0]["metres"] == 0.25
+    gap = Constraint("cue-gap", ("q", "r"), None, 5)
+    assert cue_rule_failures({"q": 1, "r": 6}, [gap]) == [] and cue_rule_failures({"q": 1, "r": 5}, [gap])[0]["code"] == "cue-gap"
+    assert cue_rule_failures({"q": 1}, [gap])[0]["code"] == "cue-missing"
+    for bad in ({"kind": "hidden", "from": "a", "to": "a"}, {"kind": "cue-gap", "first": "q", "second": "r", "ticks": 0}):
+        with pytest.raises(Refusal):
+            read_constraint(bad)

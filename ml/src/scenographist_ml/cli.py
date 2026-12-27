@@ -21,8 +21,13 @@ def _smoke() -> dict[str, object]:
     return smoke()
 
 
-def _dataset(root: Path, check: bool) -> dict[str, object]:
-    from .data.files import CONTRACTS, committed  # noqa: PLC0415
+def _dataset(root: Path, check: bool, out: Path | None) -> dict[str, object]:
+    from .data.files import CONTRACTS, committed, frozen, write_dataset  # noqa: PLC0415
+
+    if out:
+        samples, labels, manifest = frozen()
+        write_dataset(out, samples, labels, manifest)
+        return {"written": str(out), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
 
     where = root / CONTRACTS
     files = committed()
@@ -62,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     data = sub.add_parser("dataset", help="write the committed synthetic fixture, or check it")
     data.add_argument("--root", type=Path, default=Path(), help="the repository")
     data.add_argument("--check", action="store_true")
+    data.add_argument("--out", type=Path, help="write all samples and labels into this empty folder instead")
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -78,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
             case "evaluate":
                 out = _evaluate(args.root, args.check)
             case _:
-                out = _dataset(args.root, args.check)
+                out = _dataset(args.root, args.check, args.out)
     except Refusal as refusal:
         print(json.dumps({"refused": refusal.code, "message": refusal.message}), file=sys.stderr)
         return 1
