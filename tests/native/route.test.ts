@@ -39,7 +39,7 @@ test('the stages in the repository are valid, and none of them lets a native ans
   for (const { capability, approval: a } of all) if (a) {
     const receipt = files.find((f) => createHash('sha256').update(f).digest('hex') === a.receiptSha256);
     assert.ok(receipt, `${capability}: the receipt is not in the repository`);
-    assert.equal(approvalProblem(manifestOf(JSON.parse(receipt) as Receipt, [1, 2].map((v) => JSON.parse(readFileSync(new URL(`manifest.v${v}.json`, folder), 'utf8')) as unknown)), JSON.parse(receipt) as Receipt, capability, a.programSha256), null);
+    assert.equal(approvalProblem(manifestOf(JSON.parse(receipt) as Receipt, [1, 2, 3].map((v) => JSON.parse(readFileSync(new URL(`manifest.v${v}.json`, folder), 'utf8')) as unknown)), JSON.parse(receipt) as Receipt, capability, a.programSha256), null);
   }
 });
 

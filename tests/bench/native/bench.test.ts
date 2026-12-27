@@ -13,7 +13,7 @@ import { TOPOLOGY_CASES } from '../../../src/spatial/geometry/topology-cases.ts'
 const folder = new URL('../../../benchmarks/native/', import.meta.url);
 const json = (path: string): unknown => JSON.parse(readFileSync(new URL(path, folder), 'utf8')) as unknown;
 const value = json('manifest.v1.json') as Manifest, { manifest, digest } = checkManifest(value);
-const second = json('manifest.v2.json') as Manifest;
+const older = json('manifest.v2.json') as Manifest, second = json('manifest.v3.json') as Manifest;
 const by = (id: string): Workload => manifest.workloads.find((w) => w.id === id) as Workload;
 const change = (id: string, edit: Partial<Workload>): Manifest => ({ ...value, workloads: value.workloads.map((w) => (w.id === id ? { ...w, ...edit } : w)) });
 
@@ -119,13 +119,13 @@ test('what is missing is blocked with its reason, has no number, and classes sta
 });
 
 test('every receipt in the repository belongs to the manifest', () => {
-  for (const f of readdirSync(new URL('receipts/', folder)).filter((x) => x.endsWith('.json'))) { const r = json(`receipts/${f}`) as Receipt; assert.ok(readReceipt(manifestOf(r, [value, second]), r).every((x) => x.verdict !== 'invalid'), f); };
+  for (const f of readdirSync(new URL('receipts/', folder)).filter((x) => x.endsWith('.json'))) { const r = json(`receipts/${f}`) as Receipt; assert.ok(readReceipt(manifestOf(r, [value, older, second]), r).every((x) => x.verdict !== 'invalid'), f); };
 });
 
 const two = checkManifest(second), of = (id: string): Workload => two.manifest.workloads.find((w) => w.id === id) as Workload;
 const judged = (w: Workload, edit: Partial<Measured>) => readReceipt(second, { ...receipt(ran(w, edit)), manifestSha256: two.digest }).find((r) => r.workload === w.id)!;
 
-test('the second manifest keeps every limit of the first one, and names all ten kinds of work', () => {
+test('the newest manifest keeps every limit of the first one, and names every kind of work', () => {
   for (const w of manifest.workloads.filter((x) => !['gpu-ray-boxes', 'tensor-batch'].includes(x.id))) assert.deepEqual(of(w.id), w);
   assert.deepEqual([...new Set(two.manifest.workloads.map((w) => w.class))], ['channel', 'geometry', 'spatial', 'solver', 'tensor', 'planner', 'ranker', 'inference', 'retrieval', 'simulation', 'gpu', 'rendering']);
   assert.equal(manifestOf(receipt(), [value, second]), value);
