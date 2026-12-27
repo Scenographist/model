@@ -391,6 +391,30 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/glb.test.ts",
+   "tests": [
+    "a good file keeps what an engine needs, a damaged one does not, and no application is qualified",
+    "a scene from the product's own GLB writer reads the same",
+    "both refuse damage, and the native reader says why by a code",
+    "one mesh in many places is counted as often as it is there",
+    "recorded runs of Blender and Godot put the same file in the same places",
+    "the fixtures of #29: the record of the reference, and the same losses against the source",
+    "the surface of each mesh is checked"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 231,
+   "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/kernel.test.ts",
    "tests": [
     "the program gives the digest, the counts, the verdict and the volume of the reference",
