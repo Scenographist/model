@@ -1,0 +1,275 @@
+{
+ "manifestSha256": "8a67973da8f96eb17f130c6aefd715b785e6482981eaa7d0477857e68e406d98",
+ "test": {
+  "evidence": "synthetic",
+  "reference": "wishes/1",
+  "samples": 30,
+  "schema": "scenographist-model.rank-evaluation/v1",
+  "scorers": {
+   "product-reference/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 169,
+    "cueCount": 6,
+    "cueErrorSeconds": 0.333333,
+    "families": 15,
+    "k": 3,
+    "ndcg": 0.626905,
+    "ndcgCount": 28,
+    "ndcgMinusReference": {
+     "high95": -0.23881,
+     "low95": -0.485003,
+     "mean": -0.364449,
+     "samples": 28
+    },
+    "ranked": 28,
+    "retainedCount": 28,
+    "retainedLater": 0.964286,
+    "samples": 30,
+    "topIsBest": 0.357143,
+    "ungatedTopKCount": 84,
+    "ungatedTopKFeasible": 0.940476
+   },
+   "shuffled/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 169,
+    "cueCount": 6,
+    "cueErrorSeconds": 1.583333,
+    "families": 15,
+    "k": 3,
+    "ndcg": 0.726261,
+    "ndcgCount": 28,
+    "ndcgMinusReference": {
+     "high95": -0.176993,
+     "low95": -0.356508,
+     "mean": -0.265093,
+     "samples": 28
+    },
+    "ranked": 28,
+    "retainedCount": 28,
+    "retainedLater": 0.964286,
+    "samples": 30,
+    "topIsBest": 0.607143,
+    "ungatedTopKCount": 84,
+    "ungatedTopKFeasible": 0.714286
+   },
+   "wishes/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 169,
+    "cueCount": 6,
+    "cueErrorSeconds": 0.0,
+    "families": 15,
+    "k": 3,
+    "ndcg": 0.991354,
+    "ndcgCount": 28,
+    "ndcgMinusReference": {
+     "high95": 0.0,
+     "low95": 0.0,
+     "mean": 0.0,
+     "samples": 28
+    },
+    "ranked": 28,
+    "retainedCount": 28,
+    "retainedLater": 0.964286,
+    "samples": 30,
+    "topIsBest": 0.964286,
+    "ungatedTopKCount": 84,
+    "ungatedTopKFeasible": 0.904762
+   },
+   "worst-first/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 169,
+    "cueCount": 6,
+    "cueErrorSeconds": 6.0,
+    "families": 15,
+    "k": 3,
+    "ndcg": 0.401066,
+    "ndcgCount": 28,
+    "ndcgMinusReference": {
+     "high95": -0.456369,
+     "low95": -0.711519,
+     "mean": -0.590288,
+     "samples": 28
+    },
+    "ranked": 28,
+    "retainedCount": 28,
+    "retainedLater": 0.964286,
+    "samples": 30,
+    "topIsBest": 0.071429,
+    "ungatedTopKCount": 84,
+    "ungatedTopKFeasible": 0.511905
+   }
+  }
+ },
+ "validation": {
+  "evidence": "synthetic",
+  "reference": "wishes/1",
+  "samples": 36,
+  "schema": "scenographist-model.rank-evaluation/v1",
+  "scorers": {
+   "product-reference/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 167,
+    "cueCount": 2,
+    "cueErrorSeconds": 0.75,
+    "families": 18,
+    "k": 3,
+    "ndcg": 0.722974,
+    "ndcgCount": 34,
+    "ndcgMinusReference": {
+     "high95": -0.150873,
+     "low95": -0.410166,
+     "mean": -0.277026,
+     "samples": 34
+    },
+    "ranked": 34,
+    "retainedCount": 34,
+    "retainedLater": 0.911765,
+    "samples": 36,
+    "topIsBest": 0.470588,
+    "ungatedTopKCount": 102,
+    "ungatedTopKFeasible": 0.931373
+   },
+   "shuffled/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 167,
+    "cueCount": 2,
+    "cueErrorSeconds": 0.0625,
+    "families": 18,
+    "k": 3,
+    "ndcg": 0.774653,
+    "ndcgCount": 34,
+    "ndcgMinusReference": {
+     "high95": -0.145525,
+     "low95": -0.305016,
+     "mean": -0.225347,
+     "samples": 34
+    },
+    "ranked": 34,
+    "retainedCount": 34,
+    "retainedLater": 0.911765,
+    "samples": 36,
+    "topIsBest": 0.617647,
+    "ungatedTopKCount": 102,
+    "ungatedTopKFeasible": 0.470588
+   },
+   "wishes/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 167,
+    "cueCount": 2,
+    "cueErrorSeconds": 0.0,
+    "families": 18,
+    "k": 3,
+    "ndcg": 1.0,
+    "ndcgCount": 34,
+    "ndcgMinusReference": {
+     "high95": 0.0,
+     "low95": 0.0,
+     "mean": 0.0,
+     "samples": 34
+    },
+    "ranked": 34,
+    "retainedCount": 34,
+    "retainedLater": 0.911765,
+    "samples": 36,
+    "topIsBest": 1.0,
+    "ungatedTopKCount": 102,
+    "ungatedTopKFeasible": 0.764706
+   },
+   "worst-first/1": {
+    "abstention": {
+     "correct": 2,
+     "expected": 2,
+     "interval95": [
+      0.34238,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "candidatesShown": 167,
+    "cueCount": 2,
+    "cueErrorSeconds": 6.0,
+    "families": 18,
+    "k": 3,
+    "ndcg": 0.569397,
+    "ndcgCount": 34,
+    "ndcgMinusReference": {
+     "high95": -0.304275,
+     "low95": -0.561507,
+     "mean": -0.430603,
+     "samples": 34
+    },
+    "ranked": 34,
+    "retainedCount": 34,
+    "retainedLater": 0.911765,
+    "samples": 36,
+    "topIsBest": 0.147059,
+    "ungatedTopKCount": 102,
+    "ungatedTopKFeasible": 0.343137
+   }
+  }
+ }
+}
