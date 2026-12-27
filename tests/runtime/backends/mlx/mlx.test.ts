@@ -8,7 +8,7 @@ import type { ArtifactFile, NativeGrant } from '../../../../src/admission/native
 import { sha256 } from '../../../../src/core/digest.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { installNetworkGuard } from '../../../../src/net/guard.ts';
-import { inspectMlx, MLX_CONVERTER, type MlxFacts, mlxLaunch } from '../../../../src/runtime/backends/mlx/native.ts';
+import { checkMlxLaunch, inspectMlx, MLX_CONVERTER, type MlxFacts, mlxLaunch } from '../../../../src/runtime/backends/mlx/native.ts';
 import type { RuntimeProfile } from '../../../../src/runtime/profile.ts';
 import { discoverHost } from '../../../../src/runtime/supervisor/capability.ts';
 import { checkLaunch } from '../../../../src/runtime/supervisor/launch.ts';
@@ -119,6 +119,9 @@ test('the worker is started from its own Python, offline and with no outside set
   checkLaunch(l);
   assert.deepEqual([l.args.slice(0, 3), l.env.HF_HUB_OFFLINE, (JSON.parse(l.args[5]!) as { kvBytesPerToken: number }).kvBytesPerToken], [['-I', '-B', '{support:mlx_backend.py}'], '1', KV]);
   assert.throws(() => make('/usr/bin/python3'), { code: 'LAUNCH_REFUSED' });
+  checkMlxLaunch(l, PROFILE(), { kvBytesPerToken: KV });
+  assert.throws(() => checkMlxLaunch(l, PROFILE(), { kvBytesPerToken: KV + 1 }), { code: 'ARTIFACT_MISMATCH' });
+  assert.throws(() => checkMlxLaunch(l, PROFILE({ contextTokens: 8192 }), { kvBytesPerToken: KV }), { code: 'ARTIFACT_MISMATCH' });
 });
 
 describe('the real worker over a stand-in for MLX', { skip: NEEDS_SANDBOX || (PYTHON === null && 'there is no Python 3.11 or later'), concurrency: 3 }, () => {
