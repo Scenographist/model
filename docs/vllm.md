@@ -26,6 +26,7 @@ Anything else is refused with `HARDWARE_UNSUPPORTED` before a process starts. NV
 ## Limits
 
 - **Memory of the card.** The cache has a fixed size: `(context x answers at once + 16 x (answers + 1)) x bytes per token`. Weights and cache must fit in what the profile declares, and that in the free memory of the card. vLLM needs some memory beyond this for its work, and nothing here can stop it from taking more: the profile must leave room, which only a measurement can show.
+- **Start.** The type, the batch, the context and the cache size in the approved start must be the ones that the files and the profile need.
 - **Batch.** Each answer has a lane, at most 64. A lane takes one request at a time. `stepTokens` limits the work of one step, and vLLM refuses requests beyond its queue. That limit counts a cancelled answer until vLLM has dropped it, so there is one more place for each lane.
 - **Life.** The process starts with the first lane and ends with the last. A failure in one lane does not start another process.
 

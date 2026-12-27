@@ -66,13 +66,19 @@ export interface MlxLaunchOptions {
   readonly limits: LaunchLimits;
 }
 
+const settingsFor = (profile: RuntimeProfile, kvBytesPerToken: number): string => canonicalJson({ version: MLX_RUNTIME.version, identity: profile.identity, memoryBytes: profile.memory.limitBytes, kvBytesPerToken });
+/** The settings of the start were written before anybody read the files. */
+export function checkMlxLaunch({ args }: Pick<Launch, 'args'>, profile: RuntimeProfile, { kvBytesPerToken }: Pick<MlxFacts, 'kvBytesPerToken'>): void {
+  if (args.at(-1) !== settingsFor(profile, kvBytesPerToken)) throw mismatch('the worker would be started with settings for another model');
+}
+
 export function mlxLaunch({ tree, python, worker, profile, kvBytesPerToken, limits }: MlxLaunchOptions): Launch {
   if (!python.path.startsWith(`${tree.path}/`)) throw new Refusal('LAUNCH_REFUSED', 'the Python must be the one in its own folder');
   return {
     program: python, trees: [tree], support: [{ name: 'mlx_backend.py', ...worker }], devices: [], limits,
     env: { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', DO_NOT_TRACK: '1' },
     // -I: no path or setting from outside. -B: it writes no files.
-    args: ['-I', '-B', '{support:mlx_backend.py}', '{socket}', '{model}', canonicalJson({ version: MLX_RUNTIME.version, identity: profile.identity, memoryBytes: profile.memory.limitBytes, kvBytesPerToken })],
+    args: ['-I', '-B', '{support:mlx_backend.py}', '{socket}', '{model}', settingsFor(profile, kvBytesPerToken)],
   };
 }
 
@@ -99,7 +105,7 @@ export function supervisedMlx({ host, onTiming, ...options }: SupervisedMlxOptio
       if (host.apple.state !== 'available') throw unsupported(host.apple.reason);
       if (admission.grant?.machine.device !== 'metal') throw unsupported('MLX runs on metal only');
     },
-    inspect: (artifacts, profile) => { inspectMlx(artifacts, profile, admission.grant!.lineage); },
+    inspect: (artifacts, profile) => { checkMlxLaunch(options.launch, profile, inspectMlx(artifacts, profile, admission.grant!.lineage)); },
     ready: workerReady, connect: (transport) => workerBackend({ transport, runtime: MLX_RUNTIME, clock, ...(onTiming ? { onTiming } : {}) }),
   });
 }
