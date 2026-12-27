@@ -13,7 +13,7 @@ from scenographist_ml.data.files import CONTRACTS, committed, frozen, read_split
 from scenographist_ml.data.generate import TASKS, generate, sample_of
 from scenographist_ml.data.labels import label
 from scenographist_ml.data.schema import judge, read_sample
-from scenographist_ml.data.splits import build_manifest, check_disjoint, retrieval_documents, split_of
+from scenographist_ml.data.splits import build_manifest, check_disjoint, near_copy, retrieval_documents, split_of
 from scenographist_ml.errors import Refusal
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -84,11 +84,30 @@ def test_splits_share_no_family_scene_or_near_copy() -> None:
     copies = {
         "family": replace(b, family=a.family), "scene": replace(b, task=replace(b.task, scene=a.task.scene)),
         "layout": replace(b, task=replace(a.task, scene=replace(a.task.scene, id="other", objects=tuple(
-            replace(o, name="Renamed", position=(o.position[0] + 0.001, *o.position[1:])) for o in a.task.scene.objects)))),
+            replace(o, name="Renamed", position=(o.position[0] + 0.24, *o.position[1:])) for o in a.task.scene.objects)))),
     }  # fmt: skip
     for kind, copy in copies.items():
         with pytest.raises(Refusal, match=f"SPLIT_LEAK: one {kind}"):
             check_disjoint([a, copy], splits)
+
+
+def test_a_near_copy_is_found_wherever_its_numbers_lie() -> None:
+    for s in frozen()[0][::2]:
+        for step in (0.01, -0.01):
+            moved = tuple(replace(o, position=(o.position[0] + step, *o.position[1:])) for o in reversed(s.task.scene.objects))
+            assert near_copy(s, replace(s, task=replace(s.task, scene=replace(s.task.scene, objects=moved))))
+
+
+def test_no_text_of_a_sample_names_its_task() -> None:
+    """Read by a model, the word would answer the question for it."""
+    for s in frozen()[0]:
+        text = canonical(s.to_json())
+        assert not [t for t in ("ambiguous", "infeasible") if t in text] and not [t for t in TASKS if f":{t}" in text]
+
+
+def test_the_committed_fixture_shows_training_labels_only() -> None:
+    rows: Any = json.loads((ROOT / CONTRACTS / "fixture.v1.json").read_text())["rows"]
+    assert len(rows) == len(TASKS) and {split_of(r["sample"]["family"], "scene-cue-2026-12-27") for r in rows} == {"train"}
 
 
 def test_withdrawn_sources_and_stale_labels() -> None:
