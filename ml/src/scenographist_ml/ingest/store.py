@@ -1,0 +1,111 @@
+"""What a worker holds, for as long as it may.
+
+Everything lives in memory under project and use. A higher epoch removes the
+project's records and everything that was made from them, under every use. There
+is no other way to keep a vector, a score or a count.
+"""
+
+from collections.abc import Callable, Hashable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from ..errors import need
+from .projection import Item, Projection
+
+
+@dataclass(frozen=True, slots=True)
+class Received:
+    added: int
+    unchanged: int
+    removed: int
+
+
+@dataclass(frozen=True, slots=True)
+class Derived[T]:
+    value: T
+    reused: bool
+
+
+class ProjectionStore:
+    """`max_derived` counts values, not bytes. The oldest one goes first."""
+
+    def __init__(self, max_derived: int = 100_000) -> None:
+        self._epochs: dict[str, int] = {}
+        self._held: dict[tuple[str, str], Projection] = {}
+        self._derived: dict[tuple[str, str, str, Hashable], Any] = {}
+        self._max = max_derived
+
+    def _forget(self, project: str) -> int:
+        for key in [k for k in self._held if k[0] == project]:
+            del self._held[key]
+        keys = [k for k in self._derived if k[0] == project]
+        for derived in keys:
+            del self._derived[derived]
+        return len(keys)
+
+    def revoke(self, project: str, epoch: int) -> int:
+        """Rights changed. Returns how many derived values went. An epoch never goes back."""
+        need(epoch >= self._epochs.get(project, 0), "STALE_EPOCH", "a newer state of the rights is known")
+        if epoch == self._epochs.get(project):
+            return 0
+        self._epochs[project] = epoch
+        return self._forget(project)
+
+    def receive(self, projection: Projection) -> Received:
+        """Takes the whole set for one project and use. What is no longer in it goes, with what was made from it."""
+        self.revoke(projection.project, projection.epoch)
+        key = (projection.project, projection.use)
+        before = {i.subject for i in self._held[key].items} if key in self._held else set()
+        after = {i.subject for i in projection.items}
+        for derived in [k for k in self._derived if k[:2] == key and k[2] not in after]:
+            del self._derived[derived]
+        self._held[key] = projection
+        return Received(len(after - before), len(after & before), len(before - after))
+
+    def items(self, project: str, use: str, *, epoch: int, now_ms: int) -> tuple[Item, ...]:
+        """All of them or a refusal. A caller with an older idea of the rights gets nothing."""
+        held = self._held.get((project, use))
+        need(held is not None and held.epoch == epoch == self._epochs.get(project), "NOT_HELD", "nothing is held for this project, use and epoch")
+        assert held is not None  # noqa: S101 - for the type checker
+        if now_ms >= held.expires_at:
+            self._forget(project)
+            need(False, "RIGHTS_EXPIRED", "a right has run out")
+        return held.items
+
+    def derive[T](
+        self,
+        project: str,
+        use: str,
+        items: Sequence[Item],
+        recipe: Hashable,
+        compute: Callable[[Sequence[Item]], Sequence[T]],
+        *,
+        epoch: int,
+        now_ms: int,
+    ) -> list[Derived[T]]:
+        """One value for each item. Only the missing ones are computed, in one call.
+
+        `recipe` names everything else that decides the result, such as the exact model.
+        """
+        allowed = {i.subject: i for i in self.items(project, use, epoch=epoch, now_ms=now_ms)}
+        held = self._held[(project, use)]
+        need(all(allowed.get(i.subject) is i for i in items), "NOT_HELD", "an item is not held for this project and use")
+        out = [Derived(self._derived[k], True) if (k := (project, use, i.subject, recipe)) in self._derived else None for i in items]
+        missing = [i for i, known in zip(items, out, strict=True) if known is None]
+        made = iter(compute(missing) if missing else ())
+        # The rights may have changed while it was computed.
+        need(self._held.get((project, use)) is held, "ACCESS_WITHDRAWN", "the rights changed during the work")
+        result: list[Derived[T]] = []
+        for item, known in zip(items, out, strict=True):
+            if known is not None:
+                result.append(known)
+                continue
+            value = next(made)
+            while self._derived and len(self._derived) >= self._max:
+                del self._derived[next(iter(self._derived))]
+            self._derived[(project, use, item.subject, recipe)] = value
+            result.append(Derived(value, False))
+        return result
+
+    def held(self) -> int:
+        return len(self._derived)
