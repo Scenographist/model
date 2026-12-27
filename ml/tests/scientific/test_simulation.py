@@ -8,7 +8,7 @@ import unittest
 from collections.abc import Callable
 from fractions import Fraction
 from functools import partial
-from itertools import pairwise
+from itertools import pairwise, permutations, product
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +21,8 @@ from scenographist_ml.scientific import light, motion, sound
 from scenographist_ml.scientific.checked import Array, Refused
 
 from .make_reference import reference
+from .make_seam import FILE as SEAM
+from .make_seam import seam
 
 NONE = np.empty((0, 3, 3))
 REFERENCE = Path(__file__).parents[3] / "native/crates/sceno-simulation/tests/reference.json"
@@ -293,6 +295,18 @@ class Reference(unittest.TestCase):
                 self.assertEqual(a, b, at)
 
         same(json.loads(json.dumps(reference())), json.loads(REFERENCE.read_text(encoding="utf-8")))
+
+    def test_a_wall_of_two_triangles_has_no_seam(self) -> None:
+        self.assertEqual(json.loads(json.dumps(seam())), json.loads(SEAM.read_text(encoding="utf-8")))
+        orders = list(permutations(range(3)))
+        for wall in seam()["walls"]:
+            a, b, c, d = wall["corners"]
+            start, end = (np.array([r[k] for r in wall["rays"]]) for k in ("from", "to"))
+            reach = np.linalg.norm(end - start, axis=1)
+            want = [r["blocked"] for r in wall["rays"]]
+            for one, two in product(orders, orders):
+                solid = np.array([[[a, b, c][k] for k in one], [[a, c, d][k] for k in two]])
+                self.assertEqual(light.blocked(start, (end - start) / reach[:, None], reach, solid).tolist(), want, (one, two))
 
 
 if __name__ == "__main__":
