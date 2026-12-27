@@ -76,6 +76,6 @@ The tests use recorded answers of the real solver. With `SCENO_NATIVE=<program>`
 
 - The solver is in [pull request 284](https://github.com/Scenographist/model/pull/284) and the context reader in [pull request 283](https://github.com/Scenographist/model/pull/283). Until they are merged, two tests are skipped. They were run with both beside this code.
 - No learned weights and no planner model are admitted. The order comes from `wishes/1`.
-- `sceno-ml plan-serve` answers on the internal channel ([#222](https://github.com/Scenographist/model/issues/222)). It needs the channel of [pull request 261](https://github.com/Scenographist/model/pull/261), and refuses with `PROTOCOL_MISSING` until that is merged. No service starts it yet.
+- `sceno-ml plan-serve` answers on the internal channel ([#222](https://github.com/Scenographist/model/issues/222)). `src/service/edit-planner.ts` starts it, in tests only.
 
 To go back, revert the commit. Nothing else calls this code.
