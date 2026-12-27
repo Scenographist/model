@@ -164,6 +164,26 @@ test('another rule version, another baseline or one posture twice cannot show a 
   assert.equal(dataOf(r).summary[0]!.ruleRef, 'ref_rule-tls-mode-v2');
 });
 
+test('a comparison says unknown once the second reading is older than the baseline allows', async () => {
+  const { s, first, second, said } = await recheck(FLEX, {}, 'tls-mode');
+  assert.deepEqual(said.slice(0, 2), ['fixed', []]);
+  const again = async (rule: RuleId = 'tls-mode') => { const r = await s.ask('posture.compare', { beforeRef: first.assessmentRef, afterRef: second.assessmentRef, ruleRef: ruleRef(rule) }), d = dataOf<Compared>(r); return [d.verdict, d.why, d.passed, r.warnings, r.observedAt]; };
+  s.w.ports.clock.advance(60 * MIN);
+  assert.equal((await again())[0], 'fixed');
+  // Somebody switches it off again, and nobody reads it.
+  s.become(worldOf(FLEX));
+  s.w.ports.clock.advance(1);
+  assert.deepEqual(await again(), ['unknown', ['evidence-too-old'], 0, ['missing-evidence'], '2026-01-01T00:05:00.000Z']);
+  // What passed both times is not known to pass now, either.
+  assert.deepEqual((await again('tls-minimum')).slice(0, 3), ['unknown', ['evidence-too-old'], 0]);
+  s.w.ports.clock.advance(22 * 60 * MIN);
+  assert.equal((await again())[0], 'unknown');
+  // Not even bad news is kept.
+  const worse = await recheck({}, FLEX, 'tls-mode'); assert.equal(worse.data.verdict, 'regressed');
+  worse.s.w.ports.clock.advance(60 * MIN + 1);
+  assert.equal(dataOf<Compared>(await worse.s.ask('posture.compare', { beforeRef: worse.first.assessmentRef, afterRef: worse.second.assessmentRef, ruleRef: ruleRef('tls-mode') })).verdict, 'unknown');
+});
+
 test('nothing expected is nothing to compare', async () => {
   const none = { '/baseline/bindings': [], '/baseline/dnsZones': [], '/baseline/dns': [], '/baseline/advisories': [], '/baseline/grants': null, '/baseline/apiZones': [], '/baseline/api': [], '/baseline/workers': [], '/baseline/buckets': [] };
   assert.deepEqual((await recheck(none, none, 'binding-drift')).said, ['unknown', ['nothing-to-compare'], []]);
@@ -559,10 +579,10 @@ test('the functions behind the tools refuse to mix projects and rule versions on
   refuses(() => run({ project: 'other' }), 'DENIED');
   refuses(() => run({ environment: 'preview' }), 'DENIED');
   const a = run();
-  refuses(() => compare(a, run({ project: 'other' }, RULES, { project: 'other' }), ruleRef('tls-mode')), 'DENIED');
-  refuses(() => compare(a, run({ environment: 'preview' }, RULES, { environment: 'preview' }), ruleRef('tls-mode')), 'DENIED');
+  refuses(() => compare(a, run({ project: 'other' }, RULES, { project: 'other' }), ruleRef('tls-mode'), s.w.ports.clock.now()), 'DENIED');
+  refuses(() => compare(a, run({ environment: 'preview' }, RULES, { environment: 'preview' }), ruleRef('tls-mode'), s.w.ports.clock.now()), 'DENIED');
   const v2 = run({ ref: 'q' }, RULES.map((r) => ({ ...r, version: 2 })));
-  for (const [x, y, ref] of [[a, v2, 'ref_rule-tls-mode-v1'], [a, v2, 'ref_rule-tls-mode-v2'], [v2, a, 'ref_rule-tls-mode-v1']] as const) assert.deepEqual(compare(x, y, ref).reasons, ['rule-version-not-in-both']);
+  for (const [x, y, ref] of [[a, v2, 'ref_rule-tls-mode-v1'], [a, v2, 'ref_rule-tls-mode-v2'], [v2, a, 'ref_rule-tls-mode-v1']] as const) assert.deepEqual(compare(x, y, ref, s.w.ports.clock.now()).reasons, ['rule-version-not-in-both']);
 });
 
 test('a setting that was not seen is unknown, also when nobody says why', () => {
