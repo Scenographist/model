@@ -65,3 +65,58 @@ impl Score {
         Ok(out)
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    Play,
+    Pause,
+    /// Moves to a show time and goes on as before, playing or paused. Cues that are jumped over do not fire.
+    Seek(u64),
+}
+
+/// One cue, fired once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fired {
+    /// Tick of the clock on the wall, which never stops.
+    pub wall: u64,
+    /// Position in [`Score::cues`].
+    pub cue: usize,
+}
+
+/// Plays a score under commands, from show time 0 and paused, up to but not including the wall tick `until`.
+///
+/// A cue on the very tick of a pause has not fired yet, and fires when play goes on. A cue on the tick that a seek goes
+/// to fires. Jumping back makes cues fire again. Playing stops at the end of the clock.
+///
+/// # Errors
+/// For commands that are not in the order of time, a seek past the clock, and more than `most` fired cues.
+pub fn play(score: &Score, commands: &[(u64, Command)], until: u64, most: usize) -> Result<Vec<Fired>, Refusal> {
+    if commands.windows(2).any(|w| w[1].0 < w[0].0) || commands.last().is_some_and(|c| c.0 > until) {
+        return Err(Refusal::OutOfOrder("commands"));
+    }
+    let (mut wall, mut show, mut playing) = (0_u64, 0_u64, false);
+    let mut out = Vec::new();
+    let steps = commands.iter().map(|(at, c)| (*at, Some(*c))).chain([(until, None)]);
+    for (at, command) in steps {
+        if playing {
+            // One past the last tick, so that a cue on the last tick still fires.
+            let end = show.saturating_add(at - wall).min(MAX_TICK + 1);
+            let first = score.0.partition_point(|c| c.at < show);
+            let due = score.due(show, end);
+            if due.len() > most - out.len() {
+                return Err(Refusal::OutOfRange("fired cues"));
+            }
+            out.extend(due.iter().enumerate().map(|(i, c)| Fired { wall: wall + (c.at - show), cue: first + i }));
+            show = end;
+        }
+        wall = at;
+        match command {
+            Some(Command::Play) => playing = true,
+            Some(Command::Pause) => playing = false,
+            Some(Command::Seek(to)) if to <= MAX_TICK => show = to,
+            Some(Command::Seek(_)) => return Err(Refusal::OutOfRange("seek")),
+            None => {}
+        }
+    }
+    Ok(out)
+}
