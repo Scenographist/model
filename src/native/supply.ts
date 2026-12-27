@@ -45,8 +45,10 @@ export function lockProblems(kind: 'cargo' | 'pypi', packages: readonly Locked[]
 
 /** Licences that need no question. Any other one needs a person, and then a line in REVIEWED. */
 const FREE = ['0BSD', 'Apache-2.0', 'Apache-2.0 WITH LLVM-exception', 'BSD-2-Clause', 'BSD-3-Clause', 'BSL-1.0', 'CC0-1.0', 'ISC', 'MIT', 'PSF-2.0', 'Python-2.0', 'Unicode-3.0', 'Unlicense', 'Zlib'];
-/** `kind:name` to the reason and who decided. Empty: nobody has decided anything yet. */
-export const REVIEWED: Readonly<Record<string, string>> = {};
+/** `kind:name` to the licence that was accepted, the reason and who decided. Another licence needs another decision. */
+export const REVIEWED: Readonly<Record<string, { readonly licence: string; readonly why: string }>> = {
+  'pypi:pathspec': { licence: 'MPL-2.0', why: 'Only mypy needs it, during development; it is not part of what is shipped, and its files are not changed. Accepted by the owner, 27 December 2026.' },
+};
 /** True when every way through the expression that has to hold is free: one side of OR, both of AND. */
 export function freeLicence(expression: string): boolean {
   const tokens = expression.replaceAll('/', ' OR ').match(/\(|\)|[^\s()]+/g) ?? [];
@@ -63,9 +65,9 @@ export function freeLicence(expression: string): boolean {
   try { const v = either(); return v && i === tokens.length; } catch { return false; }
 }
 export function licenceProblems(kind: 'cargo' | 'pypi', packages: readonly Locked[], licences: ReadonlyMap<string, string>): string[] {
-  return packages.filter((p) => !p.own && !(`${kind}:${p.name}` in REVIEWED)).flatMap((p) => {
+  return packages.filter((p) => !p.own).flatMap((p) => {
     const l = licences.get(`${p.name} ${p.version}`);
-    return l === undefined || l === '' ? [`${p.name} ${p.version}: no licence is stated`] : freeLicence(l) ? [] : [`${p.name} ${p.version}: ${l} needs a review by a person`];
+    return l === undefined || l === '' ? [`${p.name} ${p.version}: no licence is stated`] : freeLicence(l) || REVIEWED[`${kind}:${p.name}`]?.licence === l ? [] : [`${p.name} ${p.version}: ${l} needs a review by a person`];
   });
 }
 /** A list of the parts in the CycloneDX format. It holds no time, so the same lock gives the same bytes. */

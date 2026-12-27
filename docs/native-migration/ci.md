@@ -24,7 +24,7 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 
 `src/native/supply.ts` reads the locks. It accepts crates.io, PyPI and PyTorch's CPU index, and only files with a SHA-256. A Git source, another index or an address is refused. `tests/native/supply.test.ts` checks the same in the ordinary tests.
 
-**Licences.** Common free licences pass. Any other one stops the job until a person has decided and `REVIEWED` in `supply.ts` names the reason and the person. The list is empty today. Packages for another system are in the lock, but their licence is not read on Linux.
+**Licences.** Common free licences pass. Any other one stops the job until a person has decided and `REVIEWED` in `supply.ts` names the reason and the person. It holds one: `pathspec` (MPL-2.0), which `mypy` needs during development. The owner accepted it on 27 December 2026. Packages for another system are in the lock, but their licence is not read on Linux.
 
 **Rust and the product together.** Some tests compare a Rust program with the product. The workflow Product tests builds the programs and has the product, and it also starts when `native` or `tests/native` changes.
 

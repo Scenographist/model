@@ -37,6 +37,11 @@ test('a licence is free when what has to hold is free', () => {
   assert.deepEqual(licenceProblems('cargo', packages, new Map([['one 1.0.0', 'MIT'], ['two 1.0.0', 'AGPL-3.0']])), ['two 1.0.0: AGPL-3.0 needs a review by a person', 'three 1.0.0: no licence is stated']);
 });
 
+test('a licence that a person accepted passes for that package, kind and licence only', () => {
+  const say = (kind: 'cargo' | 'pypi', name: string, licence: string): number => licenceProblems(kind, [{ name, version: '1.0', source: '', sha256: [], own: false }], new Map([[`${name} 1.0`, licence]])).length;
+  assert.deepEqual([say('pypi', 'pathspec', 'MPL-2.0'), say('pypi', 'pathspec', 'GPL-3.0-only'), say('pypi', 'other', 'MPL-2.0'), say('cargo', 'pathspec', 'MPL-2.0')], [0, 1, 1, 1]);
+});
+
 test('the list of parts is the same for the same lock, and changes with it', () => {
   const list = (text: string): string => JSON.stringify(sbom('cargo', cargoLock(text), new Map([['one 1.0.0', 'MIT/Apache-2.0']])));
   assert.equal(list(cargo(crate('one'), crate('two'))), list(cargo(crate('two'), crate('one'))));
