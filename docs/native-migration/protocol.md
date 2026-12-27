@@ -116,4 +116,4 @@ The vectors hold good frames, damaged frames, wrong shapes, overflows, bad UTF-8
 
 ## Rollback
 
-Nothing in the service uses the channel yet. Reverting the commit removes it.
+The service reaches native programs only through `src/native/route.ts`. Set a capability to `off` in `contracts/native-compute/stages.v1.json` and nothing uses the channel for it. Then the commit can be reverted.
