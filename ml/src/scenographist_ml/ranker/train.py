@@ -1,11 +1,14 @@
 """The training entry point, and a rehearsal that runs all of it except the step that changes a weight."""
 
+import contextlib
 import math
+import os
 import re
 import shutil
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 import torch
 from torch import Tensor
@@ -18,7 +21,7 @@ from ..runtime.tensors import deterministic
 from . import checkpoint
 from .batch import Batch, labelled
 from .config import Recipe, read_recipe
-from .grant import Request, Verifier, no_authority, permitted
+from .grant import Grant, Request, Verifier, no_authority, permitted
 from .loop import Outcome, Progress, backward, copy_state, fit, make_optimizer
 from .loss import LOSSES
 from .model import Ranker, build, parameters, weights
@@ -107,14 +110,16 @@ def train(
     root: Path, out: Path, recipe: Recipe, code_revision: str, *, verifier: Verifier = no_authority,
     resume: Path | None = None, resume_sha256: str | None = None, cancelled: Callable[[], bool] = lambda: False,
 ) -> Outcome:  # fmt: skip
-    """Asks for permission before it reads one label, and again before it writes the weights.
+    """Asks for permission before it reads one label, before every step, and before any folder of weights appears.
+
+    A withdrawal comes before everything else and removes the weights of this run. A cancelled run keeps its paused
+    epochs, gives no finished ranker, and returns no weights. Only a run that ended by its own limits is finished.
 
     `resume_sha256` is the digest of the paused manifest. The permission names it too.
     """
     need((resume is None) == (resume_sha256 is None), "RESUME_REFUSED", "a paused run and its digest go together")
     request = request_for(root, recipe, code_revision, resume_sha256)
     grant = permitted(request, verifier)
-    written: list[Path] = []
     with deterministic(recipe.seed):
         data = _Data.read(root, recipe, request.manifest_sha256)
         model = data.model()
@@ -123,38 +128,98 @@ def train(
         if resume:
             progress, best = restore(resume, model, optimizer, request)
             need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
-        out.mkdir(parents=True, exist_ok=True)
+        with _alone(out):
+            return _learn(_Run(out, recipe, request, verifier, grant, cancelled), data, model, optimizer, (progress, best))
 
-        def keep(at: Progress, state: dict[str, Tensor]) -> None:
-            # A withdrawal ends the run at the next epoch, not at the end.
-            permitted(request, verifier)
-            where = out / f"epoch-{at.epoch:04d}"
-            checkpoint.save(
-                where, "paused", state, recipe, code_revision=code_revision, manifest_sha256=request.manifest_sha256,
-                grant=grant.reference, progress=at, optimizer=optimizer, current=copy_state(model),
-            )  # fmt: skip
-            written.append(where)
-            # Going on needs the last one only. The one before stays, in case the disk failed.
-            for old in written[:-2]:
-                shutil.rmtree(old)
-            del written[:-2]
 
-        def learn() -> Outcome:
-            return fit(
-                model, lambda n: data.epoch(model, n), lambda: data.validate(model), recipe, steps_per_epoch=data.steps, optimizer=optimizer,
-                progress=progress, best_state=best, after_epoch=keep, cancelled=cancelled,
-            )  # fmt: skip
+#: Where to begin, and the best weights until then.
+type _Start = tuple[Progress, dict[str, Tensor] | None]
 
-        outcome = _until_refused(written, learn)
+
+@dataclass(slots=True)
+class _Run:
+    out: Path
+    recipe: Recipe
+    request: Request
+    verifier: Verifier
+    grant: Grant
+    cancelled: Callable[[], bool]
+    #: Folders that this run made. No other is ever removed.
+    written: list[Path] = field(default_factory=list)
+
+    def allowed(self) -> None:
+        permitted(self.request, self.verifier)
+
+    def not_cancelled(self) -> None:
+        self.allowed()
+        need(not self.cancelled(), "CANCELLED", "the run was cancelled before its result was written")
+
+
+@contextlib.contextmanager
+def _alone(out: Path) -> Iterator[None]:
+    """One run in a folder at a time. What a killed run left half written goes."""
+    try:
+        import fcntl  # noqa: PLC0415 - not on Windows
+    except ImportError as error:
+        raise Refusal("PLATFORM_REFUSED", "training needs file locks of Linux or macOS") from error
+    out.mkdir(parents=True, exist_ok=True)
+    handle = os.open(out, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise Refusal("RUN_BUSY", "another run is writing there") from error
+        need(not (out / "best").exists(), "ARTIFACT_EXISTS", "a finished ranker is there already")
+        for left in out.glob(f"{checkpoint.STAGING}*"):
+            shutil.rmtree(left)
+        yield
+    finally:
+        os.close(handle)
+
+
+def _learn(run: _Run, data: _Data, model: Ranker, optimizer: torch.optim.AdamW, start: _Start) -> Outcome:
+    about: Any = {"code_revision": run.request.code_revision, "manifest_sha256": run.request.manifest_sha256, "grant": run.grant.reference}
+    recipe, written = run.recipe, run.written
+
+    def keep(at: Progress, state: dict[str, Tensor]) -> None:
+        where = run.out / f"epoch-{at.epoch:04d}"
+        now = copy_state(model)
+        checkpoint.save(where, "paused", state, recipe, progress=at, optimizer=optimizer, current=now, before_publish=run.allowed, **about)
+        written.append(where)
+        # Going on needs the last one only. The one before stays, in case the disk failed.
+        for old in written[:-2]:
+            shutil.rmtree(old)
+        del written[:-2]
+
+    def batches(epoch: int) -> Iterator[Callable[[], Tensor]]:
+        for compute in data.epoch(model, epoch):
+            run.allowed()
+            yield compute
+
+    def learn() -> Outcome:
+        return fit(
+            model, batches, lambda: data.validate(model), recipe, steps_per_epoch=data.steps, optimizer=optimizer,
+            progress=start[0], best_state=start[1], after_epoch=keep, cancelled=run.cancelled,
+        )  # fmt: skip
+
+    outcome = _until_refused(written, learn)
     need(outcome.progress.best_epoch >= 0, "NOTHING_LEARNED", f"the run ended ({outcome.stop}) before one epoch was finished")
+    if outcome.stop == "cancelled":
+        _until_refused(written, run.allowed)
+        return replace(outcome, state={})
     started = weights(build(recipe.architecture, recipe.seed))
     moved = checkpoint.state_digest({k: outcome.state[k] for k in started}) != checkpoint.state_digest(started)
     need(moved, "NOTHING_LEARNED", "the best weights are the ones it started with")
-    _until_refused(written, lambda: permitted(request, verifier))
-    checkpoint.save(
-        out / "best", "trained", outcome.state, recipe, code_revision=code_revision, manifest_sha256=request.manifest_sha256,
-        grant=grant.reference, progress=outcome.progress,
-    )  # fmt: skip
+
+    def finish() -> None:
+        checkpoint.save(run.out / "best", "trained", outcome.state, recipe, progress=outcome.progress, before_publish=run.not_cancelled, **about)
+
+    try:
+        _until_refused(written, finish)
+    except Refusal as refusal:
+        if refusal.code != "CANCELLED":
+            raise
+        return replace(outcome, stop="cancelled", state={})
     return outcome
 
 

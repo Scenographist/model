@@ -57,6 +57,8 @@ def _evaluate(root: Path, check: bool) -> dict[str, object]:
     from .runtime.artifacts import pretty  # noqa: PLC0415
 
     out, where = baselines(), root / "contracts/ml/scene-cue/baseline-results.v1.json"
+    if not where.parent.is_dir():
+        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
     if not check:
         where.write_bytes(pretty(out))
     elif not where.is_file() or where.read_bytes() != pretty(out):
@@ -112,8 +114,11 @@ def _train(args: argparse.Namespace) -> dict[str, object]:
     out = train.train(args.data, args.out, recipe, args.revision, verifier=verifier, resume=args.resume, resume_sha256=args.resume_sha256,
                       cancelled=lambda: stop)  # fmt: skip
     p = out.progress
+    done = args.out / "best"
+    # A cancelled run has no result, only epochs to go on from.
+    where = done if done.exists() else max(args.out.glob("epoch-*"))
     return {"stop": out.stop, "epochs": p.epoch, "steps": p.step, "bestValidationLoss": p.best, "bestEpoch": p.best_epoch, "seconds": p.seconds,
-            "checkpoint": str(args.out / "best"), "checkpointSha256": read_manifest(args.out / "best")["sha256"]}  # fmt: skip
+            "finished": where == done, "checkpoint": str(where), "checkpointSha256": read_manifest(where)["sha256"]}  # fmt: skip
 
 
 def _after(args: argparse.Namespace) -> dict[str, object]:
@@ -133,8 +138,8 @@ def _plan_check(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _plan_serve(args: argparse.Namespace) -> dict[str, object]:
+    from .planner.proposing import describe, serve  # noqa: PLC0415
     from .planner.solver import NativeSolver  # noqa: PLC0415
-    from .planner.worker import describe, serve  # noqa: PLC0415
 
     solver = NativeSolver(args.solver, args.solver_sha256)
     if args.describe:

@@ -16,7 +16,7 @@ from scenographist_ml.data.scene import Op
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.layout import Slide
 from scenographist_ml.planner.pipeline import run
-from scenographist_ml.planner.worker import CAPABILITY, INPUT, OUTPUT, answer, make_worker, profile, question, write_question
+from scenographist_ml.planner.proposing import CAPABILITY, INPUT, OUTPUT, answer, make_worker, profile, question, write_question
 
 from .test_pipeline import DOCUMENT, TASK, Recorded, World, request
 
@@ -119,7 +119,7 @@ def test_a_cancelled_or_late_question() -> None:
 
 
 def test_a_planner_without_a_model_does_not_load_torch() -> None:
-    code = "import sys, scenographist_ml.planner.worker; sys.exit('torch' in sys.modules)"
+    code = "import sys, scenographist_ml.planner.proposing; sys.exit('torch' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
 
 

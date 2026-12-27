@@ -38,7 +38,7 @@ The evidence has the digests of the solver program, question, answer and confirm
 
 ## As a process
 
-`planner/worker.py` serves the capability `scene.layout.propose` 1. One request holds one question (`sceno.model.layout-question/v1`) with the frozen scene, and the answer is the proposal.
+`planner/proposing.py` serves the capability `scene.layout.propose` 1. (`planner/worker.py` of [pull request 301](https://github.com/Scenographist/model/pull/301) is another process: it only orders edits that somebody else made.) One request holds one question (`sceno.model.layout-question/v1`) with the frozen scene, and the answer is the proposal.
 
 - The channel names project, scene, revision and document. If the question says something else, there is no proposal.
 - The profile digest covers the solver, the scorer and both schemas. A request for another profile is refused. `sceno-ml plan-serve --describe` prints it.

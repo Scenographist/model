@@ -39,7 +39,8 @@ cd ml && uv run --locked sceno-ml train configs/compact-set.v1.json --data ../..
 ```
 
 - It takes at most 2,000 steps or 5 minutes, on the CPU, without the network.
-- Ctrl+C stops it at the next step. The last two finished epochs stay, as `epoch-0007` and so on.
+- Ctrl+C stops it at the next step. The last two finished epochs stay, as `epoch-0007` and so on. A cancelled run gives no ranker: `finished` is `false`, and there is no `best`.
+- When the permission is withdrawn, the run ends at the next step and its files are removed.
 - To go on, make a new request with `--resume-sha256` (the `sha256` in that folder's manifest), have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`.
 - At the end it prints the digest of the checkpoint in `ranker-run-1/best`.
 
