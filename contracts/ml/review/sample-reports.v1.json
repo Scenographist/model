@@ -59,7 +59,8 @@
    "why": "nobody has adopted it as a comparator"
   },
   "blocked": [
-   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)"
+   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)",
+   "reviews: synthetic-reviewers"
   ],
   "candidate": {
    "briefs": 82,
@@ -188,7 +189,8 @@
  "incomplete": {
   "alternative": null,
   "blocked": [
-   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)"
+   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)",
+   "reviews: synthetic-reviewers"
   ],
   "candidate": {
    "briefs": 82,
@@ -448,8 +450,8 @@
  "study": {
   "accepted": 0.3142857142857143,
   "accepted95": [
-   0.2501205269001969,
-   0.3864290716737623
+   0.25142857142857145,
+   0.375
   ],
   "answers": {
    "counted": 186,
@@ -641,6 +643,10 @@
    "revise": 60
   },
   "largestFamilyShare": 0.03225806451612903,
+  "notShown": {
+   "leftBroken": 0,
+   "noAnswer": 0
+  },
   "outcomes": {
    "chosen": 134,
    "insufficient-information": 11,
