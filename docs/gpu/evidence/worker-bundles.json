@@ -2,13 +2,13 @@
   "date": "2026-12-27",
   "rust": "1.97.0",
   "linker": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
-  "product": "fc301ba1",
+  "product": "fe546ba4",
   "note": "Each program was built twice, from two folders with two package caches, with the same digest.",
   "bundles": [
     {
       "kind": "cpu",
-      "revision": "244-cpu-3",
-      "sha256": "07e83c3d6c49c651677669749b77cc0558e694e8b2aeee0242d8aa036ed84ee0",
+      "revision": "244-cpu-4",
+      "sha256": "c9af06c8b3bb0a0eed832b991e4fcc6b783c0c8e0881ab58af1717210e33d1d1",
       "bytes": 566272,
       "files": [
         {
@@ -39,9 +39,9 @@
     },
     {
       "kind": "gpu",
-      "revision": "244-gpu-3",
-      "sha256": "684ae748f697d995f53b60617ac3a7b0804540226a9c312330e9326ba51d89c4",
-      "bytes": 5080576,
+      "revision": "244-gpu-4",
+      "sha256": "16a380852dd78c78624ccb3a5ccf343423197a9f3a420c18b70f8a5c0f62dc22",
+      "bytes": 5089280,
       "files": [
         {
           "path": "native/worker/crates.json",
@@ -63,8 +63,8 @@
         },
         {
           "path": "native/worker/sceno-job",
-          "bytes": 5052120,
-          "sha256": "65cc09f440d2ad7dfa39c19b5f05811b8193de3d7e8b4b11c17dd6bfe28ac724",
+          "bytes": 5060672,
+          "sha256": "40f8fc6e08110b9741cda1994c2f539c59d781f89864dc8fba7f597e671b53a4",
           "executable": true
         }
       ]
