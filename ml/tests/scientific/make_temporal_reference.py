@@ -30,10 +30,13 @@ def reference() -> dict[str, Any]:
         for index in [0, 1, *random.integers(0, most, 20).tolist(), most]:
             ticks.append([num, den, index, exact_nearest(Fraction(index * den * TICKS, num))])
     offsets = []
-    for later, gain, noise in ((0, 1.0, 0.0), (137, 0.5, 0.1), (-151, 2.0, 0.3), (200, 0.01, 0.0), (-200, 1.0, 0.5)):
+    # Offset, gain, share of other noise, and a mean that carries no information.
+    made = [(0, 1.0, 0.0, 0), (137, 0.5, 0.1, 0), (-151, 2.0, 0.3, 0), (200, 0.01, 0.0, 0)]
+    made += [(-200, 1.0, 0.5, 0), (190, 1.0, 0.0, 3), (-77, 0.5, 0.2, -1)]
+    for later, gain, noise, mean in made:
         sound = random.normal(size=1600) * 0.1
-        a = (sound[200:1400]).astype(np.float32)
-        b = (gain * sound[200 - later : 1400 - later] + noise * 0.1 * random.normal(size=1200)).astype(np.float32)
+        a = (mean + sound[200:1400]).astype(np.float32)
+        b = (mean / 2 + gain * sound[200 - later : 1400 - later] + noise * 0.1 * random.normal(size=1200)).astype(np.float32)
         lag, likeness = audio.offset(a, b, 200)
         offsets.append({"a": a.tolist(), "b": b.tolist(), "made": later, "samples": lag, "likeness": likeness})
     drifts = []

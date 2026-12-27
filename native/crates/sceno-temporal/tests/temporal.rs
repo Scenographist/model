@@ -68,6 +68,8 @@ fn a_day_of_frames_does_not_drift_and_adding_rounded_frames_would() {
     assert!(!odd.is_exact());
     assert_eq!(to_tick(11 * 28_800, odd, Rounding::Exact), Ok(86_400 * TICKS_PER_SECOND));
     assert_eq!(to_tick(1, odd, Rounding::Exact), Err(Refusal::Inexact));
+    assert_eq!(to_tick(1, Rate::new(999_983, 1000).unwrap(), Rounding::Exact), Err(Refusal::Inexact));
+    assert_eq!(from_tick(1, ntsc, Rounding::Exact), Err(Refusal::Inexact));
     let added = to_tick(1, odd, Rounding::Nearest).unwrap() * 11 * 28_800;
     assert_ne!(added, 86_400 * TICKS_PER_SECOND);
 }
@@ -118,9 +120,11 @@ fn cues_of_one_tick_keep_one_order_and_overlaps_are_found() {
     assert_eq!(one.cues(), two.cues());
     let name = |i: usize| one.cues()[i].id.as_str();
     assert_eq!((0..6).map(name).collect::<String>(), "ezabdc");
-    let pairs: Vec<String> = one.overlaps().into_iter().map(|(a, b)| format!("{}{}", name(a), name(b))).collect();
+    let pairs: Vec<String> =
+        one.overlaps(6).unwrap().into_iter().map(|(a, b)| format!("{}{}", name(a), name(b))).collect();
     // b ends on the tick on which c starts, so they do not overlap. a has no length, but starts with b.
     assert_eq!(pairs, ["ea", "eb", "ed", "ec", "ab", "bd"]);
+    assert_eq!(one.overlaps(5), Err(Refusal::OutOfRange("overlaps")));
     assert_eq!(
         Score::new(vec![cue("a", "x", 0, 0, 0), cue("a", "y", 5, 0, 0)]).err(),
         Some(Refusal::OutOfOrder("cue listed twice"))
@@ -152,7 +156,9 @@ fn overlaps_equal_a_comparison_of_every_pair() {
         }
     }
     assert!(want.len() > 500, "{}", want.len());
-    assert_eq!(score.overlaps(), want);
+    assert_eq!(score.overlaps(want.len()).unwrap(), want);
+    let together = Score::new((0..100_000).map(|i| cue(&format!("{i}"), "lamp", 5, 0, 0)).collect()).unwrap();
+    assert!(together.overlaps(1_000_000).is_err(), "five thousand million pairs");
 }
 
 #[test]
@@ -208,8 +214,47 @@ fn clicks_silence_and_ties() {
     for threads in [1, 2, 3, 4, 5, usize::MAX] {
         assert_eq!(offset(&click(500, 1.0), &two, 200, threads, &GO).unwrap().samples, -50);
     }
-    assert_eq!(offset(&click(1, 1.0), &vec![0.0; 1000], 10, 1, &GO), Err(Refusal::NothingToMeasure("silence")));
-    assert_eq!(offset(&click(1, 1.0), &click(1, 1.0), 1000, 1, &GO), Err(Refusal::OutOfRange("reach")));
+    assert_eq!(
+        offset(&click(1, 1.0), &vec![0.0; 1000], 10, 1, &GO),
+        Err(Refusal::NothingToMeasure("silent or constant"))
+    );
+    assert_eq!(offset(&click(1, 1.0), &click(1, 1.0), 501, 1, &GO), Err(Refusal::OutOfRange("reach")));
+    for level in [0.1, 0.3, 0.7, 123.4, 1e-6] {
+        let got = offset(&vec![level; 997], &two[..997], 100, 1, &GO);
+        assert_eq!(got, Err(Refusal::NothingToMeasure("silent or constant")), "a constant of {level} has no place");
+    }
+    // A pattern that repeats six times fits equally well six times. Rounding must not choose.
+    let mut state = 9_u64;
+    for period in [5, 6, 7, 11] {
+        let one: Vec<f32> = (0..period)
+            .map(|_| {
+                state = state * 48_271 % 2_147_483_647;
+                state as f32 / 2_147_483_647.0 - 0.3
+            })
+            .collect();
+        let long: Vec<f32> = one.iter().copied().cycle().take(600).collect();
+        for threads in [1, 4] {
+            let got = offset(&long, &long, 60, threads, &GO).unwrap();
+            assert_eq!(got.samples, -(60 / period as i64) * period as i64, "period {period}");
+        }
+    }
+    // Small noise on a large constant.
+    let tiny = |later: usize| -> Vec<f32> {
+        (0..4000_u64).map(|i| 1.0 + ((i + 500 - later as u64) * 7919 % 101) as f32 * 1.2e-7).collect()
+    };
+    assert_eq!(offset(&tiny(0), &tiny(37), 45, 2, &GO).unwrap().samples, 37);
+    assert_eq!(offset(&vec![0.0; (1 << 26) + 1], &[0.0], 0, 1, &GO), Err(Refusal::OutOfRange("samples")));
+    assert_eq!(offset(&vec![0.0; (1 << 24) + 1], &[0.0], 0, 1, &GO), Err(Refusal::OutOfRange("reach")));
+    let (noise, stop): (Vec<f32>, _) =
+        ((0..4_000_000_u64).map(|i| (i * 7919 % 10_007) as f32).collect(), AtomicBool::new(false));
+    std::thread::scope(|scope| {
+        let work = scope.spawn(|| offset(&noise, &noise, 1000, 1, &stop));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let asked = std::time::Instant::now();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(work.join().unwrap(), Err(Refusal::Cancelled));
+        assert!(asked.elapsed().as_millis() < 1000, "{:?}", asked.elapsed());
+    });
     assert_eq!(offset(&[], &[], 0, 1, &GO), Err(Refusal::OutOfRange("reach")));
     assert_eq!(offset(&click(1, 1.0), &click(1, 1.0), 10, 1, &AtomicBool::new(true)), Err(Refusal::Cancelled));
 }

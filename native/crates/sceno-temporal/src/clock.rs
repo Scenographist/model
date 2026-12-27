@@ -65,7 +65,8 @@ pub fn to_tick(index: u64, rate: Rate, rounding: Rounding) -> Result<u64, Refusa
     within(divide(n, rate.num.into(), rounding)?, MAX_TICK, "tick")
 }
 
-/// The frame or sample at a tick. `Floor` gives the one that is playing.
+/// The frame or sample at a tick. `Floor` gives the one that is playing by exact time. At a tick that `to_tick` rounded
+/// down, that is still the one before, as in the product; `Nearest` gives back the number that went in.
 ///
 /// # Errors
 /// For a tick past [`MAX_TICK`], or a result that needs rounding under [`Rounding::Exact`].
@@ -105,7 +106,7 @@ pub struct ClockMap {
     pub valid: (u64, u64),
 }
 
-/// Show time of a reading, to the nearest tick, halves away from zero.
+/// Show time of a reading. Its distance from `show_at` is rounded to the nearest tick, halves away from `show_at`.
 ///
 /// # Errors
 /// Outside the calibration, which is never extended, and before or after show time.

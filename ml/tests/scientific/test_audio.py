@@ -38,6 +38,22 @@ class Audio(unittest.TestCase):
         self.assertAlmostEqual(audio.offset(a, b, 200)[1], 1, 12)
         self.assertEqual(audio.offset(b, a, 200)[0], -117)
 
+    def test_offset_equals_a_plain_comparison_of_every_offset(self) -> None:
+        random = np.random.default_rng(7)
+        for size_a, size_b, mean in ((90, 90, 0.0), (120, 80, 5.0), (61, 100, -0.5)):
+            a = random.random(size_a) + mean
+            b = random.random(size_b) + 2 * mean
+            shared = min(size_a, size_b - 13)
+            b[13 : 13 + shared] = 3 * a[:shared] + 1
+            likeness = {}
+            for lag in range(-30, 31):
+                pairs = [(a[i], b[i + lag]) for i in range(size_a) if 0 <= i + lag < size_b]
+                likeness[lag] = float(np.corrcoef(np.array(pairs).T)[0, 1])
+            best = max(likeness, key=lambda lag: likeness[lag])
+            found = audio.offset(a, b, 30)
+            self.assertEqual((best, found[0]), (13, 13))
+            self.assertAlmostEqual(found[1], likeness[best], 10)
+
     def test_drift_that_was_put_in_is_found(self) -> None:
         x = np.arange(100) * 1_000_000
         ppm, start, worst = audio.drift(np.stack([x, x + x // 20_000 + 12], axis=1))

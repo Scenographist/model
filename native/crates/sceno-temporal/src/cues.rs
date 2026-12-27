@@ -46,17 +46,22 @@ impl Score {
     }
     /// Pairs on one target that share time, as positions in [`Score::cues`], the earlier first.
     /// A cue that starts on the tick another ends on does not overlap it. Two that start together do.
-    #[must_use]
-    pub fn overlaps(&self) -> Vec<(usize, usize)> {
+    ///
+    /// # Errors
+    /// For more than `most` pairs. A list that was cut would hide something.
+    pub fn overlaps(&self, most: usize) -> Result<Vec<(usize, usize)>, Refusal> {
         let mut running: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         let mut out = Vec::new();
         for (i, c) in self.0.iter().enumerate() {
             let open = running.entry(&c.target).or_default();
             open.retain(|k| self.0[*k].at + self.0[*k].length > c.at || self.0[*k].at == c.at);
+            if open.len() > most - out.len() {
+                return Err(Refusal::OutOfRange("overlaps"));
+            }
             out.extend(open.iter().map(|k| (*k, i)));
             open.push(i);
         }
         out.sort_unstable();
-        out
+        Ok(out)
     }
 }
