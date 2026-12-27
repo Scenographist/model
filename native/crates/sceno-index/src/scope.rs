@@ -45,6 +45,7 @@ pub struct Scope {
     targets: Vec<Vec<Target>>,
     dropped: HashSet<At>,
     ordered: HashSet<usize>,
+    unsure: HashSet<usize>,
     /// What a declaration is called after later migrations renamed it.
     renamed: HashMap<At, String>,
 }
@@ -66,7 +67,8 @@ pub struct Row {
     pub end_byte: usize,
     pub digest: String,
     pub partial: bool,
-    /// Whether a later migration removed it. `None` where files are not run in order.
+    /// Whether a later migration removed it. `None` where files are not run in order, and
+    /// where one of them could not be read to its end: what that one removes is not known.
     pub dropped: Option<bool>,
     /// Its name after the last migration, when that is another one than is written here.
     pub renamed_to: Option<String>,
@@ -146,6 +148,7 @@ impl Scope {
             targets: vec![],
             dropped: HashSet::new(),
             ordered: HashSet::new(),
+            unsure: HashSet::new(),
             renamed: HashMap::new(),
         };
         for f in 0..scope.files.len() {
@@ -211,7 +214,11 @@ impl Scope {
             end_byte: s.end_byte,
             digest: s.digest.clone(),
             partial: s.partial,
-            dropped: self.ordered.contains(&at.0).then(|| self.dropped.contains(&at)),
+            dropped: match self.dropped.contains(&at) {
+                true => Some(true),
+                false => (self.ordered.contains(&at.0) && !self.unsure.contains(&at.0)).then_some(false),
+            }
+            .filter(|_| self.ordered.contains(&at.0)),
             renamed_to: self.renamed.get(&at).cloned(),
         }
     }
@@ -357,7 +364,7 @@ impl Scope {
         match (self.files[f].extract.language, module, name) {
             (_, None, Some(name)) => self.named(f, name),
             (Language::Python, Some(module), name) => self.python(f, module, name),
-            (Language::Rust, Some(path), _) => self.rust(f, relation.kind, path),
+            (Language::Rust, Some(path), _) => self.rust(f, relation.kind, path, relation.within),
             (_, Some(path), _) if relation.kind == "include" => self.include(f, path),
             _ => Target::Unknown,
         }
@@ -391,6 +398,9 @@ impl Scope {
         }
         if dots > 0 {
             dirs = dirs.into_iter().skip(dots - 1).take(1).collect();
+        } else {
+            // The folder of a package is not on the path: `import json` in there is not its `json.py`.
+            dirs.retain(|d| !self.by_path.contains_key(&join(d, "__init__.py")));
         }
         let mut found: Vec<usize> = dirs
             .into_iter()
@@ -434,64 +444,92 @@ impl Scope {
         }
     }
 
-    fn rust(&self, f: usize, kind: &str, path: &str) -> Target {
+    /// The inline modules (`mod name { }`) around a relation, from the outside in, by full name.
+    fn inline(&self, f: usize, mut within: Option<usize>) -> Vec<&str> {
+        let symbols = &self.files[f].extract.symbols;
+        let mut out = vec![];
+        while let Some(s) = within {
+            if symbols[s].kind == "module" {
+                out.push(symbols[s].name.as_str());
+            }
+            within = symbols[s].parent;
+        }
+        out.reverse();
+        out
+    }
+    fn rust(&self, f: usize, kind: &str, path: &str, within: Option<usize>) -> Target {
         let own = &self.files[f].path;
         let (dir, file) = own.rsplit_once('/').unwrap_or(("", own));
-        // Where the children of this module live.
-        let inside = if matches!(file, "main.rs" | "lib.rs" | "mod.rs") {
-            dir.to_owned()
-        } else {
-            join(dir, file.trim_end_matches(".rs"))
-        };
+        let root = matches!(file, "main.rs" | "lib.rs");
+        // Where the children of this file's module live.
+        let mut base = if root || file == "mod.rs" { dir.to_owned() } else { join(dir, file.trim_end_matches(".rs")) };
         let module = |base: &str, parts: &[&str]| -> Option<usize> {
             let path = join(base, &parts.join("/"));
             [format!("{path}.rs"), format!("{path}/mod.rs")].iter().find_map(|p| self.by_path.get(p)).copied()
         };
-        let mut parts: Vec<&str> = path.split("::").collect();
+        let parts: Vec<&str> = path.split("::").collect();
         if kind == "module" {
-            return module(&inside, &parts).map_or(Target::Unknown, Target::File);
+            return module(&base, &parts).map_or(Target::Unknown, Target::File);
         }
-        let (base, mut at) = match parts[0] {
+        let mut inline = self.inline(f, within);
+        let mut skip = 0;
+        let mut at = Some(f);
+        match parts[0] {
             "crate" => {
-                let mut root = dir;
-                loop {
-                    if let Some(f) = ["lib.rs", "main.rs"].iter().find_map(|n| self.by_path.get(&join(root, n))) {
-                        break (root.to_owned(), Some(*f));
+                let mut up = dir;
+                at = loop {
+                    if let Some(f) = ["lib.rs", "main.rs"].iter().find_map(|n| self.by_path.get(&join(up, n))) {
+                        break Some(*f);
                     }
-                    if root.is_empty() {
+                    if up.is_empty() {
                         return Target::Unknown;
                     }
-                    root = parent(root);
+                    up = parent(up);
+                };
+                base = up.to_owned();
+                inline.clear();
+                skip = 1;
+            }
+            "self" | "super" => {
+                let mut top = root;
+                skip = usize::from(parts[0] == "self");
+                while parts.get(skip) == Some(&"super") {
+                    skip += 1;
+                    if inline.pop().is_some() {
+                        continue;
+                    }
+                    if top {
+                        return Target::Unknown;
+                    }
+                    let up = parent(&base).to_owned();
+                    let of = |n: &&str| self.by_path.get(&join(&up, n)).copied();
+                    let crated = ["lib.rs", "main.rs"].iter().find_map(of);
+                    at = of(&"mod.rs").or(crated).or_else(|| self.by_path.get(&format!("{up}.rs")).copied());
+                    top = crated.is_some();
+                    base = up;
                 }
             }
-            "self" => (inside, Some(f)),
-            "super" => {
-                let up = parent(&inside).to_owned();
-                let f = ["mod.rs", "lib.rs", "main.rs"]
-                    .iter()
-                    .find_map(|n| self.by_path.get(&join(&up, n)))
-                    .or_else(|| self.by_path.get(&format!("{up}.rs")))
-                    .copied();
-                (up, f)
-            }
-            _ => {
-                parts.insert(0, "self");
-                (inside, None)
-            }
-        };
-        parts.remove(0);
+            // A crate from outside, or a module beside this one.
+            _ => at = None,
+        }
+        let parts = &parts[skip..];
+        for m in &inline {
+            base = join(&base, last(m));
+        }
         let mut rest = 0;
+        let mut around = inline.last().copied();
         for n in (1..=parts.len()).rev() {
             if let Some(f) = module(&base, &parts[..n]) {
-                at = Some(f);
-                rest = n;
+                (at, rest, around) = (Some(f), n, None);
                 break;
             }
         }
-        match (at, &parts[rest..]) {
-            (None, _) => Target::Unknown,
-            (Some(f), [] | ["*"]) => Target::File(f),
-            (Some(f), names) => self.named(f, &names.join("::")),
+        match (at, &parts[rest..], around) {
+            (None, _, _) => Target::Unknown,
+            (Some(f), [] | ["*"], None) => Target::File(f),
+            (Some(f), [] | ["*"], Some(m)) => self.named(f, m),
+            (Some(f), names, None) => self.named(f, &names.join("::")),
+            (Some(f), names, Some(m)) => self.named(f, &format!("{m}::{}", names.join("::"))),
         }
     }
 
@@ -508,6 +546,9 @@ impl Scope {
             }
         }
         for files in runs.into_values() {
+            if files.iter().any(|f| self.files[*f].extract.state != State::Complete) {
+                self.unsure.extend(&files);
+            }
             self.run(&files);
         }
     }

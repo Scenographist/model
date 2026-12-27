@@ -217,6 +217,81 @@ fn migrations_run_in_order() {
 }
 
 #[test]
+fn a_migration_that_cannot_be_read_leaves_the_others_open() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    t.open(
+        &c,
+        &[
+            ("m/migrations/1.sql", "CREATE TABLE a (id);\nCREATE TABLE b (id);\nDROP TABLE b;\n"),
+            ("m/migrations/2.sql", "CREATE TABLE ( ;\n"),
+            ("m/migrations/3.sql", "CREATE TABLE d (id);\n"),
+            ("n/migrations/1.sql", "CREATE TABLE a (id);\n"),
+        ],
+    );
+    let mut dropped = |name: &str| {
+        let v = t.ask(lookup(&c, name));
+        v["symbols"].as_array().unwrap().iter().map(|s| s["dropped"].as_bool()).collect::<Vec<_>>()
+    };
+    assert_eq!([dropped("a"), dropped("b"), dropped("d")], [vec![None, Some(false)], vec![Some(true)], vec![None]]);
+}
+
+#[test]
+fn a_caller_that_never_closes_takes_room_from_its_own_project() {
+    let mut t = Talk::new();
+    let (quiet, first) = (claim("quiet", "other", "you", 1), claim("s0", "p", "me", 1));
+    t.open(&quiet, &[("a.py", "x = 1\n")]);
+    for i in 0..70 {
+        assert_eq!(t.open(&claim(&format!("s{i}"), "p", "me", 1), &[("a.py", "x = 1\n")])["ok"], true);
+    }
+    assert_eq!(found(&t.ask(lookup(&quiet, "x"))).len(), 1);
+    assert_eq!(t.ask(lookup(&first, "x"))["code"], "no-such-scope");
+    assert_eq!(found(&t.ask(lookup(&claim("s69", "p", "me", 1), "x"))).len(), 1);
+}
+
+#[test]
+fn python_modules_beside_a_package_member_are_not_on_the_path() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    t.open(
+        &c,
+        &[
+            ("pk/__init__.py", ""),
+            ("pk/json.py", "def dumps(): pass\n"),
+            ("pk/a.py", "import json\nfrom .json import dumps\nfrom pk.json import dumps\njson.dumps()\n"),
+        ],
+    );
+    let v = t.ask(json!({ "op": "outgoing", "claim": c, "path": "pk/a.py", "limit": 9 }));
+    let status: Vec<_> = v["relations"].as_array().unwrap().iter().map(|r| r["status"].as_str().unwrap()).collect();
+    assert_eq!(status, ["unknown", "resolved", "resolved", "unknown"]);
+}
+
+#[test]
+fn rust_paths_start_at_the_inline_module_they_stand_in() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    let geo = "pub fn area() {}\npub mod mesh;\nmod tests {\n use super::area;\n use super::mesh::Mesh;\n use super::super::top;\n fn own() {}\n use self::own;\n mod deep { use super::own; use super::super::area; use super::super::super::super::x; use crate::top; }\n use super::*;\n}\n";
+    t.open(
+        &c,
+        &[("s/lib.rs", "pub mod geo;\npub fn top() {}\n"), ("s/geo.rs", geo), ("s/geo/mesh.rs", "pub struct Mesh;\n")],
+    );
+    let ids: std::collections::HashMap<String, String> = t
+        .ask(json!({ "op": "list", "claim": c, "from": 0, "limit": 50 }))["symbols"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["id"].to_string(), format!("{}#{}", s["path"].as_str().unwrap(), s["name"].as_str().unwrap())))
+        .collect();
+    let v = t.ask(json!({ "op": "outgoing", "claim": c, "path": "s/geo.rs", "limit": 20 }));
+    let to: Vec<_> = v["relations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["kind"] == "use")
+        .map(|r| ids.get(&r["symbol"].to_string()).cloned().unwrap_or_else(|| r["path"].as_str().unwrap_or("-").into()))
+        .collect();
+    let (area, own, top) = ("s/geo.rs#area", "s/geo.rs#tests::own", "s/lib.rs#top");
+    assert_eq!(to, [area, "s/geo/mesh.rs#Mesh", top, own, own, area, "-", top, "s/geo.rs"]);
+}
+
+#[test]
 fn rust_modules_and_includes_resolve_to_files() {
     let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
     t.open(
