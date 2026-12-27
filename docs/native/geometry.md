@@ -41,13 +41,14 @@ No expected value comes from the Rust code.
 | exact TypeScript reference | place of a point, 194 of them on a boundary | 600 |
 | formulas | boxes, tetrahedron, cavity, plates with 0 to 4 holes | in `tests/kernel.rs` |
 | heights of cones over one triangle | which of 2 or 3 surfaces with equal sides are apart, nested or crossed, and the volume | 3,000 |
+| Python: ranks of matrices, cuts in fractions, enclosure without rays, `scripts/mesh-oracle-exact.py` | counts, solid or why not, volume, places; in six frames and sizes | 312 |
 | laws | new order of faces and vertices, all faces reversed, one face reversed or removed | 60 rounds |
 
 Plain `f64` arithmetic gets more than 100 of the 900 signs in space wrong, so the cases do test the exact part. 30,000 random meshes with odd numbers give an answer or a refusal and never a stop.
 
 `python3 scripts/native-mutants.py` damaged the crates in 36 ways for #221, one at a time. The tests notice all 36. In the first run 3 went unnoticed, and each of them led to a new test.
 
-The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts and the formulas.
+The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts, the formulas and `mesh-oracle-exact.py`, which uses other mathematics.
 
 ## Speed and memory
 
