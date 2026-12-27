@@ -8,7 +8,7 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 |---|---|---|---|
 | `sha2` 0.11.3 | MIT OR Apache-2.0 | Digests of meshes and scenes have to equal those of Node's `crypto`. Writing SHA-256 again would be one more thing to review. | Computes. No network, no files. |
 | `libm` 0.2.16 | MIT | Sine and cosine with the same bits on every system. Those of the standard library come from the system. | Computes. |
-| `serde_json` 1.0.157 | MIT OR Apache-2.0 | Reads the shared fixtures. Tests only; it is in no program. The product's `scripts/backend-spike` uses the same version. | Reads text it is given. |
+| `serde_json` 1.0.157 | MIT OR Apache-2.0 | Reads the questions about layouts in `sceno-ffi`, and the shared fixtures. It is in the program since #230; before that only in tests. It stops at 128 levels of nesting, and a question is at most 16 MiB. The product's `scripts/backend-spike` uses the same version. | Reads text it is given. |
 
 ## Brought by them
 
@@ -22,10 +22,10 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `hybrid-array` 0.4.16 | MIT OR Apache-2.0 |
 | `libc` 0.2.192 (not used on x86-64) | MIT OR Apache-2.0 |
 | `typenum` 1.20.1 | MIT OR Apache-2.0 |
-| `itoa` 1.0.19 (tests only) | MIT OR Apache-2.0 |
-| `memchr` 2.8.4 (tests only) | Unlicense OR MIT |
-| `serde_core` 1.0.230 (tests only) | MIT OR Apache-2.0 |
-| `zmij` 1.0.23 (tests only) | MIT |
+| `itoa` 1.0.19 | MIT OR Apache-2.0 |
+| `memchr` 2.8.4 | Unlicense OR MIT |
+| `serde_core` 1.0.230 | MIT OR Apache-2.0 |
+| `zmij` 1.0.23 | MIT |
 
 Locked and never built: `serde` 1.0.230, `serde_derive` 1.0.230, `proc-macro2` 1.0.112, `quote` 1.0.47, `syn` 3.0.10 (MIT OR Apache-2.0) and `unicode-ident` 1.0.27 (also Unicode-3.0). `serde_core` names them only to keep versions together; `cargo tree` lists them for no target that is built here.
 

@@ -1,0 +1,19 @@
+[package]
+name = "sceno-constraints"
+description = "Checks layouts and cue times against hard limits, and searches for permitted ones"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+libm.workspace = true
+sceno-geometry.workspace = true
+sceno-scene.workspace = true
+sceno-types.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
