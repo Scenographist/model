@@ -74,6 +74,7 @@ export function encodeFrame(control: Control, tensors: readonly Tensor[], key: U
 export class FrameReader {
   readonly #key: Uint8Array;
   readonly #maxPayload: number;
+  readonly #check: (kind: Kind, control: Control) => void;
   #sequence = 0;
   #want: Uint8Array = Buffer.alloc(HEADER_BYTES);
   #have = 0;
@@ -81,10 +82,12 @@ export class FrameReader {
   #control: { kind: Kind; value: Control; infos: readonly BufferInfo[]; sha256: string } | null = null;
   #failed = false;
 
-  constructor(key: Uint8Array, maxPayloadBytes = LIMITS.payloadBytes) {
+  /** `check` sees each document before memory is taken for its buffers, and may throw. */
+  constructor(key: Uint8Array, maxPayloadBytes = LIMITS.payloadBytes, check: (kind: Kind, control: Control) => void = () => undefined) {
     if (key.length !== KEY_BYTES) throw new Refusal('BAD_KEY', `a key has ${KEY_BYTES} bytes`);
     this.#key = key;
     this.#maxPayload = maxPayloadBytes;
+    this.#check = check;
   }
 
   push(chunk: Uint8Array): Frame[] {
@@ -135,6 +138,7 @@ export class FrameReader {
       const infos = 'buffers' in value ? value.buffers : [], payload = Number(h.readBigUInt64LE(16));
       if (infos.length !== h.readUInt32LE(12)) throw new Refusal('BUFFER_MISMATCH', 'the header counts another number of buffers');
       checkBuffers(infos, payload);
+      this.#check(kind, value);
       this.#sequence += 1;
       this.#control = { kind, value, infos, sha256: digestBytes(text) };
       this.#next(payload);

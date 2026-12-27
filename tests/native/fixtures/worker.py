@@ -37,6 +37,8 @@ def trouble(job: Job) -> Answer:
         print("a stray line")
     if kind == "large":
         return Answer("{}", [Tensor("x", "u8", (job.request["budget"]["maxOutputBytes"],), bytes(job.request["budget"]["maxOutputBytes"]))])
+    if kind == "long":
+        return Answer("x" * 1_000_001)
     if kind == "misshapen":
         return Answer("{}", [Tensor("x", "f64", (2,), b"1")])
     if kind == "environment":
