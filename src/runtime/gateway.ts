@@ -213,6 +213,12 @@ export class Gateway {
     }
   }
 
+  /** Throws if the grant does not let this model ask for one of these. A fixture grant is about no model, so it names none. */
+  requireTools(tools: readonly string[]): void {
+    const { grant } = this.#options, missing = grant instanceof NativeAdmission ? grant.ungranted(tools) : [];
+    if (missing.length) throw new Refusal('TOOL_NOT_GRANTED', `the grant does not name ${missing.join(', ')}`);
+  }
+
   async generate(input: GenerateInput): Promise<GenerateResult> {
     if (this.#state === 'generating') throw new Refusal('BUSY', 'one request at a time');
     if (this.#state !== 'ready') throw new Refusal('WRONG_STATE', `cannot generate while ${this.#state}`);
@@ -240,6 +246,7 @@ export class Gateway {
       if (error instanceof Refusal) throw error;
       throw new Refusal('INVALID_REQUEST', error instanceof SchemaError ? `output schema: ${error.message}` : 'the output specification is not plain JSON');
     }
+    if (output.kind === 'tool') this.requireTools(Object.keys(output.tools));
     // A grant can expire or be revoked while the model stays loaded.
     try { this.#requireAuthority(); } catch (error) { await this.unload(); throw error; }
 
