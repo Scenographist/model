@@ -54,6 +54,7 @@ Model commit `e3737714`, Node 22.24.0, Python 3.13.18. Every run gave the edit `
 | Pin `0c376906`, seed `first` | 20 of 20, twice | 6 of 6 | 2,966 / 3,036 ms | 84 / 117 ms |
 | Pin `0c376906`, seed `second` | 20 of 20, twice | 6 of 6 | 3,464 / 3,585 ms | 114 / 145 ms |
 | Main `5fd3f6a5`, candidate | 20 of 20, twice | 6 of 6 | 2,712 / 2,791 ms | 76 / 99 ms |
+| Main `f1f05eee`, candidate, model commit `7408c415` | 20 of 20, twice | 6 of 6 | 2,462 / 2,497 ms | 72 / 86 ms |
 | Pull request 1478, `16464167`, candidate | 20 of 20, twice | 6 of 6 | 2,677 / 2,743 ms | 85 / 118 ms |
 
 In each row 25 measured previews took 25 questions to the planner. A request has 9,003 bytes and a reply 1,384. Peak memory: service 258 MiB, planner 28, ranker 22, check in Rust 4.
