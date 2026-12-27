@@ -37,18 +37,22 @@ Always metres, right-handed, Y up, because glTF has nothing else.
 | Meshes | positions as `f64`, triangles as `u32`, material of each part |
 | Surface, if asked | closed or not, holes, defects, and for a solid its volume with a bound for the error (#221) |
 | Materials, pictures | names and names of files |
-| Cameras, lights, movement | angles, kinds, translation keys |
+| Cameras, lights, movement | angles, near and far; kind, name, colour, strength, range, cone; translation keys |
 | `source` | SHA-256 of the file |
 
 glTF splits a vertex wherever a normal changes. So the surface check counts vertices at exactly one place as one.
 
 | Left out and named in `unread` | Refused |
 |---|---|
-| skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, normals, texture coordinates, orthographic cameras, emissive and occlusion textures, how points, lines, strips and fans are joined, optional extensions, the turn of a matrix that shears or mirrors | another version, a required extension other than `KHR_lights_punctual` (so Draco, meshopt and quantization), sparse data, data in another file, a node flattened to nothing, anything beyond ±10 km |
+| skins, morph targets, rotation, scale and weight keys, what happens between STEP and cubic keys, further animations of a node, movement passed on to children, normals, texture coordinates, orthographic cameras, emissive and occlusion textures, how points, lines, strips and fans are joined, optional extensions, the turn of a node that is sheared or mirrored, by itself or by a parent | another version, a required extension other than `KHR_lights_punctual` (so Draco, meshopt and quantization), sparse data, data in another file, a node flattened to nothing, anything beyond ±10 km, data that is not aligned or has a step where none may be, the index that starts a new strip, a movement of a node with a matrix, a camera or light with numbers that cannot be |
 
 Colours and factors of materials are lost as well. No list says so in the answer, because every file has them.
 
-`problems` names what breaks a rule and is still clear, such as wrong stated bounds.
+`problems` names what breaks a rule and is still clear: wrong or missing bounds, an extension that is used and not listed, a picture that is nowhere, a scene that names a node twice, `extras` that cannot be read, so that the id is lost.
+
+**Valid files that it still refuses:** a channel without `target.node` (as `KHR_animation_pointer` writes), a texture without `source`, and an accessor without data. `gltf-json` 1.4.1 demands all three. The refusal names the place.
+
+**Where it differs from `readGlb`:** below a mirrored parent, or one that is larger in one direction than in another, `readGlb` still gives the product of the turns, which is not where the axes of the node point. The native reader gives no turn there and says so.
 
 A file in millimetres cannot be told from one in metres by its bytes. Two things show it: the limit of 10 km, and a comparison with the source, which the test does with the profile of #29.
 
@@ -61,20 +65,21 @@ A file in millimetres cannot be told from one in metres by its bytes. Two things
 | Threat | Answer |
 |---|---|
 | lengths, counts and offsets that lie | checked against the bytes that are there before memory is asked for |
-| a small file that becomes huge | at most 500,000 records, 4,000,000 values, 32 MiB of JSON, 256 MiB in all; one budget of points and triangles for the whole file |
+| a small file that becomes huge | at most 500,000 records, 4,000,000 values, 32 MiB of JSON, 256 MiB in all; one budget of points and triangles for the whole file, and 1,000,000 keys of movement; `readbackOf` counts each copy of a mesh against the 2,000,000 values of `readGlb` |
 | a tree with loops, two parents, or 100,000 levels | refused, refused, read without recursion |
 | names of files such as `../../etc/passwd` | nothing is ever opened; the name is given back and marked `staysBeside: false` |
 | a ZIP that writes outside its folder | GLB is no archive. The ZIP formats MVR and GDTF stay with their TypeScript reader and its tests |
-| endless work | the budget of steps of the frame |
+| endless work | the budget of steps of the frame. The dearest question is the volume of one large part that 1,000 meshes share: 200,000,000 steps, 12 s |
 
 There is no sandbox of the operating system around the process. A caller that reads files of strangers should add one, with a limit on memory.
 
 ## Evidence
 
-- **By hand:** 12 Rust tests with files that the test writes byte by byte. Every cut of a file is refused, 17 kinds of reference to nothing are refused with 3 wrong numbers each, and 10,000 random changes never stop the reader.
+- **By hand:** 18 Rust tests with files that the test writes byte by byte. Every cut of a file is refused, 17 kinds of reference to nothing are refused with 3 wrong numbers each, and 10,000 random changes never stop the reader.
 - **Against the reference:** the 8 good and damaged GLB files of #29 give the same objects within 1 nm, and the same verdict for every field of the profile. So does a scene from the product's own GLB writer at the pin.
 - **Against applications:** the recorded runs of Blender and Godot in `docs/evidence/receiver-runs.json` opened the very same bytes. Their objects lie within 0.01 mm of the native places. These runs are from #29; I made no new one.
-- 22 damaged versions of this code, all noticed. The first run left 4 unnoticed, and the tests were made stronger.
+- **After an automated review**, which found 13 faults: three ways for a small file to take minutes, a wrong turn below a mirrored parent, data with a forbidden step, extensions that nobody was told about, lights without their strength. Each has a test, or stands above as a limit. The reviewer's own reader, written in Python from the specification, was run again: 1,500 random valid files with 90,868 places and 53,976 triangles, no difference. So were 300,000 random changes, without a stop.
+- 33 damaged versions of this code, all noticed. The first run left 4 unnoticed, and the tests were made stronger.
 
 I wrote the tests myself, so they are no independent qualification.
 

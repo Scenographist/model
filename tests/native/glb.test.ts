@@ -57,6 +57,14 @@ test('the surface of each mesh is checked', { skip }, () => {
   assert.equal(json(send([glb()], 0)[0]!).meshes[0]!.surface, null);
 });
 
+test('one mesh in many places is counted as often as it is there', { skip }, () => {
+  // 3 corners in 1,000 nodes are 9,000 numbers, and in 300,000 nodes 2,700,000. The reference refuses at 2,000,000 too.
+  const node = { name: null, id: null, groupFor: null, parent: null, inScene: true, extended: false, linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], origin: [0, 0, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], mesh: 0, camera: null, light: null };
+  const g = json(send([glb()])[0]!), many = (n: number) => ({ ...g, motions: [], nodes: Array.from({ length: n }, () => node) }) as unknown as NativeGlb, corners = g.meshes[0]!.primitives.reduce((n, p) => n + p.positions[1], 0), at = numbers(send([glb()])[0]!);
+  assert.equal(readbackOf(many(100), at).items.length, 100);
+  assert.throws(() => readbackOf(many(Math.ceil(2_000_000 / (3 * corners)) + 1), at), { code: 'MALFORMED_GLB' });
+});
+
 test('recorded runs of Blender and Godot put the same file in the same places', { skip }, () => {
   const { runs } = JSON.parse(readFileSync(new URL('../../docs/evidence/receiver-runs.json', import.meta.url), 'utf8')) as { runs: { id: string; format: string; input: { file: string; sha256: string }; account: { tool: string; version: string; objects: { custom: { id?: string }; position: number[]; points?: number[][] }[] } }[] };
   const file = glb(), items = new Map(read(file).items.map((i) => [i.id, i])), used = runs.filter((r) => r.format === 'glb' && r.input.file === 'good/scene.glb' && r.input.sha256 === sha256(file));
