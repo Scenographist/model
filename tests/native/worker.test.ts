@@ -101,9 +101,9 @@ test('a process that crashes, is deaf or writes rubbish is ended, and never used
 test('a process that is not the expected one does not start', { skip }, async () => {
   const start = (change: { [K in keyof WorkerSpec]?: WorkerSpec[K] | undefined }): Promise<string> => NativeWorker.start(spec(change as Partial<WorkerSpec>)).then(async (w) => { await w.close(); return 'started'; }, (e: { code: string }) => e.code);
   assert.deepEqual(await Promise.all([
-    start({ runtime: { name: 'fixture', version: '2' } }), start({ capabilities: [{ name: 'test.other', version: 1 }] }), start({ command: '/nowhere/program' }),
+    start({ runtime: { name: 'fixture', version: '2' } }), start({ capabilities: [{ name: 'test.other', version: 1 }] }), start({ command: '/nowhere/program' }), start({ command: 'python3' }),
     start({ command: python, args: ['-c', 'import time; time.sleep(60)'], startMs: 100 }), start({ command: python, args: ['-c', 'pass'] }), start({ command: python, args: ['-c', 'print("hello" * 20)'] }),
-  ]), ['RUNTIME_MISMATCH', 'CAPABILITY_MISSING', 'WORKER_NOT_STARTED', 'WORKER_NOT_READY', 'WORKER_ENDED', 'BAD_MAGIC']);
+  ]), ['RUNTIME_MISMATCH', 'CAPABILITY_MISSING', 'WORKER_NOT_STARTED', 'WORKER_NOT_STARTED', 'WORKER_NOT_READY', 'WORKER_ENDED', 'BAD_MAGIC']);
 });
 
 test('a process cannot call its answer a model when only fixtures are allowed', { skip }, async () => {
