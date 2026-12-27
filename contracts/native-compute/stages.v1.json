@@ -1,0 +1,8 @@
+{
+  "schema": "scenographist-model.native-stages/v1",
+  "about": "How far each native operation may go. 'shadow' runs it next to the present path and throws its answer away. 'canary' and 'active' need an approval by a person for one exact program.",
+  "operations": [
+    { "capability": "mesh.topology", "version": 1, "stage": "shadow", "approval": null, "blockedBy": null },
+    { "capability": "mesh.solid", "version": 1, "stage": "shadow", "approval": null, "blockedBy": null }
+  ]
+}

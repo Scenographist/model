@@ -127,6 +127,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sceno-compute"
+version = "0.1.0"
+dependencies = [
+ "sceno-geometry",
+ "sceno-protocol",
+ "sceno-types",
+]
+
+[[package]]
 name = "sceno-constraints"
 version = "0.1.0"
 dependencies = [
@@ -172,6 +181,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sceno-protocol"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "sceno-scene"
 version = "0.1.0"
 dependencies = [
@@ -188,13 +204,6 @@ dependencies = [
  "sceno-scene",
  "sceno-types",
  "serde_json",
-]
-
-[[package]]
-name = "sceno-protocol"
-version = "0.1.0"
-dependencies = [
- "sha2",
 ]
 
 [[package]]

@@ -21,6 +21,7 @@ sceno-types = { path = "crates/sceno-types" }
 sceno-ffi = { path = "crates/sceno-ffi" }
 sceno-geometry = { path = "crates/sceno-geometry" }
 gltf-json = { version = "=1.4.1", default-features = false, features = ["names", "extras", "KHR_lights_punctual"] }
+sceno-protocol = { path = "crates/sceno-protocol" }
 libm = { version = "=0.2.16", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
