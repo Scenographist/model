@@ -375,17 +375,53 @@ def test_killed_between_the_name_and_the_last_line(whole: bool, bench: Bench) ->
     assert bench.states[-1] == ("finished" if whole else "failed")
 
 
-def test_a_changed_record(bench: Bench) -> None:
+def test_a_changed_record(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     bench.run()
     path, best = bench.out / "run.jsonl", read_manifest(bench.out / "best")["sha256"]
     rows = path.read_bytes().splitlines(keepends=True)
     path.write_bytes(b"".join(rows[:2] + rows[3:]))
     with refused("RUN_RECORD_REFUSED"):
         history(bench.out)
-    # A ranker whose run was not finished doesn't open, although its own files are right.
-    path.write_bytes(b"".join(rows[:3]))
-    with refused("NOT_FINISHED"):
-        refuse_unfinished(bench.out / "best", best)
+    # A ranker whose run was not finished doesn't open, although its own files are right. No other way to its folder helps.
+    link = bench.out.parent / "link"
+    link.symlink_to(bench.out / "best")
+    monkeypatch.chdir(bench.out / "best")
+    for kept in (b"".join(rows[:3]), b"", rows[0][:-1]):
+        path.write_bytes(kept)
+        for way in (bench.out / "best", link, Path()):
+            with refused("NOT_FINISHED"):
+                refuse_unfinished(way, best)
+    path.write_bytes(b"".join(rows))
+    for way in (bench.out / "best", link, Path()):
+        refuse_unfinished(way, best)
+
+
+def test_an_epoch_that_got_its_name_before_a_fault_goes_with_the_permission(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second epoch has its name when the disk fails, and in the same moment the permission is withdrawn."""
+    real = checkpoint._sync
+
+    def sync(folder: Path) -> None:
+        if folder == bench.out and (bench.out / "epoch-0002").exists():
+            bench.revoke()
+            raise OSError(5, "the disk is gone")
+        real(folder)
+
+    monkeypatch.setattr(checkpoint, "_sync", sync)
+    with pytest.raises(OSError, match="disk"):
+        bench.run()
+    assert (bench.states[-1], bench.folders) == ("revoked", [])
+
+
+@pytest.mark.parametrize(
+    ("cancel", "seconds", "end"), [(True, 0.0, "cancelled"), (False, 99.0, "timed-out"), (True, 99.0, "cancelled"), (False, 0.0, "paused")]
+)
+def test_a_pause_is_the_weakest_early_end(cancel: bool, seconds: float, end: str, bench: Bench) -> None:
+    def ask() -> None:
+        bench.pause, bench.cancel, bench.seconds = True, cancel, seconds
+
+    bench.at("validation", ask)
+    bench.run()
+    assert (bench.states[-1], bench.folders) == (end, ["epoch-0001"])
 
 
 def test_the_strongest_end_counts(tmp_path: Path) -> None:

@@ -109,8 +109,10 @@ def run_name(value: object) -> str:
 
 def refuse_unfinished(directory: Path, sha256: str) -> None:
     """A checkpoint beside a record counts only if the record says that the run finished with exactly it."""
-    lines = history(directory.parent)
-    if lines:
+    beside = directory.resolve().parent
+    lines = history(beside)
+    if (beside / NAME).exists():
+        need(lines, "NOT_FINISHED", "its run has an empty record")
         last = lines[-1]
         if last.state not in ("publishing", "finished") or last.checkpoint != sha256:
             raise Refusal("NOT_FINISHED", f"its run is {last.state}")
