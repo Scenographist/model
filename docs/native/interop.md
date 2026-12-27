@@ -75,11 +75,11 @@ There is no sandbox of the operating system around the process. A caller that re
 
 ## Evidence
 
-- **By hand:** 18 Rust tests with files that the test writes byte by byte. Every cut of a file is refused, 17 kinds of reference to nothing are refused with 3 wrong numbers each, and 10,000 random changes never stop the reader.
+- **By hand:** 19 Rust tests with files that the test writes byte by byte. Every cut of a file is refused, 17 kinds of reference to nothing are refused with 3 wrong numbers each, and 10,000 random changes never stop the reader.
 - **Against the reference:** the 8 good and damaged GLB files of #29 give the same objects within 1 nm, and the same verdict for every field of the profile. So does a scene from the product's own GLB writer at the pin.
 - **Against applications:** the recorded runs of Blender and Godot in `docs/evidence/receiver-runs.json` opened the very same bytes. Their objects lie within 0.01 mm of the native places. These runs are from #29; I made no new one.
-- **After an automated review**, which found 13 faults: three ways for a small file to take minutes, a wrong turn below a mirrored parent, data with a forbidden step, extensions that nobody was told about, lights without their strength. Each has a test, or stands above as a limit. The reviewer's own reader, written in Python from the specification, was run again: 1,500 random valid files with 90,868 places and 53,976 triangles, no difference. So were 300,000 random changes, without a stop.
-- 33 damaged versions of this code, all noticed. The first run left 4 unnoticed, and the tests were made stronger.
+- **After an automated review**, which found 13 faults: three ways for a small file to take minutes, a wrong turn below a mirrored parent, data with a forbidden step, extensions that nobody was told about, lights without their strength. Each has a test, or stands above as a limit. The reviewer's own reader, written in Python from the specification, was run again: 1,500 random valid files with 90,868 places and 53,976 triangles, no difference. So were 300,000 random changes, without a stop. A second automated review found three of the faults again, and three broken versions that no test noticed; there are tests for them now.
+- 36 damaged versions of this code, all noticed. The first run left 4 unnoticed, and the tests were made stronger.
 
 I wrote the tests myself, so they are no independent qualification.
 

@@ -688,3 +688,31 @@ fn names_of_files_are_decoded_once() {
         assert!(!stays_beside(bad), "{bad}");
     }
 }
+
+/// Broken versions that a second review found unnoticed.
+#[test]
+fn shared_and_second_things_are_kept_apart() {
+    // Two parts share the indices up to 7, and the second one has only 7 places.
+    refused(Code::MalformedInput, "accessor 1", |j| {
+        let mut few = j["accessors"][0].clone();
+        few["count"] = json!(7);
+        j["accessors"].as_array_mut().unwrap().push(few);
+        let part = json!({ "attributes": { "POSITION": 4 }, "indices": 1 });
+        j["meshes"][0]["primitives"].as_array_mut().unwrap().push(part);
+    });
+    // The second scene is the one to show.
+    let shown = |scene: Value| {
+        let g = with(|j| {
+            j["scenes"] = json!([{ "nodes": [0, 3] }, { "nodes": [4] }]);
+            j["scene"] = scene;
+        });
+        g.unwrap().nodes.iter().map(|n| n.in_scene).collect::<Vec<_>>()
+    };
+    assert_eq!(shown(json!(1)), [false, false, false, false, true]);
+    assert_eq!(shown(json!(null)), [true; 5]);
+    // A second buffer without a name has no data in the file.
+    refused(Code::Unsupported, "another file", |j| {
+        j["buffers"] = json!([{ "byteLength": 200 }, { "byteLength": 200 }]);
+        j["bufferViews"][0]["buffer"] = json!(1);
+    });
+}
