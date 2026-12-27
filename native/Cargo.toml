@@ -1,0 +1,55 @@
+# Native CPU kernels (#211, #217). Nothing here is part of the product or runs without being called.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+# Every third-party crate is listed here with one exact version, and in DEPENDENCIES.md with its reason and licence.
+[workspace.dependencies]
+sceno-types = { path = "crates/sceno-types" }
+sceno-ffi = { path = "crates/sceno-ffi" }
+sha2 = { version = "=0.11.3", default-features = false }
+# sceno-index. Another grammar can give other symbols, so a new version is a decision.
+bumpalo = { version = "=3.20.3" }
+fallible-iterator = { version = "=0.3.0" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157" }
+sha1 = { version = "=0.11.0", default-features = false }
+sqlite3-parser = { version = "=0.17.0" }
+unicode-normalization = { version = "=0.1.26" }
+tree-sitter = { version = "=0.27.3" }
+tree-sitter-cpp = { version = "=0.23.4" }
+tree-sitter-glsl = { version = "=0.2.0" }
+tree-sitter-json = { version = "=0.24.8" }
+tree-sitter-python = { version = "=0.25.0" }
+tree-sitter-rust = { version = "=0.24.2" }
+tree-sitter-toml-ng = { version = "=0.7.0" }
+tree-sitter-wesl = { version = "=0.1.0" }
+tree-sitter-yaml = { version = "=0.7.2" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+
+# Damaged input has to give an error, not a stop.
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+float_cmp_const = "warn"
+cast_possible_wrap = "warn"
+
+# An overflow stops the call instead of giving a wrong number.
+[profile.release]
+overflow-checks = true
+lto = "thin"
+codegen-units = 1

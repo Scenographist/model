@@ -108,7 +108,7 @@ Neither is in the pin.
 
 ## Limits
 
-- References are resolved for TypeScript and JavaScript only. Python and SQL say `unsupported-language`.
+- References are resolved for TypeScript and JavaScript only. Python and SQL say `unsupported-language`. The [native index](native/index.md) (#228) lists both in full and resolves what their syntax names.
 - No library types are loaded, so a member call on an untyped receiver is listed as unresolved.
 - Six computed imports in the product could reach any module, so an exported symbol's callers are never reported as complete.
 - Building the index takes about 9 seconds and 800 MB. Nothing is cached between runs.
