@@ -1,0 +1,79 @@
+{
+ "about": "sceno-ml plan-check. The solver was built from commit 5f0390068 of pull request 284 with cargo build --release --locked.",
+ "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+ "split": "validation",
+ "solver": {
+  "id": "sceno-native",
+  "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+ },
+ "reachMetres": 3.0,
+ "tasks": 110,
+ "skipped": 0,
+ "ends": {
+  "acoustics": {
+   "proposed": 2
+  },
+  "ambiguous": {
+   "abstained: unknown-requirement": 16
+  },
+  "circulation": {
+   "abstained: no-feasible-candidate": 7,
+   "abstained: search-exhausted": 5,
+   "proposed": 2
+  },
+  "cues": {
+   "proposed": 4
+  },
+  "emitter": {
+   "proposed": 8
+  },
+  "exhibition": {
+   "proposed": 2
+  },
+  "film": {
+   "abstained: no-feasible-candidate": 4
+  },
+  "game": {
+   "abstained: nothing-better": 10
+  },
+  "immersive": {
+   "abstained: nothing-better": 4,
+   "proposed": 4
+  },
+  "infeasible": {
+   "abstained: no-feasible-candidate": 12,
+   "abstained: proved-infeasible": 4,
+   "abstained: search-exhausted": 2
+  },
+  "lighting": {
+   "proposed": 6
+  },
+  "openings": {
+   "proposed": 2
+  },
+  "sightlines": {
+   "abstained: no-feasible-candidate": 2,
+   "proposed": 2
+  },
+  "stage": {
+   "proposed": 10
+  },
+  "virtual-production": {
+   "proposed": 2
+  }
+ },
+ "candidatesRanked": 1370,
+ "solverLayoutsRefusedByHardChecks": {
+  "cue-gap": 4,
+  "outside-zone": 8,
+  "route-order": 210,
+  "sightline": 388
+ },
+ "proposalsThatBreakARule": 0,
+ "proposalsWhereAbstentionWasExpected": 0,
+ "latency": {
+  "p50Ms": 27.693195000210835,
+  "p95Ms": 49.25767900022038,
+  "maxMs": 68.48649599987766
+ }
+}

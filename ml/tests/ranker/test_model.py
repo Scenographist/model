@@ -9,14 +9,14 @@ import pytest
 import torch
 from torch import Tensor
 
-from scenographist_ml.data.features import CANDIDATE_FEATURES, PRODUCT_FEATURES, SCENE_FEATURES
+from scenographist_ml.data.features import CANDIDATE_FEATURES, LIMIT, PRODUCT_FEATURES, SCENE_FEATURES
 from scenographist_ml.data.generate import generate, sample_of
 from scenographist_ml.data.labels import label
 from scenographist_ml.data.schema import judge
 from scenographist_ml.errors import Refusal
 from scenographist_ml.ranker.batch import inputs, labelled
 from scenographist_ml.ranker.loss import LOSSES, listwise_softmax, pairwise_logistic
-from scenographist_ml.ranker.model import ARCHITECTURES, build, parameters
+from scenographist_ml.ranker.model import ARCHITECTURES, FARTHEST, build, parameters, weights
 from scenographist_ml.runtime.tensors import Placement
 from scenographist_ml.scientific.gradients import Array, numeric_gradient, worst_relative_error
 
@@ -184,6 +184,36 @@ def test_a_seed_makes_one_start_and_leaves_the_global_state() -> None:
     assert torch.equal(before, torch.get_rng_state())
 
 
+def test_the_scale_comes_from_allowed_candidates_only() -> None:
+    model, a, b = build("compact-set/1", 0, torch.float64), random_batch(1), random_batch(2)
+    poisoned = a.candidates.clone()
+    poisoned[~a.mask] = 1e6
+    model.fit_scale([replace(a, candidates=poisoned), b])
+    rows = np.concatenate([x.candidates[x.mask].numpy() for x in (a, b)])
+    assert model.get_buffer("candidate_mean").numpy() == pytest.approx(rows.mean(0), abs=1e-12)
+    assert model.get_buffer("candidate_scale").numpy() == pytest.approx(rows.std(0), abs=1e-12)
+    scenes = np.concatenate([x.scene.numpy() for x in (a, b)])
+    assert model.get_buffer("scene_mean").numpy() == pytest.approx(scenes.mean(0), abs=1e-12)
+    # It is part of the state and no parameter, so no step can move it.
+    assert "candidate_mean" in model.state_dict() and "candidate_mean" not in weights(model)
+
+
+def test_scaling_undoes_units_and_cuts_off_what_is_far_away() -> None:
+    a, plain, other = random_batch(1), build("compact-set/1", 0, torch.float64), build("compact-set/1", 0, torch.float64)
+    in_other_units = replace(a, candidates=a.candidates * 1000 + 5, scene=a.scene / 7)
+    plain.fit_scale([a])
+    other.fit_scale([in_other_units])
+    assert torch.allclose(plain(a), other(in_other_units), atol=1e-9)
+    far, further = (replace(a, candidates=torch.where(a.mask[..., None], a.candidates + by, a.candidates)) for by in (1e4, 1e9))
+    assert torch.equal(plain(far), plain(further)) and FARTHEST == 10
+    # A feature without any spread in training keeps its unit.
+    flat = replace(a, candidates=torch.ones_like(a.candidates))
+    plain.fit_scale([flat])
+    assert torch.equal(plain.get_buffer("candidate_scale"), torch.ones(len(CANDIDATE_FEATURES), dtype=torch.float64))
+    with refused("BATCH_REFUSED"):
+        plain.fit_scale([])
+
+
 def test_real_samples_become_a_batch() -> None:
     samples = generate(2, 1, "batch")
     pairs = [(s.task, label(s)) for s in samples]
@@ -195,7 +225,7 @@ def test_real_samples_become_a_batch() -> None:
             assert bool(batch.mask[i, j]) == (some and judge(task, c).feasible)
             assert int(batch.grades[i, j]) == (own.candidates[c.id].grade if batch.mask[i, j] else 0)
         assert not batch.mask[i, len(task.candidates) :].any()
-    assert batch.candidates.abs().max() < 20
+    assert batch.candidates.abs().max() <= LIMIT
     empty = inputs([replace(sample_of("stage", 0, 0, "x").task, candidates=())])
     assert not empty.mask.any() and torch.isneginf(build("compact-set/1", 0)(empty)).all()
     with refused("BATCH_REFUSED"):
