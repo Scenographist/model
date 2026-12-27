@@ -372,6 +372,23 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/native/kernel.test.ts",
+   "tests": [
+    "the program gives the digest, the counts, the verdict and the volume of the reference",
+    "the program refuses with the codes of the reference and goes on"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 221,
+   "status": "ran and passed with the program built, at b78a8cf, 27 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
    "file": "tests/native/route.test.ts",
    "tests": [
     "the Rust process gives the counted answers for every known mesh"
