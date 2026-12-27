@@ -5,21 +5,25 @@ every hard check. It cannot write an edit, so it cannot invent a dimension or an
 id. A step that is not permitted ends the request; it is not repaired.
 """
 
+from __future__ import annotations
+
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from ..canonical import Json, canonical, digest_of, sha256_hex
 from ..data.schema import Task
 from ..errors import Refusal, need
-from ..models.byte_transformer import ByteTransformer
 from .baseline import Response, Revision, gate, plan
 from .decode import Abstain, Choose, Tree, build_tree, decode, parse_step, permitted_answers
 from .prompt import NOTHING, PROMPT_VERSION, Shown, build_prompt, prompt_digest
 from .score import explain_wishes, wishes
 from .tools import TOOLS, Budget, FrozenScene, ToolSession, read_frozen
+
+if TYPE_CHECKING:
+    from ..models.byte_transformer import ByteTransformer
 
 PLAN_SCHEMA = "scenographist-model.plan/v1"
 

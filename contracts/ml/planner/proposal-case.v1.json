@@ -781,7 +781,7 @@
     "weights": null
    },
    "solver": {
-    "answerSha256": "255391b6eb44c6a398471ab22e045907010375d005585492e393b454d6fd5eb2",
+    "answerSha256": "2511dc52735e6b70f9a5679ae7ac18b3c8470d99c9f2b3782fd854a4d24b04a2",
     "asked": {
      "rule-0": {
       "between": [
@@ -807,14 +807,14 @@
       ]
      }
     },
-    "confirmationSha256": "0347e846d47bd079963b1c7201aae4c2d93a3b80464c5332e00601cbff8512e9",
+    "confirmationSha256": "859ada2374daa8f1cf9eb4064eec7522ca01de2996b1f0c497bc5014a61cb6a4",
     "conflicts": [],
     "leftToHardChecks": [],
     "program": {
      "id": "sceno-native",
      "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
     },
-    "questionSha256": "4fc67bc46c1bd2a1ddcabd32d30029eadf06a4f999c7f089bb61a96a5556ff02",
+    "questionSha256": "66bc4bb5436c17d756d86eae310a26bea0d71a40b0b49cdc14663ace574b5a3a",
     "status": "alternatives"
    }
   },
@@ -830,6 +830,6 @@
   },
   "schema": "sceno.model.layout-proposal/v1",
   "status": "proposed",
-  "sha256": "c99059cef608d80f0d77cf0d94e9476fbfccc902559e88f29983695b304d6790"
+  "sha256": "9146c79fd4d6872640237cc20e064e49a1352e7476662ba6ad9fce68f839175c"
  }
 }

@@ -36,6 +36,16 @@ frozen scene → permission → context → layouts of the native solver, and of
 
 The evidence has the digests of the solver program, question, answer and confirmation, every candidate id, every refusal with its witness, the ranker with its weights, the context and the model's steps. One digest covers all of it. It shows that nothing was changed, not who wrote it.
 
+## As a process
+
+`planner/worker.py` serves the capability `scene.layout.propose` 1. One request holds one question (`sceno.model.layout-question/v1`) with the frozen scene, and the answer is the proposal.
+
+- The channel names project, scene, revision and document. If the question says something else, there is no proposal.
+- The profile digest covers the solver, the scorer and both schemas. A request for another profile is refused. `sceno-ml plan-serve --describe` prints it.
+- The evidence says `computed` and never `model`, because no weights are admitted.
+- It starts in 0.2 s and takes 25 MB, because torch is loaded only for a planner model. 30 questions one after the other took 41 ms at the median and 51 ms at 95%, the solver included, on a shared cloud CPU with the channel of pull request 261 at `64825565` beside this code.
+- The process can't see the live scene. The caller has to compare revision and rights once more before anybody sees the proposal. The product's proposer does it again.
+
 ## Measured
 
 On the 110 synthetic validation tasks, with the real solver and `wishes/1` as ranker ([record](evidence/plan-check-2026-12-27.json)):
@@ -66,6 +76,6 @@ The tests use recorded answers of the real solver. With `SCENO_NATIVE=<program>`
 
 - The solver is in [pull request 284](https://github.com/Scenographist/model/pull/284) and the context reader in [pull request 283](https://github.com/Scenographist/model/pull/283). Until they are merged, two tests are skipped. They were run with both beside this code.
 - No learned weights and no planner model are admitted. The order comes from `wishes/1`.
-- The process that serves this over the internal channel comes with [#222](https://github.com/Scenographist/model/issues/222).
+- `sceno-ml plan-serve` answers on the internal channel ([#222](https://github.com/Scenographist/model/issues/222)). It needs the channel of [pull request 261](https://github.com/Scenographist/model/pull/261), and refuses with `PROTOCOL_MISSING` until that is merged. No service starts it yet.
 
 To go back, revert the commit. Nothing else calls this code.

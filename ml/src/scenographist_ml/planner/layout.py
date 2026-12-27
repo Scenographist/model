@@ -5,12 +5,11 @@ sent. It is listed, and the hard checks of `data.schema.judge` decide it later.
 """
 
 import itertools
-import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from ..canonical import Json, sha256_hex
+from ..canonical import Json, canonical, sha256_hex
 from ..data.candidates import Candidate, make
 from ..data.scene import KINDS, TICKS_PER_SECOND, Constraint, Op, Scene, SceneObject, eye, half_extents
 from ..data.schema import MAX_CANDIDATES, Task
@@ -180,7 +179,8 @@ def ask_about(task: Task, slides: Mapping[str, Slide], shifts: Mapping[str, tupl
         "revision": scene.revision, "freedoms": freedoms, "limits": limits, "goals": goals, "outputs": {},
         "seed": search.seed, "budget": search.budget, "grid": search.grid, "keep": search.keep,
     }  # fmt: skip
-    raw = json.dumps(question, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+    # In the one canonical form, so that 4 and 4.0 give one question and one digest.
+    raw = canonical(question).encode()
     return Question(raw, sha256_hex(raw), asked, tuple(left))
 
 
