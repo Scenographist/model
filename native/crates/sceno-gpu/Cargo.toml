@@ -1,0 +1,34 @@
+[package]
+name = "sceno-gpu"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Finds compute devices, says what they are, and runs bounded WGSL kernels on them."
+
+# Versions as in the product's scripts/backend-spike.
+[dependencies]
+pollster = "=1.0.3"
+serde_json = "=1.0.157"
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "vulkan", "metal", "wgsl"] }
+
+# Needs a Vulkan or Metal device, which may be a software one. Without a device these tests fail, they do not pass.
+[features]
+device-tests = []
+
+[[test]]
+name = "device"
+required-features = ["device-tests"]
+
+[[test]]
+name = "rays"
+required-features = ["device-tests"]
+
+[profile.release]
+debug = false
+
+[lints.rust]
+unsafe_code = "deny"
+
+# Its own workspace until native/Cargo.toml (#217) is on main.
+[workspace]
