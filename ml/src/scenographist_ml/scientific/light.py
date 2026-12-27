@@ -47,6 +47,52 @@ def blocked(points: Array, directions: Array, reach: Array, triangles: Array) ->
     return out
 
 
+def beam_table(angles: ArrayLike, candela: ArrayLike) -> tuple[Array, Array]:
+    """A beam that is the same all around its axis: candela at rising angles from the axis, in radians, linear between."""
+    a = numbers("angles", angles, (None,), at_least=0)
+    cd = numbers("candela", candela, (len(a),), at_least=0)
+    if len(a) < 2 or a[0] != 0 or not (np.diff(a) > 0).all() or a[-1] > np.pi:
+        raise Refused("OUT_OF_RANGE", "the angles rise from 0 to at most pi")
+    return a, cd
+
+
+def flux(angles: ArrayLike, candela: ArrayLike) -> float:
+    """Lumens in the whole beam: 2π ∫ I sin a da, exact for a table that is linear between its angles."""
+    a, cd = beam_table(angles, candela)
+    slope = np.diff(cd) / np.diff(a)
+    parts = cd[:-1] * np.cos(a[:-1]) - cd[1:] * np.cos(a[1:]) + slope * np.diff(np.sin(a))
+    return float(2 * np.pi * parts.sum())
+
+
+Pair = tuple[ArrayLike, ArrayLike]
+
+
+def beam(points: ArrayLike, normals: ArrayLike, lamps: Pair, table: Pair, triangles: ArrayLike) -> Result:
+    """Lux at each point from lamps at `lamps[0]` that all have the beam of `table` along their axes, `lamps[1]`. No light outside the table."""
+    lights, axes = lamps
+    a, cd = beam_table(*table)
+    even = illuminance(points, normals, lights, np.ones(len(np.asarray(lights))), triangles).value
+    p, at = np.asarray(points, dtype=np.float64), np.asarray(lights, dtype=np.float64)
+    along = numbers("axes", axes, (len(at), 3))
+    length = np.linalg.norm(along, axis=1)
+    if not (length > 0).all():
+        raise Refused("NO_DIRECTION", "an axis has length 0")
+    way = p[:, None] - at
+    # By both sine and cosine, so that small angles keep their digits.
+    angle = np.arctan2(np.linalg.norm(np.cross(way, along), axis=2), np.einsum("ijk,jk->ij", way, along))
+    lux = even * np.interp(angle, a, cd, right=0.0)
+    return Result(lux, "lx", ("a point source with the given beam, the same all around its axis", *ASSUMPTIONS[1:]))
+
+
+def share_of_disc(cut: ArrayLike) -> Array:
+    """How much of a disc shows past a straight edge: `cut` is the edge's distance from the middle in radii, -1 all, 1 none.
+
+    For a point that sees a small, evenly bright disc from straight ahead, this is the half shadow of a wall.
+    """
+    c = np.clip(numbers("cut", cut, np.shape(cut)), -1, 1)
+    return np.asarray((np.arccos(c) - c * np.sqrt(1 - c * c)) / np.pi)
+
+
 def illuminance(points: ArrayLike, normals: ArrayLike, lights: ArrayLike, intensities: ArrayLike, triangles: ArrayLike) -> Result:
     """Lux at each point from each light: I·cosθ / d². Metres and candela. A surface facing away gets 0."""
     p = numbers("points", points, (None, 3))
