@@ -41,6 +41,10 @@ The checks find damage. They do not prove who sent something.
 |---|---|---|---|
 | 1 | `describe` | none | 1 name and version, 2 operations, 3 versions of frame and error codes, 4 limits: vertices, triangles, objects, bytes, results |
 | 2 | `mesh.digest` | 1 positions, f64 or f32 in threes; 2 corners, u32 in threes | 1 the digest that `meshDigest` gives |
+| 3 | `mesh.topology` | as `mesh.digest` | 1 the counts below |
+| 4 | `mesh.solid` | as `mesh.digest` | 1 the counts below; for a solid 2 volume in m³ and a bound for its error, f64; for none 3 the reason and 4 the faces that show it, u64 |
+
+The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
 
 ## Refusal
 
