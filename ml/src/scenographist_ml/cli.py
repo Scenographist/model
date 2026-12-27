@@ -87,6 +87,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="what this machine can run")
     sub.add_parser("smoke", help="run real tensors on the CPU and compare with NumPy")
+    review = sub.add_parser("review", help="run a blind review with invented people, and the product's release rule on it")
+    review.add_argument("--root", type=Path, default=Path(), help="the repository")
+    review.add_argument("--product", type=Path, help="a checkout of the product, for its thresholds")
+    review.add_argument("--check", action="store_true")
+    review.add_argument("--times", action="store_true", help="measure packets of three sizes instead")
     data = sub.add_parser("dataset", help="write the committed synthetic fixture, or check it")
     data.add_argument("--root", type=Path, default=Path(), help="the repository")
     data.add_argument("--check", action="store_true")
@@ -95,11 +100,6 @@ def main(argv: list[str] | None = None) -> int:
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
     scores.add_argument("--check", action="store_true")
-    review = sub.add_parser("review", help="run a blind review with invented people, and the product's release rule on it")
-    review.add_argument("--root", type=Path, default=Path(), help="the repository")
-    review.add_argument("--product", type=Path, help="a checkout of the product, for its thresholds")
-    review.add_argument("--check", action="store_true")
-    review.add_argument("--times", action="store_true", help="measure packets of three sizes instead")
     args = parser.parse_args(argv)
     try:
         match args.command:
@@ -107,12 +107,12 @@ def main(argv: list[str] | None = None) -> int:
                 out = _doctor()
             case "smoke":
                 out = _smoke()
+            case "review":
+                out = _review(args.root, args.product, args.check, args.times)
             case "times":
                 out = _times()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
-            case "review":
-                out = _review(args.root, args.product, args.check, args.times)
             case _:
                 out = _dataset(args.root, args.check, args.out)
     except Refusal as refusal:
