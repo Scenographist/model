@@ -138,8 +138,8 @@ def _plan_check(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _plan_serve(args: argparse.Namespace) -> dict[str, object]:
+    from .planner.proposing import describe, serve  # noqa: PLC0415
     from .planner.solver import NativeSolver  # noqa: PLC0415
-    from .planner.worker import describe, serve  # noqa: PLC0415
 
     solver = NativeSolver(args.solver, args.solver_sha256)
     if args.describe:
