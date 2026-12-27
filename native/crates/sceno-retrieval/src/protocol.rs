@@ -6,8 +6,8 @@ use std::io::{BufRead, Read, Write};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::gate::{evidence, id_of};
-use crate::lexical::{Lexical, Scored};
+use crate::gate::{evidence, id_of, lead};
+use crate::lexical::{Lexical, Scored, Tuning};
 use crate::names::Names;
 use crate::vector::Vectors;
 use crate::{
@@ -46,10 +46,30 @@ struct Question {
 #[serde(tag = "op", rename_all = "kebab-case", deny_unknown_fields)]
 enum Request {
     Hello {},
-    Open { claim: Claim, glossary: Glossary, documents: Vec<Document>, vectors: Option<Announced> },
-    Close { scope: String },
-    Revoke { project: String, epoch: u64 },
-    Search { claim: Claim, text: String, limit: usize, judged: usize, vector: Option<Question>, least: Option<f32> },
+    Open {
+        claim: Claim,
+        glossary: Glossary,
+        documents: Vec<Document>,
+        vectors: Option<Announced>,
+    },
+    Close {
+        scope: String,
+    },
+    Revoke {
+        project: String,
+        epoch: u64,
+    },
+    Search {
+        claim: Claim,
+        text: String,
+        limit: usize,
+        judged: usize,
+        vector: Option<Question>,
+        least: Option<f32>,
+        /// Rank as the TypeScript side does.
+        #[serde(default)]
+        plain: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -145,6 +165,7 @@ impl Server {
         Ok(answer)
     }
 
+    #[allow(clippy::too_many_arguments, reason = "the parts of one request")]
     fn search(
         &self,
         claim: &Claim,
@@ -153,6 +174,7 @@ impl Server {
         judged: usize,
         vector: Option<(&str, &[f32])>,
         least: f32,
+        plain: bool,
     ) -> Result<Value> {
         // One answer for all of these: which part was wrong is nobody's business.
         let scope = self
@@ -169,7 +191,8 @@ impl Server {
             return Err(Refused("invalid-question"));
         }
         let named = scope.names.find(&scope.documents, text);
-        let (lexical, support) = scope.lexical.search(text, limit.max(50));
+        let (lexical, support) =
+            scope.lexical.search(text, limit.max(50), if plain { Tuning::PLAIN } else { Tuning::NATIVE });
         let near = match (vector, &scope.vectors) {
             (None, _) => vec![],
             (Some(_), None) => return Err(Refused("no-vectors")),
@@ -182,7 +205,8 @@ impl Server {
         let mut rows = named.rows.clone();
         rows.extend(ranked.iter().map(|s| s.row).filter(|r| !named.rows.contains(r)));
         rows.truncate(limit);
-        let found = evidence(&scope.lexical, text, rows.get(..judged.min(rows.len())).unwrap_or(&[]), support);
+        let found =
+            evidence(&scope.lexical, text, rows.get(..judged.min(rows.len())).unwrap_or(&[]), support, lead(&lexical));
         let score = |list: &[Scored], row: u32| list.iter().find(|s| s.row == row).map(|s| s.score);
         let hits: Vec<Value> = rows
             .iter()
@@ -210,7 +234,7 @@ impl Server {
                 Ok(json!({}))
             }
             Request::Revoke { project, epoch } => self.epoch(&project, epoch).map(|()| json!({})),
-            Request::Search { claim, text, limit, judged, vector, least } => {
+            Request::Search { claim, text, limit, judged, vector, least, plain } => {
                 let values = match &vector {
                     None => vec![],
                     Some(q) => floats(&read(input, vector_bytes(1, q.dimension)?)?),
@@ -222,6 +246,7 @@ impl Server {
                     judged,
                     vector.as_ref().map(|q| (q.encoder.as_str(), values.as_slice())),
                     least.unwrap_or(-1.0),
+                    plain,
                 )
             }
         }

@@ -84,8 +84,18 @@ def report(rows: Sequence[Row]) -> dict[str, Json]:
         "abstention": {"expected": len(should_abstain), "correct": abstained, "interval95": _pair(wilson(abstained, len(should_abstain))),
                        "wrong": sum(r.response.reason is not None for r in should_rank)},
         "cueErrorSeconds": mean(cue), "cueCount": len(cue),
-        "retainedLater": share(kept), "retainedCount": len(kept),
+        "retainedLater": share(kept), "retainedCount": len(kept), "kinds": _kinds(rows),
     }  # fmt: skip
+
+
+def _kinds(rows: Sequence[Row]) -> dict[str, Json]:
+    """One mean over all kinds can hide a kind that goes wrong. Samples read from a file don't name theirs."""
+    out: dict[str, Json] = {}
+    for kind in sorted({r.sample.task_family for r in rows if r.sample.task_family}):
+        own = [r for r in rows if r.sample.task_family == kind]
+        silent = sum(r.response.reason is not None for r in own)
+        out[kind] = {"samples": len(own), "ndcg": mean([r.ndcg for r in own if r.ndcg is not None]), "noAnswer": silent}
+    return out
 
 
 def baselines() -> dict[str, Json]:

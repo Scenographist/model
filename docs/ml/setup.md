@@ -25,7 +25,7 @@ cd ml && uv run --locked python -m scenographist_ml.runtime.footprint
 
 - **CUDA has its own lock.** One shared lock would list 39 NVIDIA packages for everybody. They are under NVIDIA's own licence, which a person has to accept first. The profile was installed and measured here without a card, so nothing has run on one.
 - **Apple silicon** uses the reference profile. The same PyTorch version reaches the GPU through MPS. That is locked and was not run. MPS has no 64-bit floats, so the gradient checks stay on the CPU.
-- **Groups** `scientific` (SciPy) and `vision` (pypdf) can be left out. A command that needs one says `LIBRARY_MISSING`.
+- **Groups** `scientific` (SciPy), `vision` (pypdf) and `retrieval` (tokenizers) can be left out. A command that needs one says `LIBRARY_MISSING`.
 
 ## Check
 

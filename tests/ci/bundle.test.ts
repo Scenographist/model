@@ -22,7 +22,7 @@ describe('offline CI bundle', { skip: SKIP }, () => {
     const b = buildBundle(k.ci, k.input(d.digests, [d.root]));
     assert.deepEqual(states(b), ['unverified', 'unverified', 'unverified']);
     assert.equal(b.conclusion, 'unverified');
-    assert.deepEqual([check(b, 'vitest-worker').counts?.['passed'], check(b, 'vitest-worker').counts?.['skipped'], check(b, 'browser').counts?.['tests']], [1, 1, 3]);
+    assert.deepEqual([check(b, 'vitest-worker').counts?.['passed'], check(b, 'vitest-worker').counts?.['skipped'], check(b, 'browser').counts?.['tests']], [1, 1, k.browserTests]);
     assert.ok(b.artifacts.every((a) => a.state === 'received' && a.recordId?.startsWith('col_') && a.deliveries === 1));
     assert.deepEqual([b.authorizesExecution, b.claimsRelease, b.gate.state], [false, false, 'passed']);
     assert.deepEqual(buildBundle(k.ci, k.input(d.digests, [d.root])), b, 'the same input gives the same bundle');
@@ -69,7 +69,7 @@ describe('nothing incomplete looks green', { skip: SKIP }, () => {
     ['an omitted Vitest artifact', (k) => without(k.good(), 'intelligence-tests'), 'vitest-client', 'missing', 'not-listed'],
     ['one suite left out', (k) => k.good().map((a) => (a.name === 'intelligence-tests' ? { ...a, members: { 'test-events-worker.json': k.events('worker', ['passed']) } } : a)), 'vitest-client', 'missing', 'missing-document'],
     ['an all-skipped suite', (k) => replace(k.good(), 'intelligence-tests', { 'test-events-client.json': k.events('client', ['skipped', 'skipped']) }), 'vitest-client', 'skipped', 'all-skipped'],
-    ['all-skipped shards', (k) => k.good().map((a, i) => (i ? { ...a, members: { [`browser-receipt-${i}.json`]: k.receipt(i as 1 | 2, 'skipped') } } : a)), 'browser', 'skipped', 'all-skipped'],
+    ['all-skipped shards', (k) => k.good().map((a, i) => (i ? { ...a, members: { [`browser-receipt-${i}.json`]: k.receipt(i, 'skipped') } } : a)), 'browser', 'skipped', 'all-skipped'],
     ['one shard that only skipped', (k) => replace(k.good(), 'intelligence-e2e-1', { 'browser-receipt-1.json': k.receipt(1, 'skipped') }), 'browser', 'skipped', 'shard-1:all-skipped'],
     ['a suite without tests', (k) => replace(k.good(), 'intelligence-tests', { 'test-events-client.json': { ...k.events('client', []), files: [], counts: { files: 0, assertions: 0, passed: 0, skipped: 0, todo: 0, assertionFailures: 0, setupFailures: 0, setupBlocked: 0 } } }), 'vitest-client', 'blocked', 'no-tests'],
     ['a failing test', (k) => replace(k.good(), 'intelligence-tests', { 'test-events-worker.json': k.events('worker', ['passed', 'assertion-failure']) }), 'vitest-worker', 'failed', 'tests-failed'],

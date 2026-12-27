@@ -122,6 +122,9 @@ CASES = [
     dict(names=['a'], grid=11, gaps=[('a', 'column', 600)], wishes=[('a', 5000, 6000)], cues=[('dawn', 0, 40, ['lamp']), ('noon', 20, 30, ['lamp']), ('dusk', 80, 40, ['lamp'])], shifts=[('noon', 0, 100)], windows=[('noon', 0, 125)]),
 ]
 
+# Two boxes cannot be farther apart than 10 m here. No proof covers two that may both move, so only trying shows it.
+NOWHERE = dict(names=['a', 'b'], grid=11, gaps=[('a', 'b', 10001)], wishes=[('a', 5000, 4000)])
+
 
 def main(program):
     questions = [json.dumps(furniture(**c)).encode() for c in CASES]
@@ -136,6 +139,13 @@ def main(program):
         found = got['alternatives'][0]['loss']
         assert found <= best + 1e-9
         print(f"{e['tried']} places, {permitted} permitted, best {best:.6f}, with the search {found:.6f}")
+
+    assert by_hand(**NOWHERE)[0] == 0
+    whole = furniture(**NOWHERE)
+    tried, short = ask(program, [(SOLVE, [json.dumps(q).encode()]) for q in (whole, {**whole, 'budget': 1000})])
+    assert not any('refused' in x for x in (tried, short)), (tried, short)
+    assert [(x['status'], x['open'], x['conflicts'], x['alternatives']) for x in (tried, short)] == [('exhausted', 'grid-tried', [], []), ('exhausted', 'budget', [], [])]
+    print('where nothing is permitted, it says whether the grid or the tries ran out')
 
     # An order of its own: least movement first, whatever the solver thought.
     question, got = questions[2], answers[2]

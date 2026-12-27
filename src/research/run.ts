@@ -4,6 +4,7 @@ import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Refusal } from "../core/refusal.ts";
 import { ARCHIVE_LIMITS } from "./archive.ts";
+import { preflight, type Preflight } from "./export-request.ts";
 import type { InspectionPort } from "./inspection.ts";
 import { encodeLedger, secondCount } from "./ledger.ts";
 import { checkManifest } from "./manifest.ts";
@@ -18,13 +19,10 @@ export interface RunSummary extends PublicSummary {
   /** Tables whose raw bytes give the same counts by a second route, that do not, and that it cannot read. */
   readonly secondCount: { readonly agree: number; readonly differ: number; readonly notCounted: number };
 }
-export function reconcileDirectory({ source, out, ledger, now, policy, inspection }: { source: string; out: string; /** Where to write one line per row. */ ledger?: string; now: number; policy?: PolicyPort; inspection?: InspectionPort }): RunSummary {
-  const target = resolve(out), lines = ledger === undefined ? null : resolve(ledger);
-  requireThat(lines !== target, "two-outputs-one-file");
+/** A private directory with its manifest. Files are read by the names that the manifest lists, never through a link. */
+function openSource(source: string): { manifest: unknown; fixture: boolean; read: (path: string) => Buffer | null } {
   let root: string;
   try { root = realpathSync(source); } catch { throw new Refusal("source-directory-missing", "the source directory cannot be read"); }
-  requirePrivate(target);
-  if (lines !== null) requirePrivate(lines);
   const bytes = readRegular(join(root, "manifest.json"), 4 * 1024 ** 2);
   requireThat(bytes, "manifest-missing");
   let manifest: unknown;
@@ -38,6 +36,24 @@ export function reconcileDirectory({ source, out, ledger, now, policy, inspectio
     requireThat(parent === resolve(file, ".."), "source-is-a-link");
     return readRegular(file, ARCHIVE_LIMITS.bytes);
   };
+  return { manifest, fixture, read };
+}
+
+/** Whether an export holds everything that was asked for. Reads digests, never a row, and writes nothing. */
+export function preflightDirectory({ source, now }: { source: string; now: number }): Preflight {
+  requirePrivate(join(resolve(source), "manifest.json"));
+  const { manifest, read } = openSource(source), bytes = read("permissions.json");
+  let permissions: unknown = null;
+  if (bytes) try { permissions = JSON.parse(bytes.toString("utf8")); } catch { throw new Refusal("permissions-shape", "permissions.json is not valid JSON"); }
+  return preflight(manifest, permissions, read, now);
+}
+
+export function reconcileDirectory({ source, out, ledger, now, policy, inspection }: { source: string; out: string; /** Where to write one line per row. */ ledger?: string; now: number; policy?: PolicyPort; inspection?: InspectionPort }): RunSummary {
+  const target = resolve(out), lines = ledger === undefined ? null : resolve(ledger);
+  requireThat(lines !== target, "two-outputs-one-file");
+  requirePrivate(target);
+  if (lines !== null) requirePrivate(lines);
+  const { manifest, fixture, read } = openSource(source);
   const report = reconcile(manifest, { policy: policy ?? (fixture ? fixturePolicy : denyAllPolicy), principal: "local-operator", now, read, ...(inspection ? { inspection } : {}) });
   const documents = new Set(report.sources.filter((s) => s.role === "document").map((s) => s.id)), isDocument = (id: string): boolean => documents.has(id);
   const second = secondCount(checkManifest(manifest), report, read), count = (agrees: boolean | null) => second.filter((c) => c.agrees === agrees).length;

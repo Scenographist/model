@@ -44,12 +44,15 @@ class Observation:
     #: Smallest box around it on the page: left, top, right, bottom.
     region: tuple[float, float, float, float]
     #: Where a label came from, when it was not read next to the line.
-    label_from: Literal["page", "person"] | None = None
+    label_from: Literal["page", "person", "model"] | None = None
+    #: Digest of the recognizer, for a label that one read.
+    read_by: str | None = None
 
     def to_json(self) -> dict[str, Json]:
         s = self.source
         return {
             "id": self.id, "kind": self.kind, "label": {"untrusted": True, "text": self.label}, "labelFrom": self.label_from,
+            "readBy": self.read_by,
             "points": [list(p) for p in self.points], "sigma": self.sigma, "region": list(self.region),
             "source": {"project": s.project, "asset": s.asset, "sha256": s.sha256, "page": s.page, "view": s.view},
             "transform": "page, origin top left, x right, y down",
@@ -69,31 +72,34 @@ def observations(source: Source, reading: Mapping[str, Any], names: Mapping[int,
     """
     marks = reading["marks"]
     lines = [i for i, m in enumerate(marks) if m["kind"] == "segment"]
-    labels: dict[int, list[str]] = {}
+    labels: dict[int, list[tuple[str, str | None]]] = {}
     for m in marks:
         if m["kind"] == "text" and (text := visible(m["text"])):
             at = m["points"][0]
             near = [i for i in lines if _distance(at, *marks[i]["points"]) <= LABEL_REACH]
             if len(near) == 1:
-                labels.setdefault(near[0], []).append(text)
+                labels.setdefault(near[0], []).append((text, m.get("readBy")))
     need(set(names or {}) <= set(lines), "UNKNOWN_LINE", "a name was given to a line that is not there")
     out = []
     for i, m in enumerate(marks):
         points = tuple((float(x), float(y)) for x, y in m["points"])
-        read, given = labels.get(i, []), visible((names or {}).get(i, ""))
+        near_by, given = labels.get(i, []), visible((names or {}).get(i, ""))
+        read, reader = [t for t, _ in near_by], m.get("readBy")
         if m["kind"] == "text":
-            label, whence = visible(m["text"]), "page"
+            label, whence = visible(m["text"]), "model" if reader else "page"
         elif given:
             # A name from a person does not hide that the page says something else.
             need(not read or read == [given], "LABEL_CONFLICT", "a person and the page name one line differently")
             label, whence = given, "person"
         else:
-            label, whence = (read[0], "page") if len(read) == 1 else ("", "")
+            label, reader = near_by[0] if len(near_by) == 1 else ("", None)
+            whence = "" if not label else "model" if reader else "page"
         xs, ys = [p[0] for p in points], [p[1] for p in points]
         kind: Literal["segment", "text"] = "text" if m["kind"] == "text" else "segment"
         out.append(Observation(
             f"{source.sha256[:12]}-{source.page}-{i}", kind, label, points, SIGMA[source.kind], source,
-            (min(xs), min(ys), max(xs), max(ys)), {"page": "page", "person": "person"}.get(whence),  # type: ignore[arg-type]
+            (min(xs), min(ys), max(xs), max(ys)), whence or None,  # type: ignore[arg-type]
+            reader if whence == "model" else None,
         ))  # fmt: skip
     return out
 

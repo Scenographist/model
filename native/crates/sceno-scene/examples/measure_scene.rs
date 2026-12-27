@@ -35,21 +35,24 @@ fn main() {
         cues: vec![],
     };
     let ids: Vec<(String, String)> = (0..100_000).map(|k| (name(k * 7919 % n), name(k * 104_729 % n))).collect();
-    let mut times = vec![vec![]; 5];
+    let mut times = vec![vec![]; 6];
     for _ in 0..15 {
         let copy = input.clone();
         let t = Instant::now();
         let s = Scene::build(copy, &Limits::MAX, &mut Work::unbounded()).unwrap();
         times[0].push(t.elapsed().as_secs_f64() * 1e3);
         type Make = for<'a> fn(&'a (String, String)) -> Query<'a>;
-        let kinds: [Make; 4] = [
+        let kinds: [Make; 5] = [
             |p| Query::World(&p.0),
             |p| Query::Relative(&p.0, &p.1),
             |p| Query::ClearGap(&p.0, &p.1),
             |p| Query::Ancestors(&p.0),
+            |p| Query::OnLine(&p.0, &p.1),
         ];
         for (k, make) in kinds.iter().enumerate() {
-            let qs: Vec<_> = ids.iter().map(make).collect();
+            // Each line looks at every object.
+            let few = if k == 4 { 100 } else { ids.len() };
+            let qs: Vec<_> = ids.iter().take(few).map(make).collect();
             let t = Instant::now();
             let a = s.ask(&input.key, &input.view, &qs, &Limits::MAX, &mut Work::unbounded()).unwrap();
             times[k + 1].push(t.elapsed().as_secs_f64() * 1e3);
@@ -59,7 +62,7 @@ fn main() {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let peak = status.lines().find(|l| l.starts_with("VmHWM")).unwrap_or("");
     println!("{n} objects, 15 runs, ms; questions in batches of 100,000. {peak}");
-    for (what, t) in ["build", "world", "relative", "clear gap", "ancestors"].iter().zip(&mut times) {
+    for (what, t) in ["build", "world", "relative", "clear gap", "ancestors", "100 lines"].iter().zip(&mut times) {
         t.sort_by(f64::total_cmp);
         println!("{what:10} p50 {:9.2}  p95 {:9.2}", t[7], t[14]);
     }

@@ -84,7 +84,7 @@ test('no number passes without its scale and witness, and none after rights ende
 // ------------------------------------------------------------------ the product's own route
 
 /** What the route and the services it imports need from npm. Only the route itself is called. */
-const PACKAGES = ['hono', 'hono/body-limit', 'zod', 'pdf-lib'];
+const PACKAGES = ['hono', 'hono/body-limit', 'hono/cookie', 'zod', 'pdf-lib'];
 const root = process.env['SCENO_PRODUCT_MODULES'] ?? '', installed = root !== '' && existsSync(join(root, 'node_modules/hono/package.json'));
 if (installed) registerHooks({ resolve: (s, c, next) => next(s, PACKAGES.includes(s) && s !== 'zod' ? { ...c, parentURL: pathToFileURL(join(root, 'x.mjs')).href } : c) });
 const needsRoute = 'skip' in needsProduct ? needsProduct : installed ? {} : { skip: 'blocked: set SCENO_PRODUCT_MODULES to an install of the product with hono' };
@@ -100,16 +100,22 @@ class Bucket {
   head(key: string) { const h = this.held.get(key); return Promise.resolve(h ? { size: h.text.length, httpMetadata: { contentType: h.type } } : null); }
 }
 
+/** Newer products keep withdrawals in a Durable Object, and import its class. The route never makes one here. */
+const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}' };
+
 test("the pinned product's route takes the proposal as a suggestion and keeps its own rules", needsRoute, async () => {
   type Handler = (c: { set(k: string, v: string): void }, next: () => Promise<void>) => Promise<void>;
   interface App { use(p: string, h: Handler): void; route(p: string, r: unknown): void; onError(h: (e: Error & { status?: number }) => Response): void; request(p: string, i: object, env: object): Promise<Response> }
   const { Hono } = (await import(pathToFileURL(join(root, 'node_modules/hono/dist/index.js')).href)) as { Hono: new () => App };
-  const { default: drafts } = await productModules(product(), PACKAGES).load<{ default: unknown }>('worker/routes/briefDrafts.ts');
+  const { default: drafts } = await productModules(product(), PACKAGES, undefined, STAND_INS).load<{ default: unknown }>('worker/routes/briefDrafts.ts');
   const app = new Hono(), bucket = new Bucket(), base = 'users/u1/projects/p1/';
   app.use('*', async (c, next) => { c.set('userId', 'u1'); await next(); });
   app.route('/', drafts);
   app.onError((e) => new Response(e.message, { status: e.status ?? 500 }));
-  const DB = { prepare: () => ({ bind: (id: string, user: string) => ({ first: () => Promise.resolve(id === 'p1' && user === 'u1' ? { id, user_id: user } : null) }) }) };
+  const media = { withdrawn: false, asked: false };
+  // Newer products also ask whether the check of a file was withdrawn.
+  const row = (sql: string, id: string, user: string) => { const files = sql.includes('project_media_versions'); media.asked ||= files; return id === 'p1' && user === 'u1' && (!files || media.withdrawn) ? { id, user_id: user } : null; };
+  const DB = { prepare: (sql: string) => ({ bind: (id: string, user: string) => ({ first: () => Promise.resolve(row(sql, id, user)) }) }) };
   const send = async (body: object, project = 'p1') => { const r = await app.request(`/api/projects/${project}/brief-draft/assertions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, { DB, BUCKET: bucket }); return { status: r.status, text: await r.text() }; };
   const stored = (): Stored => JSON.parse(bucket.held.get(`${base}brief-draft.json`)!.text) as Stored;
   const reset = (s: Scene): void => {
@@ -138,6 +144,7 @@ test("the pinned product's route takes the proposal as a suggestion and keeps it
   // The file is gone, or is of another kind.
   reset(s); bucket.held.delete(`${base}files/${s.current.file.id}`); assert.equal((await send(p.edit)).status, 404);
   reset(s); await bucket.put(`${base}files/${s.current.file.id}`, 'x', { httpMetadata: { contentType: 'image/png' } }); assert.equal((await send(p.edit)).status, 400);
+  if (media.asked) { reset(s); media.withdrawn = true; assert.equal((await send(p.edit)).status, 404); media.withdrawn = false; }
   // A picture is taken as a suggestion, and nobody can confirm it. That is what `confirmable` says.
   const picture = scene({ page: null }), q = go(picture);
   reset(picture); assert.equal((await send(q.edit)).status, 200);

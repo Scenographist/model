@@ -19,6 +19,9 @@ MAX_SIDE = 8192
 MAX_PIXELS = 24_000_000
 MAX_PAGES = 50
 MAX_MARKS = 5000
+#: Of one page: bytes of its operators once unpacked, and how many operators. A packed page can be a thousand times larger.
+MAX_CONTENT = 8 * 1024 * 1024
+MAX_OPERATORS = 200_000
 type Grey = NDArray[np.uint8]
 
 
@@ -356,7 +359,10 @@ def decode_pdf(data: bytes, page: int) -> Page:
         x0, y0, x1, y1 = (float(v) for v in p.mediabox)
         follow = _Reader((x0, y0, x1, y1), _plain_fonts(p), _calm_states(p))
         content = p.get_contents()
-        for operands, operator in [] if content is None else ContentStream(content, reader).operations:
+        need(content is None or len(content.get_data()) <= MAX_CONTENT, "PDF_REFUSED", "too much on one page")
+        operations = [] if content is None else ContentStream(content, reader).operations
+        need(len(operations) <= MAX_OPERATORS, "PDF_REFUSED", "too much on one page")
+        for operands, operator in operations:
             name = operator.decode("latin1") if isinstance(operator, bytes) else str(operator)
             follow.step(name, operands if isinstance(operands, list) else [operands])
     except (PyPdfError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError) as error:

@@ -1,6 +1,7 @@
 """Two small rankers of our own: the product's eight-parameter recipe, and one that sees the whole choice."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 
 import torch
 from torch import Tensor, nn
@@ -10,12 +11,40 @@ from ..errors import Refusal, need
 from ..runtime.tensors import checked
 from .batch import Batch
 
+#: Spreads from the mean beyond which a feature is cut off.
+FARTHEST = 10.0
+
 
 class Ranker(nn.Module):
     """Gives [lists, places] scores. Masked places get minus infinity, so no sort or softmax can pick them."""
 
+    def __init__(self) -> None:
+        super().__init__()
+        # Part of the state, so a checkpoint can't be used with another scale. No optimizer touches them.
+        for name, size in (("scene", len(SCENE_FEATURES)), ("candidate", len(CANDIDATE_FEATURES))):
+            self.register_buffer(f"{name}_mean", torch.zeros(size))
+            self.register_buffer(f"{name}_scale", torch.ones(size))
+
     def raw(self, batch: Batch) -> Tensor:
         raise NotImplementedError
+
+    def _scaled(self, name: str, values: Tensor) -> Tensor:
+        out: Tensor = (values - self.get_buffer(f"{name}_mean")) / self.get_buffer(f"{name}_scale")
+        # A value far outside of what training held must not outweigh all others.
+        return out.clamp(-FARTHEST, FARTHEST)
+
+    def fit_scale(self, batches: Sequence[Batch]) -> None:
+        """Mean and spread of each feature, over the lists and over the candidates that may be scored. Hand it training
+        batches only."""
+        need(batches, "BATCH_REFUSED", "nothing to measure")
+        seen = {"scene": [b.scene for b in batches], "candidate": [b.candidates[b.mask] for b in batches]}
+        for name, parts in seen.items():
+            rows = torch.cat(parts).to(torch.float64)
+            need(len(rows) > 1, "BATCH_REFUSED", "a spread needs two rows")
+            spread = rows.std(0, correction=0)
+            self.get_buffer(f"{name}_mean").copy_(rows.mean(0))
+            # A feature that never changes says nothing here. It keeps its unit, so that a change later stays small.
+            self.get_buffer(f"{name}_scale").copy_(torch.where(spread > 1e-6, spread, torch.ones_like(spread)))
 
     def forward(self, batch: Batch) -> Tensor:
         dtype = next(self.parameters()).dtype
@@ -23,7 +52,7 @@ class Ranker(nn.Module):
         checked(batch.scene, (lists, len(SCENE_FEATURES)), dtype, "scene")
         checked(batch.candidates, (lists, places, len(CANDIDATE_FEATURES)), dtype, "candidates")
         need(batch.mask.dtype == torch.bool, "DTYPE_REFUSED", "a mask is true or false")
-        scores = self.raw(batch)
+        scores = self.raw(replace(batch, scene=self._scaled("scene", batch.scene), candidates=self._scaled("candidate", batch.candidates)))
         need(bool(torch.isfinite(scores[batch.mask]).all()), "NOT_FINITE", "a score is not finite")
         return scores.masked_fill(~batch.mask, -torch.inf)
 
@@ -73,6 +102,11 @@ def build(architecture: str, seed: int, dtype: torch.dtype = torch.float32) -> R
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(seed)
         return ARCHITECTURES[architecture]().to(dtype)
+
+
+def weights(model: nn.Module) -> dict[str, Tensor]:
+    """What learning changes, without the scale of the features."""
+    return {k: v.detach().clone() for k, v in model.named_parameters()}
 
 
 def parameters(model: nn.Module) -> int:

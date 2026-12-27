@@ -49,7 +49,7 @@ function table(found: readonly Found[]) {
     const place = (label: string) => { const at = keys.findIndex((k) => k.some((x) => same(label, x))); return at < 0 ? Infinity : at; };
     const places = [...q.allOf.map(place), ...(q.anyOf.length ? [Math.min(...q.anyOf.map(place))] : [])], best = Math.min(...places);
     const share = (k: number) => places.filter((p) => p < k).length / places.length;
-    return { q, f, answerable: places.length > 0, r5: share(5), r10: share(10), rr: best < 10 ? 1 / (best + 1) : 0, barred: unanswerable(q.text) !== null, refused: f.refused || unanswerable(q.text) !== null };
+    return { q, f, last: Math.max(...places), answerable: places.length > 0, r5: share(5), r10: share(10), rr: best < 10 ? 1 / (best + 1) : 0, barred: unanswerable(q.text) !== null, refused: f.refused || unanswerable(q.text) !== null };
   });
   type Row = (typeof rows)[number];
   const by = <T>(list: Row[], of: (r: Row) => string, show: (l: Row[]) => T) => Object.fromEntries([...new Set(list.map(of))].sort().map((k) => [k, show(list.filter((r) => of(r) === k))]));
@@ -57,9 +57,11 @@ function table(found: readonly Found[]) {
     // Let through, and none of the first five is a right place.
     passedWithoutSource: l.filter((r) => !r.refused && r.r5 === 0).length });
   const bad = (l: Row[]) => ({ questions: l.length, refused: l.filter((r) => r.refused).length, ofThemByWords: l.filter((r) => r.barred).length, byTheSearchAlone: l.filter((r) => r.f.refused).length });
+  // Where an answerable question is lost: the first step that loses it counts.
+  const lostAt = (r: Row) => (r.barred ? "filter" : r.last === Infinity ? "not found" : r.last >= 5 ? "ranked too low" : r.refused ? "refused with the source in the first five" : "answered");
   const yes = rows.filter((r) => r.answerable), no = rows.filter((r) => !r.answerable), hits = rows.flatMap((r) => r.f.hits.flatMap((h) => h.places.map((p) => cited(p) === h.text)));
   return {
-    answerable: good(yes), byKind: by(yes, (r) => r.q.kind, good), byDomain: by(yes, (r) => r.q.domain ?? "unknown", good), noAnswer: bad(no), noAnswerByKind: by(no, (r) => r.q.kind, bad), noAnswerByDomain: by(no, (r) => r.q.domain ?? "unknown", bad),
+    answerable: good(yes), lostAt: by(yes, lostAt, (l) => l.length), byKind: by(yes, (r) => r.q.kind, good), byDomain: by(yes, (r) => r.q.domain ?? "unknown", good), noAnswer: bad(no), noAnswerByKind: by(no, (r) => r.q.kind, bad), noAnswerByDomain: by(no, (r) => r.q.domain ?? "unknown", bad),
     citations: { given: hits.length, wrong: hits.filter((h) => !h).length }, ms: { p50: quantile(rows.map((r) => r.f.ms), 0.5), p95: quantile(rows.map((r) => r.f.ms), 0.95) },
     ...(rest.includes("--ids") ? { refusedByMistake: yes.filter((r) => r.refused).map((r) => r.q.id), notRefused: no.filter((r) => !r.refused).map((r) => r.q.id) } : {}),
     ...(rest.includes("--features") ? { features: rows.map((r) => ({ id: r.q.id, kind: r.q.kind, answerable: r.answerable, r5: r.r5, barred: r.barred, named: r.f.native?.named, unknownNames: r.f.native?.unknownNames, ...r.f.native?.evidence, hits: r.f.native?.hits.length, scores: r.f.native?.hits.slice(0, 6).map((h) => h.lexical) })) } : {}),

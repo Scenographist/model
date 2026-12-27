@@ -608,3 +608,65 @@ fn tiny_and_huge_numbers_together_keep_their_sign() {
     }
     assert!(both[0] > 5000 && both[1] > 5000);
 }
+
+/// `scripts/mesh-oracle-exact.py`: parts and holes from ranks of matrices, cuts of faces in fractions, and enclosure without
+/// rays. The kernel shares none of these ideas, so a wrong definition here would show.
+#[test]
+fn an_oracle_with_other_mathematics_agrees_at_every_scale() {
+    let f = file("mesh-truth.v1.json");
+    // Turned about all axes, mirrored, and so small that products fall below the smallest number. All exact.
+    type Frame = (&'static str, bool, fn(P3) -> P3);
+    let frames: [Frame; 6] = [
+        ("as written", false, |p| p),
+        ("axes in turn", false, |[x, y, z]| [z, x, y]),
+        ("mirrored", true, |[x, y, z]| [-x, y, z]),
+        ("2^-30", false, |p| p.map(|x| x * f64::powi(2.0, -30))),
+        ("2^-380", false, |p| p.map(|x| x * f64::powi(2.0, -380))),
+        ("4 km away", false, |p| p.map(|x| x + 4096.0)),
+    ];
+    let (mut solids, mut places, mut seen) = (0, [0; 3], 0);
+    for c in list(&f["cases"]) {
+        let (points, faces) = parts(c);
+        for (name, mirrors, to) in frames {
+            if name == "4 km away" && points.iter().flatten().any(|x| (x + 4096.0) - 4096.0 != *x) {
+                continue;
+            }
+            let id = format!("{} {name}", c["id"]);
+            // A mirror turns the outside in, so the faces are turned back.
+            let turn = |[a, b, c]: Tri| if mirrors { [a, c, b] } else { [a, b, c] };
+            let p =
+                (points.iter().map(|p| to(*p)).collect::<Vec<_>>(), faces.iter().map(|t| turn(*t)).collect::<Vec<_>>());
+            let t = topology(&mesh(&p), &mut free()).unwrap();
+            let all = serde_json::json!({
+                "vertices": t.vertices, "edges": t.edges, "faces": t.faces, "components": t.components, "boundaryEdges": t.boundary_edges,
+                "nonManifoldEdges": t.non_manifold_edges, "inconsistentEdges": t.inconsistent_edges, "degenerateFaces": t.degenerate_faces,
+                "duplicateFaces": t.duplicate_faces, "watertight": t.watertight, "genus": t.genus,
+            });
+            for (k, v) in c["expected"].as_object().unwrap() {
+                assert_eq!(&all[k], v, "{id}: {k}");
+            }
+            seen += 1;
+            let solid = match (Solid::check(mesh(&p), &mut free()).unwrap(), c["solid"].as_str()) {
+                (Ok(s), None) => s,
+                (Err((_, d)), Some("inside-out-or-nested")) => {
+                    assert!(matches!(d, Defect::InwardOrientation(_) | Defect::NestedShell(_)), "{id}: {d:?}");
+                    continue;
+                }
+                (Err((_, d)), Some(why)) if d.as_str() == why => continue,
+                (got, want) => panic!("{id}: {got:?}, and it is {want:?}"),
+            };
+            solids += 1;
+            let six: Vec<f64> = c["volume6"].as_str().unwrap().split('/').map(|x| x.parse().unwrap()).collect();
+            let (six, size) = (six[0] / six.get(1).unwrap_or(&1.0), to([1.0; 3])[1] - to([0.0; 3])[1]);
+            let (v, want) = (solid.volume(), six / 6.0 * size * size * size);
+            assert!((v.value - want).abs() <= v.error + want * 1e-15, "{id}: {v:?} and it is {want}");
+            for q in list(&c["points"]) {
+                let want = ["inside", "boundary", "outside"].iter().position(|w| q[3] == *w).unwrap();
+                let place = [Place::Inside, Place::Boundary, Place::Outside][want];
+                assert_eq!(solid.locate(to(p3(q)), &mut free()).unwrap(), place, "{id}: {q}");
+                places[want] += 1;
+            }
+        }
+    }
+    assert!(seen > 1800 && solids > 200 && places.iter().all(|n| *n > 100), "{seen} {solids} {places:?}");
+}

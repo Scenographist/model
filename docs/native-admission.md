@@ -56,15 +56,9 @@ The product also names a machine by other facts than we do. Both fingerprints ar
 
 ## Training
 
-`sceno.model.training-grant/v1` in `src/admission/training-grant.ts` permits one run. It is another document with another signature line, so a grant to answer is never one to train. It binds the recipe (with its limits on steps and time), the data manifest, the code and its digest, the paused run to go on from, who read the terms of the data and that they allow training, project, machine, number of runs, people, dates and epoch.
+A native grant never permits training: an inference runtime refuses that purpose. A training run needs `sceno.model.training-grant/v1`, which #243 defines and checks inside the trainer (`ml/src/scenographist_ml/ranker/authority.py`). It is signed in the same way over another first line, so neither kind of grant counts as the other.
 
-```sh
-npm run --silent cli -- training-permit --offline --step begin < request.json
-```
-
-A trainer asks with `begin` before it reads a label, and with `keep` before it writes weights, so a permission that was taken back during the run counts.
-
-**Today the answer is always no.** The product denies training in `admission/v1` and has no word for it in `model-admission/v1`, and `REVIEWED_TRAINING_AUTHORITY` is `null`. The command knows no authority and has no option for one. A test authority cannot permit training either, because a trained weight stays.
+Its authority is `None` there, as `REVIEWED_AUTHORITY` is `null` here, and the product denies training in every contract it has. So nothing can be trained today.
 
 ## What the owner would do
 
@@ -78,7 +72,6 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 
 ## Limits
 
-- The number of training runs is counted like requests, in one process.
 - The request budget is counted for each grant in the memory of one process, however many objects hold the grant. A restart or a second process starts it again; the epoch does not go back, when `fileFloor` is used.
 - "Not the same person" compares names. It cannot show who is behind a name.
 - The synthetic authority signs with a key that is new in every process. It can start a fixture and nothing else.
@@ -87,7 +80,7 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 ## Reproduce
 
 ```sh
-node bin/run-tests.mjs tests/admission/native-grant.test.ts tests/admission/artifacts.test.ts tests/admission/training-grant.test.ts
+node bin/run-tests.mjs tests/admission/native-grant.test.ts tests/admission/artifacts.test.ts
 ```
 
 ## Undo

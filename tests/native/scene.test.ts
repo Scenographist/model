@@ -25,6 +25,7 @@ const ask = async (view: View, ...questions: SceneQuestion[]): Promise<NativeAns
 /** The answer as one plain value. */
 const plain = ({ fact: f }: NativeAnswer): unknown => (f.is === 'refused' ? `! ${f.code}` : f.is === 'metres' ? Number(f.metres.toFixed(6)) : f.is === 'contact' ? 0 : f.is === 'objects' ? f.ids : f);
 const id = (s: string) => ({ id: s });
+const cam = (aspect: string, focalLength: number, more: object) => box('cam-1', 0, 6, [0.2, 0.2, 0.3], { kind: 'camera', params: { sensorFormat: 'Full frame 3:2', sensorWidth: 36, sensorHeight: 24, focalLength, focusDistance: 4, aperture: 2.8, aspect }, position: { x: 0, y: 1.6, z: 6 }, ...more });
 
 test('distances, gaps, hierarchy, light and frames are those of the scene query', native, async () => {
   const records_ = records({ live: exhibition(3, (s) => s.objects.push(box('shelf', 3, 4, [2, 0.4, 1.8], { rotation: { x: 0, y: 90, z: 0 }, parentId: 'plinth-b' }), box('tilted', -3, 4, [1, 2, 3], { rotation: { x: 20, y: 35, z: -50 }, position: { x: -3, y: 3, z: 4 } }))) });
@@ -51,6 +52,41 @@ test('distances, gaps, hierarchy, light and frames are those of the scene query'
     lit += inside.length;
   }
   assert.ok(gaps >= 20 && lit >= 1, `${gaps} gaps, ${lit} lit`);
+});
+
+test('what a camera frames is what the scene query says, for every place and shape of its frame', native, async () => {
+  const seen = new Set<unknown>();
+  for (const [aspect, focal, turn] of [['16:9', 35, 0], ['4:3', 20, 15], ['1.85:1', 85, -30], ['2.39:1', 14, 170]] as const) {
+    const records_ = records({ live: exhibition(3, (s) => {
+      // A grid of turned boxes in front of, around and behind the camera.
+      for (let i = 0; i < 45; i++) s.objects.push(box(`thing-${i}`, 0, 0, [0.3 + (i % 4) / 3, 0.3 + (i % 3) / 2, 0.4], { position: { x: (i % 5) * 3 - 4.5, y: 2 + (i % 3) * 0.7, z: Math.floor(i / 5) * 2 - 8 }, rotation: { x: i * 7, y: i * 31, z: i * 13 } }));
+      s.objects.push(cam(aspect, focal, { rotation: { x: -5, y: turn, z: 3 } }));
+    }) });
+    const { query } = await assistant(records_), view = await viewOf(records_), camera = [...view.entities.values()].find((e) => e.kind === 'camera')!.nativeKey;
+    const ids = [...view.entities.values()].filter((e) => e.kind === 'object' && e.nativeKey !== camera).map((e) => e.nativeKey), all = await ask(view, ...ids.map((to) => ({ ask: 'in-frame', of: camera, to }) as const));
+    ids.forEach((o, i) => {
+      const said = query({ kind: 'camera', of: id(camera), subject: id(o) }), f = all[i]!.fact;
+      assert.ok(said.status === 'answered' && f.is === 'frame', `${o} ${JSON.stringify(f)}`);
+      assert.equal({ yes: 'whole', no: 'outside', partial: 'partly', unknown: 'undecided' }[said.claims[1]!.value as string], f.box, `${aspect} ${o}`);
+      const depth = said.claims[2]?.value as { depthM: number } | undefined;
+      if (depth) assert.ok(Math.abs(depth.depthM - f.depth) < 1e-6); else assert.ok(f.depth <= 1e-9);
+      seen.add(f.box);
+    });
+  }
+  assert.deepEqual([...seen].sort(), ['outside', 'partly', 'whole']);
+});
+
+test('what stands on the line from a camera is listed, and what is hidden from the reader is not', native, async () => {
+  const live = (s: ReturnType<typeof exhibition>) => {
+    s.objects.push(cam('16:9', 35, { position: { x: 0, y: 1.5, z: 9 } }), box('goal', 0, 0, [1, 1, 1], { position: { x: 0, y: 1.5, z: 0 } }), box('screen', 0, 0, [4, 0.2, 3], { provenance: 'exact', position: { x: 0, y: 1.5, z: 5 } }), box('sketch', 0, 0, [1, 0.2, 1], { provenance: 'visual only', position: { x: 0, y: 1.5, z: 3 } }));
+  };
+  const r = records({ live: exhibition(3, live) }), view = await viewOf(r), camera = [...view.entities.values()].find((e) => e.kind === 'camera')!.nativeKey, q = { ask: 'on-line', of: camera, to: 'goal' } as const;
+  const [a] = await ask(view, q), f = a!.fact;
+  assert.ok(f.is === 'line' && a!.complete, JSON.stringify(a));
+  assert.deepEqual(f.boxes.map((b) => [b.id, b.crosses, Number(b.metres.toFixed(9))]), [['screen', true, 3.9], ['sketch', 'undecided', 5.9]]);
+  // For a reader who may not see the screen, the answer does not name it and says that it is not complete.
+  const [b] = await ask(await viewOf(r, without('object:screen')), q);
+  assert.ok(b!.fact.is === 'line' && !b!.complete && !JSON.stringify(b).includes('screen'));
 });
 
 test('cues and their ticks are read from the score', native, async () => {

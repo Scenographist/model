@@ -1,99 +1,125 @@
-"""BERT's word pieces, for a `vocab.txt` that came with an admitted model."""
+"""BERT's word pieces, for a `vocab.txt` or `tokenizer.json` that came with an admitted model.
 
-import unicodedata
-from typing import Final
+The work is done by Hugging Face's `tokenizers`, which the published models were
+built with. An earlier version of this file did it with Python's own Unicode
+tables and gave other pieces for unusual characters. Nothing is fetched: the
+library gets a vocabulary that was read and compared with its digest before.
+"""
 
+from collections.abc import Mapping
+from typing import Any, Final
+
+import tokenizers
+from tokenizers.models import WordPiece as Model
+from tokenizers.normalizers import BertNormalizer
+from tokenizers.pre_tokenizers import BertPreTokenizer
+
+from ..canonical import parse_json
 from ..errors import Refusal, need
 
 LONGEST_WORD: Final = 100
 MAX_VOCABULARY: Final = 300_000
+_SPECIAL: Final = ("[PAD]", "[UNK]", "[CLS]", "[SEP]")
 
 
-def _punctuation(c: str) -> bool:
-    # BERT also counts the ASCII signs that Unicode calls symbols, such as $ and +.
-    return 33 <= ord(c) <= 47 or 58 <= ord(c) <= 64 or 91 <= ord(c) <= 96 or 123 <= ord(c) <= 126 or unicodedata.category(c).startswith("P")
+def _refuse_unless(ok: bool, why: str) -> None:
+    need(ok, "TOKENIZER_REFUSED", why)
 
 
-def _ideograph(c: str) -> bool:
-    n = ord(c)
-    return 0x4E00 <= n <= 0x9FFF or 0x3400 <= n <= 0x4DBF or 0x20000 <= n <= 0x2CEAF or 0xF900 <= n <= 0xFAFF or 0x2F800 <= n <= 0x2FA1F
+def part_of(value: dict[str, Any], name: str) -> dict[str, Any]:
+    found = value.get(name)
+    if not isinstance(found, dict):
+        raise Refusal("TOKENIZER_REFUSED", f"{name} is missing")
+    return found
+
+
+def _same(ids: Mapping[str, Any], token: dict[str, Any]) -> bool:
+    return type(token.get("id")) is int and isinstance(token.get("content"), str) and ids.get(token["content"]) == token["id"]
 
 
 class WordPiece:
-    def __init__(self, vocabulary: bytes, *, lower: bool = True) -> None:
+    def __init__(self, ids: Mapping[str, int], *, lower: bool = True, strip_accents: bool | None = None, chinese: bool = True) -> None:
+        _refuse_unless(
+            5 <= len(ids) <= MAX_VOCABULARY and sorted(ids.values()) == list(range(len(ids))),
+            "the vocabulary has a wrong size, a gap or a number twice",
+        )
+        _refuse_unless(all(t in ids for t in _SPECIAL), "a special token is missing")
+        self.size, self.pad, self.cls, self.sep = len(ids), ids["[PAD]"], ids["[CLS]"], ids["[SEP]"]
+        self._inner = tokenizers.Tokenizer(Model(vocab=dict(ids), unk_token="[UNK]", max_input_chars_per_word=LONGEST_WORD))  # noqa: S106
+        self._inner.normalizer = BertNormalizer(clean_text=True, handle_chinese_chars=chinese, strip_accents=strip_accents, lowercase=lower)
+        self._inner.pre_tokenizer = BertPreTokenizer()
+        # Two versions of the library give different pieces for some characters, so a vector has to say which one it was.
+        self.build = f"tokenizers {tokenizers.__version__}"
+
+    @classmethod
+    def read(cls, raw: bytes, *, json: bool = False) -> "WordPiece":
+        return cls._json(raw) if json else cls._list(raw)
+
+    @classmethod
+    def _list(cls, raw: bytes) -> "WordPiece":
+        """A `vocab.txt` doesn't say whether the model keeps capitals. The usual one doesn't."""
         try:
-            words = vocabulary.decode("utf-8").split("\n")
+            words = raw.decode("utf-8").split("\n")
         except UnicodeDecodeError as error:
             raise Refusal("TOKENIZER_REFUSED", "the vocabulary is not UTF-8") from error
         if words and words[-1] == "":
             words.pop()
         words = [w.removesuffix("\r") for w in words]
-        need(
-            5 <= len(words) <= MAX_VOCABULARY and len(set(words)) == len(words),
-            "TOKENIZER_REFUSED",
-            "the vocabulary has a wrong size or a word twice",
+        _refuse_unless(len(set(words)) == len(words), "the vocabulary has a word twice")
+        capitals = any(w != w.lower() and not (w.startswith("[") and w.endswith("]")) for w in words)
+        _refuse_unless(not capitals, "the vocabulary has capitals, so only a tokenizer.json says how to use it")
+        return cls({w: i for i, w in enumerate(words)})
+
+    @classmethod
+    def _json(cls, raw: bytes) -> "WordPiece":
+        """Only BERT's own arrangement. Whatever else the file asks for is refused and never left out in silence."""
+        value = parse_json(raw)
+        _refuse_unless(isinstance(value, dict), "not a tokenizer.json")
+
+        def part(name: str) -> dict[str, Any]:
+            return part_of(value, name)
+
+        model, normal = part("model"), part("normalizer")
+        wanted = {"type": "WordPiece", "unk_token": "[UNK]", "continuing_subword_prefix": "##", "max_input_chars_per_word": LONGEST_WORD}
+        _refuse_unless(all(model.get(k) == v for k, v in wanted.items()), "the model is not BERT's word pieces")
+        flags = [normal.get(k) for k in ("lowercase", "handle_chinese_chars")]
+        _refuse_unless(
+            normal.get("type") == "BertNormalizer"
+            and normal.get("clean_text") is True
+            and all(isinstance(f, bool) for f in flags)
+            and (normal.get("strip_accents") is None or isinstance(normal["strip_accents"], bool)),
+            "the normalizer is not BERT's",
         )
-        self._ids = {w: i for i, w in enumerate(words)}
-        need(all(t in self._ids for t in ("[PAD]", "[UNK]", "[CLS]", "[SEP]")), "TOKENIZER_REFUSED", "a special token is missing")
-        self.size, self.pad = len(words), self._ids["[PAD]"]
-        self._unknown, self.cls, self.sep = self._ids["[UNK]"], self._ids["[CLS]"], self._ids["[SEP]"]
-        self._lower = lower
-        self._known: dict[str, list[int]] = {}
-
-    def _words(self, text: str) -> list[str]:
-        out, word = list[str](), list[str]()
-
-        def end() -> None:
-            if word:
-                out.append("".join(word))
-                word.clear()
-
-        for c in text:
-            if c in "\t\n\r" or unicodedata.category(c) == "Zs":
-                end()
-            elif c in "\0\ufffd" or unicodedata.category(c) in ("Cc", "Cf", "Cn", "Co", "Cs"):
-                continue
-            elif _ideograph(c):
-                end()
-                out.append(c)
-            else:
-                word.append(c)
-        end()
-        return out
-
-    def _pieces(self, word: str) -> list[int]:
-        if len(word) > LONGEST_WORD:
-            return [self._unknown]
-        out, start = list[int](), 0
-        while start < len(word):
-            for end in range(len(word), start, -1):
-                piece = self._ids.get(word[start:end] if start == 0 else f"##{word[start:end]}")
-                if piece is not None:
-                    out.append(piece)
-                    start = end
-                    break
-            else:
-                return [self._unknown]
-        return out
+        _refuse_unless(part("pre_tokenizer") == {"type": "BertPreTokenizer"}, "the text is parted in another way")
+        ids = part_of(model, "vocab")
+        _refuse_unless(all(type(i) is int for i in ids.values()), "the vocabulary is malformed")
+        added = value.get("added_tokens")
+        known = isinstance(added, list) and all(isinstance(t, dict) and t.get("special") is True and _same(ids, t) for t in added)
+        _refuse_unless(known, "a token was added that is not one of the special ones")
+        after = part("post_processor")
+        around = {"[CLS]": ids.get("[CLS]"), "[SEP]": ids.get("[SEP]")}
+        if after.get("type") == "BertProcessing":
+            closed = after.get("cls") == ["[CLS]", around["[CLS]"]] and after.get("sep") == ["[SEP]", around["[SEP]"]]
+        else:
+            first = {"SpecialToken": {"id": "[CLS]", "type_id": 0}}
+            closed = after.get("type") == "TemplateProcessing" and after.get("single") == [
+                first,
+                {"Sequence": {"id": "A", "type_id": 0}},
+                {"SpecialToken": {"id": "[SEP]", "type_id": 0}},
+            ]
+            pair = after.get("pair")
+            closed = closed and pair == [
+                *after["single"],
+                {"Sequence": {"id": "B", "type_id": 1}},
+                {"SpecialToken": {"id": "[SEP]", "type_id": 1}},
+            ]
+        _refuse_unless(closed, "the special tokens are placed in another way")
+        return cls(ids, lower=normal["lowercase"], strip_accents=normal.get("strip_accents"), chinese=normal["handle_chinese_chars"])
 
     def pieces(self, text: str) -> list[int]:
         """Without the special tokens. Text that spells `[SEP]` stays text."""
-        out = list[int]()
-        for whole in self._words(text):
-            word = whole
-            if self._lower:
-                word = "".join(c for c in unicodedata.normalize("NFD", whole.lower()) if unicodedata.category(c) != "Mn")
-            part = ""
-            for c in f"{word} ":
-                if c != " " and not _punctuation(c):
-                    part += c
-                    continue
-                for piece in (part, c.strip()):
-                    if piece:
-                        if piece not in self._known:
-                            if len(self._known) >= 65_536:
-                                self._known.clear()
-                            self._known[piece] = self._pieces(piece)
-                        out.extend(self._known[piece])
-                part = ""
-        return out
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError as error:
+            raise Refusal("TEXT_REFUSED", "half a character") from error
+        return self._inner.encode(text, add_special_tokens=False).ids

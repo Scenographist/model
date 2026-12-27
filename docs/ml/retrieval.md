@@ -52,7 +52,26 @@ I would ask for `bge-small-en-v1.5` first. It is small, has a clear licence and 
 ## Checked against others
 
 - The network agrees with a second one, written in plain NumPy with 64-bit numbers and without padding, to 1e-5 in every row of a padded batch. So does the pair scorer.
-- Word pieces equal those of Hugging Face's `tokenizers` 0.x for all 181 product files that were tried. Of 20,000 texts of random characters from all of Unicode, 23% differ, all because of characters that the two Unicode tables class differently, for instance unassigned ones.
+- Word pieces come from Hugging Face's `tokenizers` 0.23.3, the last version before 1.0 and the line that the published models were built with. The earlier code of our own agreed on ordinary text and differed on 16,513 of 20,000 random Unicode texts, because Python's Unicode tables have another version. It is gone.
+- **The version matters.** `tokenizers` 1.0.1 gives the same pieces for all 400 product files tried and others for 208 of the 20,000 random texts. So the version is part of the identity of every vector, and an update computes them again.
+- `ml/tests/retrieval/parity.py` holds 2,000 made-up texts in eight kinds, and a test holds their tokens. An update that cuts differently fails it. Texts with other tokens than 0.23.3, of 250 each:
+
+  | Kind | Version 1.0.1 | Our earlier code |
+  | --- | ---: | ---: |
+  | Plain, combining marks, composed letters, nine scripts, punctuation, words of 95 to 105 letters | 0 | 0 |
+  | Invisible separators | 0 | 114 |
+  | Characters added to Unicode in recent years | 48 | 142 |
+
+- A cut text has the same tokens as with the published file's own truncation.
+
+## Tokenizer files
+
+A permit may name a `vocab.txt` or a `tokenizer.json`.
+
+- A `vocab.txt` doesn't say whether the model keeps capitals. One that holds capitals is refused. It used to be read in lower case without a word, which gives a cased model wrong tokens.
+- A `tokenizer.json` is read only when it asks for exactly BERT's arrangement. Another model type, normalizer, special token or template is refused with `TOKENIZER_REFUSED` and never ignored.
+- `tokenizers` wants `huggingface-hub`, which it uses only to download. The lock leaves that package out, so `from_pretrained` can't work here.
+- Text with half a surrogate pair is refused with `TEXT_REFUSED`.
 
 ## Speed
 
