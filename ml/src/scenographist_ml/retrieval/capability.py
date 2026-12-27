@@ -13,7 +13,7 @@ import numpy as np
 
 from ..canonical import canonical, parse_json
 from ..errors import need
-from ..ingest import ProjectionStore, read_projection
+from ..ingest import Projection, ProjectionStore, read_projection
 from .batch import BatchLimits, EmbeddingEngine, Halves, embed_texts
 from .embed import Dtype, Encoder, Floats
 
@@ -62,9 +62,14 @@ class EmbedCapability:
         # A newer epoch counts at once, also when nothing else comes with it.
         self._store.revoke(project, epoch)
 
+        projection: Projection | None = None
+
         def go_on() -> None:
             check()
-            self._encoder.allow(project, epoch, self._now())
+            now = self._now()
+            self._encoder.allow(project, epoch, now)
+            if projection is not None:
+                self._store.check_current(projection, now_ms=now)
 
         go_on()
         reply: dict[str, Any] = {
@@ -98,5 +103,7 @@ class EmbedCapability:
             one = embed_texts(self._encoder, [question], limits=self._limits, dtype=dtype, questions=True, check=go_on)
             reply["question"] = "embedded" if isinstance(one.rows[0], int) else one.rows[0]
             out["question"] = one.matrix
+        answer = canonical(reply)
+        buffers_out: dict[str, Floats | Halves] = {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}
         go_on()
-        return canonical(reply), {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}
+        return answer, buffers_out
