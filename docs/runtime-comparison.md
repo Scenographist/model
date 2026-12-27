@@ -13,7 +13,7 @@ npm run --silent cli -- runtime-bench --offline --fixture  # the driver, over st
 
 | Runtime | Device | Weights | Answers at once | Forced JSON | Run so far |
 | --- | --- | --- | --- | --- | --- |
-| [llama.cpp](llama-cpp.md) | CPU | GGUF | 1 | Yes | The real program without a model |
+| [llama.cpp](llama-cpp.md) | CPU | GGUF | 1 | Yes | The real program, with random numbers instead of a model |
 | llama.cpp | Apple Metal, NVIDIA | GGUF | 1 | Yes | Never |
 | [MLX-LM](mlx.md) | Apple Metal | safetensors, 16-bit or MLX quantized | 1 | No, checked afterwards | Stand-in only |
 | [vLLM](vllm.md) | One NVIDIA card | safetensors, 16-bit or 4-bit AWQ | Up to 64 | Yes | Stand-in only |
@@ -54,7 +54,9 @@ Two runtimes are compared only when weights, tokenizer, template, quantization a
 - the profile is not the build that the [model router](model-registry.md) judged, or the router refuses it for quality, licence or integrity;
 - too little context, output, lanes or free memory, or no forced JSON where that is needed;
 - no measurement of exactly this profile, start and device, with at least as many requests at once, on this machine, from the last 30 days; or one that is incomplete, was changed, or saw a failure;
-- too slow, too large or over the time for the task.
+- too slow to start, to write or to stop, too large, or over the time for the task. The slow end counts for starting and stopping: the 95th percentile, or the slowest of fewer than 20.
+
+Money is not compared. Nothing here measures what an answer costs, and a guess would look like a measurement.
 
 Of what is left, the smallest model wins. A larger one never wins for being faster or already loaded. Between ways to serve one size, the loaded one wins, then the faster one, then the name. If nothing is left, the answer is to abstain.
 

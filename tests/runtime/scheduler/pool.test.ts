@@ -211,6 +211,6 @@ function served(options: readonly RuntimeOption[], clock: ManualClock): Paramete
   return {
     options, registry: fixtureRegistry(candidates), results: candidates.map((c) => fixtureResult(c, { platform: 'cpu' })), receipts: [{ ...body, digest: digestJson(body) }], now: clock.now(),
     machine: { fingerprint: MACHINE.fingerprint, memory: () => ({ totalBytes: 16 * GIB, freeBytes: 8 * GIB }) },
-    need: { scope: SCOPE, purpose: 'evaluation', task: fixtureTask({ contextTokens: 64 }), structured: null, concurrency: 1, outputTokens: 4, maxFirstTextMs: 10, minDecodeTokensPerSecond: 1, maxMemoryBytes: GIB },
+    need: { scope: SCOPE, purpose: 'evaluation', task: fixtureTask({ contextTokens: 64 }), structured: null, concurrency: 1, outputTokens: 4, maxFirstTextMs: 10, minDecodeTokensPerSecond: 1, maxCancelMs: 10, maxMemoryBytes: GIB },
   };
 }
