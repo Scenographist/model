@@ -4,7 +4,7 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 
 | Job | What it does | When the code is not on the branch |
 | --- | --- | --- |
-| `rust` | Format, clippy with warnings as errors, tests, locks, licences, two builds compared | Report says `absent` |
+| `rust` | Format, clippy with warnings as errors, tests in the debug and the optimised build, locks, licences, two builds compared | Report says `absent` |
 | `python` | Lock, `ruff`, `mypy`, tests, licences | The same |
 | `protocol` | The same vectors in three languages. Real processes in Python and Rust. The native service and the benchmark: a wrong answer fails, a slow one does not | The same |
 | `software-gpu` | Shaders on Mesa's software Vulkan | The same |

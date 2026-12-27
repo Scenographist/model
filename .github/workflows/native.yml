@@ -56,6 +56,8 @@ jobs:
             cargo fmt --check
             cargo clippy --locked --all-targets -- -D warnings
             cargo test --locked
+            # The optimiser may choose another order or another zero than the debug build.
+            cargo test --release --locked
             popd
           done
       - if: needs.plan.outputs.rust == 'true'
@@ -131,6 +133,11 @@ jobs:
           (cd native && cargo build --locked --release -p sceno-compute)
           export SCENO_COMPUTE="$PWD/native/target/release/sceno-compute"
           node bin/run-tests.mjs tests/native/route.test.ts tests/service/native.test.ts
+      # These start the Rust programs and compare them with the TypeScript references. Without the programs they are skipped.
+      - if: needs.plan.outputs.protocol == 'true' && hashFiles('native/crates/sceno-ffi/Cargo.toml', 'tests/native/kernel.test.ts') != ''
+        run: |
+          (cd native && cargo build --locked --release)
+          node bin/run-tests.mjs tests/native/*.test.ts
       # A wrong answer fails. A slow one does not: runners differ too much for that.
       - if: needs.plan.outputs.protocol == 'true' && hashFiles('scripts/native-bench.ts') != ''
         run: node bin/run.mjs scripts/native-bench.ts run "$RUNNER_TEMP/benchmark.json" | tee -a "$GITHUB_STEP_SUMMARY"
