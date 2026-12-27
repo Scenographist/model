@@ -6,7 +6,7 @@
 cd ml && uv sync --locked
 ```
 
-This is the only step that uses the network. It installs the versions in `uv.lock`, each with its hash. On Linux that is PyTorch's build with CUDA, about 5.6 GB, which also runs on a CPU. The much smaller CPU build is only on `download.pytorch.org`, and that host was not reachable when the lock was made.
+This is the only step that uses the network. It installs the versions in `uv.lock`, each with its hash. On Linux it takes PyTorch's CPU build, about 1.1 GB installed with everything else, so `download.pytorch.org` and `download-r2.pytorch.org` have to be reachable. The build on PyPI brings about 5 GB of CUDA.
 
 ## Check
 
