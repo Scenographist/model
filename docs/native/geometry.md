@@ -90,7 +90,7 @@ node bin/run.mjs scripts/native-benchmark.ts 1000000
 
 `selfIntersection` of `src/spatial/geometry/mesh.ts` ends with a `TypeError` for some meshes with a face whose corners are on one line. `solidDefect` looks for such faces first, so its own answers are not affected. Not changed here.
 
-`solidDefect` accepted some meshes that overlap themselves, and so did this kernel until 27 December 2026. Two surfaces can pass through each other exactly along sides at equal positions. Then every pair of faces meets only where it may, and the overlap was counted twice in the volume. An automated review by another session found it. Comparing the two could not, because both had the same definition. Both are repaired: around each such side the faces of two surfaces must not take turns. The product's own check was not looked at for this.
+`solidDefect` accepted some meshes that overlap themselves, and so did this kernel until 27 December 2026. Two surfaces can pass through each other exactly along sides at equal positions. Then every pair of faces meets only where it may, and the overlap was counted twice in the volume. An automated review by another session found it. Comparing the two could not, because both had the same definition. Both are repaired: around each such side the faces of two surfaces must not take turns. The product's `meshTopology` says that it does not look for faces that cross, so it never claimed this.
 
 ## Roll back
 
