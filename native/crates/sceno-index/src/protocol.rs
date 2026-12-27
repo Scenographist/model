@@ -99,10 +99,14 @@ enum Request {
 pub struct Server {
     store: Store,
     epochs: HashMap<String, u64>,
-    scopes: HashMap<String, Scope>,
+    /// With the number of its opening.
+    scopes: HashMap<String, (u64, Scope)>,
+    opened: u64,
 }
 
-const MAX_SCOPES: usize = 64;
+/// One more closes the oldest of the project that holds the most, so a caller that
+/// never closes takes room from its own project and not from the others.
+pub const MAX_SCOPES: usize = 64;
 
 fn language(path: &str) -> Result<Language> {
     if path.is_empty()
@@ -127,15 +131,29 @@ impl Server {
             _ => {
                 self.epochs.insert(project.to_owned(), epoch);
                 self.store.forget(project);
-                self.scopes.retain(|_, s| s.project != project);
+                self.scopes.retain(|_, (_, s)| s.project != project);
                 Ok(())
             }
+        }
+    }
+    fn room(&mut self) {
+        if self.scopes.len() < MAX_SCOPES {
+            return;
+        }
+        let mut held: HashMap<&str, usize> = HashMap::new();
+        for (_, s) in self.scopes.values() {
+            *held.entry(&s.project).or_default() += 1;
+        }
+        let oldest = self.scopes.iter().max_by_key(|(_, (n, s))| (held[s.project.as_str()], std::cmp::Reverse(*n)));
+        if let Some(name) = oldest.map(|(name, _)| name.clone()) {
+            self.scopes.remove(&name);
         }
     }
     fn scope(&self, claim: &Claim) -> Result<&Scope> {
         // One answer for all of these: which part was wrong is nobody's business.
         self.scopes
             .get(&claim.scope)
+            .map(|(_, s)| s)
             .filter(|s| {
                 s.project == claim.project
                     && s.principal == claim.principal
@@ -191,7 +209,7 @@ impl Server {
                     return Err(Refused("invalid-scope"));
                 }
                 self.epoch(&claim.project, claim.epoch)?;
-                if self.scopes.contains_key(&claim.scope) || self.scopes.len() >= MAX_SCOPES {
+                if self.scopes.contains_key(&claim.scope) {
                     return Err(Refused("scope-not-free"));
                 }
                 let files = files
@@ -206,7 +224,9 @@ impl Server {
                     .collect::<Result<Vec<_>>>()?;
                 let scope = Scope::new(claim.project, claim.principal, claim.commit, claim.epoch, files)?;
                 let tally = scope.tally();
-                self.scopes.insert(claim.scope, scope);
+                self.room();
+                self.opened += 1;
+                self.scopes.insert(claim.scope, (self.opened, scope));
                 json!({ "languages": tally, "parsed": self.store.parsed() })
             }
             Request::Close { scope } => {

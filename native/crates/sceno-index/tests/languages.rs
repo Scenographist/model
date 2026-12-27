@@ -55,7 +55,35 @@ fn python_binds_calls_and_leaves_shadowed_ones_alone() {
         .map(|r| (r.module.as_deref(), r.name.as_deref().unwrap()))
         .collect();
     assert_eq!(calls, [(Some("lib"), "f"), (None, "own"), (Some("a.b"), "c"), (Some("q"), "y"), (None, "C.m")]);
-    assert_eq!(e.unbound_calls, 4, "h is a parameter, own a local, m and unknown are not bound");
+    assert_eq!(e.unbound_calls, 5, "h is a parameter, own a local and a lambda's own, m and unknown are not bound");
+}
+
+#[test]
+fn python_calls_in_headers_comprehensions_and_two_readings_of_a_name() {
+    let calls = |text: &str| {
+        let e = read(Python, text);
+        let bound: Vec<_> = e.relations.iter().filter(|r| r.kind == "call").map(|r| r.name.clone().unwrap()).collect();
+        (bound, e.unbound_calls)
+    };
+    let f = "def f(): pass\n";
+    for (text, bound, unbound) in [
+        ("[f() for f in x]\n", 0, 1),
+        ("{f(): 1 for (a, f) in x if f.g()}\n", 0, 2),
+        ("[f() for y in x]\nany(f() for _ in f())\n", 3, 1),
+        ("k = lambda f=1, *a: f()\nk2 = lambda: f()\n", 1, 1),
+        ("def g(a=f(), b: f() = 1) -> f(): pass\n", 3, 0),
+        ("@f()\nclass A(f(), metaclass=f()): pass\n", 3, 0),
+        ("f()()\n", 1, 1),
+    ] {
+        assert_eq!(calls(&format!("{f}{text}")), (vec!["f".to_owned(); bound], unbound), "{text}");
+    }
+    for text in [
+        "try:\n    from a import g\nexcept ImportError:\n    from b import g\ng()\n",
+        "try:\n    import a as g\nexcept ImportError:\n    import b as g\ng.x()\n",
+        "try:\n    from a import g\nexcept ImportError:\n    def g(): pass\ng()\n",
+    ] {
+        assert_eq!(calls(text), (vec![], 1), "{text}");
+    }
 }
 
 #[test]
@@ -173,6 +201,11 @@ fn configuration_gives_keys_and_no_values() {
         (Json, "{\"a\": {\"b\": \"hunter2\", \"c\": {\"deep\": 1}}, \"d\": []}", vec!["a", "a.b", "a.c", "d"]),
         (Toml, "name = \"hunter2\"\n[a.b]\nk = 1\n[[c]]\nz = 2\n", vec!["name", "a.b", "a.b.k", "c", "c.z"]),
         (Yaml, "on:\n  push: hunter2\njobs:\n  build:\n    deep: x\n", vec!["on", "on.push", "jobs", "jobs.build"]),
+        (
+            Yaml,
+            "db:\n  : hunter2\n? {k: hunter2}\n: hunter2\n? |\n  hunter2\n: 1\n&a \"b\": {: hunter2, c: 1}\n",
+            vec!["db", "b", "b.c"],
+        ),
     ] {
         let e = read(language, text);
         assert_eq!(e.symbols.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), expected);
@@ -219,6 +252,7 @@ fn broken_syntax_is_said_and_nothing_is_guessed_from_it() {
 fn hostile_input_ends_in_a_state() {
     assert_eq!(extract(Python, &[0xff, 0xfe, 0]).state, State::NotUtf8);
     assert_eq!(extract(Python, &vec![b' '; 1024 * 1024 + 1]).state, State::TooLarge);
+    let many = |head: &str, n: usize, tail: &str| (0..n).map(|i| format!("{head}{i}")).collect::<Vec<_>>().join(tail);
     let deep = |open: &str, close: &str, n: usize| format!("{}{}", open.repeat(n), close.repeat(n));
     for (language, text) in [
         (Python, deep("(", ")", 200_000)),
@@ -235,12 +269,27 @@ fn hostile_input_ends_in_a_state() {
         (Sql, "\0\0;".into()),
         (Sql, "CREATE TABLE".into()),
         (Sql, "/*".into()),
+        (Python, format!("{}a{} = 1\n", "[".repeat(120_000), "]".repeat(120_000))),
+        (Python, format!("for {}a{} in x: pass\n", "(".repeat(120_000), ")".repeat(120_000))),
+        (Yaml, deep("{", "}", 50_000)),
+        (Python, format!("from {} import {}\n", "k".repeat(500_000), many("a", 20_000, ", "))),
+        (Python, format!("class {}:\n    {} = 1\n", "K".repeat(20_000), many("a", 20_000, " = "))),
+        (Python, format!("class {}:\n{}", "K".repeat(900), many("    def a", 19_000, "(): 0\n"))),
+        (Python, format!("{} = 1\n", many("a", 100_000, ", "))),
+        (Json, format!("{{\"{}\": {{{}:1}}}}", "k".repeat(500_000), many("\"a", 20_000, "\":1,") + "\"")),
+        (Rust, format!("use {}::{{{}}};", "k".repeat(500_000), many("a", 20_000, ", "))),
+        (Rust, format!("mod {} {{ {}; }}", "k".repeat(500_000), many("struct a", 20_000, "; "))),
+        (Cpp, format!("namespace {} {{ {}; }}", "k".repeat(500_000), many("int a", 20_000, "; "))),
+        (Sql, format!("CREATE TABLE {} ({});", "k".repeat(500_000), many("a", 1_900, ", "))),
         (Sql, String::new()),
     ] {
         let started = std::time::Instant::now();
         let e = extract(language, text.as_bytes());
         assert!(started.elapsed().as_secs() < 20, "{language:?} took {:?}", started.elapsed());
         assert!(e.symbols.len() <= 20_000);
+        let kept: usize = e.symbols.iter().map(|s| s.name.len()).sum();
+        assert!(kept <= 9 * 1024 * 1024, "{language:?} keeps {kept} bytes of names");
+        assert!(e.symbols.iter().all(|s| s.name.len() <= 1_000));
     }
 }
 

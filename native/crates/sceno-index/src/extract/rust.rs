@@ -2,14 +2,14 @@
 use tree_sitter::Node;
 
 use super::{Builder, children};
-use crate::MAX_DEPTH;
+use crate::{MAX_DEPTH, MAX_NAME_BYTES, MAX_SYMBOLS_PER_FILE};
 
 pub(super) fn read(out: &mut Builder, root: Node) {
     items(out, root, "", None, None, 0);
 }
 
 fn items(out: &mut Builder, node: Node, prefix: &str, parent: Option<usize>, holder: Option<&str>, depth: usize) {
-    if depth > MAX_DEPTH || out.full() {
+    if depth > MAX_DEPTH || prefix.len() > MAX_NAME_BYTES || out.full() {
         return out.partial();
     }
     // Attributes stand before the item, as siblings.
@@ -68,8 +68,10 @@ fn items(out: &mut Builder, node: Node, prefix: &str, parent: Option<usize>, hol
         };
         let Some(named) = item.child_by_field_name("name") else { continue };
         let name = format!("{prefix}{}", out.str(named));
-        let symbol =
-            out.symbol(name.clone(), kind, start..item.end_byte(), named.start_byte(), parent, item.has_error());
+        let whole = start..item.end_byte();
+        let Some(symbol) = out.symbol(name.clone(), kind, whole, named.start_byte(), parent, item.has_error()) else {
+            continue;
+        };
         match (item.kind(), item.child_by_field_name("body")) {
             ("mod_item", None) => out.relation("module", Some(name), None, item.start_byte(), parent),
             ("mod_item", Some(body)) => items(out, body, &format!("{name}::"), Some(symbol), None, depth + 1),
@@ -81,10 +83,10 @@ fn items(out: &mut Builder, node: Node, prefix: &str, parent: Option<usize>, hol
     }
 }
 
-fn uses(out: &Builder, node: Node, prefix: String, into: &mut Vec<(String, usize)>, depth: usize) {
+fn uses(out: &mut Builder, node: Node, prefix: String, into: &mut Vec<(String, usize)>, depth: usize) {
     let join = |tail: &str| if prefix.is_empty() { tail.to_owned() } else { format!("{prefix}::{tail}") };
-    if depth > MAX_DEPTH {
-        return;
+    if depth > MAX_DEPTH || prefix.len() > MAX_NAME_BYTES || into.len() >= MAX_SYMBOLS_PER_FILE {
+        return out.partial();
     }
     match node.kind() {
         "use_list" => {

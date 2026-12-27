@@ -9,6 +9,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { resolve as absolute } from "node:path";
 import type { GitObjectReader } from "../product/index.ts";
 import { Refusal } from "../product/index.ts";
 import { headerOf, MAX_RECORD_TEXT, noteAbove, type RetrievalSymbol } from "./retrieval-records.ts";
@@ -26,7 +27,7 @@ export interface NativeSymbol {
   readonly digest: string;
   /** The grammar found an error inside it. */
   readonly partial: boolean;
-  /** Removed by a later migration. Null where files are not run in order. */
+  /** Removed by a later migration. Null where files are not run in order, or where one of them could not be read to its end. */
   readonly dropped: boolean | null;
   readonly renamedTo: string | null;
 }
@@ -61,6 +62,8 @@ export class NativeIndexProcess {
   }
   /** `sha256` is what the program has to be, if the caller knows it. */
   static async start(binary: string, { sha256, timeoutMs = 60_000, contract = NATIVE_CONTRACT }: { sha256?: string; timeoutMs?: number; contract?: string } = {}): Promise<NativeIndexProcess> {
+    // It runs from `/`, so a relative path would name another file than the one that was hashed.
+    binary = absolute(binary);
     let actual: string;
     try { actual = createHash("sha256").update(readFileSync(binary)).digest("hex"); } catch { throw new Refusal("native-unavailable", "the native index is not built here"); }
     if (sha256 !== undefined && sha256 !== actual) throw new Refusal("native-build-mismatch", "this is another build of the native index");

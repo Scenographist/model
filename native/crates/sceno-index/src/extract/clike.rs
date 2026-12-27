@@ -3,7 +3,7 @@
 use tree_sitter::Node;
 
 use super::{Builder, children};
-use crate::MAX_DEPTH;
+use crate::{MAX_DEPTH, MAX_NAME_BYTES};
 
 pub(super) fn read(out: &mut Builder, root: Node) {
     level(out, root, "", None, None, 0);
@@ -44,7 +44,7 @@ fn plain(name: &str) -> String {
 }
 
 fn level(out: &mut Builder, node: Node, prefix: &str, parent: Option<usize>, class: Option<&str>, depth: usize) {
-    if depth > MAX_DEPTH || out.full() {
+    if depth > MAX_DEPTH || prefix.len() > MAX_NAME_BYTES || out.full() {
         return out.partial();
     }
     for item in children(node) {
@@ -200,7 +200,7 @@ fn types(out: &mut Builder, item: Node, whole: Node, prefix: &str, parent: Optio
         return;
     };
     let name = format!("{prefix}{}", plain(out.str(named)));
-    let symbol = out.node(name.clone(), kind, whole, named, parent);
+    let Some(symbol) = out.node(name.clone(), kind, whole, named, parent) else { return };
     if kind != "enum" {
         level(out, body, &format!("{name}::"), Some(symbol), Some(&name), depth + 1);
     }
