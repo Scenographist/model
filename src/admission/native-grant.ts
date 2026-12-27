@@ -167,11 +167,11 @@ export interface AdmissionOptions {
 }
 
 /** A switch that cannot be read is on. */
-export function isStopped(authority: GrantAuthority): boolean {
+function isStopped(authority: GrantAuthority): boolean {
   try { return authority.stopped() !== false; } catch { return true; }
 }
 
-export function isGenuine(authority: GrantAuthority, keyId: string, message: Buffer, signature: string): boolean {
+function isGenuine(authority: GrantAuthority, keyId: string, message: Buffer, signature: string): boolean {
   try {
     const key = authority.keys.get(keyId);
     return key !== undefined && key.asymmetricKeyType === 'ed25519' && keyIdOf(key) === keyId && verify(null, message, key, Buffer.from(signature, 'base64'));
@@ -179,7 +179,7 @@ export function isGenuine(authority: GrantAuthority, keyId: string, message: Buf
 }
 
 /** Whether a genuine grant still holds: its time, the owner's approval and the epoch, all read now. */
-export function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: { readonly epoch: number; readonly notBefore: number; readonly expiresAt: number }, digest: string, now: number): Denial[] {
+function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: { readonly epoch: number; readonly notBefore: number; readonly expiresAt: number }, digest: string, now: number): Denial[] {
   const out: Denial[] = [], deny = (code: string, reason: string): void => { out.push({ code, reason }); };
   if (g.expiresAt <= g.notBefore || g.expiresAt - g.notBefore > MAX_GRANT_MS) deny('ADMISSION_INVALID', 'a grant must end within 90 days');
   if (!(now >= g.notBefore && now < g.expiresAt)) deny('ADMISSION_STALE', 'the grant is not valid now');
