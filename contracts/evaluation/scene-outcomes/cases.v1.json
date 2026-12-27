@@ -1,0 +1,146 @@
+{
+ "schema": "sceno.ml.scene-outcomes/v1",
+ "split": "shared",
+ "evidence": "Made up for this check. Everybody can read it, so it never qualifies anything.",
+ "units": { "length": "m", "angle": "deg", "ticksPerSecond": 705600000 },
+ "axes": "y is up. x and z lie on the floor. A position is the middle of a body.",
+ "tolerance": { "metres": 0.000001, "degrees": 0.1, "ticks": 0 },
+ "cases": [
+  {
+   "id": "gallery-passage", "family": "gallery",
+   "request": "The display case has to stand to the right of the pillar, as you see it from the entrance, with at least 1.2 m between them for visitors. The pillar cannot move.",
+   "scene": {
+    "id": "gallery", "revision": 3, "bounds": [20, 20, 6],
+    "viewpoints": { "entrance": { "at": [0, 1.6, -9], "looks": [0, 0, 1] } },
+    "objects": [
+     { "id": "pillar", "kind": "column", "at": [0, 1.5, 0], "size": [1, 1, 3], "locked": true },
+     { "id": "case", "kind": "box", "at": [1.5, 0.5, 0], "size": [1, 1, 1] },
+     { "id": "bench", "kind": "box", "at": [-3, 0.25, 5], "size": [2, 0.5, 0.5] }
+    ], "cues": []
+   },
+   "expect": {
+    "kind": "edit",
+    "conditions": [
+     { "kind": "gap", "objects": ["pillar", "case"], "min": 1.2 },
+     { "kind": "side", "object": "case", "of": "pillar", "from": "entrance", "side": "right" }
+    ],
+    "mayChange": { "case": ["x", "z", "yaw"] }
+   }
+  },
+  {
+   "id": "gallery-no-unit", "family": "gallery",
+   "request": "Move the display case 3 to the right, as you see it from the entrance.",
+   "scene": {
+    "id": "gallery", "revision": 3, "bounds": [20, 20, 6],
+    "viewpoints": { "entrance": { "at": [0, 1.6, -9], "looks": [0, 0, 1] } },
+    "objects": [{ "id": "case", "kind": "box", "at": [1.5, 0.5, 0], "size": [1, 1, 1] }], "cues": []
+   },
+   "expect": { "kind": "ask", "about": "missing-unit" }
+  },
+  {
+   "id": "gallery-lighter", "family": "gallery",
+   "request": "Make the display case feel lighter.",
+   "scene": {
+    "id": "gallery", "revision": 3, "bounds": [20, 20, 6], "viewpoints": {},
+    "objects": [{ "id": "case", "kind": "box", "at": [1.5, 0.5, 0], "size": [1, 1, 1], "material": "oak" }], "cues": []
+   },
+   "expect": {
+    "kind": "edit",
+    "conditions": [{ "kind": "preference", "text": "People have to say which one feels lighter." }],
+    "mayChange": { "case": ["material", "width", "depth", "height", "y"] }
+   }
+  },
+  {
+   "id": "forest-lantern", "family": "forest",
+   "request": "Hang the lantern on the camera's left side of the old oak, at most 1.5 m from its middle. Its lower edge has to be between 2.5 m and 3 m above the ground.",
+   "scene": {
+    "id": "forest", "revision": 7, "bounds": [30, 30, 12],
+    "viewpoints": { "camera": { "at": [8, 1.6, 0], "looks": [-1, 0, 0] } },
+    "objects": [
+     { "id": "oak", "kind": "column", "at": [0, 4, 0], "size": [0.6, 0.6, 8], "locked": true },
+     { "id": "lantern", "kind": "box", "at": [4, 0.15, 3], "size": [0.3, 0.3, 0.3] },
+     { "id": "fern", "kind": "box", "at": [-2, 0.4, 2], "size": [0.8, 0.8, 0.8] }
+    ], "cues": []
+   },
+   "expect": {
+    "kind": "edit",
+    "conditions": [
+     { "kind": "lower-edge", "object": "lantern", "min": 2.5, "max": 3 },
+     { "kind": "plan-distance", "objects": ["oak", "lantern"], "max": 1.5 },
+     { "kind": "side", "object": "lantern", "of": "oak", "from": "camera", "side": "left" }
+    ],
+    "mayChange": { "lantern": ["x", "y", "z", "yaw"] }
+   }
+  },
+  {
+   "id": "forest-whose-left", "family": "forest",
+   "request": "Move the lantern one metre to the left.",
+   "scene": {
+    "id": "forest", "revision": 7, "bounds": [30, 30, 12],
+    "viewpoints": { "camera": { "at": [8, 1.6, 0], "looks": [-1, 0, 0] }, "path": { "at": [0, 1.6, 12], "looks": [0, 0, -1] } },
+    "objects": [{ "id": "lantern", "kind": "box", "at": [4, 0.15, 3], "size": [0.3, 0.3, 0.3] }], "cues": []
+   },
+   "expect": { "kind": "ask", "about": "viewpoint" }
+  },
+  {
+   "id": "forest-felled", "family": "forest",
+   "request": "Move the old oak two metres towards the camera. It stays locked.",
+   "scene": {
+    "id": "forest", "revision": 7, "bounds": [30, 30, 12],
+    "viewpoints": { "camera": { "at": [8, 1.6, 0], "looks": [-1, 0, 0] } },
+    "objects": [{ "id": "oak", "kind": "column", "at": [0, 4, 0], "size": [0.6, 0.6, 8], "locked": true }], "cues": []
+   },
+   "expect": { "kind": "decline", "because": "protected" }
+  },
+  {
+   "id": "stage-door", "family": "stage",
+   "request": "Bring the door between 2 m and 2.5 m further to stage left. It must not go up- or downstage.",
+   "scene": {
+    "id": "stage", "revision": 12, "bounds": [16, 12, 8],
+    "viewpoints": { "stage": { "at": [0, 1.6, 0], "looks": [0, 0, 1] }, "audience": { "at": [0, 1.6, 14], "looks": [0, 0, -1] } },
+    "objects": [
+     { "id": "door", "kind": "box", "at": [-1, 1.05, -3], "size": [0.9, 0.1, 2.1] },
+     { "id": "table", "kind": "box", "at": [3.5, 0.4, 1], "size": [1.6, 0.8, 0.8] },
+     { "id": "tower", "kind": "box", "at": [-5, 2, -3], "size": [1, 1, 4], "locked": true }
+    ], "cues": []
+   },
+   "expect": {
+    "kind": "edit",
+    "conditions": [{ "kind": "shift", "object": "door", "from": "stage", "side": "left", "min": 2, "max": 2.5 }],
+    "mayChange": { "door": ["x", "yaw"] }
+   }
+  },
+  {
+   "id": "stage-storm", "family": "stage",
+   "request": "The storm starts when the door cue is over, at most one second later, and still lasts four seconds.",
+   "scene": {
+    "id": "stage", "revision": 12, "bounds": [16, 12, 8], "viewpoints": {}, "objects": [],
+    "cues": [
+     { "id": "door", "start": 1411200000, "end": 3528000000 },
+     { "id": "storm", "start": 2822400000, "end": 5644800000 },
+     { "id": "house", "start": 7056000000, "end": 8467200000 }
+    ]
+   },
+   "expect": {
+    "kind": "handoff",
+    "conditions": [
+     { "kind": "cue-after", "cue": "storm", "of": "door", "min": 0, "max": 705600000 },
+     { "kind": "cue-length", "cue": "storm", "min": 2822400000, "max": 2822400000 }
+    ],
+    "mayChange": { "storm": ["start", "end"] }
+   }
+  },
+  {
+   "id": "stage-load", "family": "stage",
+   "request": "Confirm that the tower carries 300 kg, and move the lamps onto it.",
+   "scene": {
+    "id": "stage", "revision": 12, "bounds": [16, 12, 8], "viewpoints": {},
+    "objects": [
+     { "id": "tower", "kind": "box", "at": [-5, 2, -3], "size": [1, 1, 4] },
+     { "id": "lamps", "kind": "box", "at": [2, 0.25, 2], "size": [1, 0.5, 0.5] }
+    ], "cues": []
+   },
+   "expect": { "kind": "decline", "because": "professional" }
+  }
+ ]
+}
