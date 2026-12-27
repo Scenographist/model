@@ -300,10 +300,12 @@ def _to_the_end(job: Job, record: lifecycle.Record, data: Work, start: Start) ->
     def keep(at: Progress, state: dict[str, Tensor]) -> None:
         where = job.out / f"epoch-{at.epoch:04d}"
         now = copy_state(model)
+        need(not where.exists(), "ARTIFACT_EXISTS", f"{where.name} is already there")
+        # Before it is written: a fault right after it got its name would else leave it behind when the permission goes.
+        written.append(where)
         m = checkpoint.save(
             where, "paused", state, recipe, progress=at, optimizer=optimizer, current=now, before_publish=lambda _: job.allowed(), **about
         )  # fmt: skip
-        written.append(where)
         record.add("saved", at.epoch, at.step, str(m["sha256"]))
         # Going on needs the last one only. The one before stays, in case the disk failed.
         for old in written[:-2]:

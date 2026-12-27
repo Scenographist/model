@@ -14,7 +14,7 @@ from ..data.schema import Labels, Sample
 from ..planner.baseline import plan, revision_of
 from ..planner.score import BASELINES, WISHES
 from .preferences import ANSWER, UNCHANGED, Consent, Question, build, reviews, study
-from .product_report import Observation, observe, read_plan, read_thresholds, report
+from .product_report import Observation, asked, observe, read_plan, read_thresholds, report
 
 WHERE = "contracts/ml/review"
 RULES = "product-reference/1"
@@ -77,19 +77,21 @@ def samples(root: Path, product: Path) -> dict[str, Json]:
     """Three reports: everything there but invented, some answers missing, and a baseline that had other rooms."""
     chosen = read_plan(parse_json((root / WHERE / "plan.v1.json").read_bytes()))
     limits = read_thresholds(product, chosen)
-    found = pairs()
+    every, labels, manifest = frozen()
+    found, briefs = pairs(), asked(chosen, every, labels, manifest)
     mine, rules, none = observations(found, WISHES), observations(found, RULES), observations(found, WISHES, answerable=False)
     packet, key = build(questions(found), sha256_hex("a secret for invented people only"))
     rows, ledger = invented(packet, 3)
     kept = study(packet, key, rows, ledger, WISHES)
-    judged = reviews(rows, packet, key, ledger, WISHES)
+    judged = reviews(packet, key, rows, ledger, WISHES)
     incomplete = [replace(o, status="missing") if n % 4 == 0 else o for n, o in enumerate(mine)]
     other = [o for o in rules if o.family != rules[0].family]
     alternative = observations(found, UNCHANGED)
+    about: Any = {"limits": limits, "briefs": briefs, "unanswerable": none, "trained_on": ()}
     return {
-        "complete": report(chosen, limits, mine, rules, (), unanswerable=none, reviews=judged, alternative=alternative),
-        "incomplete": report(chosen, limits, incomplete, rules, (), unanswerable=none, reviews=judged[:10]),
-        "mismatched": report(chosen, limits, mine, other, (), unanswerable=none),
+        "complete": report(chosen, mine, rules, (), **about, reviews=judged, alternative=alternative),
+        "incomplete": report(chosen, incomplete, rules, (), **about, reviews=replace(judged, rows=judged.rows[:10])),
+        "mismatched": report(chosen, mine, other, (), **about),
         "study": kept,
     }  # fmt: skip
 
