@@ -1,0 +1,161 @@
+{
+ "schema": "sceno.model.cf-integration-receipt/v1",
+ "evidence": "simulated",
+ "run": 14,
+ "tree": "4b3562425c1accfffa0fad1d77f7156de2e2a840",
+ "conflicts": [],
+ "heads": {
+  "main": "42bf2e533b61aeea62765c919a43f06a724b6461",
+  "integration": "1a1bebe63981383644368976f067681809ca7682",
+  "202": "865c7adc5977d097cc17cc2bd7177176b0abf41f",
+  "212": "f07e7138a584c6a1d4050a3d5efe79709a0a5289",
+  "303": "a2d6e890862a73db679f359fd1921ac6c81b3da6",
+  "306": "29808d637661a9dfc68b3f9049a8107b188f2646",
+  "307": "5ce1acc19b805a6c9a40c379b7b7d92d6007ffc5"
+ },
+ "check": "pass",
+ "tests": {
+  "total": 2105,
+  "passed": 2099,
+  "failed": 0,
+  "skipped": 6
+ },
+ "causes": [],
+ "conformance": {
+  "tested": 4100,
+  "failed": 0,
+  "blocked": 70,
+  "notApplicable": 3136,
+  "areas": {
+   "Read-only operations": {
+    "tested": 432,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 228
+   },
+   "Contract compliance": {
+    "tested": 884,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 271
+   },
+   "Refusal": {
+    "tested": 722,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 0
+   },
+   "Authentication": {
+    "tested": 240,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 90
+   },
+   "Permission requirements": {
+    "tested": 294,
+    "failed": 0,
+    "blocked": 23,
+    "notApplicable": 445
+   },
+   "Redaction and audit": {
+    "tested": 570,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 90
+   },
+   "Cross-project isolation": {
+    "tested": 438,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 222
+   },
+   "Rate limiting and retries": {
+    "tested": 480,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 180
+   },
+   "Pagination": {
+    "tested": 40,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 290
+   },
+   "Write policy in the reading suite": {
+    "tested": 0,
+    "failed": 0,
+    "blocked": 0,
+    "notApplicable": 1320
+   },
+   "Operations the suite cannot drive": {
+    "tested": 0,
+    "failed": 0,
+    "blocked": 47,
+    "notApplicable": 0
+   }
+  },
+  "digests": {
+   "aurora-production": "c7c035807a756fa07d894ad290190e700d2789ed95b0cd0f7b80690554f424d4",
+   "aurora-preview": "9a646745e96e3c9c63f720bc3381d22caa9bf996df096245853052720eb44c0e",
+   "aurora-development": "7fabb8dff27317a016ec4294f4ebbc217d90a37634997a79c4087490f21a8317",
+   "borealis-production": "eb177fcd5a7f86e11f8d56d799a929ff5686aa92a8cf8de99cd823732cfddeb1",
+   "borealis-preview": "0e7b9cdf7f963af842142f0580b6ff2bfa6b28bc8eeafba8e6120e8abf6a3b7c",
+   "borealis-development": "22c33c3b729d5bfd27eb7699a7631feffae09f2258af900591f1906678e9e285"
+  },
+  "note": "Three more of each than on main: the three views of identity.inspect. Their contract is checked, they need no permission at the provider, and the reading suite cannot drive them, because they send nothing. Their own checks are in tests/cloudflare/verification/conformance/inspections.test.ts."
+ },
+ "conformanceUnderIdentity": {
+  "tested": 4100,
+  "failed": 0,
+  "blocked": 70,
+  "notApplicable": 3136
+ },
+ "mainAlone": {
+  "tested": 4097,
+  "failed": 0,
+  "blocked": 67,
+  "notApplicable": 3133
+ },
+ "suites": {
+  "Write operations": {
+   "tested": 350,
+   "failed": 0,
+   "known": 0
+  },
+  "Deployment to development": {
+   "tested": 25,
+   "failed": 0,
+   "known": 0
+  },
+  "Production release and rollback": {
+   "tested": 26,
+   "failed": 0,
+   "known": 0
+  },
+  "Jobs, usage and health": {
+   "tested": 85,
+   "failed": 0,
+   "known": 0
+  },
+  "Planning and validating a change": {
+   "tested": 132,
+   "failed": 0,
+   "known": 0
+  },
+  "Optional services, switched on (stand-in)": {
+   "tested": 449,
+   "failed": 0,
+   "known": 0
+  },
+  "Optional services, switched on (identity)": {
+   "tested": 449,
+   "failed": 0,
+   "known": 0
+  }
+ },
+ "runbooks": {
+  "walkthroughs": 34,
+  "asWritten": 34
+ },
+ "command": "node bin/run.mjs scripts/measure-conformance.ts"
+}
