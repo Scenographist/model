@@ -31,7 +31,7 @@ Build the Rust program with `cargo build --locked --release` in `native/`, and i
 SCENO_ML_PYTHON=$PWD/ml/.venv/bin/python node scripts/replay-design-request.mjs --offline --product pinned --clone <clone of the product> --out report.json
 ```
 
-With `--product <commit>` it runs in a throwaway copy with that commit of the product. Such a report says `candidate` and never counts for the pin. `--seed` changes the order of the interruptions. `--verify report.json` checks an old report against the files as they are now.
+With `--product <commit>` it runs in a throwaway copy with that commit of the product. Such a report says `candidate`, names the commit of that copy, and never counts for the pin. `--seed` changes the order of the interruptions. `--verify report.json` checks an old report against the files as they are now.
 
 It ends with 0 (passed), 1 (failed), 2 (input refused) or 3 (blocked: something is missing). The workflow Product tests runs it, and 3 fails there too.
 
@@ -43,13 +43,24 @@ It ends with 0 (passed), 1 (failed), 2 (input refused) or 3 (blocked: something 
 - Killed before the claim, the request runs once afterwards. Killed later, it is never run again. A new request works.
 - The native check answers alone only under decisions that a test signed. After a kill it stays off, the edit is the same, and without those decisions everything is in shadow.
 
-A missing case, place, sample or process, another commit or another lock file makes the report worthless. `replay.test.ts` tries 30 such changes.
+A missing case, place, sample or process, another commit or another lock file makes the report worthless. `replay.test.ts` tries 31 such changes.
 
 ## Results of 27 December 2026
 
-MEASURED_TABLE
+Model commit `e3737714`, Node 22.24.0, Python 3.13.18. Every run gave the edit `cand-8cbb8b35b936adef`: the case goes from x 5.5, z 4 to x 6.014, z 3.933.
+
+| Product | Refusals | Interruptions | Cold p50 / p95, 5 starts | Warm p50 / p95, 20 requests |
+| --- | --- | --- | --- | --- |
+| Pin `0c376906`, seed `first` | 20 of 20, twice | 6 of 6 | 2,966 / 3,036 ms | 84 / 117 ms |
+| Pin `0c376906`, seed `second` | 20 of 20, twice | 6 of 6 | 3,464 / 3,585 ms | 114 / 145 ms |
+| Main `5fd3f6a5`, candidate | 20 of 20, twice | 6 of 6 | 2,712 / 2,791 ms | 76 / 99 ms |
+| Pull request 1478, `16464167`, candidate | 20 of 20, twice | 6 of 6 | 2,677 / 2,743 ms | 85 / 118 ms |
+
+In each row 25 measured previews took 25 questions to the planner. A request has 9,003 bytes and a reply 1,384. Peak memory: service 258 MiB, planner 28, ranker 22, check in Rust 4.
 
 Cold is from the start of the service to the edit, and contains the start of three processes and the reading of the product from Git. Warm is one more request to the same service. Memory is the most that a process held. The solver ends too soon to be read, so its memory is **not measured**. Four cores, and other work ran at the same time, so these times are no benchmark.
+
+Three faults were built in on purpose, one at a time, and each was found: no second look at rights before an answer counts, operations that are not compared with the plan, and a lost request that counts as never asked. With the second one the product still refused the answer.
 
 ## Found on the way
 
