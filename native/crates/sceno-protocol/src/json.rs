@@ -48,8 +48,14 @@ fn number(value: f64, out: &mut String) -> Result<()> {
         out.push('0');
         return Ok(());
     }
-    // `{:e}` gives the shortest digits that read back, as ECMAScript does.
-    let text = format!("{:e}", value.abs());
+    // `{:e}` gives the shortest digits that read back, as ECMAScript does. Of
+    // two texts of that length ECMAScript takes the closer one, and the even one
+    // when both are as close. Formatting with a fixed length rounds that way.
+    let size = value.abs();
+    let shortest = format!("{size:e}");
+    let decimals = shortest.split_once('e').map_or(0, |(m, _)| m.len().saturating_sub(2));
+    let closest = format!("{size:.decimals$e}");
+    let text = if closest.parse() == Ok(size) { closest } else { shortest };
     let (mantissa, exponent) = text.split_once('e').ok_or_else(|| malformed("a number has no text"))?;
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let exponent: i32 = exponent.parse().map_err(|_| malformed("a number has no text"))?;
