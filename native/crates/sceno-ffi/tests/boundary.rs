@@ -86,6 +86,27 @@ fn promised_sizes_are_refused_before_they_are_read() {
 }
 
 #[test]
+fn a_promise_gets_no_memory_before_its_bytes_arrive() {
+    /// Remembers the largest piece that it was asked for at once.
+    struct Slow<'a>(&'a [u8], usize);
+    impl std::io::Read for Slow<'_> {
+        fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
+            self.1 = self.1.max(to.len());
+            std::io::Read::read(&mut self.0, to)
+        }
+    }
+    let f = Frame { what: 1, id: 1, steps: 0, sections: vec![Section::f64s(1, &vec![0.5; 700_000])] };
+    let good = bytes(&f);
+    for (sent, most) in [(64, 1 << 20), (64 + (1 << 20), 1 << 20), (70 + (1 << 20), 1 << 20), (64 + (2 << 20), 2 << 20)]
+    {
+        let mut from = Slow(&good[..sent], 0);
+        assert_eq!(Frame::read(&mut from, &L).unwrap_err().code, Code::MalformedInput);
+        assert!(from.1 <= most, "{sent} bytes got {}", from.1);
+    }
+    assert_eq!(read(&good).unwrap().unwrap(), f);
+}
+
+#[test]
 fn wrong_requests_are_answered_with_a_code() {
     let ask = |f: Frame| refused(&ops::answer(&f, &L)).0;
     let with = |i: usize, s: Section| {

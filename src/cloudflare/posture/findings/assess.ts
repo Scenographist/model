@@ -51,6 +51,8 @@ export interface Assessment {
   readonly postureRef: string;
   readonly baselineRef: string;
   readonly baselineDigest: string;
+  /** From the baseline: how long a reading says how it is. */
+  readonly maxAgeMinutes: number;
   readonly project: string;
   readonly environment: string;
   readonly assessedAt: string;
@@ -153,7 +155,7 @@ export function assess({ posture, baseline, exceptions: given = null, clock, ref
   findings.sort((a, b) => rank(a) - rank(b) || byText(a.ruleRef, b.ruleRef) || byText(a.targetRef, b.targetRef) || byText(a.subject ?? '', b.subject ?? ''));
   const baselineDigest = contentOf(baseline), assessedAt = iso(now);
   return {
-    ref: refOf(`assessment ${digestJson([posture.ref, baselineDigest, exceptions ? contentOf(exceptions) : given, rules.map(ruleRefOf), assessedAt])}`), postureRef: posture.ref, baselineRef: baseline.ref, baselineDigest,
+    ref: refOf(`assessment ${digestJson([posture.ref, baselineDigest, exceptions ? contentOf(exceptions) : given, rules.map(ruleRefOf), assessedAt])}`), postureRef: posture.ref, baselineRef: baseline.ref, baselineDigest, maxAgeMinutes: baseline.maxAgeMinutes,
     project: posture.project, environment: posture.environment, assessedAt, observedAt: posture.observedAt, rules: rules.map(ruleRefOf), summary, checks, extents, findings, notes: [...notes].sort(byText),
     exceptions: { state: given === 'not-usable' ? given : given ? 'used' : 'none', rejected: exceptions?.rejected ?? [] },
   };
@@ -167,9 +169,10 @@ export interface Comparison { readonly verdict: Verdict; readonly reasons: reado
 
 /**
  * What became of the deviations of one rule. An exception does not matter here:
- * accepting a gap does not close it.
+ * accepting a gap does not close it. A second reading that has become older than
+ * the baseline allows by `now` proves nothing any more, neither good nor bad.
  */
-export function compare(before: Assessment, after: Assessment, ruleRef: string): Comparison {
+export function compare(before: Assessment, after: Assessment, ruleRef: string, now: number): Comparison {
   const nothing = (...reasons: string[]): Comparison => ({ verdict: 'unknown', reasons, ruleRef, passed: 0, changes: [] });
   if (before.project !== after.project || before.environment !== after.environment) throw new Refusal('DENIED', 'the assessments belong to different projects or environments');
   if (!before.rules.includes(ruleRef) || !after.rules.includes(ruleRef)) return nothing('rule-version-not-in-both');
@@ -195,6 +198,7 @@ export function compare(before: Assessment, after: Assessment, ruleRef: string):
     const x = b.find(key), y = a.find(key);
     const verdict = ((): readonly [Verdict, ...string[]] => {
       if (!y || y.outcome === 'unknown') return ['unknown', 'no-evidence-after'];
+      if (!(now - Date.parse(y.observedAt!) <= after.maxAgeMinutes * 60_000)) return ['unknown', 'evidence-too-old'];
       if (!x || x.outcome === 'unknown') return ['unknown', y.outcome === 'deviation' ? 'deviation-without-evidence-before' : 'no-evidence-before'];
       if (!(Date.parse(y.observedAt!) > Date.parse(x.observedAt!))) return ['unknown', 'no-new-observation'];
       if (y.outcome === 'pass') return x.outcome === 'deviation' ? ['fixed'] : ['unchanged'];

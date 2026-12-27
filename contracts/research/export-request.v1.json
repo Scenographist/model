@@ -1,0 +1,228 @@
+{
+  "schema": "sceno.model.research-export-request/v1",
+  "files": [
+    {
+      "name": "missing 29",
+      "why": "29 of the 162 Wave 07 identifiers",
+      "file": "Scenographist_ChatGPT2_missing_29.tsv",
+      "tab": null,
+      "role": "original",
+      "population": "wave-07",
+      "exportAs": "as-is",
+      "requiredColumns": [
+        "id"
+      ],
+      "optionalColumns": [
+        "resourceId",
+        "claim",
+        "version",
+        "date",
+        "classification",
+        "evidenceStatus",
+        "confidence",
+        "license",
+        "url",
+        "alias",
+        "canonical",
+        "field",
+        "from",
+        "to"
+      ],
+      "reported": null
+    },
+    {
+      "name": "Wave 07 bundle",
+      "why": "the other tables of Wave 07. The figure of 162 shows whether all of them are there",
+      "file": "SCENO-CHATGPT2-LOCAL-INTEL-Wave07-Bundle.zip",
+      "tab": null,
+      "role": null,
+      "population": "wave-07",
+      "exportAs": "as-is",
+      "requiredColumns": [
+        "id"
+      ],
+      "optionalColumns": [
+        "resourceId",
+        "claim",
+        "version",
+        "date",
+        "classification",
+        "evidenceStatus",
+        "confidence",
+        "license",
+        "url",
+        "alias",
+        "canonical",
+        "field",
+        "from",
+        "to"
+      ],
+      "reported": null
+    },
+    {
+      "name": "Master Register, resources",
+      "why": "324 candidate resources",
+      "file": null,
+      "tab": "resources",
+      "role": "original",
+      "population": "register-resources",
+      "exportAs": "tsv",
+      "requiredColumns": [
+        "id"
+      ],
+      "optionalColumns": [
+        "resourceId",
+        "claim",
+        "version",
+        "date",
+        "classification",
+        "evidenceStatus",
+        "confidence",
+        "license",
+        "url",
+        "alias",
+        "canonical",
+        "field",
+        "from",
+        "to"
+      ],
+      "reported": {
+        "figure": 324,
+        "counts": "distinct-ids",
+        "from": "reported earlier, not read again"
+      }
+    },
+    {
+      "name": "Master Register, evidence",
+      "why": "377 rows of evidence",
+      "file": null,
+      "tab": "evidence",
+      "role": "evidence",
+      "population": "register-evidence",
+      "exportAs": "tsv",
+      "requiredColumns": [
+        "id",
+        "resourceId"
+      ],
+      "optionalColumns": [
+        "claim",
+        "version",
+        "date",
+        "classification",
+        "evidenceStatus",
+        "confidence",
+        "license",
+        "url",
+        "alias",
+        "canonical",
+        "field",
+        "from",
+        "to"
+      ],
+      "reported": {
+        "figure": 377,
+        "counts": "rows",
+        "from": "reported earlier, not read again"
+      }
+    },
+    {
+      "name": "Master Register, evaluation specifications",
+      "why": "770 specifications, none executed",
+      "file": null,
+      "tab": "evaluations",
+      "role": "specification",
+      "population": "register-specifications",
+      "exportAs": "tsv",
+      "requiredColumns": [
+        "id"
+      ],
+      "optionalColumns": [
+        "resourceId",
+        "claim",
+        "version",
+        "date",
+        "classification",
+        "evidenceStatus",
+        "confidence",
+        "license",
+        "url",
+        "alias",
+        "canonical",
+        "field",
+        "from",
+        "to"
+      ],
+      "reported": {
+        "figure": 770,
+        "counts": "rows",
+        "from": "reported earlier, not read again"
+      }
+    },
+    {
+      "name": "correction log",
+      "why": "which value replaced which",
+      "file": null,
+      "tab": "corrections",
+      "role": "correction",
+      "population": null,
+      "exportAs": "tsv",
+      "requiredColumns": [
+        "id",
+        "field",
+        "from",
+        "to"
+      ],
+      "optionalColumns": [
+        "resourceId",
+        "claim",
+        "version",
+        "date",
+        "classification",
+        "evidenceStatus",
+        "confidence",
+        "license",
+        "url",
+        "alias",
+        "canonical"
+      ],
+      "reported": null
+    },
+    {
+      "name": "Definitive R&D Engineering Strategy",
+      "why": "the order of work and the hardware and software it asks for",
+      "file": null,
+      "tab": "strategy",
+      "role": "document",
+      "population": null,
+      "exportAs": "plain-text",
+      "requiredColumns": [],
+      "optionalColumns": [],
+      "reported": null
+    }
+  ],
+  "perFile": [
+    "sha256",
+    "fileId",
+    "nativeRevision",
+    "modifiedAt",
+    "retrievedAt",
+    "ownerClass",
+    "classification",
+    "rightsClaims"
+  ],
+  "permissions": [
+    "read",
+    "cite",
+    "index",
+    "embed",
+    "evaluate",
+    "train",
+    "redistribute"
+  ],
+  "never": [
+    "an access token or a share link",
+    "a file inside a Git checkout",
+    "a table with formulas in place of values",
+    "a file marked as a fixture that was exported from somewhere"
+  ]
+}
