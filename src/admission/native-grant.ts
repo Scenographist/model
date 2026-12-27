@@ -3,8 +3,8 @@
 // The product's model-admission/v1 names weights, runtime, licence, machine and
 // an end date. It has no field for the tokenizer, the template, the conversion,
 // the project, budgets or a revocation epoch, and its only purpose is
-// `qualification`. A native grant names the digest of that admission and binds
-// the rest. This repository can check a grant. It can never issue a real one:
+// `qualification`. A native grant names the digest of that admission, which is
+// read and compared as well (./product-admission.ts), and binds the rest. This repository can check a grant. It can never issue a real one:
 // see REVIEWED_AUTHORITY in ../runtime/activation.ts.
 import { createHash, type KeyObject, verify } from 'node:crypto';
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { digestJson, GIT_SHA, HEX64 } from '../core/digest.ts';
 import { canonicalJson, validate } from '../core/json-schema.ts';
 import { Refusal } from '../core/refusal.ts';
 import { freeze, type RuntimeProfile } from '../runtime/profile.ts';
+import { productDenials } from './product-admission.ts';
 
 export const NATIVE_GRANT_SCHEMA = 'sceno.model.native-grant/v1';
 export const SIGNED_GRANT_SCHEMA = 'sceno.model.signed-grant/v1';
@@ -64,10 +65,10 @@ export interface NativeGrant {
 
 export interface SignedGrant { readonly schema: typeof SIGNED_GRANT_SCHEMA; readonly keyId: string; readonly grant: NativeGrant; readonly signature: string }
 
-const sha = { type: 'string', pattern: HEX64.source };
-const name = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$' };
-const count = (maximum: number) => ({ type: 'integer', minimum: 1, maximum });
-const closed = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+export const sha = { type: 'string', pattern: HEX64.source };
+export const name = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$' };
+export const count = (maximum: number) => ({ type: 'integer', minimum: 1, maximum });
+export const closed = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 export const ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 const GRANT_JSON_SCHEMA = closed({
@@ -161,9 +162,41 @@ export interface AdmissionOptions {
   readonly machine: { readonly fingerprint: string; readonly device: string };
   readonly clock: Clock;
   readonly floor?: EpochFloor;
+  /** The product's model-admission/v1 document. A real model needs it; a fixture has none. */
+  readonly productAdmission?: unknown;
 }
 
-const samePerson = (a: string, b: string): boolean => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
+/** A switch that cannot be read is on. */
+export function isStopped(authority: GrantAuthority): boolean {
+  try { return authority.stopped() !== false; } catch { return true; }
+}
+
+export function isGenuine(authority: GrantAuthority, keyId: string, message: Buffer, signature: string): boolean {
+  try {
+    const key = authority.keys.get(keyId);
+    return key !== undefined && key.asymmetricKeyType === 'ed25519' && keyIdOf(key) === keyId && verify(null, message, key, Buffer.from(signature, 'base64'));
+  } catch { return false; }
+}
+
+/** Whether a genuine grant still holds: its time, the owner's approval and the epoch, all read now. */
+export function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: { readonly epoch: number; readonly notBefore: number; readonly expiresAt: number }, digest: string, now: number): Denial[] {
+  const out: Denial[] = [], deny = (code: string, reason: string): void => { out.push({ code, reason }); };
+  if (g.expiresAt <= g.notBefore || g.expiresAt - g.notBefore > MAX_GRANT_MS) deny('ADMISSION_INVALID', 'a grant must end within 90 days');
+  if (!(now >= g.notBefore && now < g.expiresAt)) deny('ADMISSION_STALE', 'the grant is not valid now');
+  let approved = false;
+  try { approved = authority.approved(digest) === true; } catch { /* an approval that cannot be read is none */ }
+  if (!approved) deny('ADMISSION_UNAPPROVED', 'the owner has not approved this exact grant');
+  try {
+    const epoch = authority.epoch(), floor = epochFloor.read();
+    if (!Number.isSafeInteger(epoch) || epoch < 1) throw new Error('unusable epoch');
+    if (epoch < floor) deny('ADMISSION_STALE', `the authority went back from epoch ${floor} to ${epoch}`);
+    else if (epoch > floor) epochFloor.raise(epoch);
+    if (g.epoch !== epoch) deny('ADMISSION_REVOKED', `the grant is from epoch ${g.epoch}; the current epoch is ${epoch}`);
+  } catch { deny('ADMISSION_REVOKED', 'the revocation epoch cannot be read'); }
+  return out;
+}
+
+export const samePerson = (a: string, b: string): boolean => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 const AUDIT_ENTRIES = 256;
 /** Requests taken from each grant in this process, whoever holds it. */
 const taken = new Map<string, number>();
@@ -173,6 +206,7 @@ export class NativeAdmission {
   readonly #options: AdmissionOptions;
   readonly #floor: EpochFloor;
   readonly #signed: SignedGrant | null;
+  readonly #product: unknown;
   readonly #events: AdmissionEvent[] = [];
   readonly digest: string | null;
   readonly #account: string;
@@ -185,12 +219,16 @@ export class NativeAdmission {
     let copy: SignedGrant | null = null;
     try { if (validate(SIGNED_JSON_SCHEMA, options.signed).valid) copy = freeze(structuredClone(options.signed) as SignedGrant); } catch { /* not plain data */ }
     this.#signed = copy;
+    let product: unknown = null;
+    try { product = structuredClone(options.productAdmission ?? null); } catch { product = {}; /* not plain data, so not a document */ }
+    this.#product = product;
     this.digest = copy && digestJson(copy.grant);
     this.#account = `${copy?.keyId}:${this.digest}`;
   }
 
   get authority(): GrantAuthority { return this.#options.authority; }
   get grant(): NativeGrant | null { return this.#signed?.grant ?? null; }
+  get productAdmission(): unknown { return structuredClone(this.#product); }
   /** By everybody who holds this grant here. */
   get spent(): number { return taken.get(this.#account) ?? 0; }
   get audit(): readonly AdmissionEvent[] { return this.#events; }
@@ -217,19 +255,12 @@ export class NativeAdmission {
     const out: Denial[] = [];
     const deny = (code: string, reason: string): void => { out.push({ code, reason }); };
     const { authority, scope, purpose, machine, clock } = this.#options;
-    let stopped = true;
-    try { stopped = authority.stopped() !== false; } catch { /* a switch that cannot be read is on */ }
-    if (stopped) deny('KILL_SWITCH', 'the kill switch is on, or cannot be read');
+    if (isStopped(authority)) deny('KILL_SWITCH', 'the kill switch is on, or cannot be read');
     if (!this.#signed) return [...out, { code: 'ADMISSION_INVALID', reason: 'this is not a closed signed-grant/v1 document' }];
 
     const { grant: g, keyId, signature } = this.#signed;
-    let genuine = false;
-    try {
-      const key = authority.keys.get(keyId);
-      genuine = key !== undefined && key.asymmetricKeyType === 'ed25519' && keyIdOf(key) === keyId && verify(null, grantMessage(g), key, Buffer.from(signature, 'base64'));
-    } catch { /* not genuine */ }
     // Nothing else in it means anything then.
-    if (!genuine) return [...out, { code: 'SIGNATURE_INVALID', reason: 'the authority did not sign this grant' }];
+    if (!isGenuine(authority, keyId, grantMessage(g), signature)) return [...out, { code: 'SIGNATURE_INVALID', reason: 'the authority did not sign this grant' }];
 
     if (g.profileDigest !== profileDigest) deny('ADMISSION_MISMATCH', 'the grant is for another profile');
     const { identity, runtime, limits, memory } = profile;
@@ -240,6 +271,7 @@ export class NativeAdmission {
     ].filter(([, a, b]) => a !== b).map(([what]) => what);
     if (differs.length) deny('ADMISSION_MISMATCH', `the grant and the profile name another ${differs.join(', ')}`);
     this.#checkFiles(g, deny);
+    if (g.model.format !== 'fixture' && g.productAdmissionDigest !== null) out.push(...productDenials(this.#product, g, profile.endpoint, clock.now(), (d) => authority.approved(d)));
 
     if (g.scope.tenant !== scope.tenant || g.scope.project !== scope.project) deny('SCOPE_MISMATCH', 'the grant is for another project');
     if (g.purpose !== purpose) deny('PURPOSE_MISMATCH', `the grant is for ${g.purpose}, not ${purpose}`);
@@ -253,19 +285,7 @@ export class NativeAdmission {
     for (const [what, asked, allowed] of over) if (asked > allowed) deny('BUDGET_REFUSED', `the profile allows more ${what} than the grant`);
     if (this.spent >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`);
 
-    const now = clock.now();
-    if (g.expiresAt <= g.notBefore || g.expiresAt - g.notBefore > MAX_GRANT_MS) deny('ADMISSION_INVALID', 'a grant must end within 90 days');
-    if (!(now >= g.notBefore && now < g.expiresAt)) deny('ADMISSION_STALE', 'the grant is not valid now');
-    let approved = false;
-    try { approved = authority.approved(this.digest!) === true; } catch { /* an approval that cannot be read is none */ }
-    if (!approved) deny('ADMISSION_UNAPPROVED', 'the owner has not approved this exact grant');
-    try {
-      const epoch = authority.epoch(), floor = this.#floor.read();
-      if (!Number.isSafeInteger(epoch) || epoch < 1) throw new Error('unusable epoch');
-      if (epoch < floor) deny('ADMISSION_STALE', `the authority went back from epoch ${floor} to ${epoch}`);
-      else if (epoch > floor) this.#floor.raise(epoch);
-      if (g.epoch !== epoch) deny('ADMISSION_REVOKED', `the grant is from epoch ${g.epoch}; the current epoch is ${epoch}`);
-    } catch { deny('ADMISSION_REVOKED', 'the revocation epoch cannot be read'); }
+    out.push(...standingDenials(authority, this.#floor, g, this.digest!, clock.now()));
     return out;
   }
 
