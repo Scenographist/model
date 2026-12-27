@@ -1,4 +1,4 @@
-use crate::plan::Plan;
+use crate::plan::{MAX_TICK, Plan};
 use crate::way::Footprint;
 use sceno_geometry::Polygon;
 use sceno_types::{Digest, Error, P2, P3, Result, check_point};
@@ -178,9 +178,7 @@ impl Problem {
                 Freedom::Shift { cue: c, earliest, latest } => {
                     cue(*c)?;
                     if earliest > latest
-                        || latest
-                            .checked_add(self.plan.input.cues[*c as usize].ticks)
-                            .is_none_or(|e| e > i64::MAX as u64)
+                        || latest.checked_add(self.plan.input.cues[*c as usize].ticks).is_none_or(|e| e > MAX_TICK)
                     {
                         return bad("the last start of a cue is before its first, or beyond the score".into());
                     }
@@ -212,11 +210,16 @@ impl Problem {
                     if *route as usize >= self.plan.routes.len() {
                         return bad(format!("there is no route {route}"));
                     }
+                    // Nothing is known where no room is.
+                    self.plan.routes[*route as usize].iter().try_for_each(in_room)?;
                 }
                 LimitKind::Visible { eye, target, points: ps } => {
                     solid(*target)?;
                     points(&[*eye])?;
                     points(ps)?;
+                    if ps.len() > 10_000 {
+                        return bad(format!("{} has more than 10000 points", l.id));
+                    }
                     if ps.contains(eye) {
                         return bad(format!("{} looks from the point that it looks at", l.id));
                     }
@@ -231,18 +234,31 @@ impl Problem {
                 LimitKind::Zone { object, .. } => solid(*object)?,
                 LimitKind::Window { cue: c, from, to } => {
                     cue(*c)?;
+                    if *to > MAX_TICK {
+                        return bad(format!("{} ends beyond the score", l.id));
+                    }
                     if from > to {
                         return bad(format!("{} ends before it begins", l.id));
                     }
                 }
-                LimitKind::After { first, then, .. } => {
+                LimitKind::After { first, then, gap } => {
+                    if *gap > MAX_TICK {
+                        return bad(format!("{} asks for more than a score can hold", l.id));
+                    }
                     cue(*first)?;
                     cue(*then)?;
                     if first == then {
                         return bad(format!("{} names one cue twice", l.id));
                     }
                 }
-                LimitKind::NoClash { cues } => cues.iter().try_for_each(|c| cue(*c))?,
+                LimitKind::NoClash { cues } => {
+                    cues.iter().try_for_each(|c| cue(*c))?;
+                    let mut own = cues.clone();
+                    own.sort_unstable();
+                    if own.windows(2).any(|w| w[0] == w[1]) {
+                        return bad(format!("{} names one cue twice", l.id));
+                    }
+                }
             }
         }
         if !self.goals.iter().any(|g| g.weight > 0.0) {

@@ -8,7 +8,7 @@
 //! If those cells do not join the two ends, there is no way. Neither: the cells are made smaller, up to a number of
 //! cells, and then the answer is unknown.
 
-use crate::plan::{Answer, Body, Name, Plan, Unknown, UnknownCode, Witness, WitnessKind};
+use crate::plan::{Answer, Body, Door, Name, Plan, Unknown, UnknownCode, Witness, WitnessKind};
 use sceno_geometry::Location;
 use sceno_geometry::polygon::{distance, point_segment, segment_segment};
 use sceno_types::{Error, P2, Result, Work, reserve};
@@ -77,6 +77,12 @@ impl Obstacle<'_> {
             Shape::Edge(c, d) => point_segment(p, c, d).0,
         }
     }
+    fn size(&self) -> u64 {
+        match self.shape {
+            Shape::Solid(s) => s.outline.points().len() as u64,
+            Shape::Edge(..) => 1,
+        }
+    }
     fn corners(&self) -> Vec<P2> {
         match self.shape {
             Shape::Solid(s) => s.outline.points().to_vec(),
@@ -97,6 +103,25 @@ impl Obstacle<'_> {
     }
 }
 
+/// How far each side of a door is from a boundary that stays: 0, unless another door takes over there.
+pub(crate) fn open_beside(plan: &Plan) -> Vec<f64> {
+    let mut out = vec![[f64::INFINITY; 2]; plan.doors.len()];
+    for (r, room) in plan.rooms.iter().enumerate() {
+        let (ids, doors): (Vec<usize>, Vec<&Door>) =
+            plan.doors.iter().enumerate().filter(|(_, d)| d.rooms.contains(&(r as u32))).unzip();
+        let jambs: Vec<_> = doors.iter().map(|d| d.jambs).collect();
+        for (a, b) in room.edges() {
+            for (p, q) in cut(a, b, &jambs) {
+                for (i, d) in ids.iter().zip(&doors) {
+                    for (least, j) in out[*i].iter_mut().zip(d.jambs) {
+                        *least = least.min(point_segment(j, p, q).0);
+                    }
+                }
+            }
+        }
+    }
+    out.into_iter().map(|[a, b]| a.max(b)).collect()
+}
 /// The edges of rooms without the doors in them. An unmeasured door counts as shut.
 pub(crate) fn boundaries(plan: &Plan) -> Vec<(u32, P2, P2)> {
     let mut out = Vec::new();
@@ -154,6 +179,8 @@ pub(crate) fn obstacles<'a>(
     let mut out = Vec::with_capacity(bodies.len() + edges.len());
     for (i, s) in bodies.iter().enumerate().filter(|(i, _)| !without.contains(&(*i as u32))) {
         let blocks = match (s.base, f.height) {
+            // A floor or a carpet: the body stands on 0.
+            _ if s.top.is_some_and(|t| t <= 0.0) => Some(false),
             (None, _) => s.wall.then_some(true),
             (Some(b), _) if b <= 0.0 => Some(true),
             (_, None) => None,
@@ -197,22 +224,25 @@ struct Swept {
 fn legs(path: &[P2]) -> impl Iterator<Item = (P2, P2)> + '_ {
     (0..path.len().max(2) - 1).map(|i| (path[i], path[(i + 1).min(path.len() - 1)]))
 }
-fn sweep(path: &[P2], f: &Footprint, around: &[Obstacle]) -> Swept {
+fn sweep(path: &[P2], f: &Footprint, around: &[Obstacle], work: &mut Work) -> Result<Swept> {
     let mut all: Vec<Near> = Vec::new();
     let mut tightest: Option<Near> = None;
     for o in around {
         let mut best: Option<(f64, P2)> = None;
+        let (mut steps, corners) = (path.len() as u64, o.size());
         for (a, b) in legs(path) {
             // Nothing farther than the tightest so far and than what is needed can matter.
             let reach = tightest.map_or(f64::INFINITY, |t| (t.spare + f.radius()).max(f.need()) + CONTACT_M);
             if o.beyond(a, b, reach) {
                 continue;
             }
+            steps += corners;
             let d = o.leg_distance(a, b);
             if best.is_none_or(|b| d.0 < b.0) {
                 best = Some(d);
             }
         }
+        work.take(steps)?;
         let Some((d, at)) = best else { continue };
         let near = Near { name: o.name, spare: d - f.radius(), at, certain: o.certain };
         if tightest.is_none_or(|t| (near.spare, near.name) < (t.spare, t.name)) {
@@ -231,7 +261,7 @@ fn sweep(path: &[P2], f: &Footprint, around: &[Obstacle]) -> Swept {
         _ if all.iter().any(|n| n.certain) => Fit::Contact,
         _ => Fit::Uncertain,
     };
-    Swept { fit, tightest, blockers: all }
+    Ok(Swept { fit, tightest, blockers: all })
 }
 
 #[derive(Clone, Debug)]
@@ -277,19 +307,26 @@ fn may_open(plan: &Plan, bodies: &[Body], n: &Near) -> bool {
 }
 
 /// Along a drawn route, exactly as drawn.
-pub(crate) fn along_route(plan: &Plan, bodies: &[Body], around: &[Obstacle], path: &[P2], f: &Footprint) -> Claim {
-    let s = sweep(path, f, around);
+pub(crate) fn along_route(
+    plan: &Plan,
+    bodies: &[Body],
+    around: &[Obstacle],
+    path: &[P2],
+    f: &Footprint,
+    work: &mut Work,
+) -> Result<Claim> {
+    let s = sweep(path, f, around, work)?;
     let sure: Vec<Witness> = (s.blockers.iter())
         .filter(|n| n.certain && n.spare < f.margin - CONTACT_M && !may_open(plan, bodies, n))
         .map(|n| witness(WitnessKind::Blocker, n))
         .collect();
     if s.fit == Fit::Blocked && !sure.is_empty() {
-        return Claim::no(sure);
+        return Ok(Claim::no(sure));
     }
     let witnesses = s.tightest.iter().map(|n| witness(WitnessKind::Bottleneck, n)).collect();
     let mut unknowns = unmeasured(around, bodies);
     if s.fit == Fit::Clear && unknowns.is_empty() {
-        return Claim { answer: Answer::Yes, witnesses, unknowns, path: path.to_vec() };
+        return Ok(Claim { answer: Answer::Yes, witnesses, unknowns, path: path.to_vec() });
     }
     if s.fit != Fit::Clear {
         unknowns.extend(s.blockers.iter().filter(|n| !may_open(plan, bodies, n)).map(|n| doubt(n, bodies)));
@@ -299,7 +336,7 @@ pub(crate) fn along_route(plan: &Plan, bodies: &[Body], around: &[Obstacle], pat
     }
     unknowns.sort_unstable();
     unknowns.dedup();
-    Claim { answer: Answer::Unknown, witnesses, unknowns, path: vec![] }
+    Ok(Claim { answer: Answer::Unknown, witnesses, unknowns, path: vec![] })
 }
 
 /// Free distances at the centres of square cells, up to twice what is needed.
@@ -329,12 +366,14 @@ impl Field {
         };
         let (xs, zs) = (range(0, self.nx), range(1, self.nz));
         work.take((xs.len() * zs.len()) as u64)?;
+        let mut measured = 0;
         for z in zs {
             for x in xs.clone() {
                 let i = x + self.nx * z;
                 let (p, d) = (self.centre(i), self.free[i]);
                 let out = [0, 1].map(|k| (o.min[k] - p[k]).max(p[k] - o.max[k]).max(0.0));
                 if out[0] * out[0] + out[1] * out[1] < d * d {
+                    measured += o.size();
                     let own = o.point_distance(p);
                     if own < d {
                         self.free[i] = own;
@@ -342,7 +381,7 @@ impl Field {
                 }
             }
         }
-        Ok(())
+        work.take(measured)
     }
     fn around(&self, i: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
         let (x, z) = ((i % self.nx) as i64, (i / self.nx) as i64);
@@ -372,6 +411,8 @@ pub(crate) struct Ask<'a> {
     pub bodies: &'a [Body],
     /// Solids that this problem may move. They are not in the fields.
     pub movable: &'a [u32],
+    /// By door, from [`open_beside`].
+    pub beside: &'a [f64],
     pub from: P2,
     pub to: P2,
     pub f: Footprint,
@@ -381,7 +422,7 @@ impl Ask<'_> {
     pub fn any_way(&self, around: &[Obstacle], fields: &mut [Fields; 2], work: &mut Work) -> Result<Claim> {
         let (plan, f) = (self.plan, &self.f);
         for p in [self.from, self.to] {
-            let s = sweep(&[p], f, around);
+            let s = sweep(&[p], f, around, work)?;
             let sure: Vec<_> = s
                 .blockers
                 .iter()
@@ -396,9 +437,10 @@ impl Ask<'_> {
             let names = a.iter().chain(&b).map(|r| Name::Room(*r)).collect();
             return Ok(Claim::no(vec![Witness { kind: WitnessKind::MissingLink, names, at: vec![], spare: None }]));
         }
-        // Exact and without a grid: a disc that crosses a door narrower than itself overlaps a side of it.
-        let narrow = |i: usize| plan.doors[i].measured && plan.doors[i].width() < 2.0 * f.need() - CONTACT_M;
+        // Exact and without a grid: a disc whose middle crosses a door narrower than itself overlaps what is beside it.
+        let narrow = |i: usize| self.narrow(i);
         if !plan.chain(&a, &b, |i| !narrow(i)) {
+            work.take((plan.doors.len() * plan.rooms.len()) as u64)?;
             let doors = (0..plan.doors.len()).filter(|i| narrow(*i) && plan.chain(&a, &b, |j| j == *i || !narrow(j)));
             let mut doors: Vec<usize> = doors.collect();
             if doors.is_empty() {
@@ -424,7 +466,7 @@ impl Ask<'_> {
             if !shut {
                 let mut out: Vec<Witness> = (0..plan.doors.len())
                     .filter(|i| {
-                        plan.doors[*i].width() < 2.0 * f.need()
+                        self.narrow(*i)
                             && distance(plan.doors[*i].centre(), *at) <= plan.doors[*i].width() / 2.0 + 2.0 * f.need()
                     })
                     .map(|i| self.too_narrow(i))
@@ -465,6 +507,10 @@ impl Ask<'_> {
         unknowns.dedup();
         Ok(Claim { answer: Answer::Unknown, witnesses, unknowns, path: vec![] })
     }
+    fn narrow(&self, i: usize) -> bool {
+        let d = &self.plan.doors[i];
+        d.measured && d.width() / 2.0 + self.beside[i] < self.f.need() - CONTACT_M
+    }
     fn too_narrow(&self, i: usize) -> Witness {
         let d = &self.plan.doors[i];
         Witness {
@@ -480,17 +526,17 @@ impl Ask<'_> {
     }
     fn search(&self, around: &[Obstacle], fields: &mut Fields, work: &mut Work) -> Result<Found> {
         let mut contact: Option<Swept> = None;
-        let mut accept = |path: Vec<P2>| {
-            let s = sweep(&path, &self.f, around);
+        let mut accept = |path: Vec<P2>, work: &mut Work| -> Result<Option<Found>> {
+            let s = sweep(&path, &self.f, around, work)?;
             if s.blockers.is_empty() {
-                return Some(Found::Path(path, s));
+                return Ok(Some(Found::Path(path, s)));
             }
             if s.fit == Fit::Contact {
                 contact = Some(s);
             }
-            None
+            Ok(None)
         };
-        if let Some(found) = accept(vec![self.from, self.to]) {
+        if let Some(found) = accept(vec![self.from, self.to], work)? {
             return Ok(found);
         }
         let r = self.f.need();
@@ -529,7 +575,7 @@ impl Ask<'_> {
             }
             let next = h / 2.0;
             if let Some(path) = self.shortest(&field, around, &doors, work)?
-                && let Some(found) = accept(path)
+                && let Some(found) = accept(path, work)?
             {
                 return Ok(found);
             }
@@ -538,7 +584,7 @@ impl Ask<'_> {
                 let mut narrow = doors.clone();
                 self.gaps(around, 4.0 * h, &mut narrow, work)?;
                 if let Some(path) = self.shortest(&field, around, &narrow, work)?
-                    && let Some(found) = accept(path)
+                    && let Some(found) = accept(path, work)?
                 {
                     return Ok(found);
                 }
@@ -713,7 +759,7 @@ pub(crate) fn length(path: &[P2]) -> f64 {
     path.windows(2).map(|w| distance(w[0], w[1])).sum()
 }
 
-impl crate::plan::Door {
+impl Door {
     pub fn width(&self) -> f64 {
         distance(self.jambs[0], self.jambs[1])
     }
