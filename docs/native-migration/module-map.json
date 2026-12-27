@@ -229,7 +229,8 @@
    "paths": [
     "src/service",
     "src/runtime",
-    "src/native"
+    "src/native",
+    "src/native-operations"
    ],
    "now": "TypeScript",
    "target": "TypeScript in front, Python, Rust and existing runtimes behind",
@@ -348,7 +349,8 @@
    "class": "PROFILE",
    "paths": [
     "src/scene/graph",
-    "src/scene/query"
+    "src/scene/query",
+    "src/scene/context"
    ],
    "now": "TypeScript",
    "target": "Rust, native/crates/sceno-scene, for batches; TypeScript for single questions",
@@ -767,7 +769,9 @@
   }
  ],
  "pendingPaths": [
-  "src/native"
+  "src/native",
+  "src/native-operations",
+  "src/scene/context"
  ],
  "sessions": {
   "1": [
@@ -870,6 +874,16 @@
     "src/runtime/strict-json.ts"
    ],
    "why": "The channel knows no capability, no product and no credential."
+  },
+  {
+   "from": "src/native-operations",
+   "never": [
+    "src/cloudflare",
+    "src/product",
+    "src/execution",
+    "src/testing"
+   ],
+   "why": "It connects a question, its present answer and the native one. It has no way to write or to deploy."
   },
   {
    "from": "src/service",
