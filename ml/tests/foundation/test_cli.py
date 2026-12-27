@@ -16,6 +16,14 @@ def test_doctor_and_smoke(capsys: pytest.CaptureFixture[str]) -> None:
     assert receipt["evidence"] == "synthetic" and receipt["gradientError"] < receipt["limit"]
 
 
+def test_the_whole_data_set_is_written_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["dataset", "--out", str(tmp_path / "d")]) == 0
+    written = json.loads(capsys.readouterr().out)
+    assert len((tmp_path / "d/samples-test.jsonl").read_text().splitlines()) == written["counts"]["splits"]["test"]
+    assert main(["dataset", "--out", str(tmp_path / "d")]) == 1
+    assert json.loads(capsys.readouterr().err)["refused"] == "DATASET_EXISTS"
+
+
 def test_a_refusal_is_an_exit_code(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["dataset", "--check", "--root", str(tmp_path)]) == 1
     assert json.loads(capsys.readouterr().err)["refused"] == "FIXTURE_STALE"

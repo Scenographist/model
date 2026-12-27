@@ -1,5 +1,6 @@
 """The data set on disk: samples and labels apart, and the labels of the test split apart again."""
 
+import functools
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -9,15 +10,17 @@ from ..canonical import Json, canonical, digest_of, parse_json
 from ..errors import Refusal, need
 from .candidates import Candidate
 from .features import CANDIDATE_FEATURES, FEATURE_VERSION, PRODUCT_FEATURES, SCENE_FEATURES, product_features, table
-from .generate import TASKS, generate
+from .generate import ABSTAIN, TASKS, generate
 from .labels import label
 from .schema import LABEL_SCHEMA, CandidateLabel, Labels, Sample, closed, read_sample, sample_digest
-from .splits import MANIFEST_SCHEMA, SPLITS, Split, build_manifest, split_of
+from .splits import MANIFEST_SCHEMA, SPLITS, Split, apart, build_manifest, split_of
 
 #: The one data set that is frozen. Another one gets another seed.
 SEED = "scene-cue-2026-12-27"
-WORLDS, VARIANTS = 12, 2
-FIXTURE_SCHEMA = "scenographist-model.scene-cue-fixture/v1"
+#: Two of nine kinds had too few held-out tasks to say anything about giving no answer. Those two kinds get more rooms.
+WORLDS: Mapping[str, int] = {t: 70 if t in ABSTAIN else 20 for t in TASKS}
+VARIANTS = 2
+FIXTURE_SCHEMA = "scenographist-model.scene-cue-fixture/v2"
 MAX_FILE_BYTES = 64 * 1024 * 1024
 type Purpose = Literal["training", "selection", "evaluation"]
 #: Which labels each purpose may read. Nothing that fits or chooses a model reads the test labels.
@@ -26,10 +29,12 @@ READS: Mapping[Purpose, tuple[Split, ...]] = {
 }  # fmt: skip
 
 
-def frozen() -> tuple[list[Sample], dict[str, Labels], dict[str, Json]]:
-    samples = generate(WORLDS, VARIANTS, SEED)
+@functools.cache
+def frozen() -> tuple[tuple[Sample, ...], Mapping[str, Labels], Mapping[str, Json]]:
+    made = generate(WORLDS, VARIANTS, SEED)
+    samples = apart(made, SEED)
     labels = {s.id: label(s) for s in samples}
-    return samples, labels, build_manifest(samples, labels, SEED)
+    return tuple(samples), labels, build_manifest(samples, labels, SEED, near_copies=len(made) - len(samples))
 
 
 def fixture() -> dict[str, Json]:
@@ -128,4 +133,4 @@ def committed() -> dict[str, bytes]:
         body = b",\n".join(lines(r).rstrip(b"\n") for r in doc[key])
         return head + b',"' + key.encode() + b'":[\n' + body + b"\n]}\n"
 
-    return {"manifest.v1.json": rows(manifest, "entries"), "fixture.v1.json": rows(fixture(), "rows")}
+    return {"manifest.v2.json": rows(manifest, "entries"), "fixture.v2.json": rows(fixture(), "rows")}
