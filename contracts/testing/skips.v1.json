@@ -542,6 +542,45 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/orchestration/native-tools.test.ts",
+   "tests": [
+    "the real programs answer through the desk",
+    "the supervisor decides who may call, and a second writer or a revoked agent may not"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "native/target/release: sceno-index, sceno-retrieval and sceno-native, built from this commit"
+   ],
+   "issue": 245,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
+  },
+  {
+   "file": "tests/orchestration/native-workflow.test.ts",
+   "tests": [
+    "a result that is old, foreign or withdrawn ends the run, and a missing program does not",
+    "a stand-in is shown as one, and nothing is learned from it",
+    "an issue, a native lookup, a verified patch, a person, and a note that names the program"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-index)",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "native/target/release/sceno-index, built from this commit"
+   ],
+   "issue": 245,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
+  },
+  {
    "file": "tests/orchestration/qualify.test.ts",
    "tests": [
     "uses only the tools and domains the product knows"

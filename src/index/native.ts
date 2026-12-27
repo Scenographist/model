@@ -204,6 +204,8 @@ export class NativeIndex {
   }
   async relations(path: string, limit = PAGE): Promise<{ relations: readonly NativeRelation[]; truncated: boolean }> { return this.#ask({ op: "outgoing", path, limit: count(limit) }); }
 
+  /** Whose rights and whose files these are. */
+  get of(): { readonly project: string; readonly principal: string; readonly commit: string } { return { project: this.#scope.project, principal: this.#scope.principal, commit: this.commit }; }
   spanOf(s: NativeSymbol): SourceSpan { return { commit: this.commit, path: s.path, blob: s.blob, startLine: s.startLine, endLine: s.endLine }; }
   /** The text of a declaration, read from Git and compared with the digest that the native side gave. */
   textOf(s: NativeSymbol): string {

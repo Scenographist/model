@@ -11,9 +11,9 @@ const all = [...EVIDENCE];
 const to = (text: string, over: Partial<TeamRequest> = {}): Routing => route({ text, wants: 'answer', evidence: all, ...over });
 const who = (r: Routing) => (r.outcome === 'specialist' ? r.specialist : r.reason);
 
-test('ten specialists, each complete and each built from functions that exist', () => {
-  assert.equal(SPECIALISTS.length, 10);
-  assert.equal(new Set(SPECIALISTS.map((s) => s.id)).size, 10);
+test('twelve specialists, each complete and each built from functions that exist', () => {
+  assert.equal(SPECIALISTS.length, 12);
+  assert.equal(new Set(SPECIALISTS.map((s) => s.id)).size, 12);
   for (const s of SPECIALISTS) {
     for (const f of s.functions) assert.ok(functionOf(f), `${s.id}: ${f}`);
     for (const v of s.validators) assert.ok(existsSync(v), `${s.id}: ${v}`);
@@ -28,7 +28,9 @@ test('ten specialists, each complete and each built from functions that exist', 
 
 test('every area is there at the product pin', needsProduct, () => {
   const paths = git(process.env.SCENO_PRODUCT_PATH!, ['ls-tree', '-r', '--name-only', PRODUCT_SHA]).stdout.toString().split('\n');
-  for (const s of SPECIALISTS) for (const a of s.areas) assert.ok(paths.some((p) => (a.endsWith('/') ? p.startsWith(a) : p === a)), `${s.id}: ${a}`);
+  // The native programme lives in this repository. Three of its crates are still in open pull requests (#237, #238, #241).
+  const ours = (a: string) => ['sceno-gpu', 'sceno-simulation', 'sceno-temporal'].some((c) => a === `native/crates/${c}/`) || (/^(ml|native\/crates)\//.test(a) && existsSync(a));
+  for (const s of SPECIALISTS) for (const a of s.areas) assert.ok(ours(a) || paths.some((p) => (a.endsWith('/') ? p.startsWith(a) : p === a)), `${s.id}: ${a}`);
 });
 
 test('paths decide before words, and the closest area wins', () => {
@@ -38,6 +40,18 @@ test('paths decide before words, and the closest area wins', () => {
   assert.equal(who(to('x', { paths: ['shared/sound/a.ts', 'worker/auth/b.ts'] })), 'several-areas');
   assert.equal(who(to('x', { paths: ['shared/sound/a.ts', 'README.md'] })), 'no-expertise');
   assert.equal(who(to('x', { paths: ['worker/index.tsx'] })), 'no-expertise', 'a file is not a prefix');
+});
+
+test('the native programme has its own fields, down to the crate', () => {
+  for (const [path, want] of [['ml/src/x.py', 'python-ml'], ['gpu/sam3d/run.py', 'python-ml'], ['gpu/run.py', 'webgl-gpu'], ['native/crates/sceno-geometry/src/solid.rs', 'computational-geometry'], ['native/crates/sceno-scene/src/lib.rs', 'spatial-scene'],
+    ['native/crates/sceno-ffi/src/frame.rs', 'native-integration'], ['native/crates/sceno-gpu/shaders/x.wgsl', 'webgl-gpu'], ['native/crates/sceno-simulation/src/lib.rs', 'physics-simulation'], ['native/crates/sceno-temporal/src/clock.rs', 'audio-temporal']] as const) assert.equal(who(to('x', { paths: [path] })), want, path);
+  assert.equal(who(to('Which dtype does the PyTorch tokenizer output have?')), 'python-ml');
+  assert.equal(who(to('Where does the Rust FFI free this buffer?')), 'native-integration');
+  for (const text of ['Download the bge model weights and compare them.', 'Fine-tune a LoRA on our scenes.', 'Load the third-party plugin in PyTorch.']) assert.equal(who(to(text)), 'needs-a-person', text);
+  // Between two fields a person decides, and what nobody knows stays with a person.
+  assert.equal(who(to('Does the torch tensor match the Rust ABI?')), 'several-areas');
+  assert.equal(who(to('Rewrite the COBOL payroll job.')), 'no-expertise');
+  assert.equal(who(to('x', { paths: ['ml/src/x.py'], wants: 'patch' })), 'may-not-write');
 });
 
 test('it declines what it cannot judge', () => {
@@ -71,7 +85,7 @@ test('a route grants no more than its functions, and nothing that writes without
   }
   // Nobody writes for these today: the team has no function that may.
   const silent = SPECIALISTS.filter((s) => s.functions.every((f) => !functionOf(f)!.writes.length)).map((s) => s.id);
-  assert.deepEqual(silent, ['cloudflare', 'security', 'testing-evaluation']);
+  assert.deepEqual(silent, ['cloudflare', 'security', 'testing-evaluation', 'python-ml', 'native-integration']);
   assert.equal(FUNCTIONS.length, 18);
 });
 
