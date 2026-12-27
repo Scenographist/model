@@ -70,25 +70,29 @@ pub fn swing_in(s: &Swing, time: f64, steps: u32) -> Result<[f64; 2], Refusal> {
 
 /// Halves the step until two answers differ by at most `tolerance`, and gives the finer one with its steps.
 ///
+/// It starts with steps that are short beside the fastest swing and the damping. With long steps the method kills the
+/// swing, and then two wrong answers agree.
+///
 /// # Errors
 /// [`Refusal::NotConverged`] if `most` steps do not get there. The last answer is not returned.
 pub fn swing(s: &Swing, time: f64, tolerance: f64, most: u32) -> Result<([f64; 2], u32), Refusal> {
     within("tolerance", tolerance > 0.0 && tolerance.is_finite() && most <= MAX_STEPS)?;
-    let mut steps = 16;
-    let mut last = swing_in(s, time, steps);
+    swing_in(s, time, 1)?;
+    // No swing or turn is faster than this, in radians per second: all energy in the lowest point.
+    let fastest = (s.rate * s.rate + 4.0 * GRAVITY / s.length).sqrt().max(s.damping);
+    let need = 4.0 * fastest * time;
+    let mut steps = 16_u32;
+    while f64::from(steps) < need {
+        steps = steps.checked_mul(2).filter(|n| *n <= most / 2).ok_or(Refusal::NotConverged)?;
+    }
+    let mut coarse = swing_in(s, time, steps)?;
     while steps <= most / 2 {
         steps *= 2;
-        let next = swing_in(s, time, steps);
-        // A step that is far too long may overflow. A shorter one may still work.
-        if let (Ok(a), Ok(b)) = (&last, &next)
-            && (a[0] - b[0]).abs().max((a[1] - b[1]).abs()) <= tolerance
-        {
-            return Ok((*b, steps));
+        let fine = swing_in(s, time, steps)?;
+        if (coarse[0] - fine[0]).abs().max((coarse[1] - fine[1]).abs()) <= tolerance {
+            return Ok((fine, steps));
         }
-        if let Err(e @ Refusal::OutOfRange(_)) = next {
-            return Err(e);
-        }
-        last = next;
+        coarse = fine;
     }
     Err(Refusal::NotConverged)
 }

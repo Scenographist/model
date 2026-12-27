@@ -9,8 +9,8 @@ from .checked import Array, Refused, Result, numbers
 
 #: As in the product's `light.direct@1`: what is this near to either end of the ray is the surface itself or the lamp.
 END_M = 1e-6
-#: A ray this nearly along a triangle's plane does not cross it.
-ALONG = 1e-14
+#: Farthest coordinate, metres.
+FARTHEST_M = 1e9
 
 ASSUMPTIONS = (
     "point sources that send the same intensity in every direction",
@@ -20,19 +20,30 @@ ASSUMPTIONS = (
 
 
 def blocked(points: Array, directions: Array, reach: Array, triangles: Array) -> NDArray[np.bool_]:
-    """Whether a triangle crosses each ray strictly between its ends. Möller and Trumbore, both sides."""
-    out = np.zeros(len(points), dtype=bool)
-    for a, b, c in triangles:
-        e1, e2 = b - a, c - a
-        h = np.cross(directions, e2)
-        det = h @ e1
+    """Whether a triangle crosses each ray strictly between its ends, seen from either side.
+
+    After Woop, Benthin and Wald (2013): the ray is turned into the z axis, and the signs of three areas decide. Two
+    triangles that share an edge work out the same area with opposite signs, so no ray slips between them.
+    """
+    out = np.zeros(len(points), dtype=np.bool_)
+    rows = np.arange(len(points))
+    z = np.argmax(np.abs(directions), axis=1)
+    x, y = (z + 1) % 3, (z + 2) % 3
+    along = directions[rows, z]
+    lean_x, lean_y = directions[rows, x] / along, directions[rows, y] / along
+    for triangle in triangles:
+        flat = []
+        for corner in triangle:
+            to = corner - points
+            depth = to[rows, z]
+            flat.append((to[rows, x] - lean_x * depth, to[rows, y] - lean_y * depth, depth / along))
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = flat
+        u, v, w = cx * by - cy * bx, ax * cy - ay * cx, bx * ay - by * ax
+        area = u + v + w
+        inside = ((u >= 0) & (v >= 0) & (w >= 0)) | ((u <= 0) & (v <= 0) & (w <= 0))
         with np.errstate(divide="ignore", invalid="ignore"):
-            s = points - a
-            u = np.einsum("ij,ij->i", s, h) / det
-            q = np.cross(s, e1)
-            v = np.einsum("ij,ij->i", directions, q) / det
-            t = q @ e2 / det
-            out |= (np.abs(det) >= ALONG) & (u >= 0) & (u <= 1) & (v >= 0) & (u + v <= 1) & (t > END_M) & (t < reach - END_M)
+            t = (u * az + v * bz + w * cz) / area
+        out |= inside & (area != 0) & (t > END_M) & (t < reach - END_M)
     return out
 
 
@@ -43,6 +54,8 @@ def illuminance(points: ArrayLike, normals: ArrayLike, lights: ArrayLike, intens
     at = numbers("lights", lights, (None, 3))
     cd = numbers("intensities", intensities, (len(at),), at_least=0)
     solid = numbers("triangles", triangles, (None, 3, 3))
+    if any(x.size and np.abs(x).max() > FARTHEST_M for x in (p, at, solid)):
+        raise Refused("OUT_OF_RANGE", f"a position is farther out than {FARTHEST_M:g} m")
     length = np.linalg.norm(n, axis=1)
     if not (length > 0).all():
         raise Refused("NO_DIRECTION", "a normal has length 0")

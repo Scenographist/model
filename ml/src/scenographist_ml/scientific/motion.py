@@ -12,7 +12,6 @@ from .checked import Array, Refused, Result, numbers
 
 GRAVITY = 9.80665
 ASSUMPTIONS_SWING = ("a point load on a weightless bar that does not bend", "one plane, linear damping", "the point it hangs from does not move")
-ASSUMPTIONS_TOUCH = ("both objects move in straight lines at constant speed", "no deformation, drives or cables")
 
 
 def profile(distance: float, top_speed: float, acceleration: float) -> tuple[float, float, float]:
@@ -67,7 +66,10 @@ class MovingSphere:
 
 
 def boxes_touch(a: MovingBox, b: MovingBox, horizon: float) -> float | None:
-    """The first time from 0 to `horizon` at which two moving boxes share a point, or None."""
+    """The first time from 0 to `horizon` at which two moving boxes share a point, or None.
+
+    Assumes straight lines at constant speed, and no deformation, drives or cables.
+    """
     la, ha, va, lb, hb, vb = (numbers("box", x, (3,)) for x in (a.low, a.high, a.velocity, b.low, b.high, b.velocity))
     end = float(numbers("horizon", horizon, (), at_least=0))
     if (la > ha).any() or (lb > hb).any():
@@ -85,7 +87,7 @@ def boxes_touch(a: MovingBox, b: MovingBox, horizon: float) -> float | None:
 
 
 def spheres_touch(a: MovingSphere, b: MovingSphere, horizon: float) -> float | None:
-    """The first time from 0 to `horizon` at which two moving spheres touch, or None."""
+    """The first time from 0 to `horizon` at which two moving spheres touch, or None. Assumes what `boxes_touch` does."""
     p = numbers("centre", a.centre, (3,)) - numbers("centre", b.centre, (3,))
     v = numbers("velocity", a.velocity, (3,)) - numbers("velocity", b.velocity, (3,))
     r = float(numbers("radius", a.radius, (), at_least=0)) + float(numbers("radius", b.radius, (), at_least=0))

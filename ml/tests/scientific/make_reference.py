@@ -37,7 +37,13 @@ def reference() -> dict[str, Any]:
     frequencies = np.array([63, 125, 250, 500, 1000, 2000, 4000, 8000], float)
     air = [[c, h, *sound.air_absorption(frequencies, c, h)] for c, h in ((10, 70), (20, 70), (30, 70), (15, 20), (15, 80), (0, 50))]
     swings = []
-    for angle, rate, length, damping, time in ((0.1, 0, 6, 0, 10), (1.2, 0, 4, 0.05, 8), (2.8, 0.3, 2, 0.2, 5), (0.5, -1, 9, 0, 20)):
+    for angle, rate, length, damping, time in (
+        (0.1, 0, 6, 0, 10),
+        (1.2, 0, 4, 0.05, 8),
+        (2.8, 0.3, 2, 0.2, 5),
+        (0.5, -1, 9, 0, 20),
+        (0.1, 0, 6, 0, 1920),
+    ):
         end, _ = motion.swing(angle, rate, length, damping, time)
         swings.append([angle, rate, length, damping, time, *end])
     moves = []

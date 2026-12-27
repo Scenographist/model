@@ -59,6 +59,78 @@ fn only_what_stands_between_the_point_and_the_lamp_makes_a_shadow() {
 }
 
 #[test]
+fn no_light_passes_between_the_two_triangles_of_a_wall() {
+    let (y, low, high) = (2.099_999_999_999_999_6, [0.12, 1.279_999_999_999_999_8], [1.12, 2.28]);
+    let [a, b, c, d] = [[low[0], y, low[1]], [high[0], y, low[1]], [high[0], y, high[1]], [low[0], y, high[1]]];
+    // Rays aimed at the diagonal, well inside the edges, from lamps all around.
+    let (mut rays, mut leaks) = (0, 0);
+    for lamp in 0..200 {
+        let at = [-2.0 + 0.031 * f64::from(lamp), 3.0 + 0.017 * f64::from(lamp % 7), 0.5 + 0.011 * f64::from(lamp)];
+        let k = y / (at[1] - y);
+        let points: Vec<V3> = (1..200)
+            .map(|i| {
+                let s = f64::from(i) / 200.0;
+                let q = [low[0] + s * (high[0] - low[0]), low[1] + s * (high[1] - low[1])];
+                [q[0] - (at[0] - q[0]) * k, 0.0, q[1] - (at[2] - q[1]) * k]
+            })
+            .collect();
+        let lux = illuminance(
+            &points,
+            &vec![[0.0, 1.0, 0.0]; 199],
+            &[Light { at, intensity: 100.0 }],
+            &[[a, b, c], [a, c, d]],
+            1,
+            &GO,
+        )
+        .unwrap();
+        rays += lux.len();
+        leaks += lux.iter().filter(|x| **x > 0.0).count();
+    }
+    assert_eq!((rays, leaks), (39_800, 0));
+
+    // Straight up through a shared edge, where the areas are exactly zero, with every order of the corners.
+    let (o, p, q, r) = ([0.0, 1.0, 0.0], [1.0, 1.0, 1.0], [1.0, 1.0, 0.0], [0.0, 1.0, 1.0]);
+    let lamp = [Light { at: [0.5, 2.0, 0.5], intensity: 1.0 }];
+    for turn in 0..3 {
+        for flip in [false, true] {
+            let order = |mut t: [V3; 3]| {
+                t.rotate_left(turn);
+                if flip {
+                    t.swap(0, 1);
+                }
+                t
+            };
+            for wall in [vec![order([o, p, q]), order([o, r, p])], vec![order([o, p, q])], vec![order([o, r, p])]] {
+                assert_eq!(
+                    illuminance(&[[0.5, 0.0, 0.5]], &[[0.0, 1.0, 0.0]], &lamp, &wall, 1, &GO),
+                    Ok(vec![0.0]),
+                    "{turn} {flip}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn light_stops_soon_when_it_is_cancelled_and_takes_any_number_of_threads() {
+    let lamps = vec![Light { at: [0.0, 3.0, 0.0], intensity: 1.0 }; 200];
+    let aside = vec![[[9.0, 1.0, 9.0], [9.5, 1.0, 9.0], [9.0, 1.0, 9.5]]; 1 << 19];
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let work = scope.spawn(|| illuminance(&[[0.0; 3]; 32], &[[0.0, 1.0, 0.0]; 32], &lamps, &aside, 1, &stop));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let asked = std::time::Instant::now();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(work.join().unwrap(), Err(Refusal::Cancelled));
+        assert!(asked.elapsed().as_millis() < 500, "{:?}", asked.elapsed());
+    });
+    let many =
+        illuminance(&vec![[0.0; 3]; 200_000], &vec![[0.0, 1.0, 0.0]; 200_000], &lamps[..1], &[], usize::MAX, &GO)
+            .unwrap();
+    assert!(many.iter().all(|x| (x - 1.0 / 9.0).abs() < 1e-15));
+}
+
+#[test]
 fn light_refuses() {
     let up = [[0.0, 1.0, 0.0]];
     let run = |p: V3, n: &[V3], at: V3, i: f64| illuminance(&[p], n, &[Light { at, intensity: i }], &[], 1, &GO);
@@ -68,6 +140,7 @@ fn light_refuses() {
     assert_eq!(run([f64::NAN, 0.0, 0.0], &up, [0.0, 3.0, 0.0], 90.0), Err(Refusal::NotFinite("points")));
     assert_eq!(run([0.0; 3], &up, [0.0, 3.0, 0.0], -1.0), Err(Refusal::OutOfRange("intensity")));
     assert_eq!(run([0.0; 3], &[], [0.0, 3.0, 0.0], 90.0), Err(Refusal::WrongShape("one normal per point")));
+    assert_eq!(run([0.0; 3], &up, [0.0, 1e10, 0.0], 90.0), Err(Refusal::OutOfRange("position")));
     assert_eq!(illuminance(&[], &[], &[], &[], 4, &GO), Ok(vec![]));
     let one = [Light { at: [0.0, 3.0, 0.0], intensity: 90.0 }];
     assert_eq!(illuminance(&[[0.0; 3]], &up, &one, &[], 1, &AtomicBool::new(true)), Err(Refusal::Cancelled));
@@ -104,9 +177,16 @@ fn moves_equal_the_reference() {
 fn a_swing_equals_the_reference_and_converges_at_fourth_order() {
     for r in reference()["swings"].as_array().unwrap().iter().map(list) {
         let s = Swing { angle: r[0], rate: r[1], length: r[2], damping: r[3] };
-        let (end, _) = swing(&s, r[4], 1e-10, 1 << 20).unwrap();
+        let (end, _) = swing(&s, r[4], 1e-10, 1 << 22).unwrap();
         near(end[0], r[5], 0.0, 1e-9, "angle");
         near(end[1], r[6], 0.0, 1e-9, "rate");
+        if r[4] > 100.0 {
+            // Two answers at 1024 and 2048 steps agree here, and both are wrong: the swing has died in both.
+            let (a, b) = (swing_in(&s, r[4], 1024).unwrap(), swing_in(&s, r[4], 2048).unwrap());
+            assert!((a[0] - b[0]).abs() < 1e-9 && (a[0] - r[5]).abs() > 0.05);
+            assert_eq!(swing(&s, r[4], 1e-9, 2048), Err(Refusal::NotConverged));
+            continue;
+        }
         let error = |n| (swing_in(&s, r[4], n).unwrap()[0] - r[5]).abs();
         let order = (error(1000) / error(2000)).log2();
         assert!((order - 4.0).abs() < 0.2, "order {order}");

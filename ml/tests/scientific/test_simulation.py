@@ -61,6 +61,17 @@ class Light(Case):
             plate = [[[-1, y, -1], [1, y, -1], [0, y, 2]]]
             self.assertAlmostEqual(light.illuminance([[0, 0, 0]], [[0, 1, 0]], [[0, 3, 0]], [90], plate).value[0, 0], want, 12)
 
+    def test_no_light_passes_between_the_two_triangles_of_a_wall(self) -> None:
+        # Rays aimed at the diagonal of a slab, well inside its edges. Whatever the numbers round to, all are blocked.
+        y, low, high = 2.0999999999999996, np.array([0.12, 1.2799999999999998]), np.array([1.12, 2.28])
+        a, b, c, d = [low[0], y, low[1]], [high[0], y, low[1]], [high[0], y, high[1]], [low[0], y, high[1]]
+        aim = low + np.linspace(0.01, 0.99, 400)[:, None] * (high - low)
+        for lamp in ([0.8, 3, 2.2], [-1.3, 3.1, 0.7], [0.1, 9, 5.3]):
+            floor = aim - (np.array([lamp[0], lamp[2]]) - aim) * y / (lamp[1] - y)
+            points = np.stack([floor[:, 0], 0 * aim[:, 0], floor[:, 1]], axis=1)
+            lux = light.illuminance(points, [[0, 1, 0]] * 400, [lamp], [100], [[a, b, c], [a, c, d]]).value
+            self.assertEqual(int((lux > 0).sum()), 0)
+
     def test_rings_approach_the_disc_at_second_order(self) -> None:
         exact = light.disc_illuminance(1000, 0.5, 2)
         by_scipy = dblquad(lambda r, _: 1000 * r * 4 / (4 + r * r) ** 2, 0, 2 * math.pi, 0, 0.5)[0]
@@ -81,6 +92,7 @@ class Light(Case):
         self.refused("NOT_FINITE", light.illuminance, *put(0, [[math.nan, 0, 0]]))
         self.refused("WRONG_SHAPE", light.illuminance, *put(1, [[0, 1]]))
         self.refused("NOT_NUMBERS", light.illuminance, *put(0, [["a", 0, 0]]))
+        self.refused("OUT_OF_RANGE", light.illuminance, *put(2, [[0, 1e10, 0]]))
         self.refused("OUT_OF_RANGE", light.disc_illuminance, 1000, 0.5, 0)
 
 

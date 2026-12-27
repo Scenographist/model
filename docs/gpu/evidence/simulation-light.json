@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-27",
+  "processor": "4 threads of an Intel Xeon at 2.10 GHz",
+  "scene": "1,000 points, 10 lights, 2,000 triangles, synthetic, from bench_light.py",
+  "unit": "milliseconds from call to result, each value one run of the program",
+  "numpy": 2573.8,
+  "productTypeScriptOneThread": [
+    851,
+    831,
+    817
+  ],
+  "rustOneThread": [
+    74.44,
+    111.7,
+    108.76
+  ],
+  "rustFourThreads": [
+    33.5,
+    21.37,
+    33.58
+  ],
+  "rustForThisProcessorOneThread": [
+    49.51,
+    47.33,
+    47.49
+  ],
+  "rustForThisProcessorFourThreads": [
+    23.38,
+    12.2,
+    23.36
+  ],
+  "largestRelativeDifferenceFromNumpy": 0.0,
+  "productShadowsThatDiffer": 0,
+  "largestRelativeDifferenceFromProduct": 1.1219559030496116e-15
+}
