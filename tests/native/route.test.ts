@@ -7,7 +7,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { approvalProblem, type Receipt } from '../../src/bench/native/receipt.ts';
 import { tensor } from '../../src/native/frame.ts';
-import { meshSolid, meshTopology, computeSpec, type Solidity } from '../../src/native/mesh-operations.ts';
+import { meshSolid, meshTopology, computeSpec, type Solidity } from '../../src/native-operations/mesh.ts';
 import { type Approval, type Entry, NativeRoute, type Operation, readStages, type RouteOptions, type Setting } from '../../src/native/route.ts';
 import { NativeWorker, type Reply, type WorkerSpec } from '../../src/native/worker.ts';
 import type { Mesh } from '../../src/spatial/geometry/mesh.ts';

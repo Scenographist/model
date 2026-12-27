@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../../src/core/digest.ts';
-import { computeSpec, meshTopology } from '../../src/native/mesh-operations.ts';
+import { computeSpec, meshTopology } from '../../src/native-operations/mesh.ts';
 import { type Entry, NativeRoute, type RouteOptions, type Setting } from '../../src/native/route.ts';
 import { NativeWorker } from '../../src/native/worker.ts';
 import { readRequest, readResponse, type ServiceResponse } from '../../src/service/contract.ts';
