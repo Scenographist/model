@@ -140,6 +140,12 @@ test('the request budget is spent once per prompt and then ends', async () => {
   assert.equal(await refusal(s.gateway.generate({ prompt: 'p', output: text })), 'BUDGET_EXHAUSTED');
   assert.throws(() => s.admission.spend(), { code: 'BUDGET_EXHAUSTED' });
   assert.equal(s.admission.spent, 2);
+  // The budget belongs to the grant and not to the object that holds it.
+  const other = new NativeAdmission({ signed: s.authority.issue(s.grant), authority: s.authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: s.clock });
+  assert.deepEqual([other.spent, other.denials(s.profile, s.gateway.profileDigest).map((d) => d.code)], [2, ['BUDGET_EXHAUSTED']]);
+  assert.throws(() => other.spend(), { code: 'BUDGET_EXHAUSTED' });
+  // Each request that was paid for can be used once.
+  assert.deepEqual([s.admission.redeem(), s.admission.redeem(), s.admission.redeem(), other.redeem()], [true, true, false, false]);
 });
 
 test('after a restart an old copy of the authority cannot bring a revoked grant back', () => {
