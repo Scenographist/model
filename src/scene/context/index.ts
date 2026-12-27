@@ -3,6 +3,7 @@
  * planner (#246) and the engineering agents (#245). It reads and never writes.
  *
  *   typed scene queries ─► computed facts ─┐
+ *   native scene (#224) ─► the same, in bulk┤
  *   cleared research, asset rights ────────┼─► budget ─► rights once more ─► bundle
  *   repository, for engineers only ────────┘
  *
@@ -15,11 +16,13 @@ import { requireThat } from "../../research/ports.ts";
 import type { Candidate, Outcome, Projection, ProjectionItem } from "../../research/projection.ts";
 import { stem, tokens } from "../../retrieval/code-index.ts";
 import type { Answer, locales, Result, SceneQuery } from "../query/index.ts";
+import type { SceneQuestion } from "../query/native.ts";
+import { aboutNative, contradictsNative, type NativePort } from "./native.ts";
 
 export const CONTEXT_SCHEMA = "sceno.model.scene-context/v1";
 export const PURPOSES = ["answer", "plan", "engineer"] as const;
 export type ContextPurpose = (typeof PURPOSES)[number];
-export const CONTEXT_LIMITS = Object.freeze({ queries: 32, items: 64, characters: 48_000, missing: 128, question: 1_000, choices: 10, places: 10, field: 512 });
+export const CONTEXT_LIMITS = Object.freeze({ queries: 32, about: 3, spatial: 256, items: 64, characters: 48_000, missing: 128, question: 1_000, choices: 10, places: 10, field: 512 });
 
 export interface ContextAsk {
   readonly principal: string; readonly projectId: string; readonly sceneId: string;
@@ -28,12 +31,18 @@ export interface ContextAsk {
   readonly text: string; readonly locale: (typeof locales)[number];
   /** What the caller needs computed. The sentence is read by the grammar as well. */
   readonly queries?: readonly SceneQuery[];
+  /** Questions for the native scene, by id. They count like `queries`. */
+  readonly spatial?: readonly SceneQuestion[];
+  /** Ids of up to three objects of which everything the scene knows should come along. It is background: what stays open there does not decide the answer. */
+  readonly about?: readonly string[];
   readonly budget?: { readonly items: number; readonly characters: number };
 }
 export interface AssetRight { readonly status: "granted" | "denied" | "unknown"; /** Of the record that says so. */ readonly source: string | null; readonly license: string | null; readonly expiresAt: number | null }
 export interface ContextPorts {
-  /** `openSceneQuery` (#25). The native scene (#224) can stand here too, once it answers with the same type. */
+  /** `openSceneQuery` (#25). It decides who may open the scene. */
   readonly scene: { answer(request: unknown): Result };
+  /** The native scene (#224), over the same reader's view. */
+  readonly native?: NativePort;
   /** Records that `project()` (#218) cleared for `cite`, the disputes of which it held something back (`openDisputes`), and the gate that knows whether they still are cleared. */
   readonly research?: { readonly projection: Projection; readonly partly: ReadonlySet<string>; live(digest: string): boolean };
   /** Whether a file of the scene may be used for a purpose. Without it nobody knows. */
@@ -83,15 +92,24 @@ const NEEDS_WITNESS = new RegExp("\\b(?:(?:where|how (?:far|wide|deep|tall|high|
 /** Kinds of query that measure, place or time something. A material or a file name settles no such question. */
 const MEASURES: ReadonlySet<SceneQuery["kind"]> = new Set(["position", "dimension", "distance", "relation", "passage", "visibility", "lighting", "camera", "in-frame", "cue", "cue-state"]);
 /** Every word that the scene query itself gives as a value. Any other text in a value was written by a person. */
-const VERDICTS: ReadonlySet<string> = new Set(["yes", "no", "unknown", "partial", "level", "affected", "removed", "added", "matches", "recheck", "conflicting", "approved", "changes-requested", "none", "marked", "satisfied", "violated"]);
+const VERDICTS: ReadonlySet<string> = new Set(["yes", "no", "unknown", "partial", "level", "affected", "removed", "added", "matches", "recheck", "conflicting", "approved", "changes-requested", "none", "marked", "satisfied", "violated", "disjoint", "touching", "overlapping", "undecided", "transform", "box", "objects", "metres", "contact", "relation", "lights", "cues"]);
 /** An id has no space and no line, so it can't hold a sentence. */
 const PLAIN = /^[\p{L}\p{N}_.:#/@-]{1,200}$/u;
 const leaves = (v: unknown): unknown[] => (Array.isArray(v) ? (v.length ? v.flatMap(leaves) : [null]) : typeof v === "object" && v !== null ? Object.values(v).flatMap(leaves) : [v]);
 /** An empty list is open too: what is missing may only be hidden from this reader. In a comparison, null says that a field was not there. */
-const settled = (a: Answer): boolean => a.claims.length > 0 && a.claims.every((c) => leaves(c.value).every((v) => v !== "unknown" && v !== undefined && (v !== null || a.query.kind === "compare")));
+const settled = (a: Fact): boolean => a.claims.length > 0 && a.claims.every((c) => leaves(c.value).every((v) => v !== "unknown" && v !== "undecided" && v !== undefined && (v !== null || a.query.kind === "compare")));
+
+/** What a fact needs, whoever computed it. */
+export interface Fact { readonly query: { readonly kind: string }; readonly claims: readonly (Pick<Answer["claims"][number], "statement" | "value" | "unit" | "frame" | "ids" | "algorithm"> & { readonly evidence: readonly ({ readonly kind: "record"; readonly ref: string } | { readonly kind: "witness"; readonly witness: { readonly kind: string; readonly ids: readonly string[] } })[] })[]; readonly contradictions: Answer["contradictions"]; readonly uncertainty: Answer["uncertainty"] }
+
+/** All that the scene query can say about one object. A picture, a sound or a brightness is not among it. */
+const ASPECTS = (id: string): readonly SceneQuery[] => { const of = { id }; return [
+  { kind: "position", of }, ...(["width", "depth", "height"] as const).map((axis) => ({ kind: "dimension", of, axis }) as const), { kind: "hierarchy", of }, { kind: "surface", of }, { kind: "asset", of },
+  { kind: "lighting", of, ask: "aim" }, { kind: "lighting", of, ask: "lit-by" }, { kind: "camera", of, subject: null }, { kind: "affected-cues", by: of },
+]; };
 
 /** The fact, and the words that go with it. What a person wrote stands in the fact only as `given:1`. */
-function factOf(a: Answer): { text: string; wording: string } {
+function factOf(a: Fact): { text: string; wording: string } {
   const given: string[] = [], name = (t: string): string => { if (!given.includes(t)) given.push(t); return `given:${given.indexOf(t) + 1}`; };
   const id = (t: string): string => (PLAIN.test(t) ? t : name(t));
   const deep = (v: unknown, of: (t: string) => string): unknown => (typeof v === "string" ? of(v) : Array.isArray(v) ? v.map((x) => deep(x, of)) : typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v).map(([k, x]) => [id(k), deep(x, of)])) : v);
@@ -108,6 +126,8 @@ const wellFormed = (t: string): boolean => (t as unknown as { isWellFormed(): bo
 export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promise<ContextResult> {
   const { principal, projectId, sceneId, revision, purpose, text, locale } = ask, queries = ask.queries ?? [], budget = ask.budget ?? { items: 32, characters: 24_000 };
   requireThat(PURPOSES.includes(purpose) && text.length <= CONTEXT_LIMITS.question && wellFormed(text) && queries.length <= CONTEXT_LIMITS.queries, "context-request");
+  const spatial = ask.spatial ?? [], about = [...new Set(ask.about ?? [])];
+  requireThat(spatial.length <= CONTEXT_LIMITS.spatial && about.length <= CONTEXT_LIMITS.about, "context-request");
   requireThat([budget.items, budget.characters].every((n) => Number.isSafeInteger(n) && n >= 0) && budget.items <= CONTEXT_LIMITS.items && budget.characters <= CONTEXT_LIMITS.characters, "context-budget");
   const base = { principal, projectId, sceneId, revision }, epoch = ports.epoch(), issuedAt = ports.now(), refuse = (reason: string): ContextResult => ({ status: "refused", reason });
   // The scene decides first. Without a scene that this reader may open there is no context, and no other port is asked.
@@ -128,17 +148,32 @@ export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promis
   };
   if (said && !(said.status === "refused" && said.reason === "not-understood")) take(said, "question", false);
   queries.forEach((query, i) => take(ports.scene.answer({ ...base, ask: { query } }), `queries.${i}:${query.kind}`, true));
+  const asked = facts.length;
+  about.forEach((id, i) => { for (const query of ASPECTS(id)) {
+    const r = ports.scene.answer({ ...base, ask: { query } }), subject = `about.${i}:${query.kind}`;
+    // That a chair is no lamp is no gap.
+    if (r.status !== "refused" || !/^not-a-/.test(r.reason)) take(r, subject, false);
+  } });
   if (!facts.every(same)) return refuse("context-outdated");
-  for (const a of facts) {
-    const { text: fact, wording } = factOf(a);
-    items.push({ ...item("S", "scene-fact", "computed", fact, { ref: `scene:${a.query.kind}`, revision: String(source.revision), sha256: digestOf(a), lines: null }, { basis: "scene-access", license: null, expiresAt: null }), wording });
-    if (!settled(a)) lacks("fact-left-open", a.query.kind);
+  const native = spatial.length ? await aboutNative(ports.native, spatial, source) : { facts: [], missing: [], stale: false };
+  if (native.stale) return refuse("context-outdated");
+  for (const [code, subject] of native.missing) lacks(code, subject);
+  // Two programs that compute the same thing have to agree. If not, neither is evidence.
+  const conflicts = new Set<Fact>(contradictsNative(facts, native.facts).flat());
+  if (conflicts.size) { lacks("computed-conflict", "scene"); lacks("fact-left-open", "computed-conflict"); }
+  const computed = [...facts.slice(0, asked), ...native.facts, ...facts.slice(asked)].filter((f) => !conflicts.has(f)), background = new Set<Fact>(facts.slice(asked));
+  let deciding = 0;
+  for (const a of computed) {
+    const { text: fact, wording } = factOf(a), deep = background.has(a);
+    if (!deep) deciding++;
+    items.push({ ...item("S", "scene-fact", "computed", fact, { ref: `${native.facts.includes(a) ? "native" : "scene"}:${a.query.kind}`, revision: String(source.revision), sha256: digestOf(a), lines: null }, { basis: "scene-access", license: null, expiresAt: null }), wording });
+    if (!settled(a)) lacks(deep ? "background-left-open" : "fact-left-open", a.query.kind);
     if (a.query.kind === "asset") for (const c of a.claims) if (typeof c.value === "string") assets.add(c.value);
   }
   // The sentence has to be computed, or every typed query of the caller, and one of those has to measure something.
   // Where the scene understood the sentence and refused it, no text and no other query makes up for that.
   const unread = said === null || (said.status === "refused" && said.reason === "not-understood"), refused = said?.status === "refused" && !unread;
-  const measured = answered === queries.length && !refused && (said?.status === "answered" || queries.some((q) => MEASURES.has(q.kind)) || (unread && !NEEDS_WITNESS.test(text)));
+  const measured = answered === queries.length && native.facts.length === spatial.length && !conflicts.size && !refused && (said?.status === "answered" || spatial.length > 0 || queries.some((q) => MEASURES.has(q.kind)) || (unread && !NEEDS_WITNESS.test(text)));
   if (!measured) lacks("measurement-not-established", "question");
 
   // Whether a file may be used. That it stands in the scene says nothing about it.
@@ -209,11 +244,11 @@ export async function sceneContext(ports: ContextPorts, ask: ContextAsk): Promis
   const last = probe(), now = ports.now(), expiresAt = numbered.reduce((least, i) => Math.min(least, i.rights.expiresAt ?? Infinity), issuedAt + 60_000);
   if (last.status !== "answered" || !same(last) || ports.epoch() !== epoch || expiresAt <= now || (research && numbered.some((i) => i.kind === "research") && !research.live(research.projection.digest))) return refuse("context-outdated");
   // A fact that did not fit is as good as none.
-  const allFacts = numbered.filter((i) => i.kind === "scene-fact").length === facts.length, listed = [...missing.values()];
+  const allFacts = numbered.filter((i) => i.kind === "scene-fact").length >= deciding, listed = [...missing.values()];
   requireThat(listed.length <= CONTEXT_LIMITS.missing, "context-too-much-missing");
   const body = {
     schema: CONTEXT_SCHEMA, purpose, scene: { projectId: source.projectId, sceneId: source.sceneId, takeId: source.takeId, revision: source.revision, sha256: source.sceneDigest, graphSha256: source.graphDigest },
-    question: { text, locale }, epoch, issuedAt, expiresAt, items: numbered, missing: listed, answerable: measured && allFacts && facts.every(settled) && numbered.length > 0,
+    question: { text, locale }, epoch, issuedAt, expiresAt, items: numbered, missing: listed, answerable: measured && allFacts && computed.every((f) => background.has(f) || settled(f)) && numbered.length > 0,
   } as const;
   return { status: "ready", context: { ...body, digest: digestOf(body) } };
 }

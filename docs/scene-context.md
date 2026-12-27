@@ -4,6 +4,7 @@
 
 ```
 scene queries (#25) → computed facts ─┐
+native scene (#224), over the same view ┤
 research (#218), asset rights ────────┼→ budget → rights once more → bundle
 code search (#240), engineers only ───┘
 ```
@@ -16,6 +17,21 @@ code search (#240), engineers only ───┘
 - Otherwise a question that asks for a measurement gives `measurement-not-established` and `answerable` false, however many texts state a number. A word list in English, French, Turkish and Arabic decides which questions those are. It is wide on purpose, and other wordings can slip past it.
 - A fact that says "unknown", null or an empty list gives `fact-left-open` and `answerable` false. An empty list can also mean that something is hidden from this reader, so "nothing found" never counts as an answer.
 - `checkCitations` refuses a sentence that the caller marks as measured and that cites only a text. It doesn't read the sentence itself.
+
+## The native scene as a second source
+
+`spatial` in the request takes questions for the native scene: turned boxes, frames of one object seen from another, how boxes stand to each other, light and cues. `src/scene/context/native.ts` accepts an answer only under these conditions:
+
+- It is about the same project, scene, revision and digest. Otherwise the whole context is `context-outdated`.
+- Every object that was asked about is among its witnesses. Otherwise `witness-missing`, and there is no fact.
+- Its numbers are finite. A refusal of the program becomes `native-…`, a program that isn't there or fails `native-scene-not-connected` or `native-scene-failed`.
+- Where the scene query measured the same distance, both agree within 2 µm. If not, **neither** comes, and the context says `computed-conflict`.
+
+A list that left something out for this reader adds `partial-view`. The distances are between boxes and not between the shapes in them, and each fact says so.
+
+## Everything about an object
+
+`about` takes up to three ids and adds what the scene knows of each: position, size, parent and children, material, file, where a lamp points, which lamps point at it, what a camera sees, and the cues that change it. This is background. It comes after what was asked for, its gaps are listed as `background-left-open`, and it neither answers a question about a measurement nor undoes an answer. Strength of light, sound level and structural safety aren't in a scene, so they never appear.
 
 ## What an item says about itself
 
@@ -45,7 +61,15 @@ Asked about directly, a hidden object gives the same bundle as one that doesn't 
 
 ## For the planner (#246)
 
-`read_context(raw, project=…, scene=…, revision=…, scene_sha256=…, purpose="plan", epoch=…, now_ms=…)` returns the items and what is missing. `as_data` gives one line of JSON for a prompt, in which a quoted order stays a string. That keeps the data apart from the instructions. It doesn't stop a model from obeying a text, so a plan still goes through the edit checks (#26).
+`read_context(raw, project=…, scene=…, revision=…, scene_sha256=…, purpose="plan", epoch=…, now_ms=…)` returns the items and what is missing. `propose_grounded` in `scenographist_ml.context.planner` hands them to the planner's model:
+
+- The context stands under `data` in the prompt, as JSON. It adds no tool, no edit and no rule. The planner's closed list of answers and its gate stay as they are.
+- The digest of the context becomes part of the model's digest in the plan, so a plan says what was read.
+- A context that isn't answerable, is about another revision than the task, or was made for another purpose never reaches the model.
+- Rights, scene and time are asked before and after every step of the model, and once more at the end. A withdrawal meanwhile voids the plan.
+- A prompt over 16 KiB is refused. Nothing is cut without a word. Ask for a smaller budget.
+
+No planner model is admitted. The tests use a script in its place, so they show what a model would get and what stops it, and nothing about the quality of plans.
 
 ## Cost
 
@@ -65,22 +89,23 @@ Three scene queries are asked for each context: one before, one after and the on
 
 - Everything was tested with a synthetic exhibition, synthetic research and synthetic rights. No real research has been read (#218).
 - Research is found by words, at least a third of the question's. How well that finds the right record has not been measured.
-- The native scene of #224 is not connected. It can take the place of the scene query once it answers with the same type.
+- The native scene runs as a new process in the tests, over the provisional frames of #224. No route of the product starts it.
+- Only distances are compared between the two programs. Frames, light and cues of the native scene are checked in its own tests.
 - No register of asset rights exists. Without that port every file is `asset-right-unknown`.
 - The transport of #222 is not connected. Both sides are tested against `contracts/scene/context-case.v1.json`.
 
 ## Run
 
 ```bash
-node bin/run-tests.mjs tests/scene/context/context.test.ts
+node bin/run-tests.mjs tests/scene/context/context.test.ts tests/scene/context/native.test.ts
 ```
 
 ```bash
 cd ml && uv run --locked pytest tests/context
 ```
 
-The first needs `SCENO_PRODUCT_PATH`, a clone that holds the pinned commit.
+The first needs `SCENO_PRODUCT_PATH`, a clone that holds the pinned commit, and for two of its tests `cargo build --locked` in `native`.
 
 ## Roll back
 
-Revert the commit. Nothing imports it yet and nothing is stored.
+Revert the commits with `(#242)`. Nothing imports it yet and nothing is stored.

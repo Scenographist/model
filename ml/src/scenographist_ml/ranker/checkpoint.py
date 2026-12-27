@@ -1,10 +1,14 @@
 """Checkpoints: tensors in safetensors, everything else in a manifest that is written last.
 
-A directory without a manifest is a run that stopped halfway, and is refused.
+All files are written into a hidden folder beside the target, read back, and appear under their name in one step.
+A directory without a manifest is refused.
 """
 
+import os
 import re
-from collections.abc import Mapping
+import shutil
+import tempfile
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -24,6 +28,8 @@ from .model import Ranker, build
 CHECKPOINT_SCHEMA = "scenographist-model.ranker-checkpoint/v1"
 #: `initial` holds random numbers and `paused` a run that has not ended. Only `trained` may score.
 type Kind = Literal["initial", "paused", "trained"]
+#: Start of the name of a folder that is still being written.
+STAGING = ".staging-"
 _FIELDS = {
     "schema", "kind", "recipe", "codeRevision", "codeSha256", "dataManifestSha256", "grant", "progress", "files",
     "featureNames", "vocabulary", "environment", "sha256",
@@ -47,31 +53,60 @@ def load_optimizer(optimizer: torch.optim.AdamW, tensors: Mapping[str, Tensor]) 
 def save(
     directory: Path, kind: Kind, state: Mapping[str, Tensor], recipe: Recipe, *, code_revision: str, manifest_sha256: str,
     grant: str | None, progress: Progress | None = None, optimizer: torch.optim.AdamW | None = None, current: Mapping[str, Tensor] | None = None,
+    before_publish: Callable[[], None] = lambda: None,
 ) -> dict[str, Json]:  # fmt: skip
-    """`state` is what a scorer loads. `current` and `optimizer` are what a stopped run needs to go on."""
+    """`state` is what a scorer loads. `current` and `optimizer` are what a stopped run needs to go on.
+
+    `before_publish` runs when everything is written and checked. If it refuses, nothing appears.
+    """
     need(re.fullmatch(r"[0-9a-f]{40}", code_revision) and re.fullmatch(r"[0-9a-f]{64}", manifest_sha256), "CHECKPOINT_REFUSED", "full digests")
     at = progress or Progress()
     need((kind != "initial") == (grant is not None), "CHECKPOINT_REFUSED", "learned weights name their permission, and nothing else has one")
     need(kind == "initial" or 0 <= at.best_epoch < at.epoch <= at.step, "CHECKPOINT_REFUSED", "no epoch was finished, so nothing was learned")
-    directory.mkdir(parents=True, exist_ok=False)
+    need(not directory.exists(), "ARTIFACT_EXISTS", f"{directory.name} is already there")
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=STAGING, dir=directory.parent))
     files: dict[str, Json] = {}
     parts = {"weights": state, "current": current, "optimizer": optimizer_tensors(optimizer) if optimizer else None}
-    for name, tensors in parts.items():
-        if tensors is not None:
-            digest = write_new(directory / f"{name}.safetensors", to_bytes(tensors))
-            shapes: dict[str, Json] = {k: [t, list(s)] for k, (t, s) in shapes_of(tensors).items()}
-            files[name] = {"sha256": digest, "tensors": shapes}
-    body: dict[str, Json] = {
-        "schema": CHECKPOINT_SCHEMA, "kind": kind, "recipe": recipe.to_json(), "codeRevision": code_revision, "codeSha256": code_digest(),
-        "dataManifestSha256": manifest_sha256,
-        "grant": grant, "vocabulary": VOCABULARY, "environment": environment(), "files": files,
-        "progress": {"epoch": at.epoch, "step": at.step, "best": at.best if at.best_epoch >= 0 else None, "bestEpoch": at.best_epoch,
-                     "seconds": at.seconds},
-        "featureNames": {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)},
-    }  # fmt: skip
-    manifest = {**body, "sha256": digest_of(body)}
-    write_new(directory / "manifest.json", pretty(manifest))
+    try:
+        for name, tensors in parts.items():
+            if tensors is not None:
+                digest = write_new(stage / f"{name}.safetensors", to_bytes(tensors))
+                shapes: dict[str, Json] = {k: [t, list(s)] for k, (t, s) in shapes_of(tensors).items()}
+                files[name] = {"sha256": digest, "tensors": shapes}
+        body: dict[str, Json] = {
+            "schema": CHECKPOINT_SCHEMA, "kind": kind, "recipe": recipe.to_json(), "codeRevision": code_revision, "codeSha256": code_digest(),
+            "dataManifestSha256": manifest_sha256,
+            "grant": grant, "vocabulary": VOCABULARY, "environment": environment(), "files": files,
+            "progress": {"epoch": at.epoch, "step": at.step, "best": at.best if at.best_epoch >= 0 else None, "bestEpoch": at.best_epoch,
+                         "seconds": at.seconds},
+            "featureNames": {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)},
+        }  # fmt: skip
+        manifest = {**body, "sha256": digest_of(body)}
+        write_new(stage / "manifest.json", pretty(manifest))
+        written = read_manifest(stage)
+        for name in files:
+            read_tensors(stage, written, name)  # type: ignore[arg-type]
+        _sync(stage)
+        before_publish()
+        try:
+            # A folder with something in it can't be replaced by this, so of two writers one fails.
+            stage.rename(directory)
+        except OSError as error:
+            raise Refusal("ARTIFACT_EXISTS", f"{directory.name} is already there") from error
+        _sync(directory.parent)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
     return manifest
+
+
+def _sync(folder: Path) -> None:
+    """Writes the names in a folder to the disk, not only the files."""
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
 
 
 def code_digest() -> str:
