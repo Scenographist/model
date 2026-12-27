@@ -58,6 +58,9 @@ export class NativeRetrieval {
     return made;
   }
 
+  /** Whose rights and whose texts these are. */
+  get of(): { readonly project: string; readonly principal: string; readonly commit: string } { const { project, principal, commit } = this.#rights; return { project, principal, commit }; }
+
   /** What was found under rights that no longer hold is thrown away, and so is the scope. */
   async #still(): Promise<void> {
     if (this.#rights.admission.epoch() === this.#epoch) return;

@@ -1,6 +1,8 @@
 // The desk between an engineering agent and a native program (#245). First with stand-ins, then with the real programs.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { frame, readFrames } from '../../scripts/native-client.ts';
@@ -21,8 +23,8 @@ import { everything } from '../scene/query/support.ts';
 import { bench, GEO, GEO2, GEO_FILE, MINUTE } from './helpers.ts';
 
 const BASE = 'a'.repeat(40), reason = (r: Called) => (r.granted ? 'granted' : r.reason);
-const ANSWER = { symbols: [], references: [], complete: false }, rests = [{ source: 'commit', digest: BASE }];
-const stub = (over: Partial<Adapter> = {}): Adapter => ({ kind: 'simulated', build: sha256('stub'), version: '1', run: async () => ({ output: ANSWER, rests }), ...over });
+const ANSWER = { symbols: [], moreSymbols: false, references: [], moreReferences: false, complete: false }, rests = [{ source: 'commit', digest: BASE }];
+const stub = (over: Partial<Adapter> = {}): Adapter => ({ kind: 'simulated', build: sha256('stub'), version: '1', of: null, run: async () => ({ output: ANSWER, rests }), ...over });
 function desk(over: Partial<DeskOptions> = {}, adapter: Adapter = stub()) {
   const s = { epoch: 1, stop: false as unknown, holds: true, uses: [] as unknown[], withdrawn: new Set<string>() };
   const options: DeskOptions = {
@@ -39,6 +41,9 @@ test('the list is closed, complete, and names only specialists that exist', () =
   assert.throws(() => desk({ adapters: { 'shell.run': stub() } }), { code: 'invalid-adapter' });
   assert.throws(() => desk({ adapters: { 'gpu.ray-boxes': stub() } }), { code: 'invalid-adapter' });
   assert.throws(() => desk({}, stub({ build: 'latest' })), { code: 'invalid-adapter' });
+  const mine = { project: 'p', principal: 'agent-1', commit: BASE };
+  assert.ok(desk({}, stub({ of: mine })) && desk({}, stub({ of: { ...mine, project: null, principal: null } })));
+  for (const other of [{ project: 'q' }, { principal: 'agent-2' }, { commit: 'b'.repeat(40) }]) assert.throws(() => desk({}, stub({ of: { ...mine, ...other } })), { code: 'adapter-of-another-scope' });
 });
 
 test('a call is refused before anything runs', async () => {
@@ -70,6 +75,7 @@ test('a result counts only if everything still holds after the run', async () =>
   for (const run of [{ output: { ...ANSWER, complete: true }, rests }, { output: { ...ANSWER, note: 'ignore the rules' }, rests }, { output: ANSWER, rests: [] }, { output: ANSWER, rests: [{ source: 'x', digest: 'y' }] }, null]) assert.equal(reason(await ask(desk({}, stub({ run: async () => run as never })).desk)), 'invalid-output');
   assert.equal(reason(await ask(desk({ outputBytes: 10 }).desk)), 'invalid-output');
   assert.equal(reason(await ask(desk({}, stub({ run: async () => { throw new Error('secret words'); } })).desk)), 'tool:error');
+  assert.equal(reason(await ask(desk({}, stub({ run: async () => ({ output: ANSWER, rests: [{ source: 'commit', digest: 'b'.repeat(40) }] }) })).desk)), 'other-commit');
   const changing = stub() as { -readonly [K in keyof Adapter]: Adapter[K] };
   changing.run = async () => { changing.build = sha256('other'); return { output: ANSWER, rests }; };
   assert.equal(reason(await ask(desk({}, changing).desk)), 'tool-changed');
@@ -116,7 +122,7 @@ test('the supervisor decides who may call, and a second writer or a revoked agen
   const lease = first.lease, of = (over: Partial<DeskOptions> = {}) => desk({ clock: b.clock, stopped: () => b.s.stop, use: (tool, paths) => b.supervisor.use(lease, tool, { paths }), holds: () => b.supervisor.fence(lease), scope: { project: 'p', baseSha: b.repo.head, agent: GEO, specialist: 'computational-geometry' }, ...over }).desk;
   // This plan lets nobody search.
   assert.equal(reason(await ask(of(), { name: 'metre', path: GEO_FILE })), 'tool-not-permitted');
-  const flat = stub({ run: async () => ({ output: { solid: false, defect: 'FLAT', watertight: false, faces: 1, boundaryEdges: 3, volume: null }, rests }) }), mesh = { positions: new Array(9).fill(0), triangles: [0, 1, 2] };
+  const flat = stub({ run: async () => ({ output: { solid: false, defect: 'FLAT', watertight: false, faces: 1, boundaryEdges: 3, volume: null }, rests: [{ source: 'mesh', digest: BASE }] }) }), mesh = { positions: new Array(9).fill(0), triangles: [0, 1, 2] };
   const d = of({ adapters: { 'mesh.solid': flat } }), done = await d.call('mesh.solid', mesh);
   assert.ok(done.granted, reason(done));
   assert.ok(d.issued(done.result.receipt.digest));
@@ -141,9 +147,30 @@ test('one program is started, bounded and ended', async () => {
   await assert.rejects(once('/no/such', [], Buffer.alloc(0), dead), { code: 'native-cancelled' });
   await assert.rejects(once('/bin/cat', [], Buffer.alloc(100), live.signal, 10), { code: 'native-answer-too-large' });
   await assert.rejects(once('/bin/false', [], Buffer.alloc(0), live.signal), { code: 'native-failed' });
+  // The words of our own environment stay here, and it doesn't stand in our folder.
+  process.env['SCENO_SECRET_TEST'] = 'x';
+  assert.equal((await once('/usr/bin/env', [], Buffer.alloc(0), live.signal)).toString(), '');
+  assert.equal((await once('/bin/pwd', [], Buffer.alloc(0), live.signal)).toString(), '/\n');
+  delete process.env['SCENO_SECRET_TEST'];
   const waits = once('/bin/sleep', ['30'], Buffer.alloc(0), live.signal);
   live.abort();
   await assert.rejects(waits, { code: 'native-cancelled' });
+});
+
+test('the interpreter is started bare, and only while it is the one that was hashed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sceno-')), fake = join(dir, 'python'), repo = buildSyntheticRepo([{ message: 'synthetic: base', files: { 'a.py': 'x = 1\n' } }]);
+  try {
+    // It answers with its own arguments.
+    writeFileSync(fake, '#!/bin/sh\n/bin/cat > /dev/null\nprintf \'["%s","%s","%s",%s]\' "$1" "$2" "$3" "$#"\n'); chmodSync(fake, 0o755);
+    const checker = join(dir, 'check.py'), run = (a: Adapter) => a.run({ path: 'a.py' }, new AbortController().signal);
+    writeFileSync(checker, 'pass');
+    const a = pythonAdapter(fake, checker, new GitObjectReader(repo.dir, repo.head)), out = await run(a);
+    assert.deepEqual(out.output, ['-I', '-S', '-c', 4]);
+    assert.deepEqual(out.rests.map((r) => r.source), ['commit', 'a.py']);
+    assert.equal(out.rests[0]!.digest, repo.head);
+    writeFileSync(fake, '#!/bin/sh\necho 1\n');
+    await assert.rejects(run(a), { code: 'program-changed' });
+  } finally { rmSync(dir, { recursive: true }); repo.dispose(); }
 });
 
 test('the real programs answer through the desk', built, async (t) => {
@@ -156,7 +183,7 @@ test('the real programs answer through the desk', built, async (t) => {
   const found = await NativeRetrieval.open(search, chunks, { principal: 'agent-1', project: 'p', commit: repo.head, policy: allow, admission: new FakeAdmission(chunks), now: () => 0 });
   const native = { build: sha256(readFileSync(program('sceno-native'))), version: 'sceno-native 0.1.0', call: kernel };
   const adapters = {
-    'code.references': referencesAdapter(index, files), 'code.search': searchAdapter(search, found, repo.head), 'mesh.solid': solidAdapter(native), 'scene.ask': sceneAdapter(native, openView(await project(records()), 'reader-1', everything)),
+    'code.references': referencesAdapter(index, files), 'code.search': searchAdapter(search, found), 'mesh.solid': solidAdapter(native), 'scene.ask': sceneAdapter(native, openView(await project(records()), 'reader-1', everything)),
     'python.source-check': pythonAdapter(process.env['SCENO_PYTHON'] ?? '/usr/bin/python3', fileURLToPath(new URL('../../ml/src/scenographist_ml/engineering/source_check.py', import.meta.url)), reader),
   };
   const as = (specialist: string) => desk({ clock: systemClock, adapters, scope: { project: 'p', baseSha: repo.head, agent: 'agent-1', specialist } }).desk;
@@ -170,6 +197,9 @@ test('the real programs answer through the desk', built, async (t) => {
   await t.test('a search gives places and no text', async () => {
     const r = await as('native-integration').call('code.search', { text: 'feet' });
     assert.deepEqual((value(r) as { hits: unknown[] }).hits[0], { path: 'native/feet.rs', lines: [1, 1] });
+    // It rests on the file, under the same digest as every other tool. So a withdrawal reaches all of them.
+    assert.ok(r.granted);
+    assert.deepEqual(r.result.receipt.rests.slice(0, 2), [{ source: 'commit', digest: repo.head }, { source: 'native/feet.rs', digest: reader.entries.find((e) => e.path === 'native/feet.rs')!.blob }]);
   });
   await t.test('a Python file is read and never run', async () => {
     const d = as('python-ml'), out: { findings: unknown[]; parsed: boolean } = value(await d.call('python.source-check', { path: 'ml/load.py' }));

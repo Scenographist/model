@@ -48,7 +48,7 @@ const absent = (id: string, issue: number, specialists: readonly string[], why: 
 export const NATIVE_TOOLS: readonly NativeTool[] = Object.freeze([
   tool({
     id: 'code.references', issue: 228, needs: 'search_repo', specialists: null, input: z.strictObject({ name, path: path.optional() }),
-    output: z.strictObject({ symbols: z.array(z.strictObject({ name, kind: z.string().max(40), language: z.string().max(40), path, lines, partial: z.boolean() })).max(50), references: z.array(place).max(500), complete: z.literal(false) }),
+    output: z.strictObject({ symbols: z.array(z.strictObject({ name, kind: z.string().max(40), language: z.string().max(40), path, lines, partial: z.boolean(), dropped: z.boolean().nullable(), renamedTo: z.string().max(1_000).nullable() })).max(50), moreSymbols: z.boolean(), references: z.array(place).max(500), moreReferences: z.boolean(), complete: z.literal(false) }),
     establishes: 'where a name is declared, and lines that mention it. A line that is not listed may still use it',
   }),
   tool({
@@ -92,6 +92,8 @@ export interface Adapter {
   /** SHA-256 of the program that runs. */
   readonly build: string;
   readonly version: string;
+  /** The files and the rights it was opened with. Null in a field that it doesn't know, and null for a program that only computes on its input. */
+  readonly of: { readonly project: string | null; readonly principal: string | null; readonly commit: string } | null;
   run(input: unknown, signal: AbortSignal): Promise<{ readonly output: unknown; readonly rests: readonly Rests[] }>;
 }
 export interface ToolReceipt {
@@ -138,6 +140,8 @@ export class NativeDesk {
     const { scope, adapters } = options;
     if (!HEX40.test(scope.baseSha) || !scope.project || !scope.agent || !scope.specialist) throw new Refusal('invalid-scope', 'project, base, agent and specialist');
     for (const [id, a] of Object.entries(adapters)) if (!BY_ID.has(id) || BY_ID.get(id)!.absent || !HEX64.test(a.build) || !['native', 'simulated'].includes(a.kind)) throw new Refusal('invalid-adapter', 'only a tool of the list, with the digest of its program');
+    // Else a receipt would name a commit that the program never looked at.
+    for (const { of } of Object.values(adapters)) if (of && (of.commit !== scope.baseSha || (of.project ?? scope.project) !== scope.project || (of.principal ?? scope.agent) !== scope.agent)) throw new Refusal('adapter-of-another-scope', 'opened for another project, commit or agent');
     this.#o = { ...options, scope: { ...scope }, adapters: { ...adapters } };
   }
   #stopped(): boolean { try { return this.#o.stopped() !== false; } catch { return true; } }
@@ -190,6 +194,7 @@ export class NativeDesk {
     if (!held.granted) return say(held.reason);
     const out = t.output.safeParse(raw?.output), rests = z.array(z.strictObject({ source: z.string().min(1).max(600), digest: z.string().regex(/^[0-9a-f]{40,64}$/) })).min(1).max(1_000).safeParse(raw?.rests);
     if (!out.success || !rests.success || Buffer.byteLength(JSON.stringify(out.data)) > outputBytes) return say('invalid-output');
+    if (rests.data.some((r) => r.source === 'commit' && r.digest !== scope.baseSha)) return say('other-commit');
     if (this.#o.epoch() !== epoch || rests.data.some((r) => this.#o.withdrawn(r))) return say('evidence-withdrawn');
     // The program of a later call can be another one. The receipt names the one that ran.
     if (adapter.build !== build) return say('tool-changed');

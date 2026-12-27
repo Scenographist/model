@@ -22,7 +22,7 @@ const RATIO = 'native/feet.rs', RUST = '/// One foot is 0.3048 metres.\npub fn f
 
 async function rig(adapterOf?: (real: Adapter) => Adapter) {
   const s = await shop({ files: { [RATIO]: RUST, 'package.json': '{}' } }), native = await NativeIndexProcess.start(binary), reader = new GitObjectReader(s.repo.dir, s.repo.head);
-  const index = await NativeIndex.open(native, reader, { project: 'synthetic', principal: 'agent', epoch: () => 1, allowed: () => true });
+  const index = await NativeIndex.open(native, reader, { project: 'synthetic', principal: 'agent-geometry-1', epoch: () => 1, allowed: () => true });
   const issue: Issue = { id: 'units-1', text: `Why is the result of \`${SRC}#feet\` too small?`, baseSha: s.repo.head, paths: [SRC], tests: [TEST], component: 'lens/units' };
   const plan: Plan = { approach: 'Divide by the length of a foot, as the Rust kernel does.', cites: ['E1', 'E2'], testPatch: s.testPatch, expectedFailures: ['one foot'] };
   const state = { withdrawn: false, stop: false, shown: [] as readonly { kind: string; text: string }[], submitted: 0 }, real = referencesAdapter(native, index);

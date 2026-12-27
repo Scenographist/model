@@ -24,6 +24,10 @@ BAD = {
     "x = 1\neval(text)": "runs-text",
     "import subprocess\nsubprocess.run(c, shell=True)": "runs-text",
     "import numpy.random as r\nr.shuffle(x)": "global-random",
+    "import numpy as np\nnp.load(p, **o)": "unsafe-load",
+    "import subprocess\nsubprocess.run(c, **o)": "runs-text",
+    "M.from_pretrained(n, local_files_only=True, **o)": "remote-code",
+    "def f():\n    import json as pickle\nimport pickle\npickle.load(p)": "unsafe-load",
 }
 GOOD = [
     "import torch\ntorch.load(p, weights_only=True)",
@@ -55,7 +59,7 @@ def test_an_import_below_its_use_still_counts() -> None:
 def test_what_cannot_be_read_says_so() -> None:
     assert (check("def f(:\n")["parsed"], check("def f(:\n")["line"]) == (False, 1)
     assert check("x = '\0'")["parsed"] is False
-    assert check("#" * (1024 * 1024 + 1))["reason"] == "too-large"
+    assert check("#" * (512 * 1024 + 1))["reason"] == "too-large"
     assert check("-" * 200_000 + "1")["parsed"] is False
     many = check("eval(x)\n" * (MAX_FINDINGS + 5))
     assert many["more"] == 5
@@ -67,3 +71,9 @@ def test_it_reads_and_never_runs(tmp_path: Path) -> None:
     run = subprocess.run([sys.executable, "-I", source_check.__file__], input=json.dumps({"text": text}).encode(), capture_output=True, check=True)
     assert json.loads(run.stdout)["parsed"] is True
     assert not mark.exists()
+
+
+def test_a_file_that_makes_a_huge_tree_ends_in_an_answer() -> None:
+    text = json.dumps({"text": "a\n" * (256 * 1024)}).encode()
+    run = subprocess.run([sys.executable, "-I", "-S", source_check.__file__], input=text, capture_output=True, check=True)
+    assert json.loads(run.stdout)["reason"] in (None, "too-large")

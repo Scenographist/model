@@ -41,6 +41,10 @@ These are in the list and refuse with `tool-not-available`:
 4. The program answers in time, with exactly the fields of the tool, within a size limit. While it runs, the stop and the lease are looked at four times a second, and a caller or lease that ends takes the program with it.
 5. Afterwards the stop, the lease, the rights and every source still hold.
 
+An index or a search that was opened for another project, commit or agent can't be connected, and a result that names another commit is refused. The Python interpreter is hashed again before every start. It is started by its path, so somebody who can replace it between the two still could.
+
+`code.references` says when it lists only the first places (`moreReferences`) or declarations (`moreSymbols`), and when a later migration removes or renames one.
+
 The receipt binds tool, digest of the program, project, commit, agent, specialist, digests of input and output, the sources it rests on, and whether the program was `native` or `simulated`.
 
 ## In a run

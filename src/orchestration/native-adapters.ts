@@ -16,16 +16,16 @@ const unique = (list: readonly Rests[]): Rests[] => [...new Map(list.map((r) => 
 
 export function referencesAdapter(process: NativeIndexProcess, index: NativeIndex): Adapter {
   return {
-    kind: 'native', build: process.build.sha256, version: versions(process),
+    kind: 'native', build: process.build.sha256, version: versions(process), of: index.of,
     async run(input) {
       const { name, path } = input as { name: string; path?: string };
-      const { symbols } = await index.lookup(name, path === undefined ? {} : { path });
+      const { symbols, truncated: more } = await index.lookup(name, path === undefined ? {} : { path });
       // A name that stands for several things has no single list of places.
-      const found = symbols.length === 1 ? (await index.references(symbols[0]!.id)).references : [];
+      const { references: found, truncated } = symbols.length === 1 && !more ? await index.references(symbols[0]!.id) : { references: [], truncated: false };
       return {
         output: {
-          symbols: symbols.map((s) => ({ name: s.name, kind: s.kind, language: s.language, path: s.path, lines: [s.startLine, s.endLine], partial: s.partial })),
-          references: found.map(({ path: p, line, kind }) => ({ path: p, line, kind })), complete: false,
+          symbols: symbols.map((s) => ({ name: s.name, kind: s.kind, language: s.language, path: s.path, lines: [s.startLine, s.endLine], partial: s.partial, dropped: s.dropped, renamedTo: s.renamedTo })), moreSymbols: more,
+          references: found.map(({ path: p, line, kind }) => ({ path: p, line, kind })), moreReferences: truncated, complete: false,
         },
         rests: unique([{ source: 'commit', digest: index.commit }, ...[...symbols, ...found].map((s) => ({ source: s.path, digest: s.blob }))]),
       };
@@ -33,14 +33,14 @@ export function referencesAdapter(process: NativeIndexProcess, index: NativeInde
   };
 }
 
-export function searchAdapter(process: NativeIndexProcess, search: NativeRetrieval, commit: string): Adapter {
+export function searchAdapter(process: NativeIndexProcess, search: NativeRetrieval): Adapter {
   return {
-    kind: 'native', build: process.build.sha256, version: versions(process),
+    kind: 'native', build: process.build.sha256, version: versions(process), of: search.of,
     async run(input) {
       const { support, hits } = await search.search((input as { text: string }).text);
       return {
         output: { support, hits: hits.map(({ locator: l }) => ({ path: l.source, lines: l.startLine === null || l.endLine === null ? null : [l.startLine, l.endLine] })) },
-        rests: unique([{ source: 'commit', digest: commit }, ...hits.map((h) => ({ source: h.locator.source, digest: sha256(h.text) }))]),
+        rests: unique([{ source: 'commit', digest: search.of.commit }, ...hits.map((h) => ({ source: h.locator.source, digest: h.locator.revision }))]),
       };
     },
   };
@@ -68,14 +68,16 @@ export async function once(program: string, args: readonly string[], input: Uint
 /** `interpreter` is CPython 3.12 or later. It gets the text of one committed file on its input and never a path to it. */
 export function pythonAdapter(interpreter: string, checker: string, reader: GitObjectReader): Adapter {
   // Exactly the text that was hashed runs, whatever happens to the file later.
-  const source = readFileSync(checker, 'utf8');
+  const source = readFileSync(checker, 'utf8'), hash = (): string => sha256(readFileSync(interpreter)), first = hash();
   return {
-    kind: 'native', build: sha256(source), version: `source_check.py with interpreter ${sha256(readFileSync(interpreter))}`,
+    kind: 'native', build: sha256(source), version: `source_check.py with interpreter ${first}`, of: { project: null, principal: null, commit: reader.commit },
     async run(input, signal) {
       const { path } = input as { path: string }, entry = reader.entries.find((e) => e.path === path && e.type === 'blob' && e.mode !== '120000');
       if (!entry) throw new Refusal('file-not-found', 'the commit has no such file');
+      // It is started by its path, and the receipt names the one that was hashed.
+      if (hash() !== first) throw new Refusal('program-changed', 'the interpreter is not the one that was connected');
       const text = new TextDecoder('utf-8', { fatal: true }).decode(reader.read(path));
-      return { output: JSON.parse((await once(interpreter, ['-I', '-S', '-c', source], Buffer.from(JSON.stringify({ text })), signal)).toString('utf8')), rests: [{ source: path, digest: entry.blob }] };
+      return { output: JSON.parse((await once(interpreter, ['-I', '-S', '-c', source], Buffer.from(JSON.stringify({ text })), signal)).toString('utf8')), rests: [{ source: 'commit', digest: reader.commit }, { source: path, digest: entry.blob }] };
     },
   };
 }
@@ -86,7 +88,7 @@ interface Program { readonly build: string; readonly version: string; readonly c
 
 export function solidAdapter({ build, version, call }: Program): Adapter {
   return {
-    kind: 'native', build, version,
+    kind: 'native', build, version, of: null,
     async run(input, signal) {
       const { positions, triangles } = input as { positions: number[]; triangles: number[] };
       if (triangles.some((i) => i >= positions.length / 3)) throw new Refusal('mesh-corner', 'a corner that is not there');
@@ -104,7 +106,7 @@ export function solidAdapter({ build, version, call }: Program): Adapter {
 export function sceneAdapter({ build, version, call }: Program, view: View): Adapter {
   const { sceneId, sceneDigest, viewDigest } = askedOf(view);
   return {
-    kind: 'native', build, version,
+    kind: 'native', build, version, of: null,
     async run(input, signal) {
       const answers = readAnswers(await call(5, nativeScene(view, (input as { questions: SceneQuestion[] }).questions), signal));
       return { output: { answers }, rests: [{ source: `scene:${sceneId}`, digest: sceneDigest }, { source: `view:${sceneId}`, digest: viewDigest }] };
