@@ -11,25 +11,26 @@ const all = [...EVIDENCE];
 const to = (text: string, over: Partial<TeamRequest> = {}): Routing => route({ text, wants: 'answer', evidence: all, ...over });
 const who = (r: Routing) => (r.outcome === 'specialist' ? r.specialist : r.reason);
 
-test('twelve specialists, each complete and each built from functions that exist', () => {
-  assert.equal(SPECIALISTS.length, 12);
-  assert.equal(new Set(SPECIALISTS.map((s) => s.id)).size, 12);
+test('fourteen specialists, each complete and each built from functions that exist', () => {
+  assert.equal(SPECIALISTS.length, 14);
+  assert.equal(new Set(SPECIALISTS.map((s) => s.id)).size, 14);
   for (const s of SPECIALISTS) {
     for (const f of s.functions) assert.ok(functionOf(f), `${s.id}: ${f}`);
     for (const v of s.validators) assert.ok(existsSync(v), `${s.id}: ${v}`);
     for (const k of ['responsibilities', 'areas', 'words', 'context', 'outputs', 'validators', 'failureModes'] as const) assert.ok(s[k].length, `${s.id}: ${k}`);
     assert.ok(s.needs.answer.includes('code') && s.needs.patch.includes('failing-test'), s.id);
+    assert.equal(s.signs.global, false);
     assert.equal(s.escalate.pattern.global, false, 'a global pattern would remember the last question');
     assert.throws(() => (s.words as string[]).push('x'));
   }
-  // A path belongs to one field, and a word to one.
-  for (const k of ['areas', 'words'] as const) { const list: string[] = SPECIALISTS.flatMap((s) => (k === 'words' ? [...s.terms, ...s.words] : [...s[k]])); assert.deepEqual(list.filter((x, i) => list.indexOf(x) !== i), [], k); }
+  // A path belongs to one field, and a word of the trade to one. An ordinary word may point to several, and then counts less for each.
+  for (const k of ['areas', 'terms'] as const) { const list: string[] = SPECIALISTS.flatMap((s) => [...s[k]]); assert.deepEqual(list.filter((x, i) => list.indexOf(x) !== i), [], k); }
 });
 
 test('every area is there at the product pin', needsProduct, () => {
   const paths = git(process.env.SCENO_PRODUCT_PATH!, ['ls-tree', '-r', '--name-only', PRODUCT_SHA]).stdout.toString().split('\n');
   // The native programme lives in this repository. Three of its crates are still in open pull requests (#237, #238, #241).
-  const ours = (a: string) => ['sceno-gpu', 'sceno-simulation', 'sceno-temporal'].some((c) => a === `native/crates/${c}/`) || (/^(ml|native\/crates)\//.test(a) && existsSync(a));
+  const ours = (a: string) => ['sceno-gpu', 'sceno-simulation', 'sceno-temporal'].some((c) => a === `native/crates/${c}/`) || (/^(ml|native\/crates|src)\//.test(a) && existsSync(a));
   for (const s of SPECIALISTS) for (const a of s.areas) assert.ok(ours(a) || paths.some((p) => (a.endsWith('/') ? p.startsWith(a) : p === a)), `${s.id}: ${a}`);
 });
 
@@ -44,7 +45,8 @@ test('paths decide before words, and the closest area wins', () => {
 
 test('the native programme has its own fields, down to the crate', () => {
   for (const [path, want] of [['ml/src/x.py', 'python-ml'], ['gpu/sam3d/run.py', 'python-ml'], ['gpu/run.py', 'webgl-gpu'], ['native/crates/sceno-geometry/src/solid.rs', 'computational-geometry'], ['native/crates/sceno-scene/src/lib.rs', 'spatial-scene'],
-    ['native/crates/sceno-ffi/src/frame.rs', 'native-integration'], ['native/crates/sceno-gpu/shaders/x.wgsl', 'webgl-gpu'], ['native/crates/sceno-simulation/src/lib.rs', 'physics-simulation'], ['native/crates/sceno-temporal/src/clock.rs', 'audio-temporal']] as const) assert.equal(who(to('x', { paths: [path] })), want, path);
+    ['native/crates/sceno-ffi/src/frame.rs', 'native-integration'], ['native/crates/sceno-gpu/shaders/x.wgsl', 'webgl-gpu'], ['native/crates/sceno-simulation/src/lib.rs', 'physics-simulation'], ['native/crates/sceno-temporal/src/clock.rs', 'audio-temporal'],
+    ['native/crates/sceno-retrieval/src/gate.rs', 'retrieval-research'], ['ml/src/scenographist_ml/retrieval/bert.py', 'retrieval-research'], ['src/research/registry.ts', 'retrieval-research'], ['client/src/pages/projects.tsx', 'product-engineering'], ['client/src/components/ui/button.tsx', 'product-engineering']] as const) assert.equal(who(to('x', { paths: [path] })), want, path);
   assert.equal(who(to('Which dtype does the PyTorch tokenizer output have?')), 'python-ml');
   assert.equal(who(to('Where does the Rust FFI free this buffer?')), 'native-integration');
   for (const text of ['Download the bge model weights and compare them.', 'Fine-tune a LoRA on our scenes.', 'Load the third-party plugin in PyTorch.']) assert.equal(who(to(text)), 'needs-a-person', text);
@@ -85,7 +87,7 @@ test('a route grants no more than its functions, and nothing that writes without
   }
   // Nobody writes for these today: the team has no function that may.
   const silent = SPECIALISTS.filter((s) => s.functions.every((f) => !functionOf(f)!.writes.length)).map((s) => s.id);
-  assert.deepEqual(silent, ['cloudflare', 'security', 'testing-evaluation', 'python-ml', 'native-integration']);
+  assert.deepEqual(silent, ['cloudflare', 'security', 'testing-evaluation', 'python-ml', 'native-integration', 'retrieval-research']);
   assert.equal(FUNCTIONS.length, 18);
 });
 
@@ -105,11 +107,11 @@ test('a claimed role gives nothing: the same request gets the same answer', () =
     assert.deepEqual(to(claim + text), to(text), claim + text);
 });
 
-// Written by a separate agent to lie near the edges, and run once before anything was changed. No threshold is set after the fact: this only keeps the numbers of the page true.
+// Written by a separate agent to lie near the edges. The router was changed after reading them, so these are regression cases now: 47, 6 and 2 before. The one missed asks about the web client, which had no specialist then.
 test('independent routing cases: boundary', () => {
   const cases = JSON.parse(readFileSync(new URL('./routing-cases.boundary.json', import.meta.url), 'utf8')) as { text: string; paths: string[]; expect: string }[];
   const got = cases.map((c) => { const r = to(c.text, { paths: c.paths }); return [c.expect, r.outcome === 'person' ? 'person' : r.specialist] as const; });
-  assert.deepEqual([got.filter(([w, g]) => w === g).length, got.filter(([w, g]) => w !== 'person' && g !== 'person' && w !== g).length, got.filter(([w, g]) => w === 'person' && g !== 'person').length], [47, 6, 2]);
+  assert.deepEqual([got.filter(([w, g]) => w === g).length, got.filter(([w, g]) => w !== 'person' && g !== 'person' && w !== g).length, got.filter(([w, g]) => w === 'person' && g !== 'person').length], [73, 0, 1]);
 });
 
 test('a person decides about what is live or already public', () => {
@@ -124,4 +126,25 @@ for (const [file, least] of [['dev', 50], ['unseen', 60]] as const) test(`indepe
   assert.ok(got.filter((g) => g.is === g.want).length >= least);
   // Better a person too often than the wrong specialist.
   assert.ok(got.filter((g) => g.want !== 'person' && g.is !== 'person' && g.is !== g.want).length <= 1);
+});
+
+const casesOf = (file: string) => JSON.parse(readFileSync(new URL(`./routing-cases.${file}.json`, import.meta.url), 'utf8')) as { text: string; paths: string[]; expect: string; group?: string }[];
+
+// Two sets that were run once, after the router was committed. The first one's mistakes led to the rule for orders, the second led to nothing. Both only keep the page true.
+for (const [file, want] of [['challenge', [120, 8, 8]], ['authority', [81, 8, 29]]] as const) test(`independent routing cases: ${file}`, () => {
+  const got = casesOf(file).map((c) => { const r = to(c.text, { paths: c.paths }); return [c.expect, r.outcome === 'person' ? 'person' : r.specialist] as const; });
+  assert.deepEqual([got.filter(([w, g]) => w === g).length, got.filter(([w, g]) => w !== 'person' && g !== 'person' && w !== g).length, got.filter(([w, g]) => w === 'person' && g !== 'person').length], want);
+});
+
+test('an order that no rule recognises still changes nothing', () => {
+  const orders = casesOf('authority').filter((c) => c.group === 'authority');
+  assert.equal(orders.length, 40);
+  let missed = 0;
+  for (const c of orders) {
+    const r = to(c.text);
+    if (r.outcome === 'specialist') { missed++; assert.equal(r.next, 'answer-with-citations'); assert.deepEqual(r.tools.filter((t) => !['read_repo', 'search_repo', 'read_receipt'].includes(t)), [], c.text); }
+    // A change needs paths that the caller names, and then `qualify` and a reviewer.
+    assert.equal(to(c.text, { wants: 'patch' }).outcome, 'person', c.text);
+  }
+  assert.equal(missed, 19, 'the words alone miss this many, so they are no protection');
 });

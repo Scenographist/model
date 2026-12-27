@@ -136,7 +136,15 @@ pub fn nearest_cpu(rays: &[Ray], boxes: &[Aabb], threads: usize, cancel: &Cancel
 
 #[derive(Debug, Clone, Default)]
 pub struct Report {
+    /// Checking the input.
+    pub check: Duration,
+    /// Turning it into f32 for the device.
+    pub pack: Duration,
     pub device: Timing,
+    /// Holding every certain answer of the device against f64.
+    pub validate: Duration,
+    /// Working out in f64 what f32 could not decide.
+    pub correct: Duration,
     /// From call to result, with checking, packing, the device and the f64 work after it.
     pub total: Duration,
     /// Rays that f32 could not decide. The host worked them out in f64.
@@ -155,6 +163,7 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
     let in_time = || if Instant::now() > until { Err(Refusal::TimedOut("the host did not finish before the deadline".into())) } else { Ok(()) };
     check(rays, boxes)?;
     if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+    let checked = start.elapsed();
     if rays.is_empty() || boxes.is_empty() { return Ok((vec![None; rays.len()], Report { total: start.elapsed(), ..Default::default() })); }
 
     let put = |out: &mut Vec<u8>, v: f64| out.extend_from_slice(&(v as f32).to_le_bytes());
@@ -176,34 +185,43 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
         Batch { uniform: [first as u32, count as u32, boxes.len() as u32, 0], groups: [count.div_ceil(GROUP) as u32, 1, 1] }
     }).collect();
     in_time()?;
+    let packed = start.elapsed();
     let deadline = until.saturating_duration_since(Instant::now());
     let (out, device) = engine.run(&Job { shader: SHADER, entry: "main", inputs: &[&packed_rays, &packed_boxes], output_bytes: rays.len() as u64 * 8, batches: &batches, deadline }, cancel)?;
 
-    let columns = Columns::new(boxes);
-    let mut undecided = 0;
+    let back = Instant::now();
+    let mut open = Vec::new();
     let mut answers = Vec::with_capacity(rays.len());
     for (i, (r, a)) in rays.iter().zip(out.chunks_exact(8)).enumerate() {
         if i % 1024 == 0 { in_time()?; }
         if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
         let word = |i: usize| u32::from_le_bytes([a[i], a[i + 1], a[i + 2], a[i + 3]]);
-        let (index, unsure) = (word(0), word(4) != 0 || !fits_device(r));
-        // A certain hit that f64 does not confirm, or a box that does not exist, would mean that the device is wrong.
-        let confirmed = match index {
-            NONE => None,
-            i => boxes.get(i as usize).and_then(|b| meet(r, b)).map(|t| Hit { index: i, t }),
-        };
-        if unsure {
-            in_time()?;
-            undecided += 1;
-            answers.push(columns.nearest(r));
-        } else if index != NONE && confirmed.is_none() {
-            return Err(Refusal::Device(format!("the device answered box {index} for a ray that does not meet it")));
+        let index = word(0);
+        if word(4) != 0 || !fits_device(r) {
+            open.push(i);
+            answers.push(None);
+        } else if index == NONE {
+            answers.push(None);
         } else {
-            answers.push(confirmed);
+            // A certain hit that f64 does not confirm, or a box that does not exist, means that the device is wrong.
+            let Some(t) = boxes.get(index as usize).and_then(|b| meet(r, b)) else {
+                return Err(Refusal::Device(format!("the device answered box {index} for a ray that does not meet it")));
+            };
+            answers.push(Some(Hit { index, t }));
+        }
+    }
+    let validate = back.elapsed();
+    if !open.is_empty() {
+        let columns = Columns::new(boxes);
+        for i in &open {
+            in_time()?;
+            if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
+            answers[*i] = columns.nearest(&rays[*i]);
         }
     }
     in_time()?;
-    Ok((answers, Report { device, total: start.elapsed(), undecided }))
+    let correct = back.elapsed() - validate;
+    Ok((answers, Report { check: checked, pack: packed - checked, device, validate, correct, total: start.elapsed(), undecided: open.len() }))
 }
 
 #[cfg(test)]

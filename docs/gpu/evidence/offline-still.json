@@ -6,9 +6,9 @@
   "calibration": "not-calibrated"
  },
  "right": {
-  "schema": "sceno.model.offline-render/v1",
-  "manifest": "ef9d43a2062ed126924e88e9c71dd40b0a1e58e88e5c39fa4210362b4e343b2d",
-  "scene": "13e33a1b340bf9f172ad5b35844ba0b50c6eb6030f06ce632505b6ca05e03c93",
+  "schema": "sceno.model.offline-render/v2",
+  "manifest": "f850c7c2d7566989c639bf73cd1ed70e0ad63256148191000c15664bb202c89a",
+  "scene": "4cafd1e3f391ad33bf3f177c9b2024f4b5eee29094b697a66fd50b937f08cc71",
   "settings": {
    "backend": "cpu",
    "width": 192,
@@ -16,10 +16,13 @@
    "samples": 64,
    "seed": 7,
    "bounces": 2,
-   "threads": 4
+   "threads": 4,
+   "exposure": 1,
+   "memoryBytes": 4294967296
   },
-  "script": "f03ac5f762b5c7ccdd76a4a1788b3e8525992c58ab3c3b8b0b63efc0e158e07d",
-  "input": "b682417750e9a24475c769ff399d6b0d9a1b94a6e207c7ec405ed8f8fa9b18c4",
+  "isolation": "process",
+  "script": "a70a25776b0392ea8fd6aa2faff86beea504483d9b1eca1b3d60ced8e6e813be",
+  "input": "041c5a5cfa475a0a594c089ae28daac48d5a06577df960abc7cc427e0679299a",
   "linear": "eae45c0fc57322e102cf0bc756bb436a95faeddc4dfe9d99aaf487a81ef95d90",
   "picture": "812d690b3fe8c681da38d801a7f359a60981cc4c6d234af1ff99530fae54f1e3",
   "renderer": {
@@ -29,12 +32,12 @@
   },
   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "seconds": {
-   "build": 0.6943401589996938,
-   "draw": 0.5493367879998914,
-   "mask": 0.016741675000048417,
-   "total": 1.307232629
+   "build": 0.5422072549999939,
+   "draw": 0.4158615930000451,
+   "mask": 0.0159370440001112,
+   "total": 1.011687774
   },
-  "peakMemoryBytes": 308830208
+  "peakMemoryBytes": 309862400
  },
  "again": {
   "linear": "eae45c0fc57322e102cf0bc756bb436a95faeddc4dfe9d99aaf487a81ef95d90",

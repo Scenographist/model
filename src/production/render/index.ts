@@ -8,3 +8,4 @@ export * from './compare.ts';
 export * from './scene.ts';
 export * from './png.ts';
 export * from './offline.ts';
+export * from './kinds.ts';
