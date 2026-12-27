@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from ..canonical import Json, canonical, digest_of, parse_json
 from ..errors import Refusal, need
+from . import challenge
 from .candidates import Candidate
 from .features import CANDIDATE_FEATURES, FEATURE_VERSION, PRODUCT_FEATURES, SCENE_FEATURES, product_features, table
 from .generate import ABSTAIN, TASKS, generate
@@ -133,4 +134,8 @@ def committed() -> dict[str, bytes]:
         body = b",\n".join(lines(r).rstrip(b"\n") for r in doc[key])
         return head + b',"' + key.encode() + b'":[\n' + body + b"\n]}\n"
 
-    return {"manifest.v2.json": rows(manifest, "entries"), "fixture.v2.json": rows(fixture(), "rows")}
+    return {
+        "challenge.v1.json": rows(challenge.manifest(), "entries"),
+        "manifest.v2.json": rows(manifest, "entries"),
+        "fixture.v2.json": rows(fixture(), "rows"),
+    }
