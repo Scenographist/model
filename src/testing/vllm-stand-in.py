@@ -30,6 +30,8 @@ def options():
         name = rest.pop(0)
         assert name.startswith("--") and name not in found, name
         found[name] = rest.pop(0) if rest and not rest[0].startswith("--") else True
+    # As vLLM does in validate_parsed_serve_args.
+    assert not ("--enable-per-request-metrics" in found and "--disable-log-stats" in found), "these timings need the statistics"
     return found
 
 

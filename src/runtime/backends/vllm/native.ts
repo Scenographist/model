@@ -88,7 +88,8 @@ export function vllmArguments({ profile, batch, kvBytesPerToken, dtype }: Pick<V
     // Nothing of one prompt is kept for another.
     '--no-enable-prefix-caching', '--enable-prompt-tokens-details',
     '--structured-outputs-config.backend', 'xgrammar', '--seed', String(sampling.seed),
-    '--enable-per-request-metrics', '--disable-fastapi-docs', '--disable-uvicorn-access-log', '--no-enable-log-requests', '--disable-log-stats',
+    // vLLM refuses to start with these timings and without its statistics. Those are totals and hold no text.
+    '--enable-per-request-metrics', '--disable-fastapi-docs', '--disable-uvicorn-access-log', '--no-enable-log-requests',
   ];
 }
 
