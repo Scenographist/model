@@ -50,6 +50,8 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
   ...["a scene from the product's own GLB writer reads the same"]
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together. No workflow has both yet, so it runs by hand: docs/native/interface.md.' })),
+  ...['the native scene settles what the scene query cannot, with its witnesses', 'a hidden object is one that does not exist, and a list that hides something says so']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together.' })),
 ];
 
 /** The skipped tests in the output of the spec reporter, by name and reason. */

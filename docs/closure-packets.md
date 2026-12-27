@@ -147,7 +147,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/index/index.test.ts tests/index/product.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [256](https://github.com/Scenographist/model/pull/256) |
 | Can close | No |
 
 ### #10 Permission-aware retrieval
@@ -165,7 +165,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/retrieval/*.test.ts` |
 | Agent review | No finding is known. The part from #166 has no review of any kind. |
-| Continues in | - |
+| Continues in | [270](https://github.com/Scenographist/model/pull/270), [277](https://github.com/Scenographist/model/pull/277) |
 | Can close | No |
 
 ### #13 Local inference benchmarks
@@ -399,7 +399,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `850433b` |
 | Tests | `node bin/run-tests.mjs tests/scene/query/query.test.ts tests/scene/query/facts.test.ts tests/scene/query/integration.test.ts` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
-| Continues in | - |
+| Continues in | [263](https://github.com/Scenographist/model/pull/263), [283](https://github.com/Scenographist/model/pull/283) |
 | Can close | No |
 
 ### #26 Render comparison
