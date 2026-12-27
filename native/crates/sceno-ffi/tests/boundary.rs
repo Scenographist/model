@@ -158,7 +158,7 @@ fn the_program_answers_in_order_and_says_when_it_stops() {
     assert_eq!((code, f.iter().map(|f| (f.what, f.id)).collect::<Vec<_>>()), (Some(0), vec![(0, 1), (0, 7), (1, 7)]));
     let listed: Vec<_> = f[0].section(2).unwrap().as_text().unwrap().lines().map(str::to_owned).collect();
     assert_eq!(listed.len(), ops::OPERATIONS.len());
-    assert_eq!(f[0].section(3).unwrap().as_u64s().unwrap(), [1, 1]);
+    assert_eq!(f[0].section(3).unwrap().as_u64s().unwrap(), [1, 2]);
     let (code, f) = run(b"GET / HTTP/1.1\r\n\r\n and then something longer than a header");
     assert_eq!((code, refused(&f[0]).0.as_str()), (Some(2), "MALFORMED_INPUT"));
     assert_eq!(run(b"").0, Some(0));

@@ -23,6 +23,8 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `tree-sitter-wesl` 0.1.0 | MIT | Grammar for WGSL. The older grammars do not know `alias`, `override` and `const`. | Computes. Its build script compiles C from the archive. |
 | `tree-sitter-yaml` 0.7.2 | MIT | Grammar for YAML. | Computes. Its build script compiles C from the archive. |
 | `unicode-normalization` 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | Both sides of the search have to take words apart alike, and JavaScript does it after NFKC. | Computes. |
+| `libm` 0.2.16 | MIT | Sine and cosine with the same bits on every system. Those of the standard library come from the system. | Computes. |
+| `serde_json` 1.0.157 | MIT OR Apache-2.0 | Reads the shared fixtures. Tests only; it is in no program. The product's `scripts/backend-spike` uses the same version. | Reads text it is given. |
 
 ## Brought by them
 
@@ -61,6 +63,14 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `tree-sitter-language` 0.1.9 | MIT |
 | `unicode-ident` 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | `zmij` 1.0.23 | MIT |
+| `itoa` 1.0.19 (tests only) | MIT OR Apache-2.0 |
+| `memchr` 2.8.4 (tests only) | Unlicense OR MIT |
+| `serde_core` 1.0.230 (tests only) | MIT OR Apache-2.0 |
+| `zmij` 1.0.23 (tests only) | MIT |
+
+Locked and never built: `serde` 1.0.230, `serde_derive` 1.0.230, `proc-macro2` 1.0.112, `quote` 1.0.47, `syn` 3.0.10 (MIT OR Apache-2.0) and `unicode-ident` 1.0.27 (also Unicode-3.0). `serde_core` names them only to keep versions together; `cargo tree` lists them for no target that is built here.
+
+`serde_json`, `serde_core` and `zmij` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write one small module into the build folder.
 
 These crates contain `unsafe` code of their own, for processor instructions. The rule against `unsafe` covers the crates of this repository.
 

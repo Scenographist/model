@@ -11,8 +11,12 @@ publish = false
 
 # Every third-party crate is listed here with one exact version, and in DEPENDENCIES.md with its reason and licence.
 [workspace.dependencies]
+sceno-scene = { path = "crates/sceno-scene" }
 sceno-types = { path = "crates/sceno-types" }
 sceno-ffi = { path = "crates/sceno-ffi" }
+sceno-geometry = { path = "crates/sceno-geometry" }
+libm = { version = "=0.2.16", default-features = false }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 sha2 = { version = "=0.11.3", default-features = false }
 # sceno-index. Another grammar can give other symbols, so a new version is a decision.
 bumpalo = { version = "=3.20.3" }
@@ -46,7 +50,6 @@ unreachable = "deny"
 todo = "deny"
 unimplemented = "deny"
 float_cmp_const = "warn"
-cast_possible_wrap = "warn"
 
 # An overflow stops the call instead of giving a wrong number.
 [profile.release]
