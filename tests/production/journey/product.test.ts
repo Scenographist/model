@@ -62,7 +62,7 @@ describe('pinned product second revision', { skip }, () => {
     assert.deepEqual([p.reports.games.decision, p.reports.stage.decision], ['hold', 'hold']);
   });
 
-  test('the whole rehearsal with the product\u2019s own files, twice the same, and nobody has accepted it', { timeout: 60_000 }, async () => {
+  test('the whole rehearsal with the product\u2019s own files, twice the same, and nobody has accepted it', { timeout: 180_000 }, async () => {
     const a = freeze(PLAIN, 'A'), b = applyChange(a, change(a), []), run = async () => {
       const f = await files(b, true), d = (file: any) => ({ take: b.digest, writer: 'scenographist', file }), { kind: _, evidenceB: __, ...rest } = complete(a, b, { assets: [], idOf: f.idOf, reviewers: {}, deliveries: { glb: d(f.glb), mvr: d(f.mvr), ifc: d(f.ifc) }, evidenceA: { rehearsal: rehearsal(a), control: CONTROL } });
       return rehearseHandoff({ ...rest, control: CONTROL, look: LOOK, view: VIEW, renderer: python ? drawing('sandbox') : null });

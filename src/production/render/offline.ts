@@ -5,7 +5,7 @@
  * anything that is not a finished picture of exactly that input.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,21 @@ export interface OfflineStill { render: Render; png: Uint8Array; receipt: Offlin
 
 const refuse = (code: string, detail: string): never => { throw new Refusal(code, detail); };
 
+/** What the renderer left. It may have put a link, a pipe or something huge there, and this process has more rights than it had. */
+function left(folder: string, name: string, most: number): Buffer {
+  let file: number;
+  try { file = openSync(join(folder, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { return refuse('RENDER_FAILED', `${name} is missing or no plain file`); }
+  try {
+    const s = fstatSync(file);
+    return s.isFile() && s.size <= most ? readFileSync(file) : refuse('RENDER_FAILED', `${name} is no plain file of at most ${most} bytes`);
+  } finally { closeSync(file); }
+}
+function leftRecord(folder: string, name: string): Record<string, unknown> {
+  let r: unknown;
+  try { r = JSON.parse(left(folder, name, 2 ** 20).toString('utf8')); } catch (e) { if (e instanceof Refusal) throw e; }
+  return isRecord(r) ? r : refuse('RENDER_FAILED', `${name} is no record`);
+}
+
 /** Width and height from the header, so that a small file cannot unpack into a huge picture. */
 function pngSize(b: Uint8Array): [number, number] | null {
   const v = Buffer.from(b.buffer, b.byteOffset, b.byteLength);
@@ -102,8 +117,8 @@ function run(q: OfflineRequest, folder: string): Promise<void> {
       // The sandbox reports a program that a signal ended as 128 and its number.
       const ended = signal ?? (q.isolation === 'sandbox' && code! > 128 ? `signal ${code! - 128}` : null);
       if (code === 3) try {
-        const r: unknown = JSON.parse(readFileSync(join(folder, 'refused.json'), 'utf8'));
-        if (isRecord(r)) return end(new Refusal(String(r.code), String(r.detail)));
+        const r = leftRecord(folder, 'refused.json');
+        return end(new Refusal(String(r.code), String(r.detail)));
       } catch { /* Reported below. */ }
       end(new Refusal(ended ? 'RENDERER_LOST' : 'RENDER_FAILED', `${ended ?? `exit ${code}`}: ${tail.trim().split('\n').at(-1) ?? ''}`));
     });
@@ -140,11 +155,12 @@ export async function renderOffline(asked: OfflineRequest): Promise<OfflineStill
 
 function collect(q: OfflineRequest, folder: string, scene: string, script: string, input: string, total: number): OfflineStill {
   const { width, height, samples, seed } = q.settings, s = q.scene;
-  const read = (name: string): Buffer => { try { return readFileSync(join(folder, name)); } catch { return refuse('RENDER_FAILED', `${name} is missing`); } };
-  const report = JSON.parse(read('report.json').toString('utf8')) as { sceneSha256: string; renderer: OfflineReceipt['renderer']; runtime: RenderManifest['runtime']; processor: string; seconds: { build: number; draw: number; mask: number }; peakMemoryBytes: number };
+  const read = (name: string): Buffer => left(folder, name, width * height * 16 + 2 ** 24), found = leftRecord(folder, 'report.json');
+  const report = found as unknown as { sceneSha256: string; renderer: OfflineReceipt['renderer']; runtime: RenderManifest['runtime']; processor: string; seconds: { build: number; draw: number; mask: number }; peakMemoryBytes: number };
   if (report.sceneSha256 !== input) refuse('INPUT_CHANGED', 'the renderer read something else than it was given');
   const colours = read('linear.f32'), mask = read('mask.i32'), png = new Uint8Array(read('still.png')), n = width * height;
   if (colours.length !== n * 12 || mask.length !== n * 4) refuse('RENDER_FAILED', 'the picture has another size');
+  if (![report.renderer, report.runtime, report.seconds].every(isRecord)) refuse('RENDER_FAILED', 'report.json leaves something out');
   const image: LinearImage = { width, height, linear: Float32Array.from({ length: n * 3 }, (_, i) => colours.readFloatLE(i * 4)), ids: Int32Array.from({ length: n }, (_, i) => mask.readInt32LE(i * 4)), objects: s.objects.map((o) => o.id) };
   const linear = linearDigest(image);
   const manifest: RenderManifest = {

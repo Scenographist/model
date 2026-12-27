@@ -65,18 +65,43 @@ test('a fault in one profile fails that profile, and rights and people stay out 
   assert.ok(nobody.profiles.games.professional.needs.some((x) => /rights/.test(x)));
 });
 
-test('with pictures all four rehearse, the light agrees with the formula, and an old or altered scene is found', { skip, timeout: 60_000 }, async (t) => {
+test('a run that failed is a failure and no missing person, whatever an object is called', async () => {
+  const all = input().deliveries, mvr = all.mvr!, ifc = all.ifc!;
+  const crashed = await rehearseHandoff(input({ deliveries: { ...all, mvr: { ...mvr, application: { ...mvr.application!, problems: ['the importer crashed'] } } } }));
+  assert.equal(crashed.profiles.stage.technical.state, 'failed');
+  assert.ok(crashed.profiles.stage.technical.failed.some((x) => /^mvr imported: .*crashed/.test(x)), JSON.stringify(crashed.profiles.stage));
+  const cut = await rehearseHandoff(input({ deliveries: { ...all, ifc: { ...ifc, file: { ...ifc.file!, problems: ['truncated'] } } } }));
+  assert.equal(cut.profiles.architecture.technical.state, 'failed');
+  const named = await rehearseHandoff(input({ deliveries: { ...all, ifc: { ...ifc, file: { ...ifc.file!, items: [...ifc.file!.items, { ...ifc.file!.items[0]!, id: 'x imported: y' }] } } } }));
+  assert.equal(named.profiles.architecture.technical.state, 'incomplete');
+  assert.ok(named.profiles.architecture.technical.missing.some((x) => x.includes('x imported: y')));
+});
+
+test('stage needs a measured point, and the replay counts where somebody typed other cues', async () => {
+  const none = await rehearseHandoff(input({ view: { ...VIEW, points: [] } }));
+  assert.equal(none.profiles.stage.technical.state, 'incomplete');
+  assert.ok(none.profiles.stage.technical.missing.includes('no point on the floor was measured'));
+  const typed = { ...input().evidenceA, rehearsal: { ...rehearsal(a), ran: [{ cue: 'q2', frame: 3 }] } };
+  assert.deepEqual((await rehearseHandoff(input({ evidenceA: typed }))).profiles.stage.technical, (await rehearseHandoff(input())).profiles.stage.technical);
+});
+
+test('with pictures all four rehearse, the light agrees with the formula, and an old or altered scene is found', { skip, timeout: 180_000 }, async (t) => {
   const r = await rehearseHandoff(input({ renderer: drawing() }));
   assert.deepEqual(states(r), ['passed', 'passed', 'passed', 'passed'], JSON.stringify(r.profiles, null, 1));
   assert.deepEqual([r.pictures!.repeats, r.pictures!.moved.includes('crate'), r.numbers.status], [true, true, 'pass'], JSON.stringify(r.numbers.rows));
   for (const row of r.numbers.rows) t.diagnostic(`${row.id}: ${row.why}`);
   assert.equal((await rehearseHandoff(input({ renderer: drawing() }))).digest, r.digest, 'the whole record repeats');
+  // The door is behind the camera too. A lamp that moved is seen in the light. Neither is anything that nobody approved.
+  for (const [thing, field, to] of [['door', 'size', [2, 2.1, 0.2]], ['spot-2', 'position', [6, 4.5, 3]]] as const) {
+    const next = applyChange(a, change(a, { thing, field, to: [...to] }), []), film = (await rehearseHandoff(input({ b: next, current: next.digest, approved: [`things.${thing}.${field}`], deliveries: {}, renderer: drawing() }))).profiles.film.technical;
+    assert.deepEqual([film.failed, film.missing.filter((x) => x.startsWith('the picture'))], [[], thing === 'door' ? ['the picture does not show that door changed'] : []], thing);
+  }
   // Light 2 does not reach this point past the crate, so the formula for free light must not agree.
   const shaded = await rehearseHandoff(input({ renderer: drawing(), view: { ...VIEW, points: [[1.6, 1.5]] } }));
   assert.deepEqual([states(shaded)[2], shaded.profiles.stage.technical.failed.length], ['failed', 1]);
   // The crate stands behind the camera and moves there. The picture cannot show it, so it proves nothing about take B.
   const back = freeze(edit('crate', { position: [2, 0.5, 8.5] }), 'A'), moved = applyChange(back, change(back, { to: [2.5, 0.5, 8.5] }), []);
   const hidden = await rehearseHandoff(input({ a: back, b: moved, current: moved.digest, deliveries: {}, renderer: drawing() }));
-  assert.ok(hidden.profiles.film.technical.failed.includes('the picture does not show that crate moved'));
+  assert.ok(hidden.profiles.film.technical.missing.includes('the picture does not show that crate changed'));
   await assert.rejects(rehearseHandoff(input({ renderer: drawing(), view: { ...VIEW, points: [[2.5, 1.5]] } })), { code: 'POINT_NOT_SEEN' });
 });

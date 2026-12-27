@@ -244,8 +244,10 @@ def overlap(p, q, normal):
 
 def refuse_coinciding():
     """Two surfaces in the same place shade each other and turn black. What the camera sees of them is refused. A case
-    that stands on the floor is fine: nobody sees where they touch. Looks through at most 40,000 pixels."""
-    corners, faces, owner = [], [], []
+    that stands on the floor is fine: nobody sees where they touch. Goes on behind what is see-through. Looks through at
+    most 40,000 pixels."""
+    corners, faces, owner, clear = [], [], [], {m["id"] for m in scene["materials"] if m["opacity"] < 1}
+    clear = {o["id"] for o in scene["objects"] if o["material"] in clear}
     for o in scene["objects"]:
         first = len(corners)
         corners += [z_up(p) for p in o["positions"]]
@@ -257,13 +259,18 @@ def refuse_coinciding():
     for y in range(step // 2, h, step):
         for x in range(step // 2, w, step):
             ray = turn @ Vector((((2 * x + 1) / w - 1) * reach * w / h, (1 - (2 * y + 1) / h) * reach, -1))
-            place, normal, face, _ = tree.ray_cast(start + ray * lens.clip_start, ray)
-            if place is None:
-                continue
-            near = 1e-6 + 4e-7 * (place.length + (place - start).length)
-            for _, other_normal, other, _ in tree.find_nearest_range(place, near):
-                if other != face and abs(normal.dot(other_normal)) > 0.99999 and overlap([corners[i] for i in faces[face]], [corners[i] for i in faces[other]], normal):
-                    stop("SURFACES_COINCIDE", f"{owner[face]} and {owner[other]} lie in the same place, seen at pixel {x}, {y}")
+            begin = start + ray * lens.clip_start
+            while True:
+                place, normal, face, _ = tree.ray_cast(begin, ray)
+                if place is None:
+                    break
+                near = 1e-6 + 4e-7 * (place.length + (place - start).length)
+                for _, other_normal, other, _ in tree.find_nearest_range(place, near):
+                    if other != face and abs(normal.dot(other_normal)) > 0.99999 and overlap([corners[i] for i in faces[face]], [corners[i] for i in faces[other]], normal):
+                        stop("SURFACES_COINCIDE", f"{owner[face]} and {owner[other]} lie in the same place, seen at pixel {x}, {y}")
+                if owner[face] not in clear:
+                    break
+                begin = place + ray.normalized() * 2 * near
 
 
 refuse_coinciding()
