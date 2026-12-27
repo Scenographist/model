@@ -34,6 +34,15 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
     assert.deepEqual(other.build, native.build);
     other.close();
   });
+  await t.test("a question that the program could not read stops it for nobody", async () => {
+    const index = await NativeIndex.open(native, reader, new Rights("odd"));
+    await assert.rejects(index.lookup("lamp \ud83d"), code("invalid-text"));
+    await assert.rejects(index.lookup("lamp \\\ud83d"), code("invalid-text"));
+    for (const limit of [-1, 1.5, NaN]) await assert.rejects(index.lookup("weld", { limit }), code("invalid-limit"));
+    await assert.rejects(index.at("gpu/run.py", 0.5), code("invalid-limit"));
+    for (const text of ["\\ud83d", "🎭", "\\\\ud83d"]) assert.deepEqual((await index.lookup(text)).symbols, []);
+    assert.equal((await index.lookup("weld")).symbols.length, 1);
+  });
   await t.test("every declaration reads back from Git, and TypeScript is left to its compiler", async () => {
     const index = await NativeIndex.open(native, reader, new Rights()), all = await index.symbols();
     assert.ok(all.length === 8 && all.every((s) => index.textOf(s).length > 0 && !s.path.endsWith(".ts")));
