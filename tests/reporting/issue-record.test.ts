@@ -19,6 +19,8 @@ test('each fault gets its code, and a record without one gets none', () => {
   assert.deepEqual(codes(record([item(), item()])), ['ISSUE_TWICE 5']);
   assert.deepEqual(codes(record([item(), item({ number: 6 })])), ['ISSUE_UNKNOWN 6']);
   assert.deepEqual(codes(record([item()], {}, 'waiting', 'closed')), ['CLOSED_TOO_EARLY 5', 'REVIEW_MISSING 5']);
+  assert.deepEqual(codes(record([item({ ...main, closedWith: 'by a merge' })], {}, 'waiting', 'closed')), []);
+  assert.deepEqual(codes(record([item({ ...main, closedWith: 'by a merge' })])), ['CLOSED_WITH_WRONG 5']);
   assert.deepEqual(codes(record([item({ criteria: [{ text: 'x', state: 'partly' }] })])), ['BLOCKER_MISSING 5']);
   assert.deepEqual(codes(record([item({ blocker: { kind: 'owner', text: 'x' } })])), ['BLOCKER_WITHOUT_CRITERION 5']);
   assert.deepEqual(codes(record([item({ pulls: [] })])), ['PULL_MISSING 5']);
@@ -39,6 +41,7 @@ test('the state follows from criteria, checks and review, and not from the numbe
   assert.equal(s({ criteria: [{ text: 'x', state: 'missing' }], blocker: { kind: 'owner', text: 'x' } }, 'failed'), 'Implementation incomplete');
   for (const [kind, state] of [['owner', 'Blocked by owner decision'], ['rights', 'Blocked by rights'], ['hardware', 'Blocked by hardware or artifacts'], ['external', 'Blocked by people or a service']] as const) assert.equal(s({ criteria: open, blocker: { kind, text: 'x' } }), state);
   assert.equal(s({ ...main, personReview: 'u' }, undefined, 'closed'), 'Completed and independently verified');
+  assert.equal(s({ ...main, closedWith: 'by a merge' }, undefined, 'closed'), 'Implemented but unreviewed', 'a merge closes an issue and verifies nothing');
 });
 
 test('each criterion has a state of its own, and a review by an agent moves none', () => {
