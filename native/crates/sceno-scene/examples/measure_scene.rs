@@ -1,4 +1,4 @@
-//! Time and memory of a synthetic scene. `cargo run --release --example measure -p sceno-scene -- 100000`
+//! Time and memory of a synthetic scene. `cargo run --release --example measure_scene -- 100000`
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use sceno_geometry::Placement;
 use sceno_scene::*;

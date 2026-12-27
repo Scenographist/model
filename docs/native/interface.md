@@ -44,6 +44,7 @@ The checks find damage. They do not prove who sent something.
 | 3 | `mesh.topology` | as `mesh.digest` | 1 the counts below |
 | 4 | `mesh.solid` | as `mesh.digest` | 1 the counts below; for a solid 2 volume in m³ and a bound for its error, f64; for none 3 the reason and 4 the faces that show it, u64 |
 | 5 | `scene.ask` | 10 to 23, below | 1 text, 2 ends of its parts, 3 numbers, 4 rows of answers |
+| 6 | `boxes.ask` | 1 boxes, f64 × 6; 2 layers, u32; 3 questions, u32 × 4; 4 their numbers, f64 × 10 | 1 end of each answer, u32; 2 box and 1 if only touching, u32 × 2; 3 metres or time, f64 |
 
 The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
 
@@ -66,6 +67,10 @@ The counts are 16 numbers of type u64: used vertices, edges, faces, components, 
 Kinds of question, from 1: world, local, relative, bounds, ancestors, children, centre distance, clear gap, relation, lit by, cues.
 
 An answer is a row of five u32: kind, 1 if nothing was left out, and where its numbers, names and witnesses end. Kinds: 0 refused (code and sentence), 1 transform (three rows, origin), 2 box, 3 objects, 4 metres, 5 contact (1 if overlapping), 6 relation (0 apart, 1 touching, 2 overlapping; offset), 7 lights (per name 1 if inside, and degrees or -1), 8 cues (per name the tick or -1).
+
+### `boxes.ask`
+
+`src/spatial/geometry/native-boxes.ts` writes and reads this. A question is its kind (1 overlap, 2 nearest, 3 first), its layers, a box to leave out or `0xffffffff`, and how many it wants. Its numbers are a box, a motion, and how far: metres for nearest, lengths of the motion for first. If one question is refused, all are.
 
 ## Refusal
 

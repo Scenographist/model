@@ -7,6 +7,7 @@
 | `sceno-types` | errors, limits, units, axis frames, typed buffers, digests, identity of a scene | #217 |
 | [`sceno-geometry`](geometry.md) | exact predicates, topology, solid check, volume, transforms, boxes | #221 |
 | [`sceno-scene`](scene.md) | one revision as one reader sees it, and batches of questions | #224 |
+| [`sceno-spatial`](spatial.md) | trees over boxes and faces: overlap, nearest, rays, moving boxes | #223 |
 | `sceno-ffi` | the program `sceno-native`: the only process boundary | #217, protocol #222 |
 
 Further crates come with their issues. A crate in `native/crates/` joins the workspace by being there.
@@ -30,7 +31,7 @@ A borrowed view of `f64` needs aligned, little-endian, contiguous data that nobo
 Rust 1.97.0 is pinned in `native/rust-toolchain.toml`; `rustup` installs it. Crates are pinned in `Cargo.lock`, see [DEPENDENCIES.md](../../native/DEPENDENCIES.md).
 
 ```bash
-cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo test --release --locked
 ```
 
 `tests/native/interface.test.ts` checks the shared fixtures against their TypeScript source, as part of `npm test`.
