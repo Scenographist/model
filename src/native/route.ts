@@ -55,6 +55,8 @@ export interface Operation<I, O> {
   tensors(input: I): readonly Tensor[];
   /** Throws unless the answer has exactly the right form and can belong to this input. */
   read(reply: Reply, input: I): O;
+  /** What a refusal of the native program means, where it is an answer. Null, or no such function: the program failed. */
+  refused?(code: string, input: I): O | null;
   same(present: O, native: O): boolean;
 }
 /** Who asks. A canary takes whole projects, so nobody sees two paths in turn. */
@@ -74,7 +76,7 @@ export interface RouteOptions {
   readonly spec: WorkerSpec;
   /** SHA-256 of the program file. An approval names one. Each start reads the file again, and another file does not start. */
   readonly programSha256: string;
-  /** The digest of the file at this path. Only tests replace it. */
+  /** The digest of the file at this path. A program of several files gives the digest of all of them, and tests give their own. */
   readonly digestOf?: (path: string) => string;
   readonly log: (entry: Entry) => void;
   readonly budget?: Request['budget'];
@@ -194,8 +196,9 @@ export class NativeRoute {
         caller: { accountId: caller.accountId, projectId: caller.projectId }, scene: null, capability: op.capability, profile: { id: 'kernel', revision: '1', sha256: NOTHING }, budget: this.#o.budget ?? BUDGET,
         input: { schemaId, schemaSha256: NOTHING, text: '{}' }, output: { schemaId, schemaSha256: NOTHING }, tensors: data, ...(signal ? { signal } : {}),
       });
-      if (reply.response.status !== 'completed') return this.#failed(name, reply.response.error?.code ?? 'FAILED', signal);
-      const value = op.read(reply, input);
+      const { status, error } = reply.response, said = status === 'refused' && error ? op.refused?.(error.code, input) ?? null : null;
+      if (status !== 'completed' && said === null) return this.#failed(name, error?.code ?? 'FAILED', signal);
+      const value = said ?? op.read(reply, input);
       this.#failures.delete(name);
       return { value, ms: performance.now() - from };
     } catch (error) {

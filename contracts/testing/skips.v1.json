@@ -502,6 +502,23 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/operations.test.ts",
+   "tests": [
+    "Rust and TypeScript find the same boxes",
+    "Rust and TypeScript say the same about chosen layouts, and a changed move has no answer"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native"
+   ],
+   "issue": 248,
+   "status": "ran and passed with the program built, 27 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
    "file": "tests/native/route.test.ts",
    "tests": [
     "the Rust process gives the counted answers for every known mesh"
@@ -1396,6 +1413,24 @@
    "issue": 25,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/service/native-chain.test.ts",
+   "tests": [
+    "a broken limit, changed moves, another revision and a missing question are never signed as a result",
+    "a chosen layout is checked in both languages, signed, and still a proposal",
+    "a program that dies or says something else gives way to the present check"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native"
+   ],
+   "issue": 248,
+   "status": "ran and passed with the program built, 27 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
   },
   {
    "file": "tests/spatial/alternatives/product.test.ts",

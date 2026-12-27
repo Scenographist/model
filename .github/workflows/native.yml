@@ -132,7 +132,7 @@ jobs:
       - if: needs.plan.outputs.protocol == 'true' && hashFiles('native/crates/sceno-ffi/Cargo.toml', 'tests/native/kernel.test.ts') != ''
         run: |
           (cd native && cargo build --locked --release)
-          node bin/run-tests.mjs tests/native/*.test.ts tests/service/native.test.ts
+          node bin/run-tests.mjs tests/native/*.test.ts tests/service/native.test.ts tests/service/native-chain.test.ts
       # A wrong answer fails. A slow one does not: runners differ too much for that.
       - if: needs.plan.outputs.protocol == 'true' && hashFiles('scripts/native-bench.ts') != ''
         run: node bin/run.mjs scripts/native-bench.ts run "$RUNNER_TEMP/benchmark.json" | tee -a "$GITHUB_STEP_SUMMARY"

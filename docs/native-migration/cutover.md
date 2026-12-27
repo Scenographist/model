@@ -1,16 +1,32 @@
 # From the present path to a native one
 
-Nothing native answers a user today. `contracts/native-compute/stages.v1.json` says how far each operation may go, and both are in `shadow`. The product starts neither.
+Nothing native answers a user today. `contracts/native-compute/stages.v1.json` says how far each operation may go, and all of them are in `shadow`. The product starts neither.
 
 ## The chain
 
 1. The product sends a signed request to the model service (`contracts/model-service`, unchanged).
 2. The gateway decides whether a model may run. At present that means fixtures only.
-3. The proposal goes to a review before it is signed (`src/service/mesh-review.ts`). The review can stop a proposal with a code. It cannot change one. A proposal in which it finds no mesh is refused, unless the service is set up to allow that.
+3. The proposal goes to a review before it is signed. The review can stop a proposal with a code. It cannot change one.
+   - `src/service/mesh-review.ts` checks every mesh. A proposal without one is refused, unless the service is set up to allow that.
+   - `src/service/layout-review.ts` checks chosen layouts against every hard limit. The question comes from the product's frozen request and never from the model. A limit that nobody can decide counts as broken.
 4. The review asks its questions through `src/native/route.ts`, which picks the TypeScript or the native path.
 5. The product verifies the signature, checks the proposal with its own code, shows a preview, and commits only after a person agrees.
 
 The service has no way to write to a scene, an account or a bill. Without the `review` option it behaves as before.
+
+## What is connected
+
+| Part | How the service reaches it | What was tried |
+| --- | --- | --- |
+| Meshes and boxes in Rust | `src/native-operations/mesh.ts` and `boxes.ts`, through the route | Same answers as the exact reference |
+| The solver of layouts in Rust | `layout.ts`, through the route | From the search to the signed answer, in all four stages, with a stand-in for the model |
+| The Python planner | `planner.ts` starts `scenographist_ml.planner.worker`. An approval names the interpreter and every source file | It orders only edits that the labels call possible. Its order reaches nobody |
+| The context of a scene | It goes along with the question to the planner, with the project, revision and rights it has to belong to | An old, changed or foreign one ends the request |
+| A model runtime | The gateway, as before. The supervisor starts the process | Fixtures only |
+| Jobs on a worker | Not through this service. The product's own agent takes them from its queue | `gpu/worker` passes 10 of 10 tests inside the agent of product commit `fe546ba4`. The pin has no such agent |
+| A learned ranker | Not connected. `planner.ts` refuses an answer that says it was learned | Needs approved weights |
+
+`tests/native/operations.test.ts` and `tests/service/native-chain.test.ts` hold these.
 
 ## The stages
 
@@ -33,7 +49,10 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | --- | --- | --- | --- |
 | `mesh.topology` | Agrees with every counted case | No. For 10,000 faces it takes twice the time of the TypeScript baseline, and for 100,000 about the same. The limits were 1 and 3 times faster | Keep TypeScript. A faster version of the present reference helps more than a move |
 | `mesh.solid` | Yes, on every case that was tried. Both once accepted surfaces that cross exactly along their sides. Since the repair in #255 both refuse them, also on 2,500 meshes built from tetrahedra (`scripts/mesh-oracle.ts`), whose right answer comes from the building and not from either program. 86 of those cross | Within its limit: about half a second for 100,000 faces. The TypeScript check stops at 632 faces | A person approves the canary |
-| planner and ranker in Python | Only a fixture exists | Not measured | Needs approved weights and the runtime of the pull requests about admission and supervision |
+| `layout.confirm` | Yes, on every case that was tried. It says yes or no for the whole list | Not measured here | A person approves the canary |
+| `boxes.ask` | Yes, on every case that was tried | Measured in `docs/native/spatial.md`, not under these limits | Nothing in the service asks it yet |
+| `planner.rank` in Python | It loses no edit and invents none. **Whether its order is good, nobody knows:** TypeScript has no planner to compare with | Not measured | Designers judge the order. Until then the stages file blocks it |
+| a learned ranker | Only a fixture exists | Not measured | Needs approved weights, and the runtime of the pull requests about admission and supervision |
 | GPU kernels | Tested on a software renderer only | Not measured | Needs a machine with a GPU |
 
 The exact TypeScript check of `mesh.solid` compares every pair of faces and stops at 200,000 pairs. So a mesh with more than 632 faces is refused with `MESH_TOO_LARGE` when the review is on, and `shadow` gives no evidence for it: the log says `PRESENT_REFUSED`. For larger meshes the only independent check so far is the one mesh of the benchmark, whose volume is known from a formula.
