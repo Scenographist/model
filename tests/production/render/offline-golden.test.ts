@@ -57,7 +57,7 @@ test('see-through sheets mix in the order of distance, whatever the order of the
   // The mix of the other order is far from this one, so the check can tell them apart.
   const other = green.map((g, c) => b * g + (1 - b) * (a * red[c]! + (1 - a) * ground[c]!));
   assert.ok(Math.abs(at(first!, 4)[1]! - other[1]!) > 0.1);
-  assert.deepEqual(compareKinds(first!, turned!, limits).geometry, { equal: true, findings: [], elsewhere: 0 });
+  assert.deepEqual(compareKinds(first!, turned!, limits).geometry, { equal: true, findings: [], elsewhere: 0, notJudged: [] });
 });
 
 test('the order of objects, materials and lights changes no shape and no value by more than noise', { skip, timeout: 60_000 }, async () => {

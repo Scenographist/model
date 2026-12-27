@@ -4,7 +4,8 @@
  * bubblewrap on Linux. It shares the machine's kernel: this is not a virtual machine.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readlinkSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { Refusal } from '../../core/refusal.ts';
 
 const BWRAP = '/usr/bin/bwrap', PRLIMIT = '/usr/bin/prlimit';
@@ -13,16 +14,22 @@ const TOO_WIDE = ['/', '/home', '/root', '/tmp', '/var', '/etc', '/mnt', '/media
 
 export interface Bounds { folder: string; memoryBytes: number; fileBytes: number; seconds: number }
 
-/** The folders a Python lives in: a virtual environment has two. */
-function pythonFolders(python: string): string[] {
-  const r = spawnSync(python, ['-I', '-c', 'import json,sys;print(json.dumps([sys.prefix,sys.base_prefix]))'], { encoding: 'utf8', timeout: 20_000, env: { PATH: '/usr/bin:/bin' } });
-  let found: unknown;
-  try { found = JSON.parse(r.stdout); } catch { throw new Refusal('RENDERER_MISSING', `${python} is no Python that starts`); }
-  if (!Array.isArray(found) || !found.every((x) => typeof x === 'string' && existsSync(x))) throw new Refusal('RENDERER_MISSING', `${python} does not say where it lives`);
-  const real = [...new Set((found as string[]).flatMap((x) => [x, realpathSync(x)]))].filter((x) => x !== '/usr' && !x.startsWith('/usr/'));
-  const wide = real.find((x) => TOO_WIDE.includes(x) || x === process.env.HOME);
-  if (wide !== undefined) throw new Refusal('ISOLATION_UNSAFE', `the Python lives in ${wide}, and showing that would show too much`);
-  return real;
+/**
+ * What a Python needs to start: `bin` and `lib` of its folder, and of the one its virtual environment was made from.
+ * Worked out from the files. Asking the Python itself would run it outside the sandbox.
+ */
+function pythonFiles(python: string): string[] {
+  const above = (p: string): string => dirname(dirname(p));
+  let real: string;
+  try { real = realpathSync(python); } catch { throw new Refusal('RENDERER_MISSING', `${python} is not there`); }
+  if (!isAbsolute(python)) throw new Refusal('RENDERER_MISSING', 'the sandbox needs the whole path of the Python');
+  const config = join(above(python), 'pyvenv.cfg'), home = existsSync(config) ? /^home\s*=\s*(.+?)\s*$/m.exec(readFileSync(config, 'utf8'))?.[1] : undefined;
+  const folders = [above(python), above(real), ...(home && isAbsolute(home) ? [dirname(home)] : [])].flatMap((x) => (existsSync(x) ? [x, realpathSync(x)] : []));
+  return [...new Set(folders)].filter((x) => x !== '/usr' && !x.startsWith('/usr/')).flatMap((x) => {
+    const lib = join(x, 'lib');
+    if (TOO_WIDE.includes(x) || x === process.env.HOME || !existsSync(lib) || !readdirSync(lib).some((n) => n.startsWith('python'))) throw new Refusal('ISOLATION_UNSAFE', `${x} is not a folder that holds only a Python`);
+    return ['bin', 'lib', 'lib64', 'pyvenv.cfg'].map((n) => join(x, n)).filter(existsSync);
+  });
 }
 
 /** `/bin`, `/lib` and so on, as this system has them: links into `/usr`, or folders. */
@@ -32,13 +39,14 @@ function system(): string[] {
   });
 }
 
-/** The program and arguments that run `command` within the bounds. Refuses if this machine cannot do it. */
+/** The program and arguments that run `python` within the bounds. The memory limit is for each process and its private memory; shared memory and the number of processes have none. Refuses if this machine cannot do it. */
 export function sandboxed(python: string, args: readonly string[], b: Bounds): [string, string[]] {
   if (process.platform !== 'linux' || !existsSync(BWRAP) || !existsSync(PRLIMIT)) throw new Refusal('ISOLATION_MISSING', 'the sandbox needs Linux with bubblewrap and prlimit');
   const box = [
-    '--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
-    '--ro-bind', '/usr', '/usr', ...system(), '--proc', '/proc', '--dev', '/dev', '--size', String(64 * 1024 * 1024), '--tmpfs', '/tmp',
-    ...pythonFolders(python).flatMap((x) => ['--ro-bind', x, x]), '--bind', b.folder, b.folder, '--chdir', b.folder,
+    // Nobody's number inside. The number outside stays the caller's, so whatever the kernel shows as a file has to be read-only.
+    '--unshare-all', '--unshare-user', '--uid', '65534', '--gid', '65534', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
+    '--ro-bind', '/usr', '/usr', ...system(), '--proc', '/proc', '--remount-ro', '/proc', '--dev', '/dev', ...['/dev/shm', '/tmp'].flatMap((x) => ['--size', String(64 * 1024 * 1024), '--tmpfs', x]),
+    ...pythonFiles(python).flatMap((x) => ['--ro-bind', x, x]), '--bind', b.folder, b.folder, '--remount-ro', '/dev', '--remount-ro', '/', '--chdir', b.folder,
     ...Object.entries(environment(b.folder)).flatMap(([k, v]) => ['--setenv', k, v]),
   ];
   // Probed with the same flags: some systems have the program and forbid what it does.

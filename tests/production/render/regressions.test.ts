@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classifyDevice, compareRenders, imageProblems, sessionProblems, type ComparisonRequest, type LinearImage, type ViewportEvent } from '../../../src/production/render/index.ts';
+import { classifyDevice, compareKinds, compareRenders, comparisonProfile, imageProblems, sessionProblems, type ComparisonRequest, type LinearImage, type ViewportEvent } from '../../../src/production/render/index.ts';
 import { codes, refusedWith } from '../../evaluation/contracts/helpers.ts';
 import { BACKGROUND, BOXES, manifest, paint, render, request } from './helpers.ts';
 
@@ -33,4 +33,11 @@ test('an object that grows out of the size exemption is judged', () => {
   const screw = (n: number) => ({ id: 'screw', x: 72, y: 32, w: n, h: n, color: BACKGROUND }), a = render(paint([...BOXES, screw(3)])), b = render(paint([...BOXES, screw(20)]));
   assert.equal(compareRenders(request(a, a)).status, 'accepted');
   for (const q of [request(a, b), request(b, a)]) assert.ok(compareRenders(q).findings.some((f) => f.at === 'screw' && f.code === 'shape-changed'));
+});
+
+test('an object too small to judge is named, and the shapes are not called equal when it may have moved', () => {
+  const picture = (at: number): LinearImage => ({ width: 200, height: 200, objects: ['wall', 'bead'], linear: new Float32Array(120_000).fill(0.5), ids: Int32Array.from({ length: 40_000 }, (_, i) => (i % 200 >= at && i % 200 < at + 3 && i >= 20_000 && i < 21_000 ? 1 : 0)) });
+  const limits = comparisonProfile('offline-still-cpu'), moved = compareKinds(picture(3), picture(150), limits), same = compareKinds(picture(3), picture(3), limits);
+  assert.deepEqual([moved.geometry.equal, moved.geometry.findings, moved.geometry.elsewhere, moved.geometry.notJudged], [false, [], 30, ['bead']]);
+  assert.deepEqual([same.geometry.equal, same.geometry.notJudged], [true, ['bead']]);
 });

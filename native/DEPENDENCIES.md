@@ -4,6 +4,8 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 
 ## Chosen
 
+`native/Cargo.toml` names the crates of all branches from the start, so that they do not collide there. Some of these are therefore not locked yet.
+
 | Crate | Licence | Why | What it is allowed to do |
 |---|---|---|---|
 | `sha2` 0.11.3 | MIT OR Apache-2.0 | Digests of meshes and scenes have to equal those of Node's `crypto`. Writing SHA-256 again would be one more thing to review. | Computes. No network, no files. |

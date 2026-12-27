@@ -94,6 +94,59 @@ pub fn to_ticks(indices: &[u64], rate: Rate, rounding: Rounding) -> Result<Vec<u
     indices.iter().map(|i| to_tick(*i, rate, rounding)).collect()
 }
 
+/// The product's second clock, and how many ticks of the first make one of it.
+pub const V2_TICKS_PER_SECOND: u64 = 48_000;
+pub const V1_PER_V2: u64 = TICKS_PER_SECOND / V2_TICKS_PER_SECOND;
+pub const MAX_V2_TICK: u64 = MAX_TICK / V1_PER_V2;
+
+/// Always exact.
+///
+/// # Errors
+/// For a tick past [`MAX_V2_TICK`].
+pub fn v2_to_v1(tick: u64) -> Result<u64, Refusal> {
+    Ok(within(tick.into(), MAX_V2_TICK, "tick")? * V1_PER_V2)
+}
+/// Exact where the second clock can hold the time. Elsewhere the caller names a rounding, or [`Rounding::Exact`] refuses.
+///
+/// # Errors
+/// For a tick past [`MAX_TICK`], or one that needs rounding under [`Rounding::Exact`].
+pub fn v1_to_v2(tick: u64, rounding: Rounding) -> Result<u64, Refusal> {
+    within(divide(within(tick.into(), MAX_TICK, "tick")?.into(), V1_PER_V2.into(), rounding)?, MAX_V2_TICK, "tick")
+}
+
+/// Samples of a recording whose rate changes on the way.
+#[derive(Clone, Debug)]
+pub struct Samples(Vec<(u64, u64, Rate)>);
+
+impl Samples {
+    /// `parts` names the first sample of each part and its rate, the first part from sample 0.
+    ///
+    /// # Errors
+    /// For parts that do not rise from 0, and for a change that does not fall on a whole tick.
+    pub fn new(parts: &[(u64, Rate)]) -> Result<Self, Refusal> {
+        if parts.first().is_none_or(|p| p.0 != 0) || parts.windows(2).any(|w| w[1].0 <= w[0].0) {
+            return Err(Refusal::OutOfOrder("parts"));
+        }
+        let mut out: Vec<(u64, u64, Rate)> = Vec::with_capacity(parts.len());
+        for (first, rate) in parts {
+            let at = match out.last() {
+                None => 0,
+                Some((sample, tick, old)) => tick + to_tick(first - sample, *old, Rounding::Exact)?,
+            };
+            out.push((*first, within(at.into(), MAX_TICK, "tick")?, *rate));
+        }
+        Ok(Self(out))
+    }
+    /// The tick on which a sample starts.
+    ///
+    /// # Errors
+    /// As [`to_tick`].
+    pub fn tick(&self, sample: u64, rounding: Rounding) -> Result<u64, Refusal> {
+        let (first, at, rate) = self.0[self.0.partition_point(|p| p.0 <= sample) - 1];
+        within(u128::from(at) + u128::from(to_tick(sample - first, rate, rounding)?), MAX_TICK, "tick")
+    }
+}
+
 /// Reads a source's own clock as show time: `show = show_at + (reading − source_at) · num / den`.
 #[derive(Clone, Copy, Debug)]
 pub struct ClockMap {

@@ -137,21 +137,33 @@ export type HandoffInput = Omit<Submission, 'kind' | 'evidenceB'> & { readonly c
 export async function rehearseHandoff(q: HandoffInput): Promise<HandoffRecord> {
   const { control, look, view, renderer, ...rest } = q, cues = rehearseCues(q.b);
   // The cues that the packet judges are those that were replayed here, and not a list that somebody typed.
-  const packet = assessTake({ ...rest, kind: 'rehearsal', evidenceB: { rehearsal: { take: q.b.digest, evidence: 'simulated', ran: cues.ran }, control } });
+  // Also for take A, whose result is kept where nothing that the cues read has changed.
+  const packet = assessTake({ ...rest, evidenceA: { ...rest.evidenceA, rehearsal: { take: q.a.digest, evidence: 'simulated', ran: rehearseCues(q.a).ran } }, kind: 'rehearsal', evidenceB: { rehearsal: { take: q.b.digest, evidence: 'simulated', ran: cues.ran }, control } });
   const pictures = renderer ? await draw(q.a, q.b, { ...view, ...renderer }, look) : null, sums = numbers(q.b, view, look, pictures);
   // Only what was approved may look different, and it has to: else the picture is of another take.
-  const named = [...new Set(packet.change.map((x) => x.split('.')[1]!))], solid = q.b.scene.things.filter((t) => named.includes(t.id) && t.kind === 'box').map((t) => t.id);
-  const wrong = !pictures ? [] : [...(pictures.repeats ? [] : ['the picture does not repeat']), ...solid.filter((x) => !pictures.moved.includes(x)).map((x) => `the picture does not show that ${x} moved`), ...pictures.moved.filter((x) => x !== 'floor' && !named.some((n) => x === n || x.startsWith(`${n}-`))).map((x) => `${x} looks different, and nobody approved that`)];
-  const cueFaults = [...(cues.repeats ? [] : ['the cues do not repeat']), ...(cues.survivesRestart ? [] : ['a restart changes the cues']), ...(cues.cancelled.length === q.b.scene.cues.length ? [] : ['a cancelled cue ran'])], lux = sums.rows.filter((r) => r.id.startsWith('floor-'));
+  const all = [...q.a.scene.things, ...q.b.scene.things], changed = [...new Set(packet.change.filter((x) => x.startsWith('things.')).map((x) => x.split('.')[1]!))].map((id) => all.find((t) => t.id === id)).filter((t) => t !== undefined);
+  // An opening is seen in its wall, and a wall is drawn in pieces.
+  const named = changed.flatMap((t) => (t.kind === 'opening' ? [t.parent!] : [t.id])), sees = (id: string, at: string) => at === id || at.startsWith(`${id}-`);
+  const hidden = !pictures ? [] : changed.filter((t) => (t.kind === 'fixture' || t.kind === 'camera' ? pictures.a.linear === pictures.b.linear : !pictures.moved.some((x) => sees(t.kind === 'opening' ? t.parent! : t.id, x)))).map((t) => t.id);
+  // Another camera, or another cut, moves everything in the picture.
+  const everything = changed.some((t) => t.kind === 'camera') || packet.change.some((x) => x.startsWith('film'));
+  const wrong = !pictures ? [] : [...(pictures.repeats ? [] : ['the picture does not repeat']), ...pictures.moved.filter((x) => !everything && x !== 'floor' && !named.some((n) => sees(n, x))).map((x) => `${x} looks different, and nobody approved that`)];
+  const written = (rest.b.scene.cues.length === cues.ran.length) && rest.b.scene.cues.every((c) => cues.ran.some((r) => r.cue === c.id && r.frame === c.frame));
+  // It may be out of view. Either way this picture proves nothing about it.
+  const unseen = pictures ? hidden.map((x) => `the picture does not show that ${x} changed`) : ['no picture was drawn'];
+  const cueFaults = [...(written ? [] : ['the cues did not run as written']), ...(cues.repeats ? [] : ['the cues do not repeat']), ...(cues.survivesRestart ? [] : ['a restart changes the cues']), ...(cues.cancelled.length === q.b.scene.cues.length ? [] : ['a cancelled cue ran'])], lux = sums.rows.filter((r) => r.id.startsWith('floor-'));
   /** What each profile needs besides its own report. */
   const extra: Record<Industry, { failed: string[]; missing: string[] }> = {
-    games: { failed: [...wrong, ...sums.rows.filter((r) => r.id === 'spring' && r.status === 'fail').map((r) => `${r.id}: ${r.why}`)], missing: pictures ? [] : ['no picture was drawn'] }, film: { failed: [...wrong, ...cueFaults], missing: pictures ? [] : ['no picture was drawn'] },
-    stage: { failed: [...cueFaults, ...lux.filter((r) => r.status === 'fail').map((r) => `${r.id}: ${r.why}`)], missing: lux.filter((r) => r.status === 'not-run').map((r) => `${r.id}: ${r.why}`) },
+    games: { failed: [...wrong, ...sums.rows.filter((r) => r.id === 'spring' && r.status === 'fail').map((r) => `${r.id}: ${r.why}`)], missing: unseen }, film: { failed: [...wrong, ...cueFaults], missing: unseen },
+    stage: { failed: [...cueFaults, ...lux.filter((r) => r.status === 'fail').map((r) => `${r.id}: ${r.why}`)], missing: [...(pictures ? [] : ['no picture was drawn']), ...(lux.length ? [] : ['no point on the floor was measured']), ...lux.filter((r) => r.status === 'not-run').map((r) => `${r.id}: ${r.why}`)] },
     architecture: { failed: [], missing: [] },
   };
   const profile = (i: Industry): Profile => {
-    const r = packet.reports[i], person = (x: string) => /^(review|rights): /.test(x), application = (x: string) => / (imported|semantics|roundTrip): /.test(x), checks = r.checks.filter((c) => c.status === 'fail').map((c) => `${c.id}: ${c.detail}`);
-    const failed = [...new Set([...checks, ...r.losses.mandatory, ...extra[i].failed])], missing = [...new Set([...r.reasons.filter((x) => !person(x) && !application(x) && !failed.includes(x)), ...extra[i].missing])];
+    const r = packet.reports[i], person = (x: string) => /^(review|rights): /.test(x), checks = r.checks.filter((c) => c.status === 'fail').map((c) => `${c.id}: ${c.detail}`);
+    // By the state that the report gives each stage. Only a run that nobody made waits for a person. One that failed has failed.
+    const stage = (state: string, of: readonly string[]) => { const heads = r.receivers.flatMap((x) => Object.entries(x.stages).flatMap(([k, v]) => (v === state && of.includes(k) ? [`${x.format} ${k}: `] : []))); return (x: string) => heads.some((h) => x.startsWith(h)); };
+    const application = stage('NOT_RUN', ['imported', 'semantics', 'roundTrip']), broken = stage('FAIL', ['produced', 'parsed', 'imported', 'semantics', 'roundTrip']);
+    const failed = [...new Set([...checks, ...r.reasons.filter(broken), ...r.losses.mandatory, ...extra[i].failed])], missing = [...new Set([...r.reasons.filter((x) => !person(x) && !application(x) && !failed.includes(x)), ...extra[i].missing])];
     const needs = [...packet.nextEvidence.filter((x) => x.startsWith(`${i}: `)).map((x) => x.slice(i.length + 2)), ...r.reasons.filter((x) => person(x) || application(x)), 'the evidence of a run on a real project, with a decision by a named person'];
     return { technical: { state: failed.length ? 'failed' : missing.length ? 'incomplete' : 'passed', missing, failed }, professional: { state: 'blocked', needs: [...new Set(needs)] }, report: r.digest };
   };
