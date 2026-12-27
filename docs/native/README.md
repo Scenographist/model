@@ -37,7 +37,7 @@ cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warn
 
 | Threat | Answer |
 |---|---|
-| a header that promises a huge size | the table of sizes is checked against the limits before a section is read |
+| a header that promises a huge size | the table of sizes is checked against the limits before a section is read, and memory grows with the bytes that arrive |
 | a mesh that names a vertex that is not there | refused while reading, so later code never sees it |
 | endless work | a budget of steps; the caller can also end the process |
 | damaged or cut input | every byte is covered by a check, and after an error the program stops |
