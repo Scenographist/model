@@ -7,7 +7,10 @@ interface EngineRequest {
   readonly operation: 'source-read' | 'file-parse' | 'model-input' | 'asset-process'; readonly destination: 'host-local' | 'isolated-process';
   readonly assets: readonly string[]; readonly instructionOrigin: 'operator' | 'content';
 }
-export interface PolicyEngineLike { decide(request: EngineRequest): { readonly allow: boolean; readonly reason: string } }
+export interface PolicyEngineLike {
+  decide(request: EngineRequest): { readonly allow: boolean; readonly reason: string; readonly id?: string };
+  recheck?(decision: { readonly id: string }): { readonly ok: boolean };
+}
 
 const STEP: Readonly<Partial<Record<Operation, Pick<EngineRequest, 'operation' | 'destination'>>>> = Object.freeze({
   read: { operation: 'source-read', destination: 'host-local' }, index: { operation: 'source-read', destination: 'host-local' },
@@ -26,8 +29,8 @@ export function policyFrom(engine: PolicyEngineLike, instructedBy: 'operator' | 
   return { decide(r) {
     const step = Object.hasOwn(STEP, r.operation) ? STEP[r.operation] : undefined;
     if (!step) return { allow: false, reason: 'operation-not-connected' };
-    const { allow, reason } = engine.decide({ principal: r.principal, project: r.project, purpose: r.purpose === 'reconciliation' ? 'inspection' : r.purpose, ...step, assets: [r.subject], instructionOrigin: instructedBy });
-    return { allow, reason };
+    const { allow, reason, id } = engine.decide({ principal: r.principal, project: r.project, purpose: r.purpose === 'reconciliation' ? 'inspection' : r.purpose, ...step, assets: [r.subject], instructionOrigin: instructedBy });
+    return { allow, reason, ...(allow && id !== undefined && engine.recheck ? { still: () => engine.recheck!({ id }).ok } : {}) };
   } };
 }
 
