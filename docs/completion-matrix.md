@@ -119,14 +119,13 @@ Reviews here are by agents. They are not approvals.
 | Pull request | Head | What | Agent review |
 | --- | --- | --- | --- |
 | [202](https://github.com/Scenographist/model/pull/202) | `8227c17` | Routing at the edges | No finding open that blocks. Some ordinary questions about logins go to a person |
-| [208](https://github.com/Scenographist/model/pull/208) | `b73ef38` | Contract and fixture service for the model | Fix first: with the product, `tests/assistant/integration.test.ts` fails. A prompt that is too long gets a refusal code that the assistant does not know |
-| [209](https://github.com/Scenographist/model/pull/209) | `4ece1f2` | Requirement map after the merges | New, not reviewed here |
+| [249](https://github.com/Scenographist/model/pull/249) | `1aa7054` | A prompt that is too long gets the code that the assistant knows | By the author of this list, so not reviewed. It repairs a test that fails on main |
+
+The pull requests of the native programme, from 250 on, are not in this list. They belong to issues 211 to 248.
 
 ### Order
 
-Nothing is merged without the owner. Main at `c4ea596` holds everything except the ones above. #202 and #209 can go in, in any order. With both and this matrix, `scripts/product-tests.ts` ends with 0: 3,535 tests, 3,526 pass, 0 fail, 9 are skipped, each for a listed reason.
-
-#208 waits for its repair. The check on GitHub is green there, because the failing test needs the product.
+Nothing is merged without the owner. Main at `42bf2e5` holds #208 and #209. With the product, one test fails there: `tests/assistant/integration.test.ts`. #249 repairs it, so it comes first. With it, 3,597 tests run with the product: 3,592 pass, 0 fail and 5 are skipped, each for a listed reason.
 
 ## For the owner
 
