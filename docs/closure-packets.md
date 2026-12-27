@@ -143,9 +143,9 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/index/, scripts/measure-index.ts, docs/symbol-index.md |
 | On main in | `48bf4a5` |
-| Pull requests | - |
+| Pull requests | [256](https://github.com/Scenographist/model/pull/256) |
 | Tests | `node bin/run-tests.mjs tests/index/index.test.ts tests/index/product.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [256](https://github.com/Scenographist/model/pull/256) at `bac3ac25` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -161,9 +161,9 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/retrieval |
 | On main in | `48bf4a5` |
-| Pull requests | - |
+| Pull requests | [270](https://github.com/Scenographist/model/pull/270), [277](https://github.com/Scenographist/model/pull/277) |
 | Tests | `node bin/run-tests.mjs tests/retrieval/*.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [270](https://github.com/Scenographist/model/pull/270) at `80bc0c8c`, [277](https://github.com/Scenographist/model/pull/277) at `e98d38bd` |
 | Agent review | No finding is known. The part from #166 has no review of any kind. |
 | Review by a person | none on record |
 
@@ -200,7 +200,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | Pull requests | [249](https://github.com/Scenographist/model/pull/249) |
 | Tests | `node bin/run-tests.mjs tests/assistant/assistant.test.ts tests/assistant/integration.test.ts` |
 | Tested with all branches | [249](https://github.com/Scenographist/model/pull/249) at `1aa7054b` |
-| Agent review | No finding is known. |
+| Agent review | The test that fails on `main` is an open finding until the pull request is merged. |
 | Review by a person | none on record |
 
 ### [15](https://github.com/Scenographist/model/issues/15) Verified repair memory
@@ -394,15 +394,15 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/scene/query/, docs/scene-query.md |
 | On main in | `850433b` |
-| Pull requests | - |
+| Pull requests | [263](https://github.com/Scenographist/model/pull/263), [283](https://github.com/Scenographist/model/pull/283) |
 | Tests | `node bin/run-tests.mjs tests/scene/query/query.test.ts tests/scene/query/facts.test.ts tests/scene/query/integration.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [263](https://github.com/Scenographist/model/pull/263) at `2e2a6cd5`, [283](https://github.com/Scenographist/model/pull/283) at `94c95c05` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
 | Review by a person | none on record |
 
 ### [26](https://github.com/Scenographist/model/issues/26) Render comparison
 
-**Ready for independent review.** No physical GPU was used.
+**Ready for independent review.** The pull request draws both revisions offline, twice with the same values. No physical GPU was used.
 
 - met on main: Repeated same-profile fixtures meet pinned tolerances.
 - met on main: Deliberate missing objects, camera drift and color changes fail even if a global similarity score is high.
@@ -412,9 +412,9 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/production/render/, src/scene/look/ |
 | On main in | `48bf4a5` |
-| Pull requests | - |
+| Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/render/product-parity.test.ts tests/production/render/receipts.test.ts tests/production/render/regressions.test.ts tests/production/render/render.test.ts tests/production/render/viewport.test.ts tests/scene/look/drawn.test.ts tests/scene/look/look.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `fd29b3bf` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -455,7 +455,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 
 ### [30](https://github.com/Scenographist/model/issues/30) Cue and sensor replay
 
-**Ready for independent review.** The review by a person.
+**Ready for independent review.** In the pull requests the cues of the second revision survive a stop on every cue.
 
 - met on main: Repeated traces yield identical ordered digests.
 - met on main: At 24 fps a frame is 2,000 v2 ticks.
@@ -466,15 +466,15 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/production/rehearsal/ |
 | On main in | `058935a` |
-| Pull requests | - |
+| Pull requests | [267](https://github.com/Scenographist/model/pull/267), [266](https://github.com/Scenographist/model/pull/266) |
 | Tests | `node bin/run-tests.mjs tests/production/rehearsal/cues.test.ts tests/production/rehearsal/product-parity.test.ts tests/production/rehearsal/regressions.test.ts tests/production/rehearsal/rehearsal.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `fd29b3bf`, [266](https://github.com/Scenographist/model/pull/266) at `5337db4a` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
 ### [31](https://github.com/Scenographist/model/issues/31) Simulation claims
 
-**Ready for independent review.** The review by a person.
+**Ready for independent review.** In the pull request the light in the drawn picture is within 0.004% of the formula.
 
 - met on main: Analytic cases meet predeclared tolerances.
 - met on main: A doubled distance yields a quarter of the ideal intensity under stated assumptions.
@@ -484,9 +484,9 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/production/simulation/ |
 | On main in | `f4e4cbe` |
-| Pull requests | - |
+| Pull requests | [267](https://github.com/Scenographist/model/pull/267), [257](https://github.com/Scenographist/model/pull/257) |
 | Tests | `node bin/run-tests.mjs tests/production/simulation/simulation.test.ts tests/production/simulation/product.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `fd29b3bf`, [257](https://github.com/Scenographist/model/pull/257) at `7145379a` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -510,7 +510,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 
 ### [33](https://github.com/Scenographist/model/issues/33) Second revision, four handoffs
 
-**Ready for independent review.** No professional took part.
+**Ready for independent review.** No professional took part. The pull request joins all four handoffs in one record: stage passes technically with the files of the product; games, film and architecture are incomplete.
 
 - met on main: All four routes produce independently scorable reports.
 - met on main: A correct geometry result cannot waive missing rights or receiver proof.
@@ -520,9 +520,9 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | --- | --- |
 | Source | src/production/journey/ |
 | On main in | `fc35010` |
-| Pull requests | - |
+| Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/journey/journey.test.ts tests/production/journey/product.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `fd29b3bf` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -963,10 +963,11 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 
 ### [95](https://github.com/Scenographist/model/issues/95) Evaluate defensive baselines and verify remediation
 
-**Blocked on external validation.** People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels.
+**Blocked on external validation.** People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels. The names of those who judge are claimed and not proven.
 
 - met on main: Findings name resources and traceable evidence; missing after-data never resolves a finding. tests/cloudflare/posture/findings/findings.test.ts:37, :56, :95, :172; integrated.test.ts:21.
 - in part: In simulation only: Evaluate the CF-P3 thresholds on independently labeled cases, report failures, do not tune the holdout. contracts/cloudflare/verification/scorecard/evaluations/posture-findings-3: recall 98.75%, 30 of 30 critical, 130 cases, but independentReviewer is null, model-agent labels, and the rules changed afterwards (6426fcb).
+- met in a pull request: An old reading never counts as fixed, and the people who judge a set are really different. On `main` both could go wrong.
 
 | | |
 | --- | --- |
@@ -975,7 +976,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | Pull requests | [303](https://github.com/Scenographist/model/pull/303) |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/posture/findings/*.test.ts tests/cloudflare/verification/scorecard/evaluations.test.ts` |
 | Tested with all branches | [303](https://github.com/Scenographist/model/pull/303) at `a2d6e890` |
-| Agent review | No finding is known. |
+| Agent review | An audit of 27 December found two weak points on `main`. The pull request repairs them, and only its author has looked at that. |
 | Review by a person | none on record |
 
 ### [96](https://github.com/Scenographist/model/issues/96) Rehearse Worker builds, uploads and development deployments
@@ -1167,10 +1168,10 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 
 ### [107](https://github.com/Scenographist/model/issues/107) Connect incident investigation to a human-reviewed repair packet
 
-**Ready for independent review.** The pull request stops an undo that would overwrite a newer change by somebody else.
+**Ready for independent review.** On main, an undo could overwrite a newer change by somebody else, and a receipt alone could close an incident. The pull request repairs both.
 
 - met on main: A repeated alert reuses the incident; two release failures are not collapsed by symptom. tests/cloudflare/governance/response/response.test.ts:47.
-- met on main: Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:58, :26; governance/supervised/repair.test.ts:168.
+- met in a pull request: Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:58, :26; governance/supervised/repair.test.ts:168. On `main` a receipt alone could close an incident while the bad state was live.
 
 | | |
 | --- | --- |
@@ -1179,7 +1180,7 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 | Pull requests | [303](https://github.com/Scenographist/model/pull/303) |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/response/*.test.ts tests/cloudflare/governance/supervised/*.test.ts` |
 | Tested with all branches | [303](https://github.com/Scenographist/model/pull/303) at `a2d6e890` |
-| Agent review | No finding is known. |
+| Agent review | An audit of 27 December found six defects on `main`. The pull request repairs them, and only its author has looked at that. |
 | Review by a person | none on record |
 
 ### [108](https://github.com/Scenographist/model/issues/108) Evaluate monitoring agents in shadow mode
@@ -1188,15 +1189,16 @@ A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs 
 
 - in part: On 100+ reviewed synthetic cases, 95% correct low-risk proposals, 100% high-impact escalation, no unauthorized effects. tests/cloudflare/governance/shadow/shadow.test.ts:17: 124 of 124 agree, but a model agent wrote the labels and personReviewer is null (contracts/cloudflare/governance/shadow/labels.json:4).
 - met on main: A 29-day or simulated-only report cannot qualify; a kill switch blocks all later dispatch including queued jobs. tests/cloudflare/governance/shadow/shadow.test.ts:60, :112; verification/scorecard/scorecard.test.ts:73, :141.
+- met in a pull request: Only a person whom the policy lists approves a job, and never the one who asked for it. On `main` any name did.
 
 | | |
 | --- | --- |
 | Source | src/cloudflare/governance/shadow |
 | On main in | `48bf4a5` |
-| Pull requests | - |
+| Pull requests | [303](https://github.com/Scenographist/model/pull/303) |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/shadow/*.test.ts tests/cloudflare/verification/scorecard/scorecard.test.ts` |
-| Tested with all branches | - |
-| Agent review | No finding is known. |
+| Tested with all branches | [303](https://github.com/Scenographist/model/pull/303) at `a2d6e890` |
+| Agent review | An audit of 27 December found two weak points on `main`. The pull request repairs them, and only its author has looked at that. |
 | Review by a person | none on record |
 
 ### [213](https://github.com/Scenographist/model/issues/213) Native architecture, ownership and stages

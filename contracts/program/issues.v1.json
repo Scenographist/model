@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-27T13:01:19.457Z",
+  "at": "2026-12-27T13:03:04.246Z",
   "main": "42bf2e533b61aeea62765c919a43f06a724b6461",
   "issues": [
    {
@@ -666,11 +666,11 @@
    },
    {
     "number": 210,
-    "title": "Renew the stage record and the completion matrix after the evening merges",
-    "head": "d63108bb956376774b81c52c3496d2f6cad6d0b8",
+    "title": "Work out the state of every issue from one checked record",
+    "head": "f8747c93875299002f8c44c84245d752c015f9af",
     "base": "main",
     "branch": "s06/stage-refresh",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 212,
@@ -1593,7 +1593,9 @@
     "tests/index/product.test.ts"
    ],
    "onMain": "48bf4a5",
-   "pulls": [],
+   "pulls": [
+    256
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
@@ -1622,7 +1624,10 @@
     "tests/retrieval/*.test.ts"
    ],
    "onMain": "48bf4a5",
-   "pulls": [],
+   "pulls": [
+    270,
+    277
+   ],
    "agentReview": "No finding is known. The part from #166 has no review of any kind.",
    "personReview": null,
    "blocker": null,
@@ -1687,7 +1692,7 @@
    "pulls": [
     249
    ],
-   "agentReview": "No finding is known.",
+   "agentReview": "The test that fails on `main` is an open finding until the pull request is merged.",
    "personReview": null,
    "blocker": null,
    "note": "One test with the product fails on main. The pull request repairs it."
@@ -2021,7 +2026,10 @@
     "tests/scene/query/integration.test.ts"
    ],
    "onMain": "850433b",
-   "pulls": [],
+   "pulls": [
+    263,
+    283
+   ],
    "agentReview": "The defects that agent reviews found are repaired in #203, which is on `main`.",
    "personReview": null,
    "blocker": null,
@@ -2056,11 +2064,13 @@
     "tests/scene/look/look.test.ts"
    ],
    "onMain": "48bf4a5",
-   "pulls": [],
+   "pulls": [
+    267
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
-   "note": "No physical GPU was used."
+   "note": "The pull request draws both revisions offline, twice with the same values. No physical GPU was used."
   },
   {
    "number": 28,
@@ -2148,11 +2158,14 @@
     "tests/production/rehearsal/rehearsal.test.ts"
    ],
    "onMain": "058935a",
-   "pulls": [],
+   "pulls": [
+    267,
+    266
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
-   "note": ""
+   "note": "In the pull requests the cues of the second revision survive a stop on every cue."
   },
   {
    "number": 31,
@@ -2178,11 +2191,14 @@
     "tests/production/simulation/product.test.ts"
    ],
    "onMain": "f4e4cbe",
-   "pulls": [],
+   "pulls": [
+    267,
+    257
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
-   "note": ""
+   "note": "In the pull request the light in the drawn picture is within 0.004% of the formula."
   },
   {
    "number": 32,
@@ -2237,11 +2253,13 @@
     "tests/production/journey/product.test.ts"
    ],
    "onMain": "fc35010",
-   "pulls": [],
+   "pulls": [
+    267
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
-   "note": "No professional took part."
+   "note": "No professional took part. The pull request joins all four handoffs in one record: stage passes technically with the files of the product; games, film and architecture are incomplete."
   },
   {
    "number": 34,
@@ -2952,6 +2970,10 @@
     {
      "text": "In simulation only: Evaluate the CF-P3 thresholds on independently labeled cases, report failures, do not tune the holdout. contracts/cloudflare/verification/scorecard/evaluations/posture-findings-3: recall 98.75%, 30 of 30 critical, 130 cases, but independentReviewer is null, model-agent labels, and the rules changed afterwards (6426fcb).",
      "state": "partly"
+    },
+    {
+     "text": "An old reading never counts as fixed, and the people who judge a set are really different. On `main` both could go wrong.",
+     "state": "pull"
     }
    ],
    "source": "src/cloudflare/posture/findings",
@@ -2963,11 +2985,11 @@
    "pulls": [
     303
    ],
-   "agentReview": "No finding is known.",
+   "agentReview": "An audit of 27 December found two weak points on `main`. The pull request repairs them, and only its author has looked at that.",
    "personReview": null,
    "blocker": {
     "kind": "external",
-    "text": "People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels."
+    "text": "People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels. The names of those who judge are claimed and not proven."
    },
    "note": ""
   },
@@ -3275,8 +3297,8 @@
      "state": "main"
     },
     {
-     "text": "Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:58, :26; governance/supervised/repair.test.ts:168.",
-     "state": "main"
+     "text": "Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:58, :26; governance/supervised/repair.test.ts:168. On `main` a receipt alone could close an incident while the bad state was live.",
+     "state": "pull"
     }
    ],
    "source": "src/cloudflare/governance/response, src/cloudflare/governance/supervised",
@@ -3288,10 +3310,10 @@
    "pulls": [
     303
    ],
-   "agentReview": "No finding is known.",
+   "agentReview": "An audit of 27 December found six defects on `main`. The pull request repairs them, and only its author has looked at that.",
    "personReview": null,
    "blocker": null,
-   "note": "The pull request stops an undo that would overwrite a newer change by somebody else."
+   "note": "On main, an undo could overwrite a newer change by somebody else, and a receipt alone could close an incident. The pull request repairs both."
   },
   {
    "number": 108,
@@ -3305,6 +3327,10 @@
     {
      "text": "A 29-day or simulated-only report cannot qualify; a kill switch blocks all later dispatch including queued jobs. tests/cloudflare/governance/shadow/shadow.test.ts:60, :112; verification/scorecard/scorecard.test.ts:73, :141.",
      "state": "main"
+    },
+    {
+     "text": "Only a person whom the policy lists approves a job, and never the one who asked for it. On `main` any name did.",
+     "state": "pull"
     }
    ],
    "source": "src/cloudflare/governance/shadow",
@@ -3313,8 +3339,10 @@
     "tests/cloudflare/verification/scorecard/scorecard.test.ts"
    ],
    "onMain": "48bf4a5",
-   "pulls": [],
-   "agentReview": "No finding is known.",
+   "pulls": [
+    303
+   ],
+   "agentReview": "An audit of 27 December found two weak points on `main`. The pull request repairs them, and only its author has looked at that.",
    "personReview": null,
    "blocker": {
     "kind": "external",

@@ -1,7 +1,7 @@
 <!-- Written by scripts/issue-record.ts from contracts/program/issues.v1.json. Change that file. -->
 # Completion matrix
 
-State of 2026-12-27 13:01 UTC, `main` at `42bf2e53`. 105 implementation issues and 12 epics are open.
+State of 2026-12-27 13:03 UTC, `main` at `42bf2e53`. 105 implementation issues and 12 epics are open.
 
 | State | Issues |
 | --- | ---: |
@@ -91,8 +91,8 @@ State of 2026-12-27 13:01 UTC, `main` at `42bf2e53`. 105 implementation issues a
 | [6](https://github.com/Scenographist/model/issues/6) Signed admissions | 01 | Complete and verified | 3 on main, of 3 | - | Closed by the owner. [Review](https://github.com/Scenographist/model/issues/6) |
 | [7](https://github.com/Scenographist/model/issues/7) Blind evaluation contracts | 06 | Ready for independent review | 3 on main, of 3 | - | Before any qualification, independent people have to write sealed tasks. The request came with #164. |
 | [8](https://github.com/Scenographist/model/issues/8) Scene contract binding | 06 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
-| [9](https://github.com/Scenographist/model/issues/9) Symbol index and coverage | 05 | Ready for independent review | 4 on main, of 4 | - | L1 stays blocked at the pin: Python 77.1%, SQL 86.5%, needs 90%. |
-| [10](https://github.com/Scenographist/model/issues/10) Permission-aware retrieval | 05 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
+| [9](https://github.com/Scenographist/model/issues/9) Symbol index and coverage | 05 | Ready for independent review | 4 on main, of 4 | [256](https://github.com/Scenographist/model/pull/256) | L1 stays blocked at the pin: Python 77.1%, SQL 86.5%, needs 90%. |
+| [10](https://github.com/Scenographist/model/issues/10) Permission-aware retrieval | 05 | Ready for independent review | 3 on main, of 3 | [270](https://github.com/Scenographist/model/pull/270), [277](https://github.com/Scenographist/model/pull/277) | The review by a person. |
 | [13](https://github.com/Scenographist/model/issues/13) Local inference benchmarks | 03 | Blocked on owner decision | 2 on main, of 3 | - | The owner sets the limits and approves a model and a machine. Nothing was measured on a GPU or with MLX. |
 | [14](https://github.com/Scenographist/model/issues/14) Read-only repository assistant | 05 | CI failing | 3 on main, of 3 | [249](https://github.com/Scenographist/model/pull/249) | One test with the product fails on main. The pull request repairs it. |
 | [15](https://github.com/Scenographist/model/issues/15) Verified repair memory | 05 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
@@ -105,14 +105,14 @@ State of 2026-12-27 13:01 UTC, `main` at `42bf2e53`. 105 implementation issues a
 | [22](https://github.com/Scenographist/model/issues/22) Typed edit proposals and undo | 01 | Ready for independent review | 4 on main, of 4 | - | The review by a person. |
 | [23](https://github.com/Scenographist/model/issues/23) Geometry verification | 02 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
 | [24](https://github.com/Scenographist/model/issues/24) Clearance, sight and routes | 02 | Ready for independent review | 3 on main, of 3 | [309](https://github.com/Scenographist/model/pull/309) | The pull request repairs an unknown answer of the Rust code beside a door that nobody measured. |
-| [25](https://github.com/Scenographist/model/issues/25) Scene questions with evidence | 05 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
-| [26](https://github.com/Scenographist/model/issues/26) Render comparison | 04 | Ready for independent review | 3 on main, of 3 | - | No physical GPU was used. |
+| [25](https://github.com/Scenographist/model/issues/25) Scene questions with evidence | 05 | Ready for independent review | 3 on main, of 3 | [263](https://github.com/Scenographist/model/pull/263), [283](https://github.com/Scenographist/model/pull/283) | The review by a person. |
+| [26](https://github.com/Scenographist/model/issues/26) Render comparison | 04 | Ready for independent review | 3 on main, of 3 | [267](https://github.com/Scenographist/model/pull/267) | The pull request draws both revisions offline, twice with the same values. No physical GPU was used. |
 | [28](https://github.com/Scenographist/model/issues/28) CAD and BIM fidelity | 02 | Ready for independent review | 2 on main, of 2 | - | The review by a person. |
 | [29](https://github.com/Scenographist/model/issues/29) Seven receiver profiles | 02 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
-| [30](https://github.com/Scenographist/model/issues/30) Cue and sensor replay | 04 | Ready for independent review | 4 on main, of 4 | - | The review by a person. |
-| [31](https://github.com/Scenographist/model/issues/31) Simulation claims | 04 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
+| [30](https://github.com/Scenographist/model/issues/30) Cue and sensor replay | 04 | Ready for independent review | 4 on main, of 4 | [267](https://github.com/Scenographist/model/pull/267), [266](https://github.com/Scenographist/model/pull/266) | In the pull requests the cues of the second revision survive a stop on every cue. |
+| [31](https://github.com/Scenographist/model/issues/31) Simulation claims | 04 | Ready for independent review | 3 on main, of 3 | [267](https://github.com/Scenographist/model/pull/267), [257](https://github.com/Scenographist/model/pull/257) | In the pull request the light in the drawn picture is within 0.004% of the formula. |
 | [32](https://github.com/Scenographist/model/issues/32) Asset rights | 05 | Ready for independent review | 3 on main, of 3 | - | No real asset or license was reviewed. |
-| [33](https://github.com/Scenographist/model/issues/33) Second revision, four handoffs | 04 | Ready for independent review | 3 on main, of 3 | - | No professional took part. |
+| [33](https://github.com/Scenographist/model/issues/33) Second revision, four handoffs | 04 | Ready for independent review | 3 on main, of 3 | [267](https://github.com/Scenographist/model/pull/267) | No professional took part. The pull request joins all four handoffs in one record: stage passes technically with the files of the product; games, film and architecture are incomplete. |
 | [34](https://github.com/Scenographist/model/issues/34) Drawing and image evidence | 01 | Ready for independent review | 2 on main, of 2 | - | The review by a person. |
 | [35](https://github.com/Scenographist/model/issues/35) Layout alternatives | 02 | Ready for independent review | 3 on main, of 3 | - | The review by a person. |
 | [36](https://github.com/Scenographist/model/issues/36) Fifty-task pilot readiness | 06 | Ready for independent review | 4 on main, of 4 | - | The pilot itself needs fifty real tasks and people. |
@@ -138,7 +138,7 @@ State of 2026-12-27 13:01 UTC, `main` at `42bf2e53`. 105 implementation issues a
 | [92](https://github.com/Scenographist/model/issues/92) Correlate logs and traces with build, deployment and service health | 01 | Ready for independent review | 2 on main, of 2 | - | The review by a person. |
 | [93](https://github.com/Scenographist/model/issues/93) Estimate per-operation costs and detect usage anomalies | 01 | Ready for independent review | 2 on main, of 2 | [306](https://github.com/Scenographist/model/pull/306) | The pull request adds what one operation uses and costs. |
 | [94](https://github.com/Scenographist/model/issues/94) Serve a policy-filtered MCP registry over isolated stdio | 03 | Ready for independent review | 2 on main, of 2 | [307](https://github.com/Scenographist/model/pull/307) | The review by a person. |
-| [95](https://github.com/Scenographist/model/issues/95) Evaluate defensive baselines and verify remediation | 05 | Blocked on external validation | 1 on main, of 2 | [303](https://github.com/Scenographist/model/pull/303) | People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels. |
+| [95](https://github.com/Scenographist/model/issues/95) Evaluate defensive baselines and verify remediation | 05 | Blocked on external validation | 1 on main, 1 in pull requests, of 3 | [303](https://github.com/Scenographist/model/pull/303) | People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels. The names of those who judge are claimed and not proven. |
 | [96](https://github.com/Scenographist/model/issues/96) Rehearse Worker builds, uploads and development deployments | 04 | Ready for independent review | 2 on main, of 2 | - | A real release also needs to know what the version etag of the provider is. |
 | [97](https://github.com/Scenographist/model/issues/97) Plan D1, R2, KV and queue lifecycle changes | 04 | Ready for independent review | 2 on main, of 2 | - | The review by a person. |
 | [98](https://github.com/Scenographist/model/issues/98) Gate DNS, route, TLS, WAF, Access and secret recipes | 04 | Ready for independent review | 2 on main, of 2 | - | The review by a person. |
@@ -150,8 +150,8 @@ State of 2026-12-27 13:01 UTC, `main` at `42bf2e53`. 105 implementation issues a
 | [104](https://github.com/Scenographist/model/issues/104) Generate the operation handbook and offline quickstart | 01 | Complete and verified | 2 on main, of 2 | - | Closed by the owner. [Review](https://github.com/Scenographist/model/issues/104) |
 | [105](https://github.com/Scenographist/model/issues/105) Rehearse onboarding, rotation, incident recovery and upgrades | 06 | Blocked on external validation | 1 on main, of 2 | - | A person who wrote none of it walks through the form from #200. |
 | [106](https://github.com/Scenographist/model/issues/106) Package the broker behind a locked provider adapter | 06 | Blocked on external validation | 1 on main, of 2 | - | The owner chose a separate package on one machine on 26 December. Still open: which machine, a build of the same digest by somebody else, and a real reader and sender of state. |
-| [107](https://github.com/Scenographist/model/issues/107) Connect incident investigation to a human-reviewed repair packet | 05 | Ready for independent review | 2 on main, of 2 | [303](https://github.com/Scenographist/model/pull/303) | The pull request stops an undo that would overwrite a newer change by somebody else. |
-| [108](https://github.com/Scenographist/model/issues/108) Evaluate monitoring agents in shadow mode | 05 | Blocked on external validation | 1 on main, of 2 | - | A person reviews the labels of the 124 cases. |
+| [107](https://github.com/Scenographist/model/issues/107) Connect incident investigation to a human-reviewed repair packet | 05 | Ready for independent review | 1 on main, 1 in pull requests, of 2 | [303](https://github.com/Scenographist/model/pull/303) | On main, an undo could overwrite a newer change by somebody else, and a receipt alone could close an incident. The pull request repairs both. |
+| [108](https://github.com/Scenographist/model/issues/108) Evaluate monitoring agents in shadow mode | 05 | Blocked on external validation | 1 on main, 1 in pull requests, of 3 | [303](https://github.com/Scenographist/model/pull/303) | A person reviews the labels of the 124 cases. |
 
 ## Epics
 
@@ -183,7 +183,7 @@ An epic closes after its last child and its own exit criteria.
 | Pull request | Head | Checks on GitHub | What |
 | --- | --- | --- | --- |
 | [202](https://github.com/Scenographist/model/pull/202) | `865c7adc` | passed | Measure routing at the edges, and send requests to switch off a protection to a person |
-| [210](https://github.com/Scenographist/model/pull/210) | `d63108bb` | passed | Renew the stage record and the completion matrix after the evening merges |
+| [210](https://github.com/Scenographist/model/pull/210) | `f8747c93` | waiting | Work out the state of every issue from one checked record |
 | [212](https://github.com/Scenographist/model/pull/212) | `f07e7138` | passed | Register identity.inspect with its review records |
 | [249](https://github.com/Scenographist/model/pull/249) | `1aa7054b` | passed | Refuse a too long prompt as CONTEXT_EXCEEDED again |
 | [250](https://github.com/Scenographist/model/pull/250) | `8b2c188b` | waiting | Check signed grants for a native model runtime |
