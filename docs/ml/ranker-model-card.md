@@ -65,11 +65,17 @@ A checkpoint is written into a hidden folder, read back and checked. Then the pe
 
 How a run ends, the strongest first:
 
-| End | Paused epochs of this run | `best` |
-| --- | --- | --- |
-| Permission withdrawn or run out | Removed | None |
-| Cancelled, also while the result is being written | The last two stay | None |
-| Fault, such as a full disk or a number that isn't finite | The last two stay | None |
-| Its own limit of time, steps, epochs or patience | The last two stay | Written |
+| End | State in `run.jsonl` | Paused epochs of this run | `best` |
+| --- | --- | --- | --- |
+| Permission withdrawn, run out or unanswered | `revoked` | Removed | None |
+| Cancelled, also while the result is being written | `cancelled` | The last two stay | None |
+| Out of time | `timed-out` | The last two stay | None |
+| Fault, such as a full disk, a killed process or a number that isn't finite | `failed` | The last two stay | None |
+| Paused, after a whole epoch | `paused` | The last two stay | None |
+| Its own limit of steps, epochs or patience | `finished` | The last two stay | Written |
 
-The permission is asked before every step. That takes 0.3 ms, and writing a paused `compact-set/1` 14 ms at the median and 49 ms at 95%. A folder takes one run at a time.
+`ranker/lifecycle.py` writes a line to `run.jsonl` in the run's folder for each change: `running`, `saved` for each epoch, `publishing` with the digest of the result, and the end. A line holds states, counts and digests, and names the digest of the line before it. When several ends come together, the one higher in the table counts.
+
+After a kill, the next look at the folder settles it: `finished` if the whole result already has its name, or else `failed`. A folder is for one run. After `cancelled`, `timed-out`, `failed` and `paused` the run can go on from its last epoch, under a new permission that names that epoch. After `finished` and `revoked` nothing follows. A ranker beside a record opens as a scorer only if the record says that the run finished with exactly it.
+
+A permission names the run, purpose, recipe, data, code, machine, budget and the epoch to go on from. It is asked before labels are read, before every batch, before every change of a weight, before each validation and right before a checkpoint gets its name. Asking takes 0.3 ms and a line 0.2 ms. Writing a paused `compact-set/1` 14 ms at the median and 49 ms at 95%. A folder takes one run at a time.
