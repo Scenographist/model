@@ -1,13 +1,15 @@
-// Measures the native index: measure-native-index.ts <product> [--commit <sha>] [--against <second list>] [--compiler]
+// Measures the native index: measure-native-index.ts <product> [--commit <sha>] [--before <sha>] [--against <second list>] [--links <out.json>] [--compiler]
 // Coverage counts against the second reference list (tests/index/second-reference). --compiler also times the TypeScript index.
-import { readFileSync } from "node:fs";
+// --links also reads the strings of TypeScript, times that apart, and writes every relation for tests/index/second-reference/links.py.
+// --before opens an older commit first and times the step from there.
+import { readFileSync, writeFileSync } from "node:fs";
 import { NativeIndex, NativeIndexProcess, type NativeSymbol } from "../src/index/native.ts";
 import { openIndex } from "../src/index/index.ts";
 import { buildInventory, digestOf, GitObjectReader, openProduct, readLock } from "../src/product/index.ts";
 
 interface List { commit: string; declarations: { language: string; path: string; name: string; kind: string; line: number; nameLine: number }[] }
 const [repo, ...rest] = process.argv.slice(2), option = (name: string) => { const i = rest.indexOf(name); return i < 0 ? undefined : rest[i + 1]; };
-if (!repo) throw new Error("usage: measure-native-index.ts <product> [--commit <sha>] [--against <list.json>] [--compiler]");
+if (!repo) throw new Error("usage: measure-native-index.ts <product> [--commit <sha>] [--before <sha>] [--against <list.json>] [--links <out.json>] [--compiler]");
 const binary = process.env["SCENO_INDEX_BIN"] ?? new URL("../native/target/release/sceno-index", import.meta.url).pathname;
 const sha = option("--commit"), open = () => (sha ? new GitObjectReader(repo, sha) : openProduct(repo, readLock(new URL("../contracts/product-lock.json", import.meta.url))));
 const round = (n: number) => Math.round(n * 100) / 100, at = (v: number[], share: number) => round([...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * share))]!);
@@ -48,6 +50,53 @@ async function pidOf(path: string): Promise<number> {
   throw new Error("the process is gone");
 }
 
+// So that the next one is the only one that runs.
+native.close();
+const older = option("--before");
+if (older) {
+  const earlier = new GitObjectReader(repo, older), before: number[] = [];
+  earlier.prefetch(earlier.entries.filter((e) => /\.(?:py|rs|sql|c|h|cpp|wgsl|json|toml|ya?ml)$/.test(e.path) && e.type === "blob" && e.mode !== "120000").map((e) => e.path));
+  let sent = 0;
+  for (let i = 0; i < 10; i++) {
+    const fresh = await NativeIndexProcess.start(binary);
+    await NativeIndex.open(fresh, earlier, rights);
+    const t = performance.now(), next = await NativeIndex.open(fresh, reader, rights);
+    before.push(performance.now() - t); sent = next.sent;
+    fresh.close();
+  }
+  Object.assign(out, { incremental: { before: older, filesSent: sent, ms: { p50: at(before, 0.5), max: at(before, 1) } } });
+}
+const links = option("--links");
+if (links) {
+  const scripts = reader.entries.filter((e) => /\.[cm]?[jt]sx?$/.test(e.path) && e.type === "blob" && e.mode !== "120000" && (e.bytes ?? 0) <= 1024 * 1024);
+  reader.prefetch(scripts.map((e) => e.path));
+  const first: number[] = [], again: number[] = [], one: number[] = [], tests: number[] = [];
+  let whole!: NativeIndex, own!: NativeIndexProcess;
+  for (let i = 0; i < 5; i++) {
+    own?.close();
+    own = await NativeIndexProcess.start(binary);
+    let t = performance.now();
+    await NativeIndex.open(own, reader, rights, { scripts: true }); first.push(performance.now() - t);
+    t = performance.now();
+    whole = await NativeIndex.open(own, reader, rights, { scripts: true }); again.push(performance.now() - t);
+  }
+  const all = await whole.symbols(), relations: Record<string, unknown>[] = [], cut: string[] = [];
+  for (const s of all.filter((s) => s.kind !== "key").filter((_, i) => i % 3 === 0)) {
+    let t = performance.now(); await whole.lookup(s.name); one.push(performance.now() - t);
+    t = performance.now(); await whole.tests(s.id); tests.push(performance.now() - t);
+  }
+  for (const f of [...files, ...scripts]) {
+    const { relations: rows, truncated } = await whole.relations(f.path);
+    if (truncated) cut.push(f.path);
+    for (const r of rows) relations.push({ ...r, path: f.path, target: r.path, anywhere: (r.kind === "path" || r.kind === "starts") && !/^\.\.?\//.test(r.module ?? "") });
+  }
+  const kinds: Record<string, number> = {};
+  for (const r of relations) { const k = `${r["kind"]} ${r["status"]}`; kinds[k] = (kinds[k] ?? 0) + 1; }
+  writeFileSync(links, JSON.stringify({ commit: reader.commit, symbols: all, relations }));
+  Object.assign(out, { withScripts: { files: scripts.length, megabytes: round(scripts.reduce((n, f) => n + (f.bytes ?? 0), 0) / 1e6), script: whole.languages["script"], relations: Object.fromEntries(Object.entries(kinds).sort()), cut,
+    ms: { cold: { p50: at(first, 0.5), max: at(first, 1) }, sameCommitAgain: { p50: at(again, 0.5), max: at(again, 1) }, lookup: { p50: at(one, 0.5), p95: at(one, 0.95) }, tests: { p50: at(tests, 0.5), p95: at(tests, 0.95) } }, peakMegabytes: round(peak(await pidOf(binary))) } });
+  own.close();
+}
 const against = option("--against");
 if (against) {
   const list = JSON.parse(readFileSync(against, "utf8")) as List;
@@ -61,13 +110,14 @@ if (against) {
     for (const s of mine) { const k = key(s.path, s.renamedTo ?? s.name, s.nameLine); left.set(k, (left.get(k) ?? 0) + 1); }
     const take = (k: string) => { const n = left.get(k) ?? 0; if (n) left.set(k, n - 1); return n > 0; };
     const missing = wanted.filter((d) => !take(key(d.path, d.name, d.nameLine)) && !take(key(d.path, d.name, d.line)));
-    const otherLine = missing.filter((d) => mine.some((s) => s.path === d.path && (s.renamedTo ?? s.name) === d.name));
-    coverage[language] = { reference: wanted.length, sameLine: wanted.length - missing.length, otherLine: otherLine.length, missing: missing.length - otherLine.length, onlyHere: [...left.values()].reduce((a, b) => a + b, 0) - otherLine.length, recall: round((100 * (wanted.length - missing.length)) / wanted.length),
-      examples: missing.filter((d) => !otherLine.includes(d)).slice(0, 10).map((d) => `${d.path}:${d.line} ${d.name}`) };
+    // For a renamed table the list gives the line of the rename. `renamedAt` has to say the same one.
+    const atRename = missing.filter((d) => mine.some((s) => s.renamedTo === d.name && s.renamedAt?.path === d.path && [d.nameLine, d.line].includes(s.renamedAt.line)));
+    const otherLine = missing.filter((d) => !atRename.includes(d) && mine.some((s) => s.path === d.path && (s.renamedTo ?? s.name) === d.name));
+    coverage[language] = { reference: wanted.length, sameLine: wanted.length - missing.length, atRename: atRename.length, otherLine: otherLine.length, missing: missing.length - atRename.length - otherLine.length, onlyHere: [...left.values()].reduce((a, b) => a + b, 0) - otherLine.length - atRename.length, recall: round((100 * (wanted.length - missing.length + atRename.length)) / wanted.length),
+      examples: missing.filter((d) => !otherLine.includes(d) && !atRename.includes(d)).slice(0, 10).map((d) => `${d.path}:${d.line} ${d.name}`) };
   }
   Object.assign(out, { list: digestOf(list), coverage });
 }
-native.close();
 if (rest.includes("--compiler")) {
   const again = open(), before = peak("self"), t = performance.now();
   const compiler = await openIndex(again, (await buildInventory(again, undefined, again)).inventory, again);

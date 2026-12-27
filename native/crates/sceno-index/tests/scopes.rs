@@ -339,12 +339,17 @@ fn refuses_what_does_not_fit() {
     // The bytes of a refused blob are read, so the next request is still a request.
     let answers = t.raw(format!("{bad}\nx = 1\n{}\n", json!({ "op": "hello" })).as_bytes());
     assert_eq!((answers[0]["code"].as_str(), answers[1]["ok"].as_bool()), (Some("blob-mismatch"), Some(true)));
-    for path in ["../a.py", "/a.py", "a//b.py", "a.ts", "a"] {
+    for path in ["../a.py", "/a.py", "a//b.py", "a.txt", "a"] {
         let v = t.ask(
             json!({ "op": "need", "project": "p", "epoch": 1, "files": [{ "path": path, "blob": "0".repeat(40) }] }),
         );
         assert_eq!(v["ok"], false, "{path}");
     }
+    assert_eq!(
+        t.put("p", 1, "a.ts", "x")["code"],
+        "unsupported-language",
+        "a script is only taken with what was found in it"
+    );
     for line in ["", "null\n", "{}\n", "{\"op\":\"hello\",\"x\":1}\n", "\u{0}\n", "{\"op\":\"exec\"}\n"] {
         let hello = json!({ "op": "hello" });
         let answers = t.raw(format!("{line}{hello}\n").as_bytes());
@@ -361,4 +366,274 @@ fn refuses_what_does_not_fit() {
     assert_eq!(t.ask(json!({ "op": "lookup", "claim": c, "name": "x", "limit": 0 }))["code"], "invalid-limit");
     let twice = [("a.py", "x = 1\n"), ("a.py", "x = 1\n")];
     assert_eq!(t.open(&claim("d", "p", "me", 1), &twice)["code"], "duplicate-path");
+}
+
+/// `line kind name -> status target` of what one file says.
+fn said(t: &mut Talk, c: &Value, path: &str, kinds: &[&str]) -> Vec<String> {
+    let all = t.ask(json!({ "op": "list", "claim": c, "from": 0, "limit": 5000 }));
+    let names: std::collections::HashMap<String, String> = all["symbols"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            (
+                s["id"].to_string(),
+                format!("{}#{}:{}", s["path"].as_str().unwrap(), s["name"].as_str().unwrap(), s["nameLine"]),
+            )
+        })
+        .collect();
+    let v = t.ask(json!({ "op": "outgoing", "claim": c, "path": path, "limit": 5000 }));
+    v["relations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| kinds.contains(&r["kind"].as_str().unwrap()))
+        .map(|r| {
+            let to = names.get(&r["symbol"].to_string()).cloned();
+            let to = to.or_else(|| r["path"].as_str().map(str::to_owned));
+            format!(
+                "{} {} {}",
+                r["line"],
+                r["name"].as_str().or(r["module"].as_str()).unwrap_or("-"),
+                to.unwrap_or_else(|| r["status"].as_str().unwrap().to_owned())
+            )
+        })
+        .collect()
+}
+const CALL: [&str; 1] = ["call"];
+
+#[test]
+fn a_foreign_key_means_the_table_that_has_the_name_in_the_end() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    t.open(&c, &[
+        ("m/migrations/1.sql", "CREATE TABLE child (p REFERENCES parent(id), q REFERENCES gone(id), r REFERENCES parent(absent));\nCREATE TABLE parent (id);\nCREATE TABLE gone (id);\nCREATE VIEW v AS SELECT * FROM parent;\nCREATE TABLE IF NOT EXISTS parent (other REFERENCES gone(id));\nCREATE INDEX i ON parent(id);\n"),
+        ("m/migrations/2.sql", "CREATE TABLE next (id2);\nDROP TABLE parent;\nALTER TABLE next RENAME TO parent;\nALTER TABLE parent RENAME COLUMN id2 TO id;\nDROP TABLE gone;\n"),
+        ("n/migrations/1.sql", "CREATE TABLE gone (id);\n"),
+    ]);
+    let first = "m/migrations/1.sql";
+    assert_eq!(
+        said(&mut t, &c, first, &["references", "reads"]),
+        [
+            "1 parent m/migrations/2.sql#next:1",
+            "1 parent.id m/migrations/2.sql#next.id2:1",
+            "1 gone unknown",
+            "1 gone.id unknown",
+            "1 parent m/migrations/2.sql#next:1",
+            "1 parent.absent unknown",
+            "4 parent m/migrations/2.sql#next:1",
+            "5 gone unknown",
+            "5 gone.id unknown",
+        ],
+        "the table of another folder is another database, and a statement that did nothing says nothing"
+    );
+    assert_eq!(
+        said(&mut t, &c, first, &["index-on"]),
+        ["6 parent m/migrations/1.sql#parent:2", "6 parent.id m/migrations/1.sql#parent.id:2"],
+        "an index hangs on the table it was made for"
+    );
+    let next = t.ask(lookup(&c, "next"))["symbols"][0].clone();
+    assert_eq!(
+        (&next["renamedTo"], &next["renamedAt"]),
+        (&json!("parent"), &json!({ "path": "m/migrations/2.sql", "line": 3 }))
+    );
+    let column = t.ask(lookup(&c, "next.id2"))["symbols"][0].clone();
+    assert_eq!((&column["renamedTo"], &column["renamedAt"]["line"]), (&json!("parent.id"), &json!(4)));
+}
+
+#[test]
+fn a_query_resolves_only_when_one_table_can_be_meant() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    let sql = [
+        (
+            "m/migrations/1.sql",
+            "CREATE TABLE one (id);\nCREATE TABLE two (id);\nCREATE TABLE old (id);\nDROP TABLE old;\nCREATE TABLE was (id);\nALTER TABLE was RENAME TO now;\nCREATE TABLE own (id);\n",
+        ),
+        ("n/migrations/1.sql", "CREATE TABLE two (id);\n"),
+        ("broken/migrations/1.sql", "CREATE TABLE half (id);\nCREATE TABEL x;\n"),
+    ];
+    let py = (
+        "q.py",
+        "a = 'SELECT 1 FROM One'\nb = 'SELECT 1 FROM two'\nc = 'SELECT 1 FROM old'\nd = 'SELECT 1 FROM was'\ne = 'SELECT 1 FROM now'\nf = 'SELECT 1 FROM half'\ng = 'CREATE TABLE own (x)'\nh = 'SELECT 1 FROM own'\n",
+    );
+    let all: Vec<_> = sql.into_iter().chain([py]).collect();
+    t.open(&c, &all);
+    assert_eq!(
+        said(&mut t, &c, "q.py", &["reads"]),
+        [
+            "1 One m/migrations/1.sql#one:1",
+            "2 two ambiguous",
+            "3 old unknown",
+            "4 was unknown",
+            "5 now m/migrations/1.sql#was:5",
+            "6 half ambiguous",
+            "8 own ambiguous"
+        ]
+    );
+    // Without the right to read the schema nothing tells that it is there.
+    let (guest, never) = (claim("g", "p", "guest", 1), claim("h", "p", "guest", 1));
+    t.ask(json!({ "op": "open", "claim": guest, "files": entries(&[py]) }));
+    let none = said(&mut t, &guest, "q.py", &["reads"]);
+    assert!(none.iter().all(|s| s.ends_with(" unknown") || s == "8 own ambiguous"), "{none:?}");
+    let mut other = Talk::new();
+    other.open(&never, &[py]);
+    assert_eq!(none, said(&mut other, &never, "q.py", &["reads"]));
+}
+
+#[test]
+fn methods_of_self_resolve_where_no_other_class_can_answer() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    t.open(&c, &[
+        ("base.py", "class Base:\n    def up(self): self.up2()\n    def up2(self): pass\n    def low(self): pass\n"),
+        ("a.py", "from base import Base\nclass A(Base):\n    def f(self):\n        self.g()\n        self.up()\n        self.low()\n        self.none()\n        self.kept()\n    def g(self): pass\n    def kept(self): pass\n    @classmethod\n    def k(cls): cls.g()\n    @staticmethod\n    def s(self): self.g()\n    @odd\n    def o(self): self.g()\n    def r(self):\n        self = other()\n        self.g()\n    def i(self):\n        def inner(): self.g()\n        return lambda self: self.g()\nclass B(A):\n    def low(self): pass\nx.kept = 1\n"),
+        ("two.py", "from base import Base\nfrom somewhere import Q\nclass M(Base, Q):\n    def f(self): self.up(); self.own()\n    def own(self): pass\nclass O(Q):\n    def f(self): self.up()\n"),
+    ]);
+    assert_eq!(
+        said(&mut t, &c, "a.py", &CALL),
+        ["4 A.g a.py#A.g:9", "5 A.up base.py#Base.up:2", "6 A.low ambiguous", "12 A.g a.py#A.g:9", "21 A.g a.py#A.g:9"]
+    );
+    assert_eq!(said(&mut t, &c, "base.py", &CALL), ["2 Base.up2 base.py#Base.up2:3"]);
+    assert_eq!(
+        said(&mut t, &c, "two.py", &CALL),
+        ["4 M.own two.py#M.own:5"],
+        "a second base that nobody can read may come first"
+    );
+}
+
+#[test]
+fn objects_made_in_the_same_scope_have_the_methods_of_their_class() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    t.open(&c, &[
+        ("k.py", "class K:\n    def m(self): pass\nclass N:\n    def __new__(cls): return 1\n    def m(self): pass\nclass T(metaclass=X):\n    def m(self): pass\n@wraps\nclass D:\n    def m(self): pass\ndef make(): return K()\nclass P:\n    @property\n    def p(self): pass\nif x:\n    class P: pass\n"),
+        ("use.py", "import k\nfrom k import K, N, T, D, make, P\ndef a():\n    x = K()\n    x.m()\ndef b():\n    x = k.K()\n    x.m()\ndef c(p):\n    x = K()\n    if p: x = N()\n    x.m()\ndef d(x):\n    x = K()\n    x.m()\ndef e():\n    x = N(); x.m()\n    y = T(); y.m()\n    z = D(); z.m()\n    w = make(); w.m()\n    v = P(); v.p()\n    u = K(); u.nothing()\ndef f():\n    r = K()\n    del r\n    r.m()\n"),
+    ]);
+    let methods: Vec<_> =
+        said(&mut t, &c, "use.py", &CALL).into_iter().filter(|s| s.contains(".m ") || s.contains(".p ")).collect();
+    assert_eq!(methods, ["5 K.m k.py#K.m:2", "8 K.m k.py#K.m:2"]);
+}
+
+#[test]
+fn a_name_that_changes_hands_is_followed_or_left_open() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    t.open(&c, &[
+        ("pk/__init__.py", "from .deep import f\nfrom .deep import g as h\nfrom . import deep\nfrom .loop import z\n"),
+        ("pk/deep.py", "def f(): pass\ndef g(): pass\ndef two(): pass\ntwo = 1\ndef glob(): pass\ndef change():\n    global glob\n    glob = 1\nglob()\n"),
+        ("pk/loop.py", "from . import z\n"),
+        ("u.py", "from pk import f, h, z, deep\nfrom pk.deep import two\nf()\nh()\nz()\ndeep.g()\ntwo()\n"),
+    ]);
+    assert_eq!(
+        said(&mut t, &c, "u.py", &CALL),
+        ["3 f pk/deep.py#f:1", "4 h pk/deep.py#g:2", "5 z unknown", "6 deep.g pk/deep.py#g:2", "7 two ambiguous"]
+    );
+    assert!(said(&mut t, &c, "pk/deep.py", &CALL).is_empty(), "a function may have put another value there");
+}
+
+#[test]
+fn tests_are_the_test_files_that_name_a_declaration() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    let files = [
+        ("lib.py", "def f(): pass\ndef g(): f()\n"),
+        ("test_lib.py", "import lib\nfrom lib import f\ndef test_f(): f()\n"),
+        ("lib_test.py", "from lib import g\n"),
+        ("tests/helper.py", "from lib import f\n"),
+    ];
+    t.open(&c, &files);
+    let id = |t: &mut Talk, c: &Value, name: &str| t.ask(lookup(c, name))["symbols"][0]["id"].clone();
+    let f = id(&mut t, &c, "f");
+    let ask = |t: &mut Talk, c: &Value, id: &Value, limit: usize| {
+        t.ask(json!({ "op": "tests", "claim": c, "id": id, "limit": limit }))
+    };
+    let short = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|r| format!("{}:{} {}", r["path"].as_str().unwrap(), r["line"], r["kind"].as_str().unwrap()))
+            .collect()
+    };
+    let all = ask(&mut t, &c, &f, 9);
+    assert_eq!(short(&all["names"]), ["test_lib.py:2 import", "test_lib.py:3 call"], "a helper is no test by its name");
+    assert_eq!((short(&all["modules"]), &all["truncated"]), (vec!["test_lib.py:1 import".to_owned()], &json!(false)));
+    let one = ask(&mut t, &c, &f, 1);
+    assert_eq!((short(&one["names"]).len(), &one["truncated"]), (1, &json!(true)));
+    assert_eq!(ask(&mut t, &c, &json!("n_none"), 9)["code"], "unknown-symbol");
+    assert_eq!(ask(&mut t, &c, &f, 0)["code"], "invalid-limit");
+    let guest = claim("g", "p", "guest", 1);
+    t.ask(json!({ "op": "open", "claim": guest, "files": entries(&files[..1]) }));
+    let none = ask(&mut t, &guest, &f, 9);
+    assert_eq!((&none["names"], &none["modules"]), (&json!([]), &json!([])));
+}
+
+/// Sends a script with what another parser found in it.
+fn put_found(t: &mut Talk, path: &str, text: &str, found: Value) -> Value {
+    let head = json!({ "op": "put-found", "project": "p", "epoch": 1, "path": path, "blob": blob_id(text.as_bytes()), "bytes": text.len(), "found": found, "partial": false });
+    t.raw(format!("{head}\n{text}{}\n", json!({ "op": "hello" })).as_bytes()).remove(0)
+}
+
+#[test]
+fn a_script_brings_its_strings_and_paths() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    let sql = "CREATE TABLE jobs (id);\n";
+    let text = "q(`é SELECT`, `SELECT ${x}\n FROM jobs`); spawn('run.py');\n";
+    let (a, b, hole) = (text.find("SELECT ${").unwrap(), text.find("`); spawn").unwrap(), text.find("${x}").unwrap());
+    let at = text.find("'run.py'").unwrap();
+    let path = |to: &str, from: &str| json!({ "as": "path", "at": at, "path": to, "from": from, "starts": true });
+    let found = json!([
+        { "as": "text", "parts": [[a, hole], null, [hole + 4, b]] },
+        path("./run.py", "folder"), path("run.py", "anywhere"), path("s/other.py", "anywhere"),
+        path("./no.py", "folder"), path("../../run.py", "folder"),
+    ]);
+    assert_eq!(put_found(&mut t, "s/a.ts", text, found)["ok"], true);
+    let all = [("m/migrations/1.sql", sql), ("s/run.py", ""), ("run.py", ""), ("s/other.py", ""), ("s/a.ts", text)];
+    for (p, s) in &all[..4] {
+        t.put("p", 1, p, s);
+    }
+    assert_eq!(t.ask(json!({ "op": "open", "claim": c, "files": entries(&all) }))["ok"], true);
+    assert_eq!(
+        said(&mut t, &c, "s/a.ts", &["reads", "starts", "path"]),
+        [
+            "2 jobs m/migrations/1.sql#jobs:1",
+            "2 ./run.py s/run.py",
+            "2 run.py ambiguous",
+            "2 s/other.py s/other.py",
+            "2 ./no.py unknown",
+            "2 ../../run.py unknown"
+        ]
+    );
+}
+
+#[test]
+fn places_that_do_not_fit_the_script_are_refused() {
+    let text = "'SELECT é FROM t'";
+    let part = |a: usize, b: usize| json!([{ "as": "text", "parts": [[a, b]] }]);
+    for (found, ok) in [
+        (part(1, text.len() - 1), true),
+        (part(1, text.len() + 1), false),
+        (part(5, 2), false),
+        (json!([{ "as": "text", "parts": [[5, 7], [1, 3]] }]), false),
+        (json!([{ "as": "path", "at": 999, "path": "./a.py", "from": "folder", "starts": false }]), false),
+        (json!([{ "as": "path", "at": 1, "path": "a".repeat(5000), "from": "folder", "starts": false }]), false),
+    ] {
+        // One that is held already is not read again.
+        let mut t = Talk::new();
+        assert_eq!(put_found(&mut t, "a.ts", text, found.clone())["ok"], ok, "{found}");
+    }
+    assert_eq!(put_found(&mut Talk::new(), "a.py", "x", json!([]))["ok"], false, "Python is read here");
+}
+
+#[test]
+fn a_run_with_too_many_drops_ends_without_an_answer() {
+    let (mut t, c) = (Talk::new(), claim("a", "p", "me", 1));
+    let many = |f: &dyn Fn(usize) -> String| (0..4000).map(f).collect::<String>();
+    let files: Vec<(String, String)> = (0..6)
+        .map(|n| {
+            let text = many(&|i| {
+                format!("CREATE TABLE t{n}_{i} (a REFERENCES k(id));\nALTER TABLE t{n}_{i} RENAME TO u{n}_{i};\n")
+            });
+            (format!("m/migrations/{n}.sql"), text)
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let started = std::time::Instant::now();
+    t.open(&c, &files);
+    assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
+    assert_eq!(t.ask(lookup(&c, "t0_1"))["symbols"][0]["dropped"], json!(null));
 }
