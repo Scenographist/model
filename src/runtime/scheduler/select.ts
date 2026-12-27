@@ -1,6 +1,7 @@
 // Chooses the runtime for one request, or says why none will do. Permission,
 // machine, format and measurements decide first; then the smallest model that
 // the router qualifies. The same inputs always give the same choice.
+import type { Summary } from '../../bench/hardware/receipt.ts';
 import type { ServingCell, ServingReceipt } from '../../bench/hardware/serving.ts';
 import type { NativeAdmission, NativePurpose } from '../../admission/native-grant.ts';
 import { digestJson } from '../../core/digest.ts';
@@ -42,6 +43,8 @@ export interface Need {
   readonly outputTokens: number;
   readonly maxFirstTextMs: number;
   readonly minDecodeTokensPerSecond: number;
+  /** From the request to stop until the runtime has stopped. */
+  readonly maxCancelMs: number;
   readonly maxMemoryBytes: number;
 }
 
@@ -131,15 +134,16 @@ export function selectRuntime(input: SelectInput): Selection {
     let expectedMs = 0;
     if (typeof m === 'string') codes.add(m);
     else {
-      const { cell } = m, { firstTextMs, decodeTokensPerSecond } = cell.metrics;
+      const { cell } = m, { firstTextMs, decodeTokensPerSecond, cancelMs } = cell.metrics, slowEnd = (s: Summary) => (s.p95.state === 'available' ? s.p95 : s.max);
       if (cell.state !== 'measured' && !(cell.state === 'synthetic' && profile.format === 'fixture')) codes.add(`MEASUREMENT_${cell.state.toUpperCase()}`);
       else if (Object.keys(cell.failures).length) codes.add('FAILED_WHILE_MEASURED');
       // The slow end decides: the 95th percentile, or the slowest of too few.
-      const slow = firstTextMs.p95.state === 'available' ? firstTextMs.p95 : firstTextMs.max;
+      const slow = slowEnd(firstTextMs), stopping = slowEnd(cancelMs);
       const loading = isWarm ? 0 : cell.firstLoadMs.state === 'available' ? cell.firstLoadMs.value : null;
-      if (slow.state === 'unavailable' || firstTextMs.p50.state === 'unavailable' || decodeTokensPerSecond.p50.state === 'unavailable' || cell.peakBytes.state === 'unavailable' || loading === null) codes.add('METRIC_MISSING');
+      if (slow.state === 'unavailable' || stopping.state === 'unavailable' || firstTextMs.p50.state === 'unavailable' || decodeTokensPerSecond.p50.state === 'unavailable' || cell.peakBytes.state === 'unavailable' || loading === null) codes.add('METRIC_MISSING');
       else {
         if (slow.value > need.maxFirstTextMs) codes.add('TOO_SLOW_TO_START');
+        if (stopping.value > need.maxCancelMs) codes.add('TOO_SLOW_TO_STOP');
         if (decodeTokensPerSecond.p50.value < need.minDecodeTokensPerSecond) codes.add('TOO_SLOW');
         if (Math.max(cell.peakBytes.value, profile.memory.requiredBytes) > need.maxMemoryBytes) codes.add('OVER_MEMORY_BUDGET');
         expectedMs = loading + firstTextMs.p50.value + (need.outputTokens * 1000) / decodeTokensPerSecond.p50.value;
