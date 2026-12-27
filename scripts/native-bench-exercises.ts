@@ -74,7 +74,7 @@ function jobOnce(at: Places, w: Workload, input: unknown, judge: (output: unknow
 }
 /** Null when it is not one of these. */
 export function exercise(w: Workload, at: Places): Exercise | null {
-  const size = w.input?.size ?? {}, rust = { name: 'sceno-native', version: '0.1.0', get sha256() { return fileSha(at.native); } };
+  const size = w.input?.size ?? {}, rust = () => ({ name: 'sceno-native', version: '0.1.0', sha256: fileSha(at.native) });
   switch (w.task) {
     case 'channel.json': {
       const values = Float64Array.from({ length: x.need(size, 'numbers') }, (_, i) => i / 10), sent = [tensor('data', 'f64', [values.length], values)], spec: WorkerSpec = { command: at.python, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], cwd: at.root, env: { PYTHONPATH: join(at.root, 'ml/src') }, runtime: { name: 'fixture', version: '1' }, capabilities: [{ name: 'test.echo', version: 1 }], evidence: ['fixture'] };
@@ -84,11 +84,11 @@ export function exercise(w: Workload, at: Places): Exercise | null {
     case 'boxes.ask': {
       const l = x.lattice(size), want = x.latticeHits(l), { boxes, asked } = x.latticeBoxes(l), a = x.flat(boxes), b = x.flat(asked);
       const judge = (got: readonly (readonly number[])[]) => ({ hits: got.reduce((n, g) => n + g.length, 0), wrong: want.filter((e, i) => e.join() !== got[i]?.join()).length });
-      return { inputSha256: x.tensorsSha256(x.latticeTensors(l)), baseline: () => judge(x.fastBoxes(a, b)), start: () => channel(nativeSpec(at.native, at.root, ['boxes.ask']), rust, w, 'boxes.ask', () => x.latticeTensors(l), (r) => ({ seen: judge(readFound(sectionsOf(r.tensors)).map((f) => f.map((h) => h.item))) })) };
+      return { inputSha256: x.tensorsSha256(x.latticeTensors(l)), baseline: () => judge(x.fastBoxes(a, b)), start: () => channel(nativeSpec(at.native, at.root, ['boxes.ask']), rust(), w, 'boxes.ask', () => x.latticeTensors(l), (r) => ({ seen: judge(readFound(sectionsOf(r.tensors)).map((f) => f.map((h) => h.item))) })) };
     }
     case 'layout.solve': {
       const problem = x.gapProblem(size), sent = [sectionTensor(text(1, layoutQuestion(problem)))], least = 0.5 * x.need(size, 'pairs');
-      return { inputSha256: x.tensorsSha256(sent), start: () => channel(nativeSpec(at.native, at.root, ['layout.solve']), rust, w, 'layout.solve', () => sent, (r) => {
+      return { inputSha256: x.tensorsSha256(sent), start: () => channel(nativeSpec(at.native, at.root, ['layout.solve']), rust(), w, 'layout.solve', () => sent, (r) => {
         const got = JSON.parse(sectionsOf(r.tensors).get(1)!.bytes.toString('utf8')) as NativeResult;
         if (got.status !== 'alternatives') return { seen: { status: got.status } };
         // Every plinth has to be 1 m from its column afterwards, and none can have moved less than the half metre that is missing.
