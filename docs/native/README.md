@@ -46,6 +46,8 @@ cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warn
 
 Not covered: a caller that means harm and has the right to start the program. There is no sandbox around the process and no limit on its memory other than the counts above.
 
+How the crates of all branches come together: [workspace.md](workspace.md).
+
 ## Limits of this evidence
 
 - Damaged input was tested with 80,000 random cases from fixed seeds. That is a test with random input, not coverage-guided fuzzing.
