@@ -18,7 +18,7 @@ from ..models.byte_transformer import ByteTransformer
 from .baseline import Response, Revision, gate, plan
 from .decode import Abstain, Choose, Tree, build_tree, decode, parse_step, permitted_answers
 from .prompt import NOTHING, PROMPT_VERSION, Shown, build_prompt, prompt_digest
-from .score import explain_wishes, wishes
+from .score import WISHES, explain_wishes, wishes
 from .tools import TOOLS, Budget, FrozenScene, ToolSession, read_frozen
 
 PLAN_SCHEMA = "scenographist-model.plan/v1"
@@ -88,7 +88,7 @@ def propose(
     """
     need(set(tools) <= set(TOOLS), "TOOL_REFUSED", "an unknown tool")
     offered = replace(task, candidates=tuple(c for c in task.candidates if c.id not in declined))
-    response = plan(offered, current(), wishes, "wishes/1", explain=explain_wishes)
+    response = plan(offered, current(), wishes, WISHES, explain=explain_wishes)
     allowed = [r.candidate.id for r in response.ranked]
     prompts: list[str] = []
     tokens = 0
