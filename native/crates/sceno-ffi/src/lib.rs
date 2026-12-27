@@ -4,6 +4,7 @@
 
 pub mod frame;
 pub mod ops;
+mod scene;
 
 use frame::Frame;
 use sceno_types::Limits;
