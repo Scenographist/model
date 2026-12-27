@@ -5,7 +5,7 @@ import { systemClock } from '../core/clock.ts';
 import { sha256 } from '../core/digest.ts';
 import { linux } from '../runtime/supervisor/platform.ts';
 import { Supervisor } from '../runtime/supervisor/process.ts';
-import { workerRig, type WorkerRig, type WorkerRigOptions } from './native-worker.ts';
+import { whenWriting, workerRig, type WorkerRig, type WorkerRigOptions } from './native-worker.ts';
 
 export interface Step { readonly step: string; readonly expected: string; readonly got: string; readonly ok: boolean }
 export interface Lifecycle { readonly evidence: 'synthetic'; readonly steps: readonly Step[]; readonly passed: boolean; readonly receipts: Supervisor['receipts'] }
@@ -37,9 +37,9 @@ export async function rehearseLifecycle(): Promise<Lifecycle> {
 
   const cancelled = rig('cancel', { mode: 'stall' }), stop = new AbortController();
   await code(cancelled.gateway.load());
-  setTimeout(() => stop.abort(), 100);
+  whenWriting(cancelled, () => stop.abort());
   note('an answer can be cancelled', 'CANCELLED', await ask(cancelled, stop.signal));
-  setTimeout(() => cancelled.authority.stop(true), 100);
+  whenWriting(cancelled, () => cancelled.authority.stop(true));
   note('the kill switch ends an answer that is being written', 'NOT_AUTHORIZED', await ask(cancelled));
   note('after that nothing runs', 'nothing left', gone(cancelled));
 

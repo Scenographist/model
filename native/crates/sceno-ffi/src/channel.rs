@@ -21,7 +21,8 @@ pub fn worker() -> Worker {
 fn malformed(why: impl Into<String>) -> Failure {
     Failure::refused(Code::MalformedInput.as_str(), why)
 }
-fn section(t: Tensor) -> Result<Section, Failure> {
+/// The section that this buffer stands for.
+pub fn section(t: Tensor) -> Result<Section, Failure> {
     let wrong = || malformed(format!("{} is no section with one dimension", t.name));
     let (form, tag) = t.name.split_once('_').ok_or_else(wrong)?;
     let tag: u32 = tag.parse().map_err(|_| wrong())?;
@@ -47,7 +48,8 @@ fn name(kind: Kind, tag: u32) -> String {
     };
     format!("{form}_{tag}")
 }
-fn tensor(s: Section) -> Tensor {
+/// The buffer that stands for this section.
+pub fn tensor(s: Section) -> Tensor {
     let dtype = match s.kind {
         Kind::Text | Kind::Bytes => Dtype::U8,
         Kind::F64 => Dtype::F64,

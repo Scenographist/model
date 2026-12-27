@@ -59,6 +59,7 @@ Applying is refused if the design or the file changed after approval, if the ret
 Each profile then gets **two answers that never mix**:
 
 - `technical`: passed, failed or incomplete. It covers only what this computer checked.
+- A run of an application that failed is a technical failure. Only a run that nobody made waits for a person.
 - `professional`: always `blocked`, with the list of what is needed. No input can change it, also not a made-up approval.
 
 Result with the product's own files at `0c376906`, in [evidence/handoff-rehearsal.json](evidence/handoff-rehearsal.json):
@@ -99,7 +100,7 @@ npm test -- tests/production/journey/journey.test.ts
 SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=.scratch/product-modules npm test -- tests/production/journey/product.test.ts
 ```
 
-Observed: 11 and 5 tests, all pass, and 6 for the whole rehearsal.
+Observed: 11 and 5 tests, all pass, and 8 for the whole rehearsal.
 
 ## Limits
 

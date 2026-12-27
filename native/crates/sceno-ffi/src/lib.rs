@@ -3,7 +3,7 @@
 //! which carries the deadline, the cancel and the digests.
 
 mod boxes;
-mod channel;
+pub mod channel;
 pub mod frame;
 mod glb;
 mod layout;

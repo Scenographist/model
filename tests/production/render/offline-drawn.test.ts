@@ -93,6 +93,10 @@ test('surfaces in the same place are refused where the camera sees them', { skip
     { positions: sheet.positions.map(([x, y, z]): Triple => [x + 0.5, y + 0.3, z]) }, // Half over it.
   ].map((o) => assert.rejects(renderOffline(request(python, other(o), quick)), /SURFACES_COINCIDE: (poster and sheet|sheet and poster)/)));
   const beside = sheet.positions.map(([x, y, z]): Triple => [x + 1, y, z]), before = sheet.positions.map(([x, y, z]): Triple => [x, y, z + 1e-4]);
+  // Also behind something see-through.
+  const covered = other({}); covered.materials = [...covered.materials, { ...covered.materials[0]!, id: 'glass', texture: null, opacity: 0.1 }];
+  covered.objects = [...covered.objects, { id: 'pane', material: 'glass', positions: sheet.positions.map(([x, y, z]): Triple => [x, y, z + 0.5]), triangles: sheet.triangles, uvs: null }];
+  await assert.rejects(renderOffline(request(python, covered, quick)), /SURFACES_COINCIDE/);
   await Promise.all([beside, before].map((positions) => renderOffline(request(python, other({ positions }), quick))));
 });
 

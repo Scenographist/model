@@ -395,15 +395,7 @@ impl Say<'_> {
         json!(self.0.plan.name(*n))
     }
     fn of(&self, of: &Of) -> String {
-        let name = |n: &Name| self.0.plan.name(*n);
-        match of {
-            Of::Lock(n) => format!("lock:{}", name(n)),
-            Of::Freedom(n) => format!("freedom:{}", name(n)),
-            Of::Overlap => "no-overlap".into(),
-            Of::Clash => "no-clash".into(),
-            Of::Limit(i) => self.0.limits[*i as usize].id.clone(),
-            Of::Goal(i) => format!("goal:{}", self.0.goals[*i as usize].id),
-        }
+        self.0.rule(of)
     }
     fn witnesses(&self, ws: &[c::Witness]) -> Value {
         let one = |w: &c::Witness| json!({ "kind": w.kind.as_str(), "ids": w.names.iter().map(|n| self.name(n)).collect::<Vec<_>>(), "at": if w.at.is_empty() { Value::Null } else { json!(w.at) }, "clearanceM": w.spare });

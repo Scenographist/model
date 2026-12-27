@@ -9,6 +9,10 @@ publish = false
 # Its own workspace until the shared one of #217 is on main.
 [workspace]
 
+[dependencies]
+# Fourier transforms of real signals, for long searches. MIT; it brings rustfft (MIT or Apache-2.0).
+realfft = "=3.5.0"
+
 [dev-dependencies]
 # Without float_roundtrip some numbers are read one unit in the last place off.
 serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
