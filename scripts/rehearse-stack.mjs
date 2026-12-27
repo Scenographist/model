@@ -201,7 +201,7 @@ const verdictOf = (r) => (r.pullRequests.some((p) => p.status === 'conflict') ? 
 let clean = () => {};
 export async function rehearse(source, text, { mode = 'merge', wanted = [], product = null, out = null, keep = false } = {}) {
   const m = readManifest(text), scratch = mkdtempSync(join(tmpdir(), 'sceno-stack-')), folder = join(scratch, 'repository'), home = join(scratch, 'home'), timing = {}, start = performance.now();
-  clean = () => { for (const stop of running) stop('cancelled'); if (!keep) rmSync(scratch, { recursive: true, force: true }); };
+  clean = () => { for (const stop of running) stop('cancelled'); if (!keep) rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); };
   try {
     order(m.pullRequests);
     const known = new Set([...m.stages.map((s) => s.id), 'locks']);

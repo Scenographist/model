@@ -11,7 +11,7 @@
  },
  "candidate": {
   "pullRequest": 308,
-  "head": "feccc5f113264d6af585fe7480c8caa24bcbb6b5"
+  "head": "8889ce73601f86c7fee033a000f17d91c7497429"
  },
  "samePatch": [
   [
@@ -112,7 +112,7 @@
   {
    "number": 254,
    "branch": "native/217-workspace",
-   "head": "10222c300863e3f80e18f03374677b340e57eb75",
+   "head": "d74710ca9a535cbff2c40e2f6e4f07599cea001a",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -124,9 +124,9 @@
   {
    "number": 255,
    "branch": "native/221-geometry",
-   "head": "4b4ac9cf30888a1e990a741d89e1a34d3d847aba",
+   "head": "b96148e516ff03e1f14054587d63a7e6e57b2c5e",
    "baseBranch": "native/217-workspace",
-   "base": "10222c300863e3f80e18f03374677b340e57eb75",
+   "base": "d74710ca9a535cbff2c40e2f6e4f07599cea001a",
    "dependsOn": [
     254
    ],
@@ -137,9 +137,9 @@
   {
    "number": 263,
    "branch": "native/224-scene",
-   "head": "70f4fdbf696acb81b4a6f8da7ccbfb3fbe7611ac",
+   "head": "2e2a6cd51a1d8ce85d0a4887a1a0ff8b84facf34",
    "baseBranch": "native/221-geometry",
-   "base": "4b4ac9cf30888a1e990a741d89e1a34d3d847aba",
+   "base": "b96148e516ff03e1f14054587d63a7e6e57b2c5e",
    "dependsOn": [
     255
    ],
@@ -150,9 +150,9 @@
   {
    "number": 278,
    "branch": "native/223-spatial",
-   "head": "4594bde07508fc70ceca7287c3f73853a65a894b",
+   "head": "0f9ace2ab2225b254aae72912a66a8b4efb83b2f",
    "baseBranch": "native/224-scene",
-   "base": "70f4fdbf696acb81b4a6f8da7ccbfb3fbe7611ac",
+   "base": "2e2a6cd51a1d8ce85d0a4887a1a0ff8b84facf34",
    "dependsOn": [
     263
    ],
@@ -163,9 +163,9 @@
   {
    "number": 284,
    "branch": "native/230-constraints",
-   "head": "5f0390061afdf6b0cdb82e818d385a3bf4341266",
+   "head": "d0042735e24aa07b008254628601082bd965b1c5",
    "baseBranch": "native/223-spatial",
-   "base": "4594bde07508fc70ceca7287c3f73853a65a894b",
+   "base": "0f9ace2ab2225b254aae72912a66a8b4efb83b2f",
    "dependsOn": [
     278
    ],
@@ -176,9 +176,9 @@
   {
    "number": 286,
    "branch": "native/231-interop",
-   "head": "d52a1345874708487e2b2593fa008d8723753ff3",
+   "head": "f565d02a80cedf946e64095171ef2ce977638828",
    "baseBranch": "native/230-constraints",
-   "base": "5f0390061afdf6b0cdb82e818d385a3bf4341266",
+   "base": "d0042735e24aa07b008254628601082bd965b1c5",
    "dependsOn": [
     284
    ],
@@ -189,9 +189,9 @@
   {
    "number": 298,
    "branch": "native/221-proofs",
-   "head": "18881d32e4cfcdbe872008ce34bd60bc5ea1b15d",
+   "head": "346000b3680d9ecbefedb379f7761a173e03f1c6",
    "baseBranch": "native/231-interop",
-   "base": "d52a1345874708487e2b2593fa008d8723753ff3",
+   "base": "f565d02a80cedf946e64095171ef2ce977638828",
    "dependsOn": [
     286
    ],
@@ -200,9 +200,9 @@
   {
    "number": 299,
    "branch": "native/224-sight",
-   "head": "9dc1c871268899698a5044d41c0f5aea1a0edbf9",
+   "head": "4b731eec6bd96429e54d3c46b15e1b48d3b86712",
    "baseBranch": "native/221-proofs",
-   "base": "18881d32e4cfcdbe872008ce34bd60bc5ea1b15d",
+   "base": "346000b3680d9ecbefedb379f7761a173e03f1c6",
    "dependsOn": [
     298
    ],
@@ -211,9 +211,9 @@
   {
    "number": 302,
    "branch": "native/230-open",
-   "head": "4f0b4969089c63c31bc5bdca9da6c87cc98d330b",
+   "head": "17243dffe4e6350ea8fc952e494dd7aef127fd14",
    "baseBranch": "native/224-sight",
-   "base": "9dc1c871268899698a5044d41c0f5aea1a0edbf9",
+   "base": "4b731eec6bd96429e54d3c46b15e1b48d3b86712",
    "dependsOn": [
     299
    ],
@@ -222,11 +222,33 @@
   {
    "number": 304,
    "branch": "native/231-cad-trial",
-   "head": "2cd75e9003797c062ee90e0a65c34e7a8df174e3",
+   "head": "b0c3479b7037bd34c469233d84918dd47215887d",
    "baseBranch": "native/230-open",
-   "base": "4f0b4969089c63c31bc5bdca9da6c87cc98d330b",
+   "base": "17243dffe4e6350ea8fc952e494dd7aef127fd14",
    "dependsOn": [
     302
+   ],
+   "packages": []
+  },
+  {
+   "number": 309,
+   "branch": "native/230-corpus",
+   "head": "6056730bac35ec3f11a479a8cf9ba939a60a5886",
+   "baseBranch": "native/231-cad-trial",
+   "base": "b0c3479b7037bd34c469233d84918dd47215887d",
+   "dependsOn": [
+    304
+   ],
+   "packages": []
+  },
+  {
+   "number": 310,
+   "branch": "native/217-closure",
+   "head": "7679a3038838de560076b2dd43ae3455a32ed83c",
+   "baseBranch": "native/230-corpus",
+   "base": "6056730bac35ec3f11a479a8cf9ba939a60a5886",
+   "dependsOn": [
+    309
    ],
    "packages": []
   },
@@ -290,7 +312,7 @@
   {
    "number": 258,
    "branch": "native/supervisor",
-   "head": "ef144d29f4a38809125111445e7b1a45572be32f",
+   "head": "03d4aa4a7a85b5be6fa0385d0429278bd00b2d13",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -299,7 +321,7 @@
   {
    "number": 264,
    "branch": "native/llama-cpp",
-   "head": "76f0bef160d7a18a60f6bbe7facbf386b022359e",
+   "head": "807f0ffe9ecfe7617496fcda3f6cfb80b5c025dc",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -308,7 +330,7 @@
   {
    "number": 268,
    "branch": "native/mlx",
-   "head": "5378b6460426ec527ae5157c131d10c1589b87fe",
+   "head": "ea7fbac5e1174bb92f13ba5c37b6d8b5992a8355",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -317,7 +339,7 @@
   {
    "number": 280,
    "branch": "native/vllm",
-   "head": "2607ee26437f3029b732ed08925070499d705091",
+   "head": "bcefede50a56a78dbb9e0418ad84bcf8125636d1",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -326,7 +348,7 @@
   {
    "number": 281,
    "branch": "native/selection",
-   "head": "f9d9a95ffd4986c9b95768b86f8ee535aa7d0458",
+   "head": "c944fb9d47467f115a65315ca86bb3d25b0511e3",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -335,9 +357,9 @@
   {
    "number": 305,
    "branch": "native/first-run",
-   "head": "549038ce0f53ef6b2a42f39ff933fb8e5e32efbb",
+   "head": "e54eda9dd911eb98085d9b9fe75b5a8ed7fc5eaf",
    "baseBranch": "native/selection",
-   "base": "f9d9a95ffd4986c9b95768b86f8ee535aa7d0458",
+   "base": "c944fb9d47467f115a65315ca86bb3d25b0511e3",
    "dependsOn": [
     281
    ],
@@ -366,7 +388,7 @@
   {
    "number": 257,
    "branch": "claude/238-simulation",
-   "head": "5f5fe6d4cf8a372a849e242cfb4fc2658a222336",
+   "head": "7145379a25ed05d7ac0e180040b1107ce873e215",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -377,7 +399,7 @@
   {
    "number": 266,
    "branch": "claude/241-temporal",
-   "head": "117b4cef08cf9619090b5add4fb0fdbbd4c30efc",
+   "head": "5337db4a3747cbbdfbf8b1233b9840b1e7f22f1e",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -388,7 +410,7 @@
   {
    "number": 267,
    "branch": "claude/239-render",
-   "head": "ef939317882a9b07f4bb426dce1891d90895e6de",
+   "head": "fd29b3bf9d8fdedb5e5bc1845dd3f4135604536c",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -397,12 +419,11 @@
   {
    "number": 282,
    "branch": "claude/244-worker",
-   "head": "0f0983e5fba43d577f6c4577886c87398fcb4fe4",
+   "head": "eb7ad2aa2cdbf9861109373d148549fc039be039",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": [
-    "cargo:sceno-gpu",
     "cargo:sceno-job",
     "cargo:sceno-simulation"
    ]
@@ -410,7 +431,7 @@
   {
    "number": 271,
    "branch": "claude/215-ml-foundation",
-   "head": "60b0dbd8c71e1f2b6b0f2ffc5d235a9c85542526",
+   "head": "f360ba9dbfd75556e4027045ef1a812e9eb927cc",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -422,9 +443,9 @@
   {
    "number": 300,
    "branch": "claude/246-scene-pipeline",
-   "head": "21c4de0f0a3bf9854cd059ba38a84db7748beb58",
+   "head": "6a1b86eb6f009195ed749bebcf82c608c42a7d92",
    "baseBranch": "claude/246-tool-grounded-planner",
-   "base": "b505c399fc767f3906e266772a88c6cef65fe289",
+   "base": "365f8e34878d0a33c98262b506d57fd13e68f4d9",
    "dependsOn": [
     275
    ],
@@ -433,9 +454,9 @@
   {
    "number": 272,
    "branch": "claude/226-scene-cue-data",
-   "head": "1b109ae69449cdba638e166ca4ef315aa00dff6c",
+   "head": "885d1c375cfd58a94aa046492c2868dc2dc3cf97",
    "baseBranch": "claude/215-ml-foundation",
-   "base": "60b0dbd8c71e1f2b6b0f2ffc5d235a9c85542526",
+   "base": "f360ba9dbfd75556e4027045ef1a812e9eb927cc",
    "dependsOn": [
     271
    ],
@@ -444,9 +465,9 @@
   {
    "number": 273,
    "branch": "claude/233-baseline-planner",
-   "head": "2994d62c6e93eaf14e70e3a10291be672b24f6e2",
+   "head": "75b2e5d674f3076705eee583b70d47dc7d31499a",
    "baseBranch": "claude/226-scene-cue-data",
-   "base": "1b109ae69449cdba638e166ca4ef315aa00dff6c",
+   "base": "885d1c375cfd58a94aa046492c2868dc2dc3cf97",
    "dependsOn": [
     272
    ],
@@ -455,9 +476,9 @@
   {
    "number": 274,
    "branch": "claude/243-compact-ranker",
-   "head": "226f64673f3fff03f8d1ed8810b7d7951da17c24",
+   "head": "5004491f5bc0e67303631ef5866a4a1f72196a12",
    "baseBranch": "claude/233-baseline-planner",
-   "base": "2994d62c6e93eaf14e70e3a10291be672b24f6e2",
+   "base": "75b2e5d674f3076705eee583b70d47dc7d31499a",
    "dependsOn": [
     273
    ],
@@ -466,9 +487,9 @@
   {
    "number": 275,
    "branch": "claude/246-tool-grounded-planner",
-   "head": "b505c399fc767f3906e266772a88c6cef65fe289",
+   "head": "365f8e34878d0a33c98262b506d57fd13e68f4d9",
    "baseBranch": "claude/243-compact-ranker",
-   "base": "226f64673f3fff03f8d1ed8810b7d7951da17c24",
+   "base": "5004491f5bc0e67303631ef5866a4a1f72196a12",
    "dependsOn": [
     274
    ],
@@ -477,9 +498,9 @@
   {
    "number": 276,
    "branch": "claude/236-reading-drawings",
-   "head": "948727c3c869d6c3cd3199df15c8de624e8368fc",
+   "head": "87f9aac02999869ac495c3a85c5c32ec762d6f29",
    "baseBranch": "claude/215-ml-foundation",
-   "base": "60b0dbd8c71e1f2b6b0f2ffc5d235a9c85542526",
+   "base": "f360ba9dbfd75556e4027045ef1a812e9eb927cc",
    "dependsOn": [
     271
    ],
@@ -499,7 +520,7 @@
   {
    "number": 256,
    "branch": "claude/eager-dijkstra-d74moj-native",
-   "head": "6bf5f9af387686c53d91153ac4abbe505dfdcf0b",
+   "head": "bac3ac255882cbb87b2659014e52c7c21f312764",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -512,7 +533,7 @@
   {
    "number": 270,
    "branch": "claude/eager-dijkstra-d74moj-hybrid",
-   "head": "7f45318cf003da2d40003aaf3d7f7359d31bc445",
+   "head": "80bc0c8c0c7d8f66d1491fe9626217da06b2ccb5",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -527,21 +548,32 @@
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
-   "packages": []
+   "packages": [
+    "python:scenographist-ml",
+    "python:scenographist-ml-cuda"
+   ]
   },
   {
    "number": 283,
    "branch": "claude/eager-dijkstra-d74moj-context",
-   "head": "a9330df2c5eb7040b9081e557a34806c1ab413b6",
+   "head": "94c95c05d2c3cb472ba69d0e9fe7375a16f93030",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
-   "packages": []
+   "packages": [
+    "cargo:sceno-ffi",
+    "cargo:sceno-geometry",
+    "cargo:sceno-scene",
+    "cargo:sceno-spatial",
+    "cargo:sceno-types",
+    "python:scenographist-ml",
+    "python:scenographist-ml-cuda"
+   ]
   },
   {
    "number": 285,
    "branch": "claude/eager-dijkstra-d74moj-agents",
-   "head": "95eec76ecc2c04fb0d29fbf6fcaf2ddaeec0af61",
+   "head": "fdb6a2d9be0b62a8430d65781702324be57a2a1e",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
