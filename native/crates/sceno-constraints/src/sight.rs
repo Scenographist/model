@@ -3,9 +3,10 @@
 //! A line that passes within [`BAND`] of the side of a solid is neither free nor hidden: it is unknown.
 
 use crate::plan::{Answer, Body, Name, Plan, Unknown, UnknownCode, Witness, WitnessKind};
-use sceno_geometry::Location;
 use sceno_geometry::polygon::point_segment;
-use sceno_types::{P2, P3};
+use sceno_geometry::{Location, orient2d};
+use sceno_types::{P2, P3, Result, Work};
+use std::collections::BTreeSet;
 
 const BAND: f64 = 1e-9;
 /// A target point this near to its object is on it.
@@ -74,7 +75,18 @@ pub(crate) struct Sight {
 }
 
 /// `without`: solids that count as taken away.
-pub(crate) fn visibility(plan: &Plan, bodies: &[Body], without: &[u32], eye: P3, target: u32, points: &[P3]) -> Sight {
+/// At most `most` solids are named, and at least one for each hidden point.
+#[expect(clippy::too_many_arguments)]
+pub(crate) fn visibility(
+    plan: &Plan,
+    bodies: &[Body],
+    without: &[u32],
+    eye: P3,
+    target: u32,
+    points: &[P3],
+    most: usize,
+    work: &mut Work,
+) -> Result<Sight> {
     let own = &bodies[target as usize];
     let about = |code, n| Unknown { code, about: Some(n) };
     let off = |p: &P3| {
@@ -83,14 +95,22 @@ pub(crate) fn visibility(plan: &Plan, bodies: &[Body], without: &[u32], eye: P3,
             || own.outline.edges().any(|(u, v)| point_segment(q, u, v).0 <= NEAR_M);
         !near || own.base.is_some_and(|b| p[1] < b - NEAR_M) || own.top.is_some_and(|t| p[1] > t + NEAR_M)
     };
+    work.take((points.len() * own.outline.points().len()) as u64)?;
     if points.is_empty() || points.iter().any(off) {
         // To see a point beside the target is not to see the target.
         let unknowns = vec![about(UnknownCode::MissingTarget, Name::Solid(target))];
-        return Sight { answer: Answer::Unknown, witnesses: vec![], unknowns };
+        return Ok(Sight { answer: Answer::Unknown, witnesses: vec![], unknowns });
     }
+    if !own.measured {
+        // The points are on a picture of it.
+        let unknowns = vec![about(UnknownCode::UnmeasuredSize, Name::Solid(target))];
+        return Ok(Sight { answer: Answer::Unknown, witnesses: vec![], unknowns });
+    }
+    let corners: usize = bodies.iter().map(|b| &b.outline).chain(&plan.rooms).map(|o| o.points().len()).sum();
     let vague = plan.doors.iter().position(|d| !d.measured).map(|i| Name::Portal(i as u32));
-    let (mut witnesses, mut unknowns, mut seen, mut hidden) = (vec![], vec![], 0, 0);
+    let (mut witnesses, mut unknowns, mut seen, mut hidden) = (vec![], BTreeSet::new(), 0, 0);
     for p in points {
+        work.take(corners as u64)?;
         let (mut doubt, mut walls) = (vec![], vec![]);
         for (i, s) in bodies.iter().enumerate() {
             let i = i as u32;
@@ -113,17 +133,16 @@ pub(crate) fn visibility(plan: &Plan, bodies: &[Body], without: &[u32], eye: P3,
         }
         if !walls.is_empty() {
             hidden += 1;
-            witnesses.extend(walls);
+            let room = most.saturating_sub(witnesses.len()).max(1);
+            witnesses.extend(walls.into_iter().take(room));
             continue;
         }
-        undrawn_walls(plan, bodies, eye, *p, &mut doubt);
+        undrawn_walls(plan, bodies, eye, *p, &mut doubt, work)?;
         if doubt.is_empty() {
             seen += 1;
         }
         unknowns.extend(doubt);
     }
-    unknowns.sort_unstable();
-    unknowns.dedup();
     let n = points.len();
     let answer = match () {
         _ if seen == n => Answer::Yes,
@@ -131,11 +150,18 @@ pub(crate) fn visibility(plan: &Plan, bodies: &[Body], without: &[u32], eye: P3,
         _ if seen > 0 && hidden > 0 => Answer::Partial,
         _ => Answer::Unknown,
     };
-    Sight { answer, witnesses, unknowns }
+    Ok(Sight { answer, witnesses, unknowns: unknowns.into_iter().collect() })
 }
 
 /// Edges of rooms that the line crosses where no wall is drawn: outside every door, or through one that nobody measured.
-fn undrawn_walls(plan: &Plan, bodies: &[Body], eye: P3, to: P3, doubt: &mut Vec<Unknown>) {
+fn undrawn_walls(
+    plan: &Plan,
+    bodies: &[Body],
+    eye: P3,
+    to: P3,
+    doubt: &mut Vec<Unknown>,
+    work: &mut Work,
+) -> Result<()> {
     let (a, b) = (plan_of(eye), plan_of(to));
     let u = [b[0] - a[0], b[1] - a[1]];
     let end = NEAR_M / (u[0] * u[0] + u[1] * u[1]).sqrt();
@@ -144,11 +170,11 @@ fn undrawn_walls(plan: &Plan, bodies: &[Body], eye: P3, to: P3, doubt: &mut Vec<
             let e = [d[0] - c[0], d[1] - c[1]];
             let den = u[0] * e[1] - u[1] * e[0];
             let t = ((c[0] - a[0]) * e[1] - (c[1] - a[1]) * e[0]) / den;
-            let k = ((c[0] - a[0]) * u[1] - (c[1] - a[1]) * u[0]) / den;
-            // Not a number when the two are parallel.
-            if !(t > end && t < 1.0 - end && (0.0..=1.0).contains(&k)) {
+            // Exact, so that a line through a corner crosses one of its two edges.
+            if orient2d(a, b, c)? == orient2d(a, b, d)? || !(t > end && t < 1.0 - end) {
                 continue;
             }
+            work.take((plan.doors.len() + bodies.len()) as u64)?;
             let x = [a[0] + t * u[0], a[1] + t * u[1]];
             let here = |d: &&crate::plan::Door| {
                 d.rooms.contains(&(r as u32)) && point_segment(x, d.jambs[0], d.jambs[1]).0 <= 1e-6
@@ -167,4 +193,5 @@ fn undrawn_walls(plan: &Plan, bodies: &[Body], eye: P3, to: P3, doubt: &mut Vec<
             });
         }
     }
+    Ok(())
 }

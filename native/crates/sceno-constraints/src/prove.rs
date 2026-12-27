@@ -7,7 +7,7 @@
 //!   largest at a corner of the zone.
 //! - Cues: a cue starts between its first and its last tick.
 
-use crate::check::{Checker, Of, TOLERANCE_M, Why, share_track};
+use crate::check::{Checker, MAX_OCCLUDERS, Of, TOLERANCE_M, Why, pairs, share_track};
 use crate::plan::{Answer, Name, Witness};
 use crate::problem::{Freedom, LimitKind, Problem};
 use crate::sight::visibility;
@@ -35,11 +35,13 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
     let mut out = Vec::new();
     let mut say =
         |of, why, names, best_and_need, witnesses| out.push(Conflict { of, why, names, best_and_need, witnesses });
-    // One that does not fit its zone can stay where it is. That is no conflict, and it counts as fixed.
+    // One that does not fit its zone can stay where it is. That is no conflict, and it counts as fixed. If its size
+    // is not known, it may fit.
     let zone_of = |i: u32| {
         problem.freedoms.iter().find_map(|f| match f {
             Freedom::Slide { object, zone, .. } if *object == i => {
-                Some(zone).filter(|z| !bodies[i as usize].locked && !larger(&bodies[i as usize].outline, z))
+                let b = &bodies[i as usize];
+                Some(zone).filter(|z| !b.locked && !(b.measured && larger(&b.outline, z)))
             }
             _ => None,
         })
@@ -70,7 +72,8 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
         match &l.kind {
             LimitKind::Zone { object, zone } if known(&[*object]) => {
                 let (o, me) = (&bodies[*object as usize].outline, vec![Name::Solid(*object)]);
-                if zone_of(*object).is_none() && !o.within(zone) {
+                work.take(pairs(o, zone))?;
+                if zone_of(*object).is_none() && o.sticks_out(zone, TOLERANCE_M) {
                     say(of, Why::LeavesZone, me, None, vec![]);
                 } else if larger(o, zone) {
                     say(
@@ -83,6 +86,7 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
                 }
             }
             LimitKind::Separation { objects: [a, b], min } if known(&[*a, *b]) => {
+                work.take(pairs(&bodies[*a as usize].outline, &bodies[*b as usize].outline))?;
                 let now = bodies[*a as usize].outline.gap(&bodies[*b as usize].outline);
                 let names = vec![Name::Solid(*a), Name::Solid(*b)];
                 let best = match (zone_of(*a), zone_of(*b)) {
@@ -97,6 +101,7 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
                         if !other.is_convex() {
                             continue;
                         }
+                        work.take(pairs(zone, other))?;
                         // It may also stay where it is, which can be outside its zone.
                         zone.points().iter().fold(now, |m, p| m.max(other.distance(*p)))
                     }
@@ -112,13 +117,13 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
                 }
             }
             LimitKind::Route { route, body } => {
-                let c = checker.along(bodies, &free, *route, body);
+                let c = checker.along(bodies, &free, *route, body, work)?;
                 if let Some((why, names)) = refuted(c.answer, Why::NoRoom, &c.witnesses) {
                     say(of, why, names, None, c.witnesses);
                 }
             }
             LimitKind::Visible { eye, target, points } if zone_of(*target).is_none() => {
-                let c = visibility(plan, bodies, &free, *eye, *target, points);
+                let c = visibility(plan, bodies, &free, *eye, *target, points, MAX_OCCLUDERS, work)?;
                 if let Some((why, names)) = refuted(c.answer, Why::Hidden, &c.witnesses) {
                     say(of, why, names, None, c.witnesses);
                 }
@@ -146,8 +151,10 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
             }
             LimitKind::NoClash { cues } => {
                 for (i, a) in cues.iter().enumerate() {
-                    for b in cues[i + 1..].iter().filter(|b| *b != a && share_track(plan, *a, **b)) {
-                        work.tick()?;
+                    for b in &cues[i + 1..] {
+                        if !share_track(plan, *a, *b, work)? {
+                            continue;
+                        }
                         let (Some(x), Some(y)) = (times(*a), times(*b)) else { continue };
                         // Neither can end before the other starts, and with no length they need different ticks.
                         let before = |x: (u64, u64, u64), y: (u64, u64, u64)| {

@@ -119,6 +119,13 @@ test('stale, without a scale, misspelt and about nothing', { skip }, () => {
   assert.equal(code(text.replace('route-scene/v1', 'route-scene/v9')), 'UNSUPPORTED_VERSION');
 });
 
+test('a number that JSON would change is refused before it is sent', () => {
+  const p = doorway(), cue = (startTick: number): NativeProblem => ({ ...p, scene: { ...p.scene, cues: [{ id: 'c', startTick, ticks: 1, tracks: [] }] } });
+  assert.match(layoutQuestion(cue(5)), /"startTick":5/);
+  for (const t of [NaN, 2 ** 53, 1.5]) assert.throws(() => layoutQuestion(cue(t)), { code: 'native-question' });
+  assert.throws(() => layoutQuestion({ ...p, budget: Infinity }), { code: 'native-question' });
+});
+
 test('a ranking can only order what is permitted', { skip }, () => {
   const text = layoutQuestion(doorway()), r = json<Found>(send([{ what: 7, sections: [text] }])[0]!), back = [...r.alternatives].reverse();
   assert.equal(r.problem, sha256(text));

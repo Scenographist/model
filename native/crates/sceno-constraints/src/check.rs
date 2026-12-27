@@ -3,9 +3,12 @@
 use crate::plan::{Answer, Body, Name, Plan, Unknown, UnknownCode, Witness, WitnessKind};
 use crate::problem::{Freedom, GoalKind, LimitKind, Move, Problem, id_of, tidy};
 use crate::sight::{Sight, visibility};
-use crate::way::{Ask, CONTACT_M, Claim, Fields, Footprint, along_route, boundaries, length, obstacles};
+use crate::way::{Ask, CONTACT_M, Claim, Fields, Footprint, along_route, boundaries, length, obstacles, open_beside};
+use sceno_geometry::Polygon;
 use sceno_geometry::polygon::distance;
 use sceno_types::{P2, P3, Result, Work};
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
 
 /// Which rule was broken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -96,12 +99,17 @@ struct Span {
 }
 
 pub(crate) const TOLERANCE_M: f64 = CONTACT_M;
+/// Solids that are named for one limit about sight. After that, one for each point.
+pub(crate) const MAX_OCCLUDERS: usize = 1000;
+/// Solids that are named for one goal about sight. A search keeps them for every layout.
+const MAX_IN_GOAL: usize = 100;
 
 #[derive(Debug)]
 pub struct Checker<'a> {
     problem: &'a Problem,
     pub(crate) edges: Vec<(u32, P2, P2)>,
     movable: Vec<u32>,
+    beside: Vec<f64>,
     /// By body: what stands in its way without the movable objects.
     fields: Vec<(Footprint, [Fields; 2])>,
 }
@@ -115,7 +123,13 @@ impl<'a> Checker<'a> {
             .iter()
             .filter_map(slides)
             .filter_map(|n| if let Name::Solid(i) = n { Some(i) } else { None });
-        Ok(Checker { problem, edges: boundaries(&problem.plan), movable: movable.collect(), fields: vec![] })
+        Ok(Checker {
+            problem,
+            edges: boundaries(&problem.plan),
+            movable: movable.collect(),
+            beside: open_beside(&problem.plan),
+            fields: vec![],
+        })
     }
     pub(crate) fn any_way(
         &mut self,
@@ -132,13 +146,23 @@ impl<'a> Checker<'a> {
                 self.fields.len() - 1
             }
         };
+        work.take((bodies.len() + self.edges.len()) as u64)?;
         let around = obstacles(bodies, without, &self.edges, f);
-        let ask = Ask { plan: &self.problem.plan, bodies, movable: &self.movable, from, to, f: *f };
+        let ask =
+            Ask { plan: &self.problem.plan, bodies, movable: &self.movable, beside: &self.beside, from, to, f: *f };
         ask.any_way(&around, &mut self.fields[at].1, work)
     }
-    pub(crate) fn along(&self, bodies: &[Body], without: &[u32], route: u32, f: &Footprint) -> Claim {
+    pub(crate) fn along(
+        &self,
+        bodies: &[Body],
+        without: &[u32],
+        route: u32,
+        f: &Footprint,
+        work: &mut Work,
+    ) -> Result<Claim> {
+        work.take((bodies.len() + self.edges.len()) as u64)?;
         let around = obstacles(bodies, without, &self.edges, f);
-        along_route(&self.problem.plan, bodies, &around, &self.problem.plan.routes[route as usize], f)
+        along_route(&self.problem.plan, bodies, &around, &self.problem.plan.routes[route as usize], f, work)
     }
 
     pub fn check(&mut self, raw: &[Move], work: &mut Work) -> Result<Checked> {
@@ -199,13 +223,20 @@ impl<'a> Checker<'a> {
                     if far > reach + TOLERANCE_M {
                         fail(Of::Freedom(me), Why::TooFar, Some([far, *reach]), vec![], vec![]);
                     }
-                    if !b.outline.within(zone) {
+                    let vague = unsized_(&[*object]);
+                    work.take(pairs(&b.outline, zone))?;
+                    if !vague.is_empty() {
+                        fail(Of::Freedom(me), Why::Unknown, None, vec![], vague);
+                    } else if !b.outline.within(zone) {
                         fail(Of::Freedom(me), Why::LeavesZone, None, vec![], vec![]);
                     }
                     for (i, o) in bodies.iter().enumerate().filter(|(i, _)| *i as u32 != *object) {
                         let other = i as u32;
                         if b.over_or_under(o) {
                             continue;
+                        }
+                        if (0..2).all(|k| b.outline.min[k] < o.outline.max[k] && o.outline.min[k] < b.outline.max[k]) {
+                            work.take(pairs(&b.outline, &o.outline))?;
                         }
                         let vague = unsized_(&[*object, other]);
                         if !vague.is_empty() {
@@ -246,7 +277,7 @@ impl<'a> Checker<'a> {
                         );
                     }
                     for other in (0..spans.len() as u32).filter(|o| o != cue) {
-                        if let Some((why, w, u)) = clash(plan, &spans, *cue, other) {
+                        if let Some((why, w, u)) = clash(plan, &spans, *cue, other, work)? {
                             fail(Of::Clash, why, None, w, u);
                         }
                     }
@@ -268,6 +299,7 @@ impl<'a> Checker<'a> {
             match &l.kind {
                 LimitKind::Zone { object, zone } => {
                     let vague = unsized_(&[*object]);
+                    work.take(pairs(&bodies[*object as usize].outline, zone))?;
                     if !vague.is_empty() {
                         fail(of, Why::Unknown, None, vec![], vague);
                     } else if !bodies[*object as usize].outline.within(zone) {
@@ -276,6 +308,7 @@ impl<'a> Checker<'a> {
                 }
                 LimitKind::Separation { objects: [a, b], min } => {
                     let vague = unsized_(&[*a, *b]);
+                    work.take(pairs(&bodies[*a as usize].outline, &bodies[*b as usize].outline))?;
                     let gap = bodies[*a as usize].outline.gap(&bodies[*b as usize].outline);
                     if !vague.is_empty() {
                         fail(of, Why::Unknown, None, vec![], vague);
@@ -294,11 +327,12 @@ impl<'a> Checker<'a> {
                     claim(c.answer, Why::NoWay, c.witnesses, c.unknowns, &mut seen);
                 }
                 LimitKind::Route { route, body } => {
-                    let c = self.along(&bodies, &[], *route, body);
+                    let c = self.along(&bodies, &[], *route, body, work)?;
                     claim(c.answer, Why::NoRoom, c.witnesses, c.unknowns, &mut seen);
                 }
                 LimitKind::Visible { eye, target, points } => {
-                    let c = visibility(plan, &bodies, &[], *eye, *target, &travel(*target, points));
+                    let c =
+                        visibility(plan, &bodies, &[], *eye, *target, &travel(*target, points), MAX_OCCLUDERS, work)?;
                     claim(c.answer, Why::Hidden, c.witnesses, c.unknowns, &mut seen);
                 }
                 LimitKind::Window { cue, from, to } => match spans[*cue as usize] {
@@ -327,9 +361,8 @@ impl<'a> Checker<'a> {
                 }
                 LimitKind::NoClash { cues } => {
                     for (i, a) in cues.iter().enumerate() {
-                        for b in cues[i + 1..].iter().filter(|b| *b != a) {
-                            work.tick()?;
-                            if let Some((why, w, u)) = clash(plan, &spans, *a, *b) {
+                        for b in &cues[i + 1..] {
+                            if let Some((why, w, u)) = clash(plan, &spans, *a, *b, work)? {
                                 fail(of, why, None, w, u);
                             }
                         }
@@ -372,19 +405,21 @@ impl<'a> Checker<'a> {
                 }
                 GoalKind::VisibleShare { eyes, target, points } => {
                     let points = travel(*target, points);
+                    let mut spare = MAX_IN_GOAL;
                     let mut lines: Vec<Sight> = Vec::with_capacity(eyes.len() * points.len());
                     for eye in eyes {
                         for p in &points {
-                            work.take(bodies.len() as u64)?;
-                            lines.push(visibility(plan, &bodies, &[], *eye, *target, &[*p]));
+                            lines.push(visibility(plan, &bodies, &[], *eye, *target, &[*p], spare, work)?);
+                            spare -= spare.min(lines[lines.len() - 1].witnesses.len());
                         }
                     }
                     if lines.iter().any(|l| l.answer == Answer::Unknown) {
-                        lost(vec![], lines.into_iter().flat_map(|l| l.unknowns).collect())
+                        let all: BTreeSet<Unknown> = lines.into_iter().flat_map(|l| l.unknowns).collect();
+                        lost(vec![], all.into_iter().collect())
                     } else {
                         let yes = lines.iter().filter(|l| l.answer == Answer::Yes).count();
                         let share = yes as f64 / lines.len() as f64;
-                        seen.extend(lines.into_iter().flat_map(|l| l.witnesses));
+                        seen.extend(lines.into_iter().flat_map(|l| l.witnesses).take(MAX_IN_GOAL));
                         Some(share)
                     }
                 }
@@ -399,23 +434,36 @@ fn waits(cue: u32) -> Unknown {
 }
 type Broken = (Why, Vec<Witness>, Vec<Unknown>);
 /// Two cues that change one track at the same time. One that ends when the other starts does not.
-fn clash(plan: &Plan, spans: &[Span], a: u32, b: u32) -> Option<Broken> {
-    if !share_track(plan, a, b) {
-        return None;
+fn clash(plan: &Plan, spans: &[Span], a: u32, b: u32, work: &mut Work) -> Result<Option<Broken>> {
+    if !share_track(plan, a, b, work)? {
+        return Ok(None);
     }
     let (s, t) = (spans[a as usize], spans[b as usize]);
     let (Some(s0), Some(s1), Some(t0), Some(t1)) = (s.start, s.end, t.start, t.end) else {
         let late = [(a, s), (b, t)].into_iter().filter(|(_, s)| s.start.is_none()).map(|(c, _)| waits(c));
-        return Some((Why::Unknown, vec![], late.collect()));
+        return Ok(Some((Why::Unknown, vec![], late.collect())));
     };
     // One without a length still sets its track at that tick.
     let meet = (s0 < t1 && t0 < s1) || (s0 == t0);
     let names = vec![Name::Cue(a.min(b)), Name::Cue(a.max(b))];
-    meet.then(|| (Why::TracksClash, vec![Witness { kind: WitnessKind::Clash, names, at: vec![], spare: None }], vec![]))
+    let w = Witness { kind: WitnessKind::Clash, names, at: vec![], spare: None };
+    Ok(meet.then(|| (Why::TracksClash, vec![w], vec![])))
 }
-pub(crate) fn share_track(plan: &Plan, a: u32, b: u32) -> bool {
-    let (a, b) = (&plan.input.cues[a as usize].tracks, &plan.input.cues[b as usize].tracks);
-    a.iter().any(|t| b.contains(t))
+pub(crate) fn share_track(plan: &Plan, a: u32, b: u32, work: &mut Work) -> Result<bool> {
+    let (mut a, mut b) = (&plan.tracks[a as usize][..], &plan.tracks[b as usize][..]);
+    work.take((1 + a.len() + b.len()) as u64)?;
+    while let ([x, rest @ ..], [y, others @ ..]) = (a, b) {
+        match x.cmp(y) {
+            Ordering::Less => a = rest,
+            Ordering::Greater => b = others,
+            Ordering::Equal => return Ok(true),
+        }
+    }
+    Ok(false)
+}
+/// Steps for comparing every edge of one with every edge of the other.
+pub(crate) fn pairs(a: &Polygon, b: &Polygon) -> u64 {
+    (a.points().len() * b.points().len()) as u64
 }
 impl Freedom {
     pub(crate) fn name(&self) -> Name {

@@ -31,6 +31,11 @@ fn hull(points: &[P2]) -> (P2, P2) {
         ([0, 1].map(|k| lo[k].min(p[k])), [0, 1].map(|k| hi[k].max(p[k])))
     })
 }
+/// The nearest whole nanometre, as the number that its decimals give. `0.4 + 0.2` and `3 in` are not quite 0.6 and
+/// 0.0762, and without this two things that touch would overlap by 1e-16 m.
+pub fn nano(x: f64) -> f64 {
+    (x * 1e9).round() / 1e9
+}
 pub fn distance(a: P2, b: P2) -> f64 {
     let (x, y) = (a[0] - b[0], a[1] - b[1]);
     (x * x + y * y).sqrt()
@@ -102,9 +107,9 @@ impl Polygon {
     pub fn is_convex(&self) -> bool {
         self.pieces.len() == 1
     }
-    /// Every corner plus `by`.
+    /// Every corner plus `by`, to whole nanometres.
     pub fn moved(&self, by: P2) -> Polygon {
-        let points: Vec<P2> = self.points.iter().map(|p| [p[0] + by[0], p[1] + by[1]]).collect();
+        let points: Vec<P2> = self.points.iter().map(|p| [nano(p[0] + by[0]), nano(p[1] + by[1])]).collect();
         let (min, max) = hull(&points);
         Polygon { points, pieces: self.pieces.clone(), min, max }
     }
@@ -171,6 +176,12 @@ impl Polygon {
         let beside = self.sides(piece).any(|(a, b)| [u, v].iter().all(|p| sign2(a, b, *p) != Sign::Positive));
         let one_side = |s: Sign| piece.iter().all(|i| sign2(u, v, self.points[*i as usize]) != s);
         !(beside || one_side(Sign::Positive) || one_side(Sign::Negative))
+    }
+    /// It leaves the zone by more than `by`, seen at a corner of either. `false` proves nothing.
+    pub fn sticks_out(&self, zone: &Polygon, by: f64) -> bool {
+        let deep =
+            |p: P2| self.locate(p) == Location::Inside && self.edges().all(|(a, b)| point_segment(p, a, b).0 > by);
+        self.points.iter().any(|p| zone.distance(*p) > by) || zone.points.iter().any(|p| deep(*p))
     }
     /// Zero inside.
     pub fn distance(&self, p: P2) -> f64 {

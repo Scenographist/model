@@ -1,9 +1,9 @@
-use crate::check::{Checked, Checker, Of};
+use crate::check::{Checked, Checker, Of, TOLERANCE_M};
 use crate::plan::Name;
 use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
 use sceno_geometry::polygon::distance;
-use sceno_types::{Code, Digest, Error, P2, Result, Work};
+use sceno_types::{Code, Digest, Error, Limits, P2, Result, Work};
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,7 +135,7 @@ impl Range {
                 let mut all: Vec<(f64, P2)> = (0..n * n)
                     .map(place)
                     .map(|by| (distance(by, [0.0; 2]), by))
-                    .filter(|m| m.0 <= reach && m.0 > 1e-9)
+                    .filter(|m| m.0 <= reach + TOLERANCE_M && m.0 > 1e-9)
                     .collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1[0].total_cmp(&b.1[0])).then(a.1[1].total_cmp(&b.1[1])));
                 out.extend(all.into_iter().map(|(_, by)| Move::Slide { object, by }));
@@ -190,52 +190,59 @@ impl Grid {
     fn next(&mut self) -> Option<Vec<Move>> {
         let k = self.lists.len();
         let most: usize = self.lists.iter().map(|l| l.len() - 1).sum();
-        loop {
-            // The next combination with the same sum, the last list following from the others.
-            let stepped = self.sum > 0
-                && (0..k - 1).rev().any(|i| {
-                    self.at[i] += 1;
-                    let used: usize = self.at[..=i].iter().sum();
-                    if self.at[i] < self.lists[i].len() && used <= self.sum {
-                        self.at[i + 1..].fill(0);
-                        return true;
-                    }
-                    false
-                });
-            if !stepped {
+        // The next combination with the same sum: one place up as far right as it goes, and the least that then fits.
+        let up = (0..k - 1).rev().find(|i| {
+            let used: usize = self.at[..=*i].iter().sum();
+            self.at[*i] + 1 < self.lists[*i].len() && used < self.sum
+        });
+        let from = match up {
+            Some(i) => {
+                self.at[i] += 1;
+                i + 1
+            }
+            None => {
                 self.sum += 1;
                 if self.sum > most {
                     return None;
                 }
-                self.at.fill(0);
+                0
             }
-            let rest = self.sum - self.at[..k - 1].iter().sum::<usize>();
-            if rest < self.lists[k - 1].len() {
-                self.at[k - 1] = rest;
-                return Some(self.at.iter().zip(&self.lists).map(|(i, l)| l[*i]).collect());
-            }
+        };
+        let mut rest = self.sum - self.at[..from].iter().sum::<usize>();
+        for i in from..k {
+            // The lists behind it take what they can.
+            let behind: usize = self.lists[i + 1..].iter().map(|l| l.len() - 1).sum();
+            self.at[i] = rest.saturating_sub(behind);
+            rest -= self.at[i];
         }
+        Some(self.at.iter().zip(&self.lists).map(|(i, l)| l[*i]).collect())
     }
 }
 
+/// About 100 bytes each.
+const MAX_WITNESSES: usize = 5_000_000;
 struct Tried {
     layouts: Vec<Checked>,
+    witnesses: usize,
     /// By id: the place in `layouts` of a permitted one, or how many rules another one broke.
     ids: BTreeMap<String, std::result::Result<usize, u32>>,
     failing: BTreeMap<Of, u32>,
 }
 impl Tried {
-    fn add(&mut self, c: Checked) {
+    fn add(&mut self, c: Checked) -> Result<()> {
         if c.permitted() {
+            self.witnesses += c.witnesses.len();
+            Limits::check("witnesses of all layouts", self.witnesses, MAX_WITNESSES)?;
             self.ids.insert(c.id.clone(), Ok(self.layouts.len()));
             self.layouts.push(c);
-            return;
+            return Ok(());
         }
         self.ids.insert(c.id, Err(c.failures.len() as u32));
         let mut of: Vec<Of> = c.failures.iter().map(|f| f.of).collect();
         of.sort_unstable();
         of.dedup();
         of.into_iter().for_each(|o| *self.failing.entry(o).or_default() += 1);
+        Ok(())
     }
 }
 /// The best so far: fewest broken rules, then least loss, then lowest id.
@@ -267,13 +274,18 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         return Ok(out);
     }
     let ranges: Vec<Range> = problem.freedoms.iter().filter_map(|f| Range::of(problem, f)).collect();
-    let mut tried = Tried { layouts: vec![], ids: BTreeMap::new(), failing: BTreeMap::new() };
-    tried.add(out.unchanged.clone());
+    let mut tried = Tried { layouts: vec![], witnesses: 0, ids: BTreeMap::new(), failing: BTreeMap::new() };
+    tried.add(out.unchanged.clone())?;
     let budget = problem.search.budget;
     let start = || {
         let loss = if out.unchanged.permitted() { loss(goals, &out.unchanged) } else { f64::INFINITY };
         Best { broken: out.unchanged.failures.len() as u32, loss, id: out.unchanged.id.clone(), moves: vec![] }
     };
+    // The places of the grid are listed and sorted.
+    for r in &ranges {
+        let n = u64::from(problem.search.grid);
+        work.take(if matches!(r, Range::Slide { .. }) { n * n } else { n })?;
+    }
     // Each method pays for its own tries, though a layout that both propose is checked once.
     let mut run = |propose: &mut dyn FnMut(u32, &Best) -> Option<Vec<Move>>| -> Result<Effort> {
         let (mut e, mut best, mut misses) = (Effort::default(), start(), 0);
@@ -292,7 +304,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
             }
             misses = 0;
             if !tried.ids.contains_key(&id) {
-                tried.add(checker.check(&moves, work)?);
+                tried.add(checker.check(&moves, work)?)?;
             }
             e.tried += 1;
             let (broken, l) = match tried.ids.get(&id) {

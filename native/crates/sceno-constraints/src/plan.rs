@@ -1,8 +1,8 @@
 use sceno_geometry::Polygon;
-use sceno_geometry::polygon::point_segment;
+use sceno_geometry::polygon::{nano, point_segment};
 use sceno_scene::{Scene, Trigger};
 use sceno_types::{Code, Error, LengthUnit, Limits, P2, P3, Result, SceneKey, check_point};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Something that stands upright on the floor. Plan points are `[x, z]`, heights are above the floor.
 #[derive(Clone, Debug, PartialEq)]
@@ -181,19 +181,31 @@ pub struct Plan {
     pub(crate) bodies: Vec<Body>,
     pub(crate) doors: Vec<Door>,
     pub(crate) routes: Vec<Vec<P2>>,
+    /// By cue, as numbers in order.
+    pub(crate) tracks: Vec<Vec<u32>>,
 }
 
 const ON_EDGE_M: f64 = 1e-6;
+/// Rooms, and portals. Each is compared with many others.
+pub const MAX_ROOMS: usize = 1000;
+/// Every edge of an outline is compared with every other one.
+const MAX_EDGE_PAIRS: usize = 1 << 28;
+/// Ticks beyond this are not whole numbers in JavaScript, and an answer has to come back as it was.
+pub const MAX_TICK: u64 = (1 << 53) - 1;
 
-/// One operation at most, so that metres stay as they are and whole millimetres become the nearest number to their metres.
+/// Metres stay as they are, and whole millimetres and inches become the nearest number to their metres.
 fn metres(unit: LengthUnit, x: f64) -> f64 {
     match unit {
         LengthUnit::M => x,
         LengthUnit::Cm => x / 100.0,
         LengthUnit::Mm => x / 1000.0,
-        LengthUnit::In => x * 0.0254,
-        LengthUnit::Ft => x * 0.3048,
+        LengthUnit::In => nano(x * 0.0254),
+        LengthUnit::Ft => nano(x * 0.3048),
     }
+}
+
+pub(crate) fn door_on(jambs: &[P2; 2], (a, b): (P2, P2)) -> bool {
+    jambs.iter().all(|j| point_segment(*j, a, b).0 <= ON_EDGE_M)
 }
 
 impl Plan {
@@ -211,6 +223,11 @@ impl Plan {
         ] {
             Limits::check(what, n, limits.objects)?;
         }
+        Limits::check("rooms", i.rooms.len(), MAX_ROOMS)?;
+        Limits::check("portals", i.portals.len(), MAX_ROOMS)?;
+        let corners = i.rooms.iter().map(|r| r.outline.len()).chain(i.solids.iter().map(|s| s.outline.len()));
+        let pairs = corners.fold(0usize, |s, n| s.saturating_add(n.saturating_mul(n)));
+        Limits::check("pairs of edges in outlines", pairs, MAX_EDGE_PAIRS)?;
         let ids = (i.rooms.iter().map(|x| &x.id))
             .chain(i.solids.iter().map(|x| &x.id))
             .chain(i.portals.iter().map(|x| &x.id))
@@ -254,8 +271,9 @@ impl Plan {
             let (a, b) = (room(&p.rooms[0])?, room(&p.rooms[1])?);
             let jambs = p.jambs.map(|j| j.map(m));
             check_point(&[jambs[0][0], jambs[0][1], jambs[1][0], jambs[1][1]], 0)?;
-            let on = |r: usize, j: P2| rooms[r].edges().any(|(u, v)| point_segment(j, u, v).0 <= ON_EDGE_M);
-            if a == b || jambs[0] == jambs[1] || ![a, b].iter().all(|r| jambs.iter().all(|j| on(*r, *j))) {
+            // Both on one edge: a door does not go round a corner.
+            let on = |r: usize| rooms[r].edges().any(|e| door_on(&jambs, e));
+            if a == b || jambs[0] == jambs[1] || !on(a) || !on(b) {
                 return Err(Error::malformed(format!("{} is not on an edge that two rooms share", p.id)));
             }
             doors.push(Door { rooms: [a as u32, b as u32], jambs, measured: p.measured });
@@ -268,11 +286,24 @@ impl Plan {
             points.iter().enumerate().try_for_each(|(k, p)| check_point(p, k))?;
         }
         for c in &i.cues {
-            if c.start.unwrap_or(0).checked_add(c.ticks).is_none_or(|e| e > i64::MAX as u64) {
+            if c.start.unwrap_or(0).checked_add(c.ticks).is_none_or(|e| e > MAX_TICK) {
                 return Err(Error::malformed(format!("{} ends beyond the score", c.id)));
             }
         }
-        Ok(Some(Plan { rooms, bodies, doors, routes, input }))
+        let mut numbers = BTreeMap::new();
+        let mut tracks = Vec::with_capacity(i.cues.len());
+        for c in &i.cues {
+            let mut own: Vec<u32> = Vec::with_capacity(c.tracks.len());
+            for t in &c.tracks {
+                let next = numbers.len() as u32;
+                own.push(*numbers.entry(t.as_str()).or_insert(next));
+            }
+            own.sort_unstable();
+            own.dedup();
+            tracks.push(own);
+        }
+        drop(numbers);
+        Ok(Some(Plan { rooms, bodies, doors, routes, tracks, input }))
     }
     pub fn key(&self) -> &SceneKey {
         &self.input.key

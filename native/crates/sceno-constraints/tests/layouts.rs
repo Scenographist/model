@@ -566,3 +566,181 @@ fn small_rules_that_random_cases_seldom_meet() {
     let out = answer(&problem(i, vec![], vec![WAY]));
     assert_eq!((out.status, out.unchanged.failures[0].why), (Status::Exhausted, Why::Unknown));
 }
+
+/// Each was a wrong yes or a wrong proof once. The answers are by hand.
+#[test]
+fn what_a_review_found_stays_repaired() {
+    let far = |i: &mut PlanInput| i.solids[2] = solid("plinth", rect(0.0, 0.0, 0.1, 0.1));
+    let wide = |d: f64| LimitKind::Passage {
+        from: [1.0, 2.0],
+        to: [7.0, 2.0],
+        body: Footprint { diameter: d, margin: 0.0, height: None },
+    };
+    // Doors that touch or overlap are one opening of 2 m. A gap of 0.1 m between them is a post.
+    let two = |a: f64, b: f64, measured: bool| {
+        let mut i = rooms(2.0);
+        far(&mut i);
+        i.solids.truncate(3);
+        i.solids.drain(..2);
+        let half = |id: &str, from: f64, to: f64, measured| Portal {
+            id: id.into(),
+            rooms: ["L".into(), "R".into()],
+            jambs: [[4.0, from], [4.0, to]],
+            measured,
+        };
+        i.portals = vec![half("d1", 1.0, a, true), half("d2", b, 3.0, measured)];
+        i
+    };
+    for (a, b, d, want) in [
+        (2.0, 2.0, 1.2, Status::Alternatives),
+        (2.1, 1.9, 1.2, Status::Alternatives),
+        (2.0, 2.0, 2.1, Status::Infeasible),
+        (1.95, 2.05, 1.2, Status::Infeasible),
+        (1.95, 2.05, 0.9, Status::Alternatives),
+    ] {
+        assert_eq!(answer(&problem(two(a, b, true), vec![], vec![wide(d)])).status, want, "{a} {b} {d}");
+    }
+    // The other one was never measured: no yes, and no proof.
+    for (a, b) in [(2.0, 2.0), (1.95, 2.05)] {
+        let out = answer(&problem(two(a, b, false), vec![], vec![wide(1.2)]));
+        assert_eq!((out.status, why(&out.unchanged)), (Status::Exhausted, vec![(Of::Limit(0), Why::Unknown)]));
+    }
+
+    // 0.4 + 0.2 is not quite 0.6, and 3 × 0.0254 is not quite 0.0762.
+    let mut i = rooms(1.2);
+    i.solids = vec![
+        solid("a", rect(1.0, 1.0, 1.1, 1.1)),
+        solid("b", rect(0.6, 0.0, 1.0, 1.0)),
+        solid("c", rect(0.1, 0.0, 0.4, 1.0)),
+    ];
+    let p = problem(i, vec![slide(rect(0.0, 0.0, 4.0, 4.0))], vec![]);
+    assert!(check(&p, &[by(0.2, 0.0)]).permitted());
+    assert_eq!(why(&check(&p, &[by(0.200_001, 0.0)])), [(Of::Overlap, Why::Overlaps)]);
+    let mut i = rooms(1.2);
+    i.unit = Some(LengthUnit::In);
+    i.portals.clear();
+    i.solids = vec![solid("box", rect(3.0, 3.0, 9.0, 9.0))];
+    let zone = |x: f64| LimitKind::Zone { object: 0, zone: poly(rect(x, 0.0, 1.0, 1.0)) };
+    assert_eq!(answer(&problem(i.clone(), vec![], vec![zone(0.0762)])).status, Status::Alternatives);
+    assert_eq!(answer(&problem(i, vec![], vec![zone(0.0763)])).status, Status::Infeasible);
+
+    // A line out of the room through its corner crosses an edge where no wall is drawn.
+    let mut i = rooms(1.2);
+    let corner = [5.74, 3.74];
+    i.rooms = vec![Room { id: "L".into(), outline: vec![[0.0, 0.0], [4.6, 0.0], corner, [0.0, 4.0]] }];
+    i.portals.clear();
+    for k in 1..200 {
+        let eye = [0.9, 1.6, 0.5 + 0.015 * f64::from(k)];
+        let to = [0, 1].map(|n| corner[n] + 0.7 * (corner[n] - [eye[0], eye[2]][n]));
+        i.solids = vec![solid("far", rect(to[0] - 0.1, to[1] - 0.1, to[0] + 0.1, to[1] + 0.1))];
+        let see = LimitKind::Visible { eye, target: 0, points: vec![[to[0], 1.6, to[1]]] };
+        assert_eq!(why(&check(&problem(i.clone(), vec![], vec![see]), &[])), [(Of::Limit(0), Why::Unknown)], "{k}");
+    }
+
+    // Within an L the line only crosses where an edge would go on.
+    i.rooms[0].outline = vec![[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];
+    i.solids = vec![solid("near", rect(1.5, 0.5, 2.0, 1.0))];
+    let see = LimitKind::Visible { eye: [0.5, 1.6, 3.0], target: 0, points: vec![[1.5, 1.6, 1.0]] };
+    assert!(check(&problem(i, vec![], vec![see]), &[]).permitted());
+
+    // One that is only drawn has no sure place and is not surely seen.
+    let mut i = rooms(1.2);
+    i.solids[2].measured = false;
+    let see = LimitKind::Visible { eye: [1.0, 1.6, 2.0], target: 2, points: vec![[2.5, 0.5, 2.0]] };
+    let p = problem(i, vec![slide(rect(0.0, 0.0, 3.9, 4.0))], vec![see]);
+    let c = check(&p, &[by(-0.5, 0.0)]);
+    let me = Of::Freedom(Name::Solid(2));
+    assert_eq!(
+        why(&c),
+        [(me, Why::Unknown), (Of::Overlap, Why::Unknown), (Of::Overlap, Why::Unknown), (Of::Limit(0), Why::Unknown)]
+    );
+    assert_eq!(answer(&p).status, Status::Exhausted);
+
+    // A floor is no obstacle, and a step of 1 cm is one.
+    let mut i = rooms(1.2);
+    far(&mut i);
+    i.routes = vec![Route { id: "r".into(), points: vec![[1.0, 2.0], [7.0, 2.0]] }];
+    for (top, want) in [(0.0, true), (0.01, false)] {
+        i.solids[2] = Solid { base: Some(-0.1), top: Some(top), ..solid("floor", rect(0.0, 0.0, 8.0, 4.0)) };
+        let route = LimitKind::Route { route: 0, body: BODY };
+        assert_eq!(check(&problem(i.clone(), vec![], vec![WAY, route]), &[]).permitted(), want);
+    }
+
+    // Nothing is known about a route outside every room.
+    let mut i = rooms(1.2);
+    i.routes = vec![Route { id: "r".into(), points: vec![[100.0, 100.0], [110.0, 100.0]] }];
+    let p = problem(i, vec![], vec![LimitKind::Route { route: 0, body: BODY }]);
+    assert!(Checker::new(&p).unwrap_err().detail.contains("in no room"));
+
+    // The best place of the grid is at exactly 0.1 m.
+    let mut i = rooms(1.2);
+    i.solids[2] = solid("plinth", rect(1.0, 1.0, 1.5, 1.5));
+    let reach = Freedom::Slide { object: 2, zone: poly(rect(0.0, 0.0, 3.0, 3.0)), max_move: 0.1 };
+    let mut p = problem(i, vec![reach], vec![]);
+    p.search.grid = 3;
+    let out = answer(&p);
+    // Four places beside it. The corners of the square are farther than 0.1 m.
+    assert!(out.baseline.complete && out.baseline.tried == 4 && out.baseline.permitted == 4, "{:?}", out.baseline);
+
+    // A door round a corner is none.
+    let ell = vec![[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];
+    let rest = vec![[4.0, 2.0], [4.0, 4.0], [2.0, 4.0], [2.0, 2.0]];
+    let mut i = rooms(1.2);
+    i.rooms = vec![Room { id: "L".into(), outline: ell }, Room { id: "R".into(), outline: rest }];
+    i.portals[0].jambs = [[3.5, 2.0], [2.0, 3.5]];
+    assert!(Plan::build(i.clone(), &Limits::MAX).is_err());
+    i.portals[0].jambs = [[3.5, 2.0], [2.5, 2.0]];
+    assert!(Plan::build(i, &Limits::MAX).is_ok());
+}
+
+/// Small questions that once took seconds or gigabytes within a few steps.
+#[test]
+fn steps_are_counted_where_the_work_is() {
+    let costs = |p: &Problem, least: u64| {
+        let mut work = Work::steps(1 << 40);
+        let _ = Checker::new(p).unwrap().check(&[], &mut work).unwrap();
+        let used = (1 << 40) - work.left();
+        assert!(used >= least, "{used} of {least}");
+        let e = solve(p, 10, &mut Work::steps(least / 2)).unwrap_err();
+        assert_eq!(e.code, Code::WorkBudget);
+    };
+    let round = |x: f64| -> Vec<P2> {
+        (0..1024).map(|k| f64::from(k) * std::f64::consts::TAU / 1024.0).map(|a| [x + a.cos(), 2.0 + a.sin()]).collect()
+    };
+    let mut i = rooms(1.2);
+    i.solids = vec![solid("a", round(2.0)), solid("b", round(6.0))];
+    costs(&problem(i, vec![], vec![LimitKind::Separation { objects: [0, 1], min: 1.0 }]), 1 << 20);
+
+    let mut i = rooms(1.2);
+    i.solids.extend((0..500).map(|k| solid(&format!("s{k}"), rect(1.0, 1.0, 1.5, 1.5))));
+    let points: Vec<P2> = (0..2000).map(|k| [2.0 + 0.0001 * f64::from(k), 2.0]).collect();
+    i.routes = vec![Route { id: "r".into(), points }];
+    costs(&problem(i.clone(), vec![], vec![LimitKind::Route { route: 0, body: BODY }]), 1_000_000);
+
+    // Every solid hides every point. Each point keeps one, and not all.
+    i.solids[2] = solid("plinth", rect(2.5, 0.5, 3.5, 2.5));
+    let see = LimitKind::Visible { eye: [0.5, 0.5, 1.2], target: 2, points: vec![[2.5, 0.5, 1.2]; 2000] };
+    let p = problem(i.clone(), vec![], vec![see]);
+    costs(&p, 2000 * 2000);
+    assert_eq!(check(&p, &[]).failures[0].witnesses.len(), 1000 + 1998);
+    let many = LimitKind::Visible { eye: [0.5, 0.5, 1.2], target: 2, points: vec![[2.5, 0.5, 1.2]; 10_001] };
+    assert!(Checker::new(&problem(i, vec![], vec![many])).is_err());
+
+    let mut i = rooms(1.2);
+    let names = |c: &str| (0..20_000).map(|k| format!("{c}{k}")).collect::<Vec<_>>();
+    i.cues = ["a", "b"].map(|c| Cue { tracks: names(c), ..cue(c, Some(0), 5, &[]) }).to_vec();
+    costs(&problem(i.clone(), vec![], vec![LimitKind::NoClash { cues: vec![0, 1] }]), 40_000);
+    assert!(Checker::new(&problem(i.clone(), vec![], vec![LimitKind::NoClash { cues: vec![0, 1, 0] }])).is_err());
+    i.cues[0].start = Some(1 << 53);
+    assert!(Plan::build(i, &Limits::MAX).is_err());
+
+    // A cue without a choice beside a long list. The order of the grid was quadratic.
+    let mut i = rooms(1.2);
+    i.cues = vec![cue("c", Some(5), 5, &[])];
+    let fixed = Freedom::Shift { cue: 0, earliest: 5, latest: 5 };
+    let mut p = problem(i, vec![slide(rect(0.0, 0.0, 3.9, 4.0)), fixed], vec![]);
+    (p.search.budget, p.search.grid) = (20_000, 201);
+    let start = std::time::Instant::now();
+    assert_eq!(solve(&p, 10, &mut Work::unbounded()).unwrap().baseline.tried, 20_000);
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+}

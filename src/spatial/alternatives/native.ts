@@ -3,6 +3,7 @@
  * The question is a `Problem` as it is, with cues, a finer grid and more tries where they are wanted.
  * Nothing in this repository calls the program yet: `findAlternatives` stays the way to ask.
  */
+import { Refusal } from '../../core/refusal.ts';
 import type { Answer as Verdict, UnknownCode, Witness } from '../routes/index.ts';
 import type { P2 } from '../geometry/exact.ts';
 import type { Freedom, Goal, Limit, Problem } from './contract.ts';
@@ -55,7 +56,12 @@ export type NativeResult = Head & (
   });
 export type NativeConfirmed = Head & { readonly order: readonly NativeChecked[] };
 
+/** `JSON.stringify` writes NaN as `null`, which here means "not known", and a tick above 2^53 is not the one that was meant. */
+const text = (x: unknown): string => JSON.stringify(x, (key, v: unknown) => {
+  if (typeof v !== 'number' || (/tick/i.test(key) ? Number.isSafeInteger(v) : Number.isFinite(v))) return v;
+  throw new Refusal('native-question', `${key} is ${v}`);
+});
 /** The exact text to send. Its digest names the question, so keep it for `layout.confirm`. */
-export const layoutQuestion = (p: NativeProblem): string => JSON.stringify(p);
+export const layoutQuestion = (p: NativeProblem): string => text(p);
 /** The second text of `layout.confirm`: layouts of the answer in the order that a planner or a model prefers. */
-export const layoutOrder = (result: NativeResult, order: readonly Pick<NativeAlternative, 'id' | 'moves'>[]): string => JSON.stringify({ problem: result.problem, order: order.map(({ id, moves }) => ({ id, moves })) });
+export const layoutOrder = (result: NativeResult, order: readonly Pick<NativeAlternative, 'id' | 'moves'>[]): string => text({ problem: result.problem, order: order.map(({ id, moves }) => ({ id, moves })) });
