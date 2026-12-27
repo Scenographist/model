@@ -175,6 +175,21 @@ test('shells: each one has to face the right way for the place it is in, however
   for (const [why, sum, m] of cases) { assert.equal(solidDefect(m), why, `raw sum ${sum}`); assert.equal(signedVolumeQ(m).toNumber(), sum); }
 });
 
+test('surfaces that cross exactly along equal sides are no solid', () => {
+  // Two cones over one triangle, tip to tip. How they lie to each other follows from the heights of the tips.
+  const cones = (low: number, high: number): Mesh => ({ vertices: [[0, 0, 0], [3, 0, 0], [0, 3, 0], [1, 1, high], [1, 1, low]], triangles: [[0, 1, 3], [1, 2, 3], [2, 0, 3], [1, 0, 4], [2, 1, 4], [0, 2, 4]] });
+  const both = (a: Mesh, b: Mesh): Mesh => ({ vertices: [...a.vertices, ...b.vertices], triangles: [...a.triangles, ...b.triangles.map(([i, j, k]) => [i + 5, j + 5, k + 5] as const)] });
+  const cases: [string | null, Mesh][] = [
+    ['self-intersection', both(cones(-2, 1), cones(-1, 2))], ['self-intersection', both(cones(-1, 2), cones(-2, 1))], ['self-intersection', both(cones(-3, 1), cones(0.5, 2))],
+    ['self-intersection', both(cones(-2, 1), reversed(cones(-1, 2)))], [null, both(cones(-2, -1), cones(1, 2))], [null, both(cones(-1, 1), cones(2, 3))],
+    ['nested-shell', both(cones(-2, 2), cones(-1, 1))], [null, both(cones(-2, 2), reversed(cones(-1, 1)))],
+  ];
+  for (const [why, m] of cases) for (let turn = 0; turn < 12; turn++) {
+    const t = [...m.triangles.slice(turn), ...m.triangles.slice(0, turn)];
+    assert.equal(selfIntersection({ ...m, triangles: t }), null); assert.equal(solidDefect({ ...m, triangles: t }), why);
+  }
+});
+
 test('a cavity is a second, inward shell; disjoint shells are fine', () => {
   const hollow = join(boxMesh([0, 0, 0], [3, 3, 3]), reversed(boxMesh([1, 1, 1], [2, 2, 2])));
   assert.equal(solidDefect(hollow), null);
