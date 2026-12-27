@@ -1,0 +1,178 @@
+{
+  "cpuThreads": 4,
+  "cpuVectors": "avx512",
+  "device": {
+    "driver": "llvmpipe",
+    "driverInfo": "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)",
+    "kind": "software",
+    "name": "llvmpipe (LLVM 20.1.2, 256 bits)"
+  },
+  "repeats": 7,
+  "requiredGain": 1.5,
+  "rows": [
+    {
+      "boxes": 200,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 0.185,
+      "cpuAllThreadsSlowestMs": 0.391,
+      "cpuOneThreadMs": 0.182,
+      "deviceMs": 0.383,
+      "deviceParts": {
+        "computeMs": 0.246,
+        "prepareMs": 0.002,
+        "readbackMs": 0.057,
+        "uploadMs": 0.06
+      },
+      "deviceSlowestMs": 0.588,
+      "deviceTimesFasterThanCpu": 0.476,
+      "equalToReference": true,
+      "firstRunMs": 4.949,
+      "rays": 100,
+      "undecided": 0
+    },
+    {
+      "boxes": 200,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 0.507,
+      "cpuAllThreadsSlowestMs": 0.573,
+      "cpuOneThreadMs": 0.91,
+      "deviceMs": 0.741,
+      "deviceParts": {
+        "computeMs": 0.581,
+        "prepareMs": 0.002,
+        "readbackMs": 0.066,
+        "uploadMs": 0.071
+      },
+      "deviceSlowestMs": 1.155,
+      "deviceTimesFasterThanCpu": 0.685,
+      "equalToReference": true,
+      "firstRunMs": 1.424,
+      "rays": 1000,
+      "undecided": 0
+    },
+    {
+      "boxes": 200,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 2.234,
+      "cpuAllThreadsSlowestMs": 2.38,
+      "cpuOneThreadMs": 8.135,
+      "deviceMs": 4.645,
+      "deviceParts": {
+        "computeMs": 3.832,
+        "prepareMs": 0.004,
+        "readbackMs": 0.141,
+        "uploadMs": 0.2
+      },
+      "deviceSlowestMs": 7.421,
+      "deviceTimesFasterThanCpu": 0.481,
+      "equalToReference": true,
+      "firstRunMs": 4.767,
+      "rays": 10000,
+      "undecided": 0
+    },
+    {
+      "boxes": 2000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 2.203,
+      "cpuAllThreadsSlowestMs": 2.767,
+      "cpuOneThreadMs": 7.526,
+      "deviceMs": 6.238,
+      "deviceParts": {
+        "computeMs": 5.939,
+        "prepareMs": 0.003,
+        "readbackMs": 0.128,
+        "uploadMs": 0.106
+      },
+      "deviceSlowestMs": 6.457,
+      "deviceTimesFasterThanCpu": 0.353,
+      "equalToReference": true,
+      "firstRunMs": 4.019,
+      "rays": 1000,
+      "undecided": 0
+    },
+    {
+      "boxes": 2000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 19.356,
+      "cpuAllThreadsSlowestMs": 20.512,
+      "cpuOneThreadMs": 76.542,
+      "deviceMs": 32.023,
+      "deviceParts": {
+        "computeMs": 30.816,
+        "prepareMs": 0.006,
+        "readbackMs": 0.186,
+        "uploadMs": 0.367
+      },
+      "deviceSlowestMs": 35.93,
+      "deviceTimesFasterThanCpu": 0.604,
+      "equalToReference": true,
+      "firstRunMs": 37.742,
+      "rays": 10000,
+      "undecided": 3
+    },
+    {
+      "boxes": 2000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 193.086,
+      "cpuAllThreadsSlowestMs": 352.662,
+      "cpuOneThreadMs": 756.99,
+      "deviceMs": 318.06,
+      "deviceParts": {
+        "computeMs": 311.284,
+        "prepareMs": 0.008,
+        "readbackMs": 0.43,
+        "uploadMs": 1.384
+      },
+      "deviceSlowestMs": 372.919,
+      "deviceTimesFasterThanCpu": 0.607,
+      "equalToReference": true,
+      "firstRunMs": 327.439,
+      "rays": 100000,
+      "undecided": 16
+    },
+    {
+      "boxes": 20000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 196.041,
+      "cpuAllThreadsSlowestMs": 372.363,
+      "cpuOneThreadMs": 754.691,
+      "deviceMs": 340.86,
+      "deviceParts": {
+        "computeMs": 338.69,
+        "prepareMs": 0.007,
+        "readbackMs": 0.24,
+        "uploadMs": 0.568
+      },
+      "deviceSlowestMs": 357.339,
+      "deviceTimesFasterThanCpu": 0.575,
+      "equalToReference": true,
+      "firstRunMs": 360.453,
+      "rays": 10000,
+      "undecided": 3
+    }
+  ],
+  "schema": "sceno.model.gpu-benchmark/v1",
+  "statistic": "median",
+  "workload": "nearest box per ray"
+}
