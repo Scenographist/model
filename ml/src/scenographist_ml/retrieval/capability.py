@@ -61,6 +61,12 @@ class EmbedCapability:
         dtype: Dtype = "float32" if wanted == "float32" else "float16"
         # A newer epoch counts at once, also when nothing else comes with it.
         self._store.revoke(project, epoch)
+
+        def go_on() -> None:
+            check()
+            self._encoder.allow(project, epoch, self._now())
+
+        go_on()
         reply: dict[str, Any] = {
             "schema": REPLY,
             "project": project,
@@ -77,7 +83,7 @@ class EmbedCapability:
             need(projection.epoch == epoch, "EMBED_REQUEST_REFUSED", "the projection is of another epoch")
             self._store.receive(projection)
             made = EmbeddingEngine(self._encoder, self._store, limits=self._limits, dtype=dtype).records(
-                project, epoch=epoch, now_ms=now, check=check
+                project, epoch=epoch, now_ms=now, check=go_on
             )
             reply["records"] = {
                 "projection": projection.digest,
@@ -89,7 +95,8 @@ class EmbedCapability:
             out["vectors"] = made.matrix
         if question is not None:
             # It is what the person typed, so it needs no projection. It is not kept.
-            one = embed_texts(self._encoder, [question], limits=self._limits, dtype=dtype, check=check)
+            one = embed_texts(self._encoder, [question], limits=self._limits, dtype=dtype, questions=True, check=go_on)
             reply["question"] = "embedded" if isinstance(one.rows[0], int) else one.rows[0]
             out["question"] = one.matrix
+        go_on()
         return canonical(reply), {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}

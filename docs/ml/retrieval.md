@@ -20,7 +20,9 @@
 
 The identity holds name, exact revision, digests of weights, tokenizer and configuration, build, dimension, token limit, pooling and instruction. Its digest, the number type and the digest of the text are part of the cache key. A change of any of them computes again.
 
-A real model needs a `Permit`, which session 3's signed grant (#219) is to supply: the exact files with size and digest, project, purpose, epoch, time and memory. Its list of trusted signers is empty today, so every real model is refused with `MODEL_NOT_ADMITTED`.
+A real model needs a `Permit`, which session 3's signed grant (#219) is to supply: the exact files with size and digest, project, purpose, epoch, time and memory. Its list of trusted signers is empty today, so every real model is refused with `MODEL_NOT_ADMITTED`. Project, epoch and time are compared again for every request, before every batch and before the answer goes out. So one process with a real model serves one project at one epoch, and a new epoch needs a new permit.
+
+The instruction of a model goes in front of questions only, never in front of documents.
 
 ## Limits that hold
 

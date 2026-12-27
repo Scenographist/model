@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from safetensors.torch import save
 
 from scenographist_ml.errors import Refusal
+from scenographist_ml.retrieval import embed_texts, rerank
 from scenographist_ml.retrieval.bert import BertCrossEncoder, BertEncoder, permit_from
 from scenographist_ml.retrieval.wordpiece import WordPiece
 
@@ -199,3 +200,24 @@ def test_a_permit_from_the_channel_is_closed() -> None:
     for change in changes:
         with pytest.raises(Refusal, match="PERMIT_REFUSED"):
             permit_from(good | change)
+
+
+def test_only_a_question_gets_the_instruction(tmp_path: Path) -> None:
+    plain, told = opened(tmp_path, model(tmp_path)), opened(tmp_path, model(tmp_path), instruction="move")
+    assert told.tokenize("lamp") == plain.tokenize("lamp")
+    assert told.tokenize("lamp", question=True) == plain.tokenize("move lamp")
+    assert embed_texts(told, ["lamp"], questions=True).digest == embed_texts(plain, ["move lamp"]).digest
+
+
+def test_a_scorer_asks_for_its_permit_too(tmp_path: Path) -> None:
+    permit = model(tmp_path, labels=1)
+    scorer = BertCrossEncoder(tmp_path, permit, project=permit.project, epoch=permit.epoch, now_ms=NOW)
+    assert rerank(scorer, "lamp", ["move lamp"], project=permit.project, epoch=permit.epoch, now_ms=lambda: NOW).unscored == 0
+    for project, epoch, now in (
+        ("other", permit.epoch, NOW),
+        (permit.project, permit.epoch + 1, NOW),
+        (permit.project, permit.epoch, permit.expires_at_ms),
+    ):
+        clock = iter([now])
+        with pytest.raises(Refusal, match="MODEL_NOT_ADMITTED"):
+            rerank(scorer, "lamp", ["move lamp"], project=project, epoch=epoch, now_ms=clock.__next__)

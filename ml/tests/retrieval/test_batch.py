@@ -16,6 +16,7 @@ from scenographist_ml.retrieval.embed import Encoder, EncoderIdentity, Floats
 from ..ingest.helpers import projection
 from .helpers import NOW, model
 
+CALLER: dict[str, Any] = {"project": "synthetic", "epoch": 4, "now_ms": lambda: NOW}
 TEXTS = ["moveLamp to the truss", "", "MOVE lamp", "Prüfstück 🎭 灯", "x" * 5000, " \n\t", "🎭", "naïve naïve"]
 
 
@@ -25,7 +26,10 @@ class Odd:
     def __init__(self, act: Callable[[int], Any], identity: EncoderIdentity | None = None, need: int = 1) -> None:
         self._act, self.identity, self._need, self.batches = act, identity or replace(HashEncoder(64).identity, max_tokens=100), need, list[int]()
 
-    def tokenize(self, text: str) -> list[int]:
+    def allow(self, project: str, epoch: int, now_ms: int) -> None:
+        pass
+
+    def tokenize(self, text: str, *, question: bool = False) -> list[int]:
         return [ord(c) for c in text]
 
     def encode(self, rows: Sequence[Sequence[int]]) -> Floats:
@@ -195,19 +199,19 @@ def test_a_withdrawal_during_the_batch_gives_no_vectors() -> None:
 
 def test_reranking_is_off_and_never_changes_the_set() -> None:
     texts = ["nothing here", "", "move the lamp", "lamp", "last"]
-    off = rerank(None, "move lamp", texts)
+    off = rerank(None, "move lamp", texts, **CALLER)
     assert off.order == (0, 1, 2, 3, 4) and off.identity is None and off.unscored == 5
-    on = rerank(OverlapScorer(), "move lamp", texts, top=4)
+    on = rerank(OverlapScorer(), "move lamp", texts, top=4, **CALLER)
     assert on.order == (2, 3, 0, 1, 4) and on.unscored == 2 and on.identity is not None
     assert sorted(on.order) == [0, 1, 2, 3, 4]
     with pytest.raises(Refusal, match="LIMIT_REFUSED"):
-        rerank(OverlapScorer(), "a", texts, top=51)
+        rerank(OverlapScorer(), "a", texts, top=51, **CALLER)
     with pytest.raises(Refusal, match="QUESTION_EMPTY"):
-        rerank(OverlapScorer(), " ", texts)
+        rerank(OverlapScorer(), " ", texts, **CALLER)
 
 
 def test_a_scorer_is_not_believed(monkeypatch: pytest.MonkeyPatch) -> None:
     for values, code in ((np.array([np.nan], np.float32), "NOT_FINITE"), (np.ones(2, np.float32), "SHAPE_REFUSED"), (np.ones(1), "SHAPE_REFUSED")):
         monkeypatch.setattr(OverlapScorer, "score", lambda *_, v=values: v)
         with pytest.raises(Refusal, match=code):
-            rerank(OverlapScorer(), "a", ["b"])
+            rerank(OverlapScorer(), "a", ["b"], **CALLER)

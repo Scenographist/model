@@ -46,8 +46,15 @@ class EncoderIdentity:
 class Encoder(Protocol):
     @property
     def identity(self) -> EncoderIdentity: ...
-    def tokenize(self, text: str) -> list[int]:
-        """All tokens, special ones included. Never cut: the caller decides what to do with a long text."""
+    def allow(self, project: str, epoch: int, now_ms: int) -> None:
+        """Refuses a caller that the encoder's permit doesn't cover now. Asked for every request and before every batch."""
+        ...
+
+    def tokenize(self, text: str, *, question: bool = False) -> list[int]:
+        """All tokens, special ones included. Never cut: the caller decides what to do with a long text.
+
+        Only a question gets the instruction in front.
+        """
         ...
 
     def encode(self, rows: Sequence[Sequence[int]]) -> Floats:
@@ -84,7 +91,10 @@ class HashEncoder:
     def identity(self) -> EncoderIdentity:
         return self._identity
 
-    def tokenize(self, text: str) -> list[int]:
+    def allow(self, project: str, epoch: int, now_ms: int) -> None:
+        """Arithmetic needs no permit."""
+
+    def tokenize(self, text: str, *, question: bool = False) -> list[int]:
         out = list[int]()
         # Camel case is taken apart before the case goes.
         for word in _PARTS.findall(_CAMEL.sub(" ", unicodedata.normalize("NFKC", text))):

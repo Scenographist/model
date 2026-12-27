@@ -171,13 +171,17 @@ class _Opened:
     build: str
 
 
-def _open(root: Path, permit: Permit | None, *, project: str, epoch: int, now_ms: int, labels: int | None) -> _Opened:
+def _covers(permit: Permit | None, project: str, epoch: int, now_ms: int) -> Permit:
     if permit is None:
         raise Refusal("MODEL_NOT_ADMITTED", "no permit was given, and nothing is downloaded")
     need(
-        permit.project == project and permit.epoch == epoch, "MODEL_NOT_ADMITTED", "the permit is for another project or an older state of the rights"
+        permit.project == project and permit.epoch == epoch, "MODEL_NOT_ADMITTED", "the permit is for another project or another state of the rights"
     )
     need(permit.not_before_ms <= now_ms < permit.expires_at_ms, "MODEL_NOT_ADMITTED", "the permit is not valid at this time")
+    return permit
+
+
+def _open(root: Path, permit: Permit, *, labels: int | None) -> _Opened:
     need(sorted(f.role for f in permit.files) == ["config", "tokenizer", "weights"], "MODEL_NOT_ADMITTED", "one file for each role is needed")
     need(
         sum(f.bytes for f in permit.files) * 2 <= permit.max_memory_bytes, "MEMORY_BUDGET_EXCEEDED", "the files do not fit into the permitted memory"
@@ -240,8 +244,8 @@ class BertEncoder:
         pooling: Literal["cls", "mean"] = "cls",
         instruction: str = "",
     ) -> None:
-        o = _open(root, permit, project=project, epoch=epoch, now_ms=now_ms, labels=None)
-        assert permit is not None  # noqa: S101 - `_open` refused otherwise
+        self._permit = permit = _covers(permit, project, epoch, now_ms)
+        o = _open(root, permit, labels=None)
         self._o, self._pooling = o, pooling
         self._front = o.words.pieces(instruction)
         self._identity = _identity(o, permit, pooling, o.bert.config.hidden, instruction)
@@ -250,9 +254,12 @@ class BertEncoder:
     def identity(self) -> EncoderIdentity:
         return self._identity
 
-    def tokenize(self, text: str) -> list[int]:
+    def allow(self, project: str, epoch: int, now_ms: int) -> None:
+        _covers(self._permit, project, epoch, now_ms)
+
+    def tokenize(self, text: str, *, question: bool = False) -> list[int]:
         pieces = self._o.words.pieces(text)
-        return [self._o.words.cls, *self._front, *pieces, self._o.words.sep] if pieces else []
+        return [self._o.words.cls, *(self._front if question else ()), *pieces, self._o.words.sep] if pieces else []
 
     def encode(self, rows: Sequence[Sequence[int]]) -> Floats:
         ids, mask = _padded(rows, self._o.words.pad)
@@ -273,8 +280,8 @@ class BertCrossEncoder:
     """One score for a question and a text read together, as the MiniLM rerankers do."""
 
     def __init__(self, root: Path, permit: Permit | None, *, project: str, epoch: int, now_ms: int) -> None:
-        o = _open(root, permit, project=project, epoch=epoch, now_ms=now_ms, labels=1)
-        assert permit is not None  # noqa: S101 - `_open` refused otherwise
+        self._permit = permit = _covers(permit, project, epoch, now_ms)
+        o = _open(root, permit, labels=1)
         need(o.bert.config.types >= 2, "CONFIG_REFUSED", "a pair needs two token types")
         self._o = o
         self._identity = _identity(o, permit, "pair", 1, "")
@@ -282,6 +289,9 @@ class BertCrossEncoder:
     @property
     def identity(self) -> EncoderIdentity:
         return self._identity
+
+    def allow(self, project: str, epoch: int, now_ms: int) -> None:
+        _covers(self._permit, project, epoch, now_ms)
 
     def count(self, question: str, text: str) -> int:
         return len(self._o.words.pieces(question)) + len(self._o.words.pieces(text)) + 3

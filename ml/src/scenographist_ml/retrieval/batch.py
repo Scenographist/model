@@ -90,9 +90,13 @@ def embed_texts(
     limits: BatchLimits | None = None,
     dtype: Dtype = "float32",
     long_text: Literal["skip", "cut"] = "skip",
+    questions: bool = False,
     check: Callable[[], None] = _go_on,
 ) -> Vectors:
-    """Vectors of length 1. `check` raises to stop, and is asked before every batch."""
+    """Vectors of length 1. `check` raises to stop, and is asked before every batch.
+
+    This knows no caller, so whoever calls it asks `encoder.allow` first, best inside `check`.
+    """
     limits = limits or BatchLimits()
     identity = encoder.identity
     need(len(texts) <= limits.texts, "TOO_MANY_TEXTS", f"over {limits.texts}")
@@ -102,7 +106,7 @@ def embed_texts(
     for i, text in enumerate(texts):
         if i % 64 == 0:
             check()
-        row = encoder.tokenize(text)
+        row = encoder.tokenize(text, question=questions)
         if len(row) > identity.max_tokens:
             if long_text == "skip":
                 rows.append("too-long")
@@ -160,6 +164,7 @@ class EmbeddingEngine:
 
     def records(self, project: str, *, epoch: int, now_ms: int, check: Callable[[], None] = _go_on) -> Embedded:
         dtype: Dtype = self._dtype
+        self._encoder.allow(project, epoch, now_ms)
         items = self._store.items(project, "embed", epoch=epoch, now_ms=now_ms)
         computed = [0]
 

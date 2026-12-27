@@ -8,9 +8,11 @@ import pytest
 from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.errors import Refusal
 from scenographist_ml.retrieval import HashEncoder
+from scenographist_ml.retrieval.bert import BertEncoder
 from scenographist_ml.retrieval.capability import EmbedCapability
 
 from ..ingest.helpers import NOW, remade
+from .helpers import model
 
 CASES = Path(__file__).parents[3] / "contracts/native-compute/capabilities/retrieval-embed.cases.v1.json"
 
@@ -86,3 +88,23 @@ def test_the_clock_is_the_workers_own() -> None:
 def test_vectors_are_little_endian_rows_in_the_order_of_the_subjects() -> None:
     reply, buffers = worker().handle("synthetic", text(), {"projection": remade()})
     assert buffers["vectors"].shape == (len(json.loads(reply)["records"]["subjects"]), 64) and buffers["vectors"].dtype == np.dtype("<f4")
+
+
+def test_a_permit_is_asked_for_with_every_request(tmp_path: Path) -> None:
+    now = [NOW]
+    encoder = BertEncoder(tmp_path, model(tmp_path, project="synthetic", epoch=4, expires_at_ms=NOW + 10), project="synthetic", epoch=4, now_ms=NOW)
+    w = EmbedCapability(encoder, now_ms=lambda: now[0])
+    assert json.loads(w.handle("synthetic", text(question="move lamp"), {})[0])["question"] == "embedded"
+    for project, epoch in (("other", 4), ("synthetic", 9)):
+        with pytest.raises(Refusal, match="MODEL_NOT_ADMITTED"):
+            w.handle(project, text(question="move lamp", epoch=epoch), {})
+    w = EmbedCapability(encoder, now_ms=lambda: now[0])
+
+    def late() -> None:
+        now[0] += 4
+
+    # It ends while the work is going on, and what was computed is thrown away.
+    with pytest.raises(Refusal, match="MODEL_NOT_ADMITTED"):
+        w.handle("synthetic", text(question="move lamp"), {}, late)
+    with pytest.raises(Refusal, match="MODEL_NOT_ADMITTED"):
+        w.handle("synthetic", text(question="move lamp"), {})
