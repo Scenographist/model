@@ -61,3 +61,12 @@ export function registerSyntheticBackend<T extends Backend>(backend: T): T {
   return backend;
 }
 export const isSyntheticBackend = (backend: Backend): boolean => synthetic.has(backend);
+
+const native = new WeakSet<Backend>();
+
+/** Marks a backend whose process this program started, confined and owns. Only adapters over the supervisor call it. It permits nothing by itself. */
+export function registerNativeBackend<T extends Backend>(backend: T): T {
+  native.add(backend);
+  return backend;
+}
+export const isNativeBackend = (backend: Backend): boolean => native.has(backend);
