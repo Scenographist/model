@@ -17,19 +17,31 @@ pub struct Precision {
 
 /// Steps between two finite f32 values along the number line.
 pub fn ulps(a: f32, b: f32) -> u32 {
-    if a.is_nan() || b.is_nan() { return if a.is_nan() && b.is_nan() { 0 } else { u32::MAX }; }
-    let line = |x: f32| { let i = x.to_bits() as i32; i64::from(if i < 0 { i32::MIN.wrapping_sub(i) } else { i }) };
+    if a.is_nan() || b.is_nan() {
+        return if a.is_nan() && b.is_nan() { 0 } else { u32::MAX };
+    }
+    let line = |x: f32| {
+        let i = x.to_bits() as i32;
+        i64::from(if i < 0 { i32::MIN.wrapping_sub(i) } else { i })
+    };
     (line(a) - line(b)).unsigned_abs() as u32
 }
 
 /// Fixed values between 2⁻²⁰ and 2²⁰, of both signs. The same on every machine.
 fn values() -> Vec<f32> {
     let mut state = 0x9e37_79b9u32;
-    let mut next = || { state ^= state << 13; state ^= state >> 17; state ^= state << 5; state };
-    (0..PAIRS * 2).map(|_| {
-        let (bits, exponent) = (next(), next() % 40);
-        f32::from_bits((bits & 0x807f_ffff) | ((107 + exponent) << 23))
-    }).collect()
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state
+    };
+    (0..PAIRS * 2)
+        .map(|_| {
+            let (bits, exponent) = (next(), next() % 40);
+            f32::from_bits((bits & 0x807f_ffff) | ((107 + exponent) << 23))
+        })
+        .collect()
 }
 
 pub fn measure(engine: &Engine) -> Result<Precision, Refusal> {
@@ -39,10 +51,17 @@ pub fn measure(engine: &Engine) -> Result<Precision, Refusal> {
     values.extend([small * 1.5, -small]);
     let count = values.len() / 2;
     let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-    let (out, _) = engine.run(&Job {
-        shader: SHADER, entry: "main", inputs: &[&bytes], output_bytes: count as u64 * 20,
-        batches: &[Batch { uniform: [count as u32, 0, 0, 0], groups: [count.div_ceil(64) as u32, 1, 1] }], deadline: Duration::from_secs(20),
-    }, &Cancel::default())?;
+    let (out, _) = engine.run(
+        &Job {
+            shader: SHADER,
+            entry: "main",
+            inputs: &[&bytes],
+            output_bytes: count as u64 * 20,
+            batches: &[Batch { uniform: [count as u32, 0, 0, 0], groups: [count.div_ceil(64) as u32, 1, 1] }],
+            deadline: Duration::from_secs(20),
+        },
+        &Cancel::default(),
+    )?;
     let got: Vec<f32> = out.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
     let mut worst_ulp = [0; 5];
     for (pair, row) in values.chunks_exact(2).zip(got.chunks_exact(5)).take(PAIRS) {
