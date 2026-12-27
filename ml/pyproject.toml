@@ -42,6 +42,11 @@ strict = true
 python_version = "3.12"
 files = ["src", "tests"]
 
+# SciPy publishes no types.
+[[tool.mypy.overrides]]
+module = "scipy.*"
+ignore_missing_imports = true
+
 [tool.ruff]
 line-length = 150
 target-version = "py312"
