@@ -20,6 +20,7 @@ The workflow **Product tests** does the same on GitHub. It starts by hand, and b
 | `CLOUDFLARE_ALL_BRANCHES` | `1` | One test about completeness is skipped |
 | `SCENO_PLAYWRIGHT` | Optional: the folder of an installed Playwright | Four browser tests are skipped |
 | `SCENO_RECEIVERS` | Optional: see [receiver-qualification.md](receiver-qualification.md) | One test of the receiving applications is skipped |
+| `SCENO_BPY_PYTHON` | Optional: a Python with Blender, see [gpu/render.md](gpu/render.md) | The drawn tests are skipped. The script takes their names from `contracts/testing/skips.v1.json` |
 
 Ubuntu 24.04 stops ordinary users from making the namespaces that Bubblewrap needs. The workflow allows it on its own throwaway machine with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`. On a computer that you keep, an AppArmor profile for `bwrap` is the better way.
 
