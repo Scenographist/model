@@ -9,8 +9,8 @@ export const RUN_RECORD_SCHEMA = 'sceno.model.run-record/v1';
  */
 export interface RunRecord {
   readonly schema: typeof RUN_RECORD_SCHEMA;
-  /** The gateway can only produce synthetic evidence today. */
-  readonly evidence: 'synthetic';
+  /** `model` is for a real, admitted model. Activation refuses all of those today. */
+  readonly evidence: 'synthetic' | 'model';
   readonly run: number;
   readonly profileDigest: string;
   readonly productSha: string;

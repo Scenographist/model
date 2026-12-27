@@ -1,0 +1,294 @@
+// What must be approved before one model may run in one local runtime (#219).
+//
+// The product's model-admission/v1 names weights, runtime, licence, machine and
+// an end date. It has no field for the tokenizer, the template, the conversion,
+// the project, budgets or a revocation epoch, and its only purpose is
+// `qualification`. A native grant names the digest of that admission and binds
+// the rest. This repository can check a grant. It can never issue a real one:
+// see REVIEWED_AUTHORITY in ../runtime/activation.ts.
+import { createHash, type KeyObject, verify } from 'node:crypto';
+import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import type { Clock } from '../core/clock.ts';
+import { isoTime } from '../core/clock.ts';
+import { digestJson, GIT_SHA, HEX64 } from '../core/digest.ts';
+import { canonicalJson, validate } from '../core/json-schema.ts';
+import { Refusal } from '../core/refusal.ts';
+import { freeze, type RuntimeProfile } from '../runtime/profile.ts';
+
+export const NATIVE_GRANT_SCHEMA = 'sceno.model.native-grant/v1';
+export const SIGNED_GRANT_SCHEMA = 'sceno.model.signed-grant/v1';
+export const NATIVE_PURPOSES = ['evaluation', 'serving', 'training'] as const;
+export type NativePurpose = (typeof NATIVE_PURPOSES)[number];
+export const MAX_GRANT_MS = 90 * 86_400_000;
+
+export type ArtifactRole = 'weights' | 'config' | 'tokenizer' | 'template';
+export interface ArtifactFile { readonly path: string; readonly role: ArtifactRole; readonly bytes: number; readonly sha256: string }
+
+export interface NativeGrant {
+  readonly schema: typeof NATIVE_GRANT_SCHEMA;
+  /** Says what kind of thing this is, so that no other signed document can pass for it. */
+  readonly subject: 'model-runtime';
+  readonly productSha: string;
+  /** The product's own model-admission document. Null only for a fixture. */
+  readonly productAdmissionDigest: string | null;
+  readonly profileDigest: string;
+  readonly model: {
+    readonly id: string;
+    /** The exact commit of the source repository. */
+    readonly revision: string;
+    readonly format: 'fixture' | 'gguf' | 'safetensors';
+    readonly quantization: string;
+    readonly weightsDigest: string;
+    readonly configDigest: string;
+    readonly tokenizerDigest: string;
+    readonly chatTemplateDigest: string;
+    /** Every file the runtime may see. Empty only for a fixture. */
+    readonly files: readonly ArtifactFile[];
+  };
+  readonly lineage:
+    | { readonly kind: 'original' }
+    | { readonly kind: 'converted'; readonly sourceDigest: string; readonly sourceRevision: string; readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string; readonly reviewedBy: string };
+  readonly runtime: { readonly name: string; readonly version: string; readonly buildDigest: string; readonly launchDigest: string };
+  readonly license: { readonly spdx: string; readonly textDigest: string; readonly reviewedBy: string; readonly permits: readonly NativePurpose[] };
+  readonly purpose: NativePurpose;
+  readonly scope: { readonly tenant: string; readonly project: string };
+  readonly machine: { readonly fingerprint: string; readonly device: string };
+  readonly budgets: { readonly memoryBytes: number; readonly contextTokens: number; readonly outputTokens: number; readonly wallMs: number; readonly requests: number };
+  readonly egress: 'none';
+  readonly requestedBy: string;
+  readonly approvedBy: string;
+  readonly epoch: number;
+  readonly notBefore: number;
+  readonly expiresAt: number;
+}
+
+export interface SignedGrant { readonly schema: typeof SIGNED_GRANT_SCHEMA; readonly keyId: string; readonly grant: NativeGrant; readonly signature: string }
+
+const sha = { type: 'string', pattern: HEX64.source };
+const name = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$' };
+const count = (maximum: number) => ({ type: 'integer', minimum: 1, maximum });
+const closed = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+export const ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+const GRANT_JSON_SCHEMA = closed({
+  schema: { const: NATIVE_GRANT_SCHEMA }, subject: { const: 'model-runtime' },
+  productSha: { type: 'string', pattern: GIT_SHA.source }, productAdmissionDigest: { oneOf: [{ type: 'null' }, sha] }, profileDigest: sha,
+  model: closed({
+    id: name, revision: { type: 'string', pattern: GIT_SHA.source }, format: { enum: ['fixture', 'gguf', 'safetensors'] }, quantization: name,
+    weightsDigest: sha, configDigest: sha, tokenizerDigest: sha, chatTemplateDigest: sha,
+    files: { type: 'array', maxItems: 512, items: closed({ path: { type: 'string', pattern: ARTIFACT_NAME.source }, role: { enum: ['weights', 'config', 'tokenizer', 'template'] }, bytes: count(2 ** 50), sha256: sha }) },
+  }),
+  lineage: {
+    oneOf: [closed({ kind: { const: 'original' } }), closed({ kind: { const: 'converted' }, sourceDigest: sha, sourceRevision: { type: 'string', pattern: GIT_SHA.source }, converter: name, converterDigest: sha, argumentsDigest: sha, reviewedBy: name })],
+  },
+  runtime: closed({ name, version: name, buildDigest: sha, launchDigest: sha }),
+  license: closed({ spdx: name, textDigest: sha, reviewedBy: name, permits: { type: 'array', maxItems: 3, uniqueItems: true, items: { enum: NATIVE_PURPOSES } } }),
+  purpose: { enum: NATIVE_PURPOSES },
+  scope: closed({ tenant: name, project: name }),
+  machine: closed({ fingerprint: sha, device: { type: 'string', pattern: '^(?:cpu|metal|cuda:[0-9]{1,2})$' } }),
+  budgets: closed({ memoryBytes: count(2 ** 50), contextTokens: count(1_048_576), outputTokens: count(65_536), wallMs: count(600_000), requests: count(1_000_000) }),
+  egress: { const: 'none' }, requestedBy: name, approvedBy: name,
+  epoch: { type: 'integer', minimum: 1 }, notBefore: { type: 'integer', minimum: 0 }, expiresAt: { type: 'integer', minimum: 0 },
+});
+const SIGNED_JSON_SCHEMA = closed({ schema: { const: SIGNED_GRANT_SCHEMA }, keyId: sha, grant: GRANT_JSON_SCHEMA, signature: { type: 'string', pattern: '^[A-Za-z0-9+/]{86}==$' } });
+
+/** The exact bytes that are signed. The first line keeps a signature from counting for any other kind of document. */
+export const grantMessage = (grant: NativeGrant): Buffer => Buffer.from(`${NATIVE_GRANT_SCHEMA}\n${canonicalJson(grant)}`, 'utf8');
+export const keyIdOf = (key: KeyObject): string => createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex');
+
+/** One file stands for itself. Several are named by the digest of their sorted list. */
+export function filesDigest(files: readonly ArtifactFile[]): string {
+  if (files.length === 1) return files[0]!.sha256;
+  return digestJson([...files].sort((a, b) => (a.path < b.path ? -1 : 1)).map(({ path, bytes, sha256 }) => ({ path, bytes, sha256 })));
+}
+
+/** Who issues grants, and what it says now. Every answer is read again for every use. */
+export interface GrantAuthority {
+  readonly keys: ReadonlyMap<string, KeyObject>;
+  /** Any revocation raises it, which retires every older grant. */
+  epoch(): number;
+  /** Whether the owner approved this exact grant, by its digest. */
+  approved(grantDigest: string): boolean;
+  /** The kill switch. Anything but `false` stops everything. */
+  stopped(): boolean;
+}
+
+const synthetic = new WeakSet<GrantAuthority>();
+/** Marks an authority that tests made. It may approve a fixture and nothing else. */
+export function registerSyntheticAuthority<T extends GrantAuthority>(authority: T): T {
+  synthetic.add(authority);
+  return authority;
+}
+export const isSyntheticAuthority = (authority: GrantAuthority): boolean => synthetic.has(authority);
+
+/** The highest epoch ever seen, so that a restart next to an old copy of the authority cannot bring a revoked grant back. */
+export interface EpochFloor { read(): number; raise(epoch: number): void }
+
+export function memoryFloor(): EpochFloor {
+  let floor = 0;
+  return { read: () => floor, raise: (n) => { floor = Math.max(floor, n); } };
+}
+
+/** Kept in a private local file. A damaged file throws, which refuses. Only a missing one means zero. */
+export function fileFloor(path: string): EpochFloor {
+  const read = (): number => {
+    let text: string;
+    try { text = readFileSync(path, 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0; throw error; }
+    if (!/^[1-9]\d{0,15}\n$/.test(text)) throw new Refusal('ADMISSION_STALE', 'the epoch record is damaged');
+    return Number(text);
+  };
+  return {
+    read,
+    raise(epoch) {
+      if (epoch <= read()) return;
+      const next = `${path}.${process.pid}`, fd = openSync(next, 'w', 0o600);
+      try { writeSync(fd, `${epoch}\n`); fsyncSync(fd); } finally { closeSync(fd); }
+      renameSync(next, path);
+    },
+  };
+}
+
+export interface Denial { readonly code: string; readonly reason: string }
+/** No name, path, prompt or licence text: only digests and codes. */
+export interface AdmissionEvent { readonly at: string; readonly action: 'check' | 'spend'; readonly grantDigest: string | null; readonly profileDigest: string | null; readonly codes: readonly string[] }
+
+export interface AdmissionOptions {
+  readonly signed: unknown;
+  readonly authority: GrantAuthority;
+  /** Who is asking, for what and where. The caller states it; the grant must say the same. */
+  readonly scope: { readonly tenant: string; readonly project: string };
+  readonly purpose: NativePurpose;
+  readonly machine: { readonly fingerprint: string; readonly device: string };
+  readonly clock: Clock;
+  readonly floor?: EpochFloor;
+}
+
+const samePerson = (a: string, b: string): boolean => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
+const AUDIT_ENTRIES = 256;
+
+/** One signed grant in the hands of one caller. It holds no permission: ask `denials` every time. */
+export class NativeAdmission {
+  readonly #options: AdmissionOptions;
+  readonly #floor: EpochFloor;
+  readonly #signed: SignedGrant | null;
+  readonly #events: AdmissionEvent[] = [];
+  readonly digest: string | null;
+  #requests = 0;
+
+  constructor(options: AdmissionOptions) {
+    this.#options = { ...options, scope: { ...options.scope }, machine: { ...options.machine } };
+    this.#floor = options.floor ?? memoryFloor();
+    let copy: SignedGrant | null = null;
+    try { if (validate(SIGNED_JSON_SCHEMA, options.signed).valid) copy = freeze(structuredClone(options.signed) as SignedGrant); } catch { /* not plain data */ }
+    this.#signed = copy;
+    this.digest = copy && digestJson(copy.grant);
+  }
+
+  get authority(): GrantAuthority { return this.#options.authority; }
+  get grant(): NativeGrant | null { return this.#signed?.grant ?? null; }
+  get spent(): number { return this.#requests; }
+  get audit(): readonly AdmissionEvent[] { return this.#events; }
+
+  /** Names everything a cached result or a warm model may be shared within. Another project always gets another key. */
+  cacheKey(): string {
+    const { scope, purpose, machine } = this.#options;
+    return digestJson({ grant: this.digest, epoch: this.grant?.epoch ?? null, scope, purpose, machine });
+  }
+
+  #log(action: AdmissionEvent['action'], profileDigest: string | null, codes: readonly string[]): void {
+    this.#events.push(Object.freeze({ at: isoTime(this.#options.clock), action, grantDigest: this.digest, profileDigest, codes: Object.freeze([...codes]) }));
+    if (this.#events.length > AUDIT_ENTRIES) this.#events.shift();
+  }
+
+  /** Every reason not to go on, or none. It opens no file. */
+  denials(profile: RuntimeProfile, profileDigest: string): Denial[] {
+    const out = this.#denials(profile, profileDigest);
+    this.#log('check', profileDigest, out.map((d) => d.code));
+    return out;
+  }
+
+  #denials(profile: RuntimeProfile, profileDigest: string): Denial[] {
+    const out: Denial[] = [];
+    const deny = (code: string, reason: string): void => { out.push({ code, reason }); };
+    const { authority, scope, purpose, machine, clock } = this.#options;
+    let stopped = true;
+    try { stopped = authority.stopped() !== false; } catch { /* a switch that cannot be read is on */ }
+    if (stopped) deny('KILL_SWITCH', 'the kill switch is on, or cannot be read');
+    if (!this.#signed) return [...out, { code: 'ADMISSION_INVALID', reason: 'this is not a closed signed-grant/v1 document' }];
+
+    const { grant: g, keyId, signature } = this.#signed;
+    let genuine = false;
+    try {
+      const key = authority.keys.get(keyId);
+      genuine = key !== undefined && key.asymmetricKeyType === 'ed25519' && keyIdOf(key) === keyId && verify(null, grantMessage(g), key, Buffer.from(signature, 'base64'));
+    } catch { /* not genuine */ }
+    // Nothing else in it means anything then.
+    if (!genuine) return [...out, { code: 'SIGNATURE_INVALID', reason: 'the authority did not sign this grant' }];
+
+    if (g.profileDigest !== profileDigest) deny('ADMISSION_MISMATCH', 'the grant is for another profile');
+    const { identity, runtime, limits, memory } = profile;
+    const differs = [
+      ['format', g.model.format, profile.format], ['model', g.model.id, identity.modelId], ['weights', g.model.weightsDigest, identity.modelDigest],
+      ['tokenizer', g.model.tokenizerDigest, identity.tokenizerDigest], ['template', g.model.chatTemplateDigest, identity.chatTemplateDigest], ['quantization', g.model.quantization, identity.quantization],
+      ['runtime', g.runtime.name, runtime.name], ['runtime version', g.runtime.version, runtime.version], ['runtime build', g.runtime.buildDigest, runtime.buildDigest],
+    ].filter(([, a, b]) => a !== b).map(([what]) => what);
+    if (differs.length) deny('ADMISSION_MISMATCH', `the grant and the profile name another ${differs.join(', ')}`);
+    this.#checkFiles(g, deny);
+
+    if (g.scope.tenant !== scope.tenant || g.scope.project !== scope.project) deny('SCOPE_MISMATCH', 'the grant is for another project');
+    if (g.purpose !== purpose) deny('PURPOSE_MISMATCH', `the grant is for ${g.purpose}, not ${purpose}`);
+    if (g.purpose === 'training') deny('PURPOSE_UNSUPPORTED', 'an inference runtime cannot train');
+    if (!g.license.permits.includes(g.purpose)) deny('LICENSE_REFUSED', `the licence review does not permit ${g.purpose}`);
+    if (g.machine.fingerprint !== machine.fingerprint || g.machine.device !== machine.device) deny('MACHINE_MISMATCH', 'the grant is for other hardware');
+    if ([g.approvedBy, g.license.reviewedBy, ...(g.lineage.kind === 'converted' ? [g.lineage.reviewedBy] : [])].some((p) => samePerson(p, g.requestedBy))) deny('SELF_APPROVAL', 'whoever asked cannot approve or review');
+
+    const b = g.budgets;
+    const over = [['memory', memory.limitBytes, b.memoryBytes], ['context', identity.contextTokens, b.contextTokens], ['output', limits.maxOutputTokens, b.outputTokens], ['time', limits.maxWallMs, b.wallMs]] as const;
+    for (const [what, asked, allowed] of over) if (asked > allowed) deny('BUDGET_REFUSED', `the profile allows more ${what} than the grant`);
+    if (this.#requests >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`);
+
+    const now = clock.now();
+    if (g.expiresAt <= g.notBefore || g.expiresAt - g.notBefore > MAX_GRANT_MS) deny('ADMISSION_INVALID', 'a grant must end within 90 days');
+    if (!(now >= g.notBefore && now < g.expiresAt)) deny('ADMISSION_STALE', 'the grant is not valid now');
+    let approved = false;
+    try { approved = authority.approved(this.digest!) === true; } catch { /* an approval that cannot be read is none */ }
+    if (!approved) deny('ADMISSION_UNAPPROVED', 'the owner has not approved this exact grant');
+    try {
+      const epoch = authority.epoch(), floor = this.#floor.read();
+      if (!Number.isSafeInteger(epoch) || epoch < 1) throw new Error('unusable epoch');
+      if (epoch < floor) deny('ADMISSION_STALE', `the authority went back from epoch ${floor} to ${epoch}`);
+      else if (epoch > floor) this.#floor.raise(epoch);
+      if (g.epoch !== epoch) deny('ADMISSION_REVOKED', `the grant is from epoch ${g.epoch}; the current epoch is ${epoch}`);
+    } catch { deny('ADMISSION_REVOKED', 'the revocation epoch cannot be read'); }
+    return out;
+  }
+
+  #checkFiles(g: NativeGrant, deny: (code: string, reason: string) => void): void {
+    const { files, format } = g.model;
+    if (format === 'fixture') {
+      if (files.length || g.lineage.kind !== 'original' || g.productAdmissionDigest !== null) deny('ADMISSION_INVALID', 'a fixture has no files, conversion or product admission');
+      return;
+    }
+    if (g.productAdmissionDigest === null) deny('ADMISSION_INVALID', 'a real model needs the digest of its product admission');
+    if (new Set(files.map((f) => f.path.toLowerCase())).size !== files.length) deny('ADMISSION_INVALID', 'a file is listed twice');
+    const of = (role: ArtifactRole): ArtifactFile[] => files.filter((f) => f.role === role);
+    const weights = of('weights'), extension = format === 'gguf' ? '.gguf' : '.safetensors';
+    if (!weights.length || weights.some((f) => !f.path.endsWith(extension)) || files.some((f) => f.role !== 'weights' && f.path.endsWith(extension))) deny('ADMISSION_INVALID', `the weights must be ${extension} files`);
+    else if (filesDigest(weights) !== g.model.weightsDigest) deny('ADMISSION_INVALID', 'the weights digest does not name the listed files');
+    // A GGUF file carries its configuration, tokenizer and template inside, and its reader checks those.
+    if (format === 'gguf') { if (files.length !== weights.length) deny('ADMISSION_INVALID', 'a GGUF model has no other files'); return; }
+    for (const [role, digest] of [['config', g.model.configDigest], ['tokenizer', g.model.tokenizerDigest], ['template', g.model.chatTemplateDigest]] as const) {
+      const list = of(role);
+      if (!list.length || filesDigest(list) !== digest) deny('ADMISSION_INVALID', `the ${role} digest does not name the listed files`);
+    }
+  }
+
+  /** Takes one request from the budget, at the last moment before a prompt leaves. */
+  spend(): void {
+    const limit = this.grant?.budgets.requests ?? 0;
+    const refused = this.#requests >= limit;
+    if (!refused) this.#requests++;
+    this.#log('spend', this.grant?.profileDigest ?? null, refused ? ['BUDGET_EXHAUSTED'] : []);
+    if (refused) throw new Refusal('BUDGET_EXHAUSTED', `all ${limit} requests of this grant are spent`);
+  }
+}

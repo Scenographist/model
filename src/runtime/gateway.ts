@@ -7,6 +7,7 @@ import { type Clock, isoTime } from '../core/clock.ts';
 import { canonicalJson, checkSchema, type Schema, SchemaError, validate } from '../core/json-schema.ts';
 import { Refusal } from '../core/refusal.ts';
 import { PRODUCT_SHA } from '../product/pin.ts';
+import { NativeAdmission } from '../admission/native-grant.ts';
 import { activationDenials } from './activation.ts';
 import { type Backend, BACKEND_FAILURES, BackendError, type GenerateRequest, type StopReason, type StreamEvent } from './backend.ts';
 import { type Output, outputSchema, type OutputSpec, parseOutput } from './output.ts';
@@ -243,7 +244,7 @@ export class Gateway {
     let outputText: string | null = null;
     let end: Extract<StreamEvent, { type: 'end' }> | null = null;
     const record = (outcome: string): RunRecord => ({
-      schema: RUN_RECORD_SCHEMA, evidence: 'synthetic', run: ++this.#runs, profileDigest: this.profileDigest, productSha: PRODUCT_SHA, identity,
+      schema: RUN_RECORD_SCHEMA, evidence: this.profile.format === 'fixture' ? 'synthetic' : 'model', run: ++this.#runs, profileDigest: this.profileDigest, productSha: PRODUCT_SHA, identity,
       runtime: { name: runtime.name, version: runtime.version }, seed: sampling.seed, startedAt, wallMs: clock.now() - started,
       budgets: { maxOutputTokens, maxWallMs }, promptDigest: sha256(prompt), promptBytes: Buffer.byteLength(prompt),
       outputSchemaDigest: schemaDigest, outputDigest: outputText === null ? null : sha256(outputText),
@@ -266,6 +267,7 @@ export class Gateway {
         if (inputTokens + maxOutputTokens > identity.contextTokens) throw new Refusal('CONTEXT_EXCEEDED', `${inputTokens} input and ${maxOutputTokens} output tokens exceed the ${identity.contextTokens} token context`);
         signal.throwIfAborted();
         this.#requireAuthority(); // counting took time, and the grant may have been revoked meanwhile
+        if (this.#options.grant instanceof NativeAdmission) this.#options.grant.spend();
         const stream = await this.#call(async () => backend.generate(request, signal)[Symbol.asyncIterator](), 'BACKEND_FAILED');
         iterator = stream;
         // Room for several events per token. An endless run of empty ones must stop too.

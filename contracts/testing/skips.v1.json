@@ -776,6 +776,70 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/runtime/backends/llama-cpp/native.test.ts",
+   "tests": [],
+   "groups": [
+    "the contract server as a confined process"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 232,
+   "status": "ran and passed with Bubblewrap 0.9.0 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/backends/mlx/mlx.test.ts",
+   "tests": [],
+   "groups": [
+    "the real worker over a stand-in for MLX"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 234,
+   "status": "ran and passed with Bubblewrap 0.9.0 and Python 3.13 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/supervisor/capability.test.ts",
+   "tests": [
+    "the command shows the machine and runs the worker"
+   ],
+   "groups": [],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 225,
+   "status": "ran and passed with Bubblewrap 0.9.0 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/supervisor/process.test.ts",
+   "tests": [],
+   "groups": [
+    "a real process with no model"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 225,
+   "status": "ran and passed with Bubblewrap 0.9.0 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
    "file": "tests/scene/assist/assist.test.ts",
    "tests": [
     "scene questions through the gateway and the retrieval engine"
