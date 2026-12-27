@@ -160,7 +160,7 @@ export function createPosture({ session, controls, baselines, exceptions = () =>
       const { target, beforeRef, afterRef, ruleRef } = call.input as unknown as { target: string; beforeRef: string; afterRef: string; ruleRef: string };
       if (target !== session.projectRef()) throw unavailable();
       const [before, after] = [assessments.get(scope, beforeRef), assessments.get(scope, afterRef)];
-      const { changes, verdict, reasons, passed } = compare(before, after, ruleRef);
+      const { changes, verdict, reasons, passed } = compare(before, after, ruleRef, clock.now());
       return { data: { verdict, why: reasons as Json, ruleRef, passed, changes: changes.slice(0, MAX_SHOWN) as unknown as Json }, observedAt: [after.observedAt], warnings: [...(verdict === 'unknown' && reasons.some((r) => r !== 'different-gap') ? ['missing-evidence'] : []), ...truncated(changes)] };
     },
   };

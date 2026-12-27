@@ -16,8 +16,8 @@ export interface Repairs {
   readonly actions: readonly Action[];
   /** Plans and stores the one change. It only reads. Refuses a name or an earlier state that it does not know. */
   plan(session: TrustedSession, step: { readonly action: Action; readonly targetRef: string; readonly toRef: string }): Promise<ChangePlan>;
-  /** Sends nothing from `notAfter` on. */
-  run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string, notAfter: number): Promise<EffectResult>;
+  /** Sends nothing from `notAfter` on, nor when `fits` says no. It reads the resource once more right before the write, and sends nothing when that is not the state of the plan. */
+  run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string, notAfter: number, fits: () => boolean): Promise<EffectResult>;
   look(session: TrustedSession, plan: ChangePlan, entryRef: string): Promise<EffectResult>;
 }
 /** Values of the alerting metric from after a moment. `unavailable` names sources that gave no answer. */
@@ -93,9 +93,11 @@ export class SupervisedRepair {
     if (incident.state !== 'published' || this.#ran(c) !== null) throw new Refusal('WRONG_STATE', 'only a published proposal without a change can be prepared');
     if (plan.action === 'none' || plan.targetRef === null || plan.toRef === null || !repairs.actions.includes(plan.action)) throw new Refusal('PERSON_ONLY', 'no executor here does this repair');
     if (plan.expiresAt <= now()) throw new Refusal('STALE', 'the proposal has expired');
+    this.#notChangedAgain(id);
     const change = await repairs.plan(session, { action: plan.action, targetRef: plan.targetRef, toRef: plan.toRef });
     // Planning may have taken so long that there is another proposal by now.
     if (plan.expiresAt <= now()) throw new Refusal('STALE', 'the proposal has expired');
+    this.#notChangedAgain(id);
     // Whoever maps the names may be wrong too. A repair changes what is there and never makes or removes anything.
     if (planProblems(change).length || change.target.environment !== incident.environment || !['configure', 'rollback'].includes(change.action)) throw new Refusal('INVALID', 'the change is not a repair in the environment of the incident');
     if (change.beforeDigest !== plan.stateDigest) throw new Refusal('STALE', 'the resource had changed since the evidence was read');
@@ -111,9 +113,10 @@ export class SupervisedRepair {
     const change = this.#change(c);
     if (!change || this.#incident(id).state !== 'published') throw new Refusal('WRONG_STATE', 'nothing is prepared');
     if (c.plan.expiresAt <= this.#o.now()) throw new Refusal('STALE', 'the proposal has expired');
+    this.#notChangedAgain(id);
     // Asked now, because the engine forgets an approval that has ended. It counts below, if the ledger used this one for this change.
     const people = this.#o.approval(grantRef)?.approvers.map((a) => a.approver) ?? [];
-    try { return await this.#o.repairs.run(session, change, grantRef, requestId, c.plan.expiresAt); } finally {
+    try { return await this.#o.repairs.run(session, change, grantRef, requestId, c.plan.expiresAt, () => this.#o.response.outdated(id) === null); } finally {
       // The ledger says whether it ran, and not the answer of the executor, also when there was none.
       if (this.#ran(c)?.facts.approvalRef === grantRef) c.approvers = people;
       await this.#settle(session, id, c, false);
@@ -152,6 +155,8 @@ export class SupervisedRepair {
   #change(c: Case): ChangePlan | null { const { ledger } = this.#o; return c.changes.find((p) => standing(ledger, p.ref) === 'unknown') ?? c.changes.find((p) => ledger.byPlan(p.ref) !== null) ?? c.changes.at(-1) ?? null; }
   #ran(c: Case): Entry | null { const p = this.#change(c); return p === null ? null : this.#o.ledger.byPlan(p.ref); }
   #standing(c: Case): RepairRecord['change'] { const p = this.#change(c); return p === null ? 'none' : standing(this.#o.ledger, p.ref); }
+  /** A person's newer change is never undone. Whether the state itself moved is for the executor, which reads the resource and puts the refusal on record. */
+  #notChangedAgain(id: string): void { const why = this.#o.response.outdated(id); if (why === 'later-change' || why === 'unreadable') throw new Refusal('STALE', 'the resource was changed again, or nobody can tell'); }
   /** One step of a case at a time, so that no change is replaced while it is being sent. */
   async #alone<T>(id: string, work: (c: Case) => Promise<T>): Promise<T> {
     const c = this.#case(id);
