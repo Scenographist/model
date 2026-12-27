@@ -23,8 +23,10 @@ const LIMIT = '--test-timeout=240000';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 /** Skipped although everything is there, and why that is right. */
+const CLIENT_TESTS = ['the product takes a signed proposal, also after the model looked at the scene', 'a brief becomes the table that the product asks for, and nothing beside it', 'the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script', 'a caller who stops waiting ends the run in the service'];
 export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; /** What the test itself has to say, where its name alone is not enough. */ readonly reason?: string; readonly why: string }[] = [
   { test: 'refuses on this host when its sandbox is missing', unless: null, why: 'It checks a host without Bubblewrap. It runs in the normal CI.' },
+  ...CLIENT_TESTS.map((test) => ({ test, unless: null, reason: 'the product has no client of the model service at this commit', why: 'The client is in product pull request 1478 and not at the pin. docs/native-migration/product-parity.md says how it was run.' })),
   { test: 'the golden film scenes fill the frame as worked out by hand, and repeat', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the renderer draws the hand-worked numbers', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },

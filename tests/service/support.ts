@@ -31,9 +31,9 @@ export const ANSWER = '{"calls":[{"input":{"id":"truss","position":{"x":0,"y":3,
 export const request = (changes: readonly Change[] = []): string => apply(cases.request.text, changes);
 export const fresh = (changes: readonly Change[] = []): string => request([{ path: '/requestId', value: randomUUID() }, { path: '/cancellationId', value: randomUUID() }, ...changes]);
 
-export async function setup(respond: NonNullable<FixtureBackendOptions['respond']>, { memory, backend = {} }: { memory?: number; backend?: FixtureBackendOptions } = {}) {
+export async function setup(respond: NonNullable<FixtureBackendOptions['respond']>, { memory, backend = {}, start }: { memory?: number; backend?: FixtureBackendOptions; start?: number } = {}) {
   const base = JSON.parse(cases.request.text) as ServiceRequest;
-  const clock = new ManualClock(base.issuedAtMs);
+  const clock = new ManualClock(start ?? base.issuedAtMs);
   const profile = fixtureProfile({
     identity: { ...fixtureProfile().identity, modelId: base.model.id, modelDigest: base.model.revision, contextTokens: 8192 },
     limits: { maxOutputTokens: 512, maxWallMs: 20_000, maxResponseBytes: 65_536, loadMs: 500, unloadMs: 200 },
