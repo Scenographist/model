@@ -28,7 +28,7 @@ test('a whole report counts, and one that lacks or hides something does not', ()
   assert.deepEqual(reportProblems(good(), now), []);
   type Open<T> = T extends object ? { -readonly [K in keyof T]: Open<T[K]> } : T;
   const changes: Record<string, (r: Open<Report>) => unknown> = {
-    'another commit': (r) => { r.model.commit = '0'.repeat(40); }, 'uncommitted files': (r) => { r.model.clean = false; }, 'another lock': (r) => { r.inputs['a.lock'] = '0'.repeat(64); }, 'an unknown program': (r) => { delete (r.inputs as Record<string, string | undefined>)['sceno-native']; },
+    'another commit': (r) => { r.model.commit = '0'.repeat(40); }, 'uncommitted files': (r) => { r.model.clean = false; }, 'another lock': (r) => { r.inputs['a.lock'] = '0'.repeat(64); }, 'an unknown program': (r) => { r.inputs = { 'a.lock': 'a'.repeat(64) }; },
     'another product': (r) => { r.product.commit = '0'.repeat(40); }, 'a candidate that calls itself pinned': (r) => { r.product.run = 'candidate'; }, 'a qualification': (r) => { (r as { qualifies: boolean }).qualifies = true; },
     'one run': (r) => r.runs.pop(), 'a run twice': (r) => { r.runs[1]!.run = 1; }, 'two different edits': (r) => { r.runs[1]!.verified.candidateId = 'cand-2'; },
     'an undo that leaves something': (r) => { for (const x of r.runs) x.verified.content.undone = '3'; }, 'an edit that does nothing': (r) => { for (const x of r.runs) x.verified.content.applied = '1'; },
@@ -36,7 +36,7 @@ test('a whole report counts, and one that lacks or hides something does not', ()
     'a route that answers again': (r) => { r.runs[0]!.trip.after = 'active native'; }, 'a native path that never answered': (r) => { r.runs[0]!.trip.native = 'active present'; }, 'stages that stay up': (r) => { r.runs[1]!.defaults = ['active native']; },
     'another answer to the same request': (r) => { r.runs[0]!.again.sameBytes = false; }, 'a planner that was asked twice': (r) => { r.runs[0]!.planner.most = 2; }, 'a place that was left out': (r) => r.interruptions.rounds.shift(), 'work that ran twice': (r) => { r.interruptions.rounds[1]!.askedAfter = 2; }, 'an answer after a loss': (r) => { r.interruptions.rounds[1]!.then = 'answered'; },
     'another edit after a restart': (r) => { r.interruptions.rounds[0]!.newRequest = 'STORE_DOWN'; }, 'fewer samples': (r) => { r.measured.warm.samples--; }, 'no time': (r) => { r.measured.cold.p50Ms = 0; }, 'a question without a preview': (r) => { r.measured.plannerQuestions.previews--; },
-    'a process without a measure': (r) => { r.measured.peakBytes['rank'] = null; }, 'a fixture that calls itself real': (r) => { r.boundaries[0]!.kind = 'real process'; }, 'no measurements': (r) => { delete (r as Partial<Report>).measured; },
+    'a process without a measure': (r) => { r.measured.peakBytes['rank'] = null; }, 'a fixture that calls itself real': (r) => { r.boundaries[0]!.kind = 'real process'; }, 'no measurements': (r) => { delete (r as Partial<Open<Report>>).measured; },
   };
   const silent = Object.entries(changes).filter(([, change]) => { const r = good() as Open<Report>; change(r); return !reportProblems(r, now).length; }).map(([name]) => name);
   assert.deepEqual(silent, []);

@@ -83,8 +83,9 @@ async function work(w: Work, signal: AbortSignal): Promise<string> {
       mayChange: { case: ['position'] }, slides: { case: { metres: 3, area: null, lift: null } }, shifts: cue ? { [cue.id]: [Math.min(cue.start, cue.want), Math.max(cue.start, cue.want)] } : {}, search: { seed: 1, budget: 400, grid: 15, keep: 8 },
     };
     live ??= await start('plan')(planner.spec);
-    appendFileSync(file('asked'), `${request.requestId}\n`);
-    const plan: Planned = await planEdit(live, planner, question, context, { accountId: request.caller.accountId, now, budget: { maxWallMs: 20_000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 20 }, signal });
+    // Counted when the question leaves. One that is refused before that asks nobody.
+    const worker = live, counted = { ask: (q) => { appendFileSync(file('asked'), `${request.requestId}\n`); return worker.ask(q); } } as Pick<NativeWorker, 'ask'> as NativeWorker;
+    const plan: Planned = await planEdit(counted, planner, question, context, { accountId: request.caller.accountId, now, budget: { maxWallMs: 20_000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 20 }, signal });
     lap('plan');
     if (plan.status !== 'proposed') { observe({ request: request.requestId, stage: 'plan', status: plan.status, reason: plan.reason }); return JSON.stringify({ refused: plan.reason ?? plan.status }); }
     // The planner may drop a wish for a cue and say nothing about it. So the question counts here, and not only the plan.
