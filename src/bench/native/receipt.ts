@@ -1,6 +1,7 @@
 // From single timings to a table. Everything is computed again from the samples
 // each time it is read. What was not measured stays blocked, and is never zero.
-import { digestJson } from '../../core/digest.ts';
+import { digestJson, HEX64 } from '../../core/digest.ts';
+import { validate } from '../../core/json-schema.ts';
 import { available, map, type Observed, unavailable } from '../hardware/observation.ts';
 import { type Summary, summarize } from '../hardware/receipt.ts';
 import type { HostRecord } from '../hardware/host.ts';
@@ -42,6 +43,14 @@ export interface Row {
   readonly workload: string; readonly class: WorkClass; readonly verdict: 'met' | 'not met' | 'fixture only' | 'blocked' | 'invalid'; readonly reasons: readonly string[];
   readonly attempts: number; readonly failures: number; readonly time: Summary; readonly baseline: Summary; readonly speedup: Observed; readonly perSecond: Observed; readonly outsideMs: Observed; readonly peakBytes: Observed;
 }
+const closed = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+const orNull = (s: unknown) => ({ oneOf: [{ type: 'null' }, s] }), text = { type: 'string', minLength: 1, maxLength: 400 }, hex = { type: 'string', pattern: HEX64.source };
+const RUNS = { type: 'array', maxItems: 10_000, items: closed({ ms: orNull({ type: 'number' }), failure: orNull({ enum: [...FAILURES] }) }) };
+const RAN = closed({
+  workload: text, status: { const: 'ran' }, evidence: { enum: ['fixture', 'computed', 'model'] }, program: closed({ name: text, sha256: hex, version: text }), device: closed({ kind: { enum: ['cpu', 'software-gpu', 'gpu'] }, name: text }),
+  inputSha256: hex, expectedSha256: hex, runs: RUNS, baseline: orNull(RUNS), peakBytes: orNull({ type: 'integer', minimum: 1 }), insideMs: orNull({ type: 'array', maxItems: 10_000, items: { type: 'number', minimum: 0 } }),
+});
+
 export const expectedDigest = (w: Workload): string => digestJson(w.expected);
 
 const none = unavailable('not measured'), nothing = summarize([]);
@@ -53,15 +62,20 @@ function row(w: Workload, r: Measured | Blocked | undefined, wrong: readonly str
   if (wrong.length) return { ...base, verdict: 'invalid', reasons: wrong };
   if (!r) return { ...base, verdict: 'blocked', reasons: ['the receipt does not mention it'] };
   if (r.status === 'blocked') return { ...base, verdict: 'blocked', reasons: r.missing.length ? r.missing : ['no reason was given'] };
+  // Without these there is nothing to compare with, whatever a receipt says.
+  if (w.task === null || !w.input || !w.expected) return { ...base, verdict: 'invalid', reasons: ['the manifest has no program, input or expected answer for it, so nobody can have measured it'] };
+  const shape = validate(RAN, r).errors[0];
+  if (shape) return { ...base, verdict: 'invalid', reasons: [`${shape.path}: ${shape.message}`] };
   const invalid: string[] = [];
-  if (r.inputSha256 !== w.input?.sha256) invalid.push('another input than the frozen one');
+  if (r.inputSha256 !== w.input.sha256) invalid.push('another input than the frozen one');
   if (r.expectedSha256 !== expectedDigest(w)) invalid.push('another expected answer than the frozen one');
   if (r.runs.length !== w.samples) invalid.push(`${r.runs.length} attempts, not ${w.samples}`);
   if (r.runs.concat(r.baseline ?? []).some((x) => (x.failure === null) !== (typeof x.ms === 'number' && Number.isFinite(x.ms) && x.ms >= 0))) invalid.push('an attempt has neither a time nor a failure, or both');
   if ((r.baseline === null) !== (w.baseline === null)) invalid.push('the baseline is missing, or nobody asked for one');
   if (r.baseline && r.baseline.length !== w.samples) invalid.push(`${r.baseline.length} attempts of the baseline, not ${w.samples}`);
   if (r.baseline?.some((x) => x.failure !== null)) invalid.push('the baseline failed, so there is nothing to compare with');
-  if (w.class === 'gpu' && r.device.kind !== 'gpu') invalid.push(`${r.device.kind} is not a GPU`);
+  if ((w.class === 'gpu' || w.needs.includes('nvidia-gpu') || w.needs.includes('apple-gpu')) && r.device.kind !== 'gpu') invalid.push(`${r.device.kind} is not a GPU`);
+  if (w.needs.includes('approved-weights') && r.evidence !== 'model') invalid.push(`${r.evidence} is no model`);
   if (invalid.length) return { ...base, verdict: 'invalid', reasons: invalid };
 
   const time = times(r.runs), baseline = r.baseline ? times(r.baseline) : nothing, failed = r.runs.filter((x) => x.failure !== null), reasons: string[] = [];
@@ -96,6 +110,18 @@ export function readReceipt(manifestValue: unknown, receipt: Receipt): Row[] {
   for (const r of receipt.results) if (!known.has(r.workload)) wrong.push(`${r.workload} is not in the manifest`);
   if (new Set(receipt.results.map((r) => r.workload)).size !== receipt.results.length) wrong.push('a workload is there twice');
   return manifest.workloads.map((w) => row(w, receipt.results.find((r) => r.workload === w.id), wrong));
+}
+
+/** Why a receipt cannot carry the approval of one program for one task, or null. An approval names a receipt by the digest of its file. */
+export function approvalProblem(manifest: unknown, receipt: Receipt, task: string, programSha256: string): string | null {
+  const rows = readReceipt(manifest, receipt), tasks = checkManifest(manifest).manifest.workloads.filter((w) => w.task === task);
+  if (!tasks.length) return `no workload measures ${task}`;
+  for (const w of tasks) {
+    const row = rows.find((r) => r.workload === w.id), result = receipt.results.find((r) => r.workload === w.id);
+    if (row?.verdict !== 'met') return `${w.id}: ${row?.verdict ?? 'blocked'}`;
+    if (result?.status !== 'ran' || result.program.sha256 !== programSha256) return `${w.id} was measured with another program`;
+  }
+  return null;
 }
 
 const MISSING: Readonly<Record<Need, string>> = {
