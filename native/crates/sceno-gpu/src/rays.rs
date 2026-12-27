@@ -114,12 +114,14 @@ impl Columns {
     }
 }
 
-/// The CPU version, on up to `threads` threads.
+pub const MAX_THREADS: usize = 256;
+
+/// The CPU version, on up to `threads` threads, and never more than [`MAX_THREADS`].
 pub fn nearest_cpu(rays: &[Ray], boxes: &[Aabb], threads: usize, cancel: &Cancel) -> Result<Vec<Option<Hit>>, Refusal> {
     check(rays, boxes)?;
     let columns = Columns::new(boxes);
     let mut out = vec![None; rays.len()];
-    let share = rays.len().div_ceil(threads.max(1)).max(1);
+    let share = rays.len().div_ceil(threads.clamp(1, MAX_THREADS)).max(1);
     std::thread::scope(|s| {
         for (rays, out) in rays.chunks(share).zip(out.chunks_mut(share)) {
             let columns = &columns;
@@ -173,6 +175,7 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
     }).collect();
     let (out, device) = engine.run(&Job { shader: SHADER, entry: "main", inputs: &[&packed_rays, &packed_boxes], output_bytes: rays.len() as u64 * 8, batches: &batches, deadline }, cancel)?;
 
+    let until = start.checked_add(deadline);
     let columns = Columns::new(boxes);
     let mut undecided = 0;
     let mut answers = Vec::with_capacity(rays.len());
@@ -186,6 +189,7 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
             i => boxes.get(i as usize).and_then(|b| meet(r, b)).map(|t| Hit { index: i, t }),
         };
         if unsure {
+            if until.is_none_or(|u| Instant::now() > u) { return Err(Refusal::TimedOut("the f64 work did not finish before the deadline".into())); }
             undecided += 1;
             answers.push(columns.nearest(r));
         } else if index != NONE && confirmed.is_none() {

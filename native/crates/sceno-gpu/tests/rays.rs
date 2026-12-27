@@ -95,6 +95,11 @@ fn on_a_grid_of_whole_numbers_every_answer_is_exact() {
         hits += usize::from(want.is_some());
     }
     assert!(hits > 2000 && hits < 6000, "{hits}");
+    // Rays that end exactly on their hit, and one step before and after it.
+    let ends: Vec<Ray> = as_rays.iter().zip(&got).filter_map(|(r, h)| h.map(|h| (r, h.t))).enumerate()
+        .map(|(i, (r, t))| Ray { t_max: [t, t.next_down().max(0.0), t.next_up()][i % 3], ..*r }).collect();
+    agree(&e, &ends, &as_boxes, "ends on the hit");
+    for (r, h) in ends.iter().zip(on_device(&e, &ends, &as_boxes).0).step_by(3) { assert_eq!(h.map(|h| h.t), Some(r.t_max), "{r:?}"); }
     assert!(report.undecided > 100, "such cases must not be decided in f32: {}", report.undecided);
     agree(&e, &as_rays, &as_boxes, "grid");
 }
@@ -134,6 +139,14 @@ fn a_cancelled_and_a_lost_run_give_no_answers() {
     cancel.cancel();
     let code = |e: &Engine, time, cancel: &Cancel| nearest_device(e, &rays, &boxes, time, cancel).unwrap_err().code();
     assert_eq!(code(&e, Duration::from_secs(60), &cancel), "CANCELLED");
+    // Every ray here is left to the host, and that work counts too.
+    let far = |v: [f64; 3]| v.map(|x| x + 1e9);
+    let (r, b): (Vec<_>, Vec<_>) = (rays.iter().map(|r| Ray { origin: far(r.origin), ..*r }).collect(), boxes.iter().map(|b| Aabb { min: far(b.min), max: far(b.max) }).collect());
+    let whole = nearest_device(&e, &r, &b, Duration::from_secs(60), &Cancel::default()).unwrap().1;
+    assert!(whole.undecided > 10_000, "{}", whole.undecided);
+    let some = whole.device.total + (whole.total - whole.device.total) / 2;
+    assert_eq!(nearest_device(&e, &r, &b, some, &Cancel::default()).unwrap_err().code(), "TIMED_OUT");
+    assert_eq!(nearest_cpu(&rays, &boxes[..1], usize::MAX, &Cancel::default()).unwrap().len(), 20_000);
     e.destroy();
     assert_eq!(code(&e, Duration::from_secs(60), &Cancel::default()), "DEVICE_LOST");
 }
