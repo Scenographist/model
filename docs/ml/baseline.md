@@ -29,7 +29,7 @@ Synthetic data, so these numbers test the code and not anybody's taste. NDCG is 
 - **Cue error** of the first edit on the 18 test samples with cues is 0 s for `wishes/2` and 4.3 s for `worst-first/2`.
 - **Retained later:** after other objects moved a little, 81 of 82 first edits on the test split were still allowed.
 - **Each kind of task** has its own row in the results. By chance, no `sequence` task is in the validation split.
-- **Time** for one task, over all 838 on a shared 4-core cloud CPU: median 1.1 ms, 95th percentile 1.7 ms ([record](evidence/baseline-times-2026-12-27.json), made by `sceno-ml times`).
+- **Time** for one task, over all 838 on a shared 4-core cloud CPU: `wishes/2` takes 1.3 ms at the median and 2.2 ms at the 95th percentile ([record](evidence/baseline-times-2026-12-27.json), made by `sceno-ml times`).
 - **No answer counts as 0** where one exists, so a scorer gains nothing by answering only the easy tasks.
 
 ## The challenge rooms
