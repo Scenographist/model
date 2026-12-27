@@ -62,7 +62,7 @@ cd <product> && node --import tsx <model>/gpu/product-kernels.mjs <sceno-gpu bin
 | No adapter | `NO_ADAPTER` |
 | Only another kind of device | `WRONG_DEVICE_KIND`. Nothing takes its place |
 | Empty buffer or one that is not whole words, no batches, a batch of zero | `BAD_INPUT` |
-| Over a device limit, or over 1 GiB in one job | `OVER_LIMIT`, before anything reaches the device |
+| Over a device limit, or over 1 GiB in one job, with each buffer counted twice because it is held twice | `OVER_LIMIT`, before anything reaches the device |
 | Shader does not compile or does not fit | `INVALID_SHADER`, and the device still works |
 | Device lost | `DEVICE_LOST`, also for every later job |
 | Not finished at the deadline | `TIMED_OUT`, and the device is given up because its work may still run |

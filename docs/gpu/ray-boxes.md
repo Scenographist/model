@@ -39,9 +39,9 @@ cd native/crates/sceno-gpu && cargo test --locked --release --features device-te
 | A hit and a miss 10⁻¹² m apart | both right, both marked |
 | Sizes 1 to 129, no rays, no boxes, directions of 10⁻³⁰⁰, `t_max` 0 | equal |
 | NaN, infinity, inverted box, zero direction, too many rays | refused before the device |
-| Cancelled, lost device, deadline passed during the f64 work | refused, no answers |
+| Cancelled, lost device, deadline passed on the device or during the host's work before and after it | refused, no answers |
 
-Rays left to f64: none in 4,099 in a normal room, and 1,642 when the room lies 100 km from the origin. Move a scene to its own origin first. The deadline covers that work too.
+Rays left to f64: none in 4,099 in a normal room, and 1,642 when the room lies 100 km from the origin. Move a scene to its own origin first. The deadline covers all of it, from call to result.
 
 Five faults were put into the shader, one at a time: no interval, each of the three marks removed, and flat boxes taken as certain. The tests failed each time. A review found a sixth that they missed, a hit taken as certain when it lies at `t_max`. A test finds it now.
 

@@ -147,6 +147,18 @@ fn a_cancelled_and_a_lost_run_give_no_answers() {
     assert!(whole.undecided > 10_000, "{}", whole.undecided);
     let some = whole.device.total + (whole.total - whole.device.total) / 3;
     assert_eq!(nearest_device(&e, &r, &b, some, &Cancel::default()).unwrap_err().code(), "TIMED_OUT");
+    // Rays that the device decides count from call to result as well, with the packing before and the checks after.
+    let (many, steps) = (room(&mut random, 1_000_000, 1, 1.0, 0.0), 3);
+    on_device(&e, &many.0, &many.1);
+    let whole = on_device(&e, &many.0, &many.1).1;
+    let host = whole.total - whole.device.total;
+    for k in 1..=steps {
+        let limit = whole.device.total + host * k / (steps + 1);
+        match nearest_device(&engine(), &many.0, &many.1, limit, &Cancel::default()) {
+            Ok((_, report)) => assert!(report.total <= limit + Duration::from_millis(5), "{:?} for {limit:?}", report.total),
+            Err(e) => assert_eq!(e.code(), "TIMED_OUT"),
+        }
+    }
     assert_eq!(nearest_cpu(&rays, &boxes[..1], usize::MAX, &Cancel::default()).unwrap().len(), 20_000);
     e.destroy();
     assert_eq!(code(&e, Duration::from_secs(60), &Cancel::default()), "DEVICE_LOST");

@@ -151,6 +151,8 @@ fn fits_device(r: &Ray) -> bool {
 /// The same answers as `nearest_cpu`, bit for bit. The device proposes, and f64 fills in what it could not decide.
 pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: Duration, cancel: &Cancel) -> Result<(Vec<Option<Hit>>, Report), Refusal> {
     let start = Instant::now();
+    let Some(until) = start.checked_add(deadline) else { return Err(Refusal::BadInput("a deadline past the end of the clock".into())) };
+    let in_time = || if Instant::now() > until { Err(Refusal::TimedOut("the host did not finish before the deadline".into())) } else { Ok(()) };
     check(rays, boxes)?;
     if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
     if rays.is_empty() || boxes.is_empty() { return Ok((vec![None; rays.len()], Report { total: start.elapsed(), ..Default::default() })); }
@@ -173,13 +175,15 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
         let count = step.min(rays.len() - first);
         Batch { uniform: [first as u32, count as u32, boxes.len() as u32, 0], groups: [count.div_ceil(GROUP) as u32, 1, 1] }
     }).collect();
+    in_time()?;
+    let deadline = until.saturating_duration_since(Instant::now());
     let (out, device) = engine.run(&Job { shader: SHADER, entry: "main", inputs: &[&packed_rays, &packed_boxes], output_bytes: rays.len() as u64 * 8, batches: &batches, deadline }, cancel)?;
 
-    let until = start.checked_add(deadline);
     let columns = Columns::new(boxes);
     let mut undecided = 0;
     let mut answers = Vec::with_capacity(rays.len());
-    for (r, a) in rays.iter().zip(out.chunks_exact(8)) {
+    for (i, (r, a)) in rays.iter().zip(out.chunks_exact(8)).enumerate() {
+        if i % 1024 == 0 { in_time()?; }
         if cancel.is_cancelled() { return Err(Refusal::Cancelled); }
         let word = |i: usize| u32::from_le_bytes([a[i], a[i + 1], a[i + 2], a[i + 3]]);
         let (index, unsure) = (word(0), word(4) != 0 || !fits_device(r));
@@ -189,7 +193,7 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
             i => boxes.get(i as usize).and_then(|b| meet(r, b)).map(|t| Hit { index: i, t }),
         };
         if unsure {
-            if until.is_none_or(|u| Instant::now() > u) { return Err(Refusal::TimedOut("the f64 work did not finish before the deadline".into())); }
+            in_time()?;
             undecided += 1;
             answers.push(columns.nearest(r));
         } else if index != NONE && confirmed.is_none() {
@@ -198,6 +202,7 @@ pub fn nearest_device(engine: &Engine, rays: &[Ray], boxes: &[Aabb], deadline: D
             answers.push(confirmed);
         }
     }
+    in_time()?;
     Ok((answers, Report { device, total: start.elapsed(), undecided }))
 }
 
