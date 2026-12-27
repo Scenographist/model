@@ -2,12 +2,13 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
-from ..canonical import Json, canonical, sha256_hex
+from ..canonical import Json, canonical, digest_of, sha256_hex
 from ..data.candidates import Candidate
-from ..data.schema import Task
-from ..data.splits import split_of
-from ..errors import need
+from ..data.schema import Sample, Task, sample_digest
+from ..data.splits import MANIFEST_SCHEMA, split_of
+from ..errors import Refusal, need
 from ..text import plain, visible
 from .tools import TOOLS
 
@@ -31,21 +32,31 @@ def projection(task: Task) -> dict[str, Json]:
 
 @dataclass(frozen=True, slots=True)
 class Shown:
-    """Earlier briefs with the seed of their split. They are checked each time a prompt is built."""
+    """Earlier samples with the manifest that says where each belongs. They are checked each time a prompt is built."""
 
-    documents: Sequence[Mapping[str, Json]] = ()
-    seed: str = ""
+    samples: Sequence[Sample] = ()
+    manifest: Mapping[str, Any] | None = None
 
 
 NOTHING = Shown()
 
 
-def examples(documents: Sequence[Mapping[str, Json]], seed: str) -> list[Json]:
-    """Earlier briefs to learn the format from. A held-out one, or one with a label, ends the request."""
-    for d in documents:
-        need(set(d) == {"id", "family", "brief", "sceneSha256"}, "CONTAMINATED", "an example has other fields than a training brief")
-        need(split_of(str(d["family"]), seed) == "train", "CONTAMINATED", "an example is from a held-out family")
-    return [str(d["brief"]) for d in documents]
+def examples(shown: Shown) -> list[Json]:
+    """Earlier briefs to learn the format from. One that the manifest does not know as training ends the request.
+
+    The manifest holds the digest of every sample, so a held-out brief cannot borrow the name of a training family.
+    """
+    if not shown.samples:
+        return []
+    m = shown.manifest
+    if m is None or m.get("schema") != MANIFEST_SCHEMA or digest_of({k: v for k, v in m.items() if k != "sha256"}) != m.get("sha256"):
+        raise Refusal("CONTAMINATED", "examples need the manifest of their data set")
+    known = {e["id"]: e for e in m["entries"]}
+    for s in shown.samples:
+        e = known.get(s.id)
+        need(e is not None and e["sampleSha256"] == sample_digest(s), "CONTAMINATED", "an example is not in the data set")
+        need(e is not None and e["split"] == split_of(s.family, m["seed"]) == "train", "CONTAMINATED", "an example is from a held-out family")
+    return [s.task.brief for s in shown.samples]
 
 
 def build_prompt(
@@ -55,7 +66,7 @@ def build_prompt(
     tools: dict[str, Json] = {name: sorted(arguments) for name, arguments in TOOLS.items()}
     data: dict[str, Json] = {
         "brief": task.brief, "scene": projection(task), "edits": [c.to_json() for c in candidates], "answers": list(transcript),
-        "examples": examples(shown.documents, shown.seed),
+        "examples": examples(shown),
         "wishes": [o.to_json() for o in task.objectives], "rules": [c.to_json() for c in task.constraints],
     }  # fmt: skip
     # Tool answers and briefs come from outside too, so hidden characters are taken out of the whole text.

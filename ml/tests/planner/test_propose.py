@@ -9,11 +9,11 @@ from typing import Any, Literal
 import pytest
 import torch
 
-from scenographist_ml.canonical import canonical, sha256_hex
+from scenographist_ml.canonical import canonical, digest_of, sha256_hex
 from scenographist_ml.data.files import frozen
 from scenographist_ml.data.generate import generate, sample_of
 from scenographist_ml.data.schema import Task, judge
-from scenographist_ml.data.splits import retrieval_documents, split_of
+from scenographist_ml.data.splits import build_manifest
 from scenographist_ml.errors import Refusal
 from scenographist_ml.models.byte_transformer import random_transformer
 from scenographist_ml.planner.adapter import Ask, ByteModel, Plan, Turn, open_local, propose
@@ -152,20 +152,34 @@ def test_text_from_a_scene_stays_text() -> None:
 
 
 def test_examples_are_training_briefs_only() -> None:
-    samples = generate(20, 1, "examples")
-    documents = retrieval_documents(samples, "examples")
-    assert examples(documents[:3], "examples") == [d["brief"] for d in documents[:3]]
-    held = next(s for s in samples if split_of(s.family, "examples") == "test")
-    for bad in ({**documents[0], "family": held.family}, {**documents[0], "grade": 3}):
-        with refused("CONTAMINATED"):
-            examples([bad], "examples")
-        # Nor is there a way around the check through the planner.
-        model = Script('{"abstain":"needs-a-person"}')
-        p = ask(model, shown=Shown([bad], "examples"))
-        assert (p.status, p.reason) == ("refused", "CONTAMINATED") and not model.asked
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    split = {e["id"]: e["split"] for e in entries}
+    training = [s for s in samples if split[s.id] == "train"]
     model = Script('{"abstain":"needs-a-person"}')
-    ask(model, shown=Shown(documents[:2], "examples"))
-    assert json.loads(model.asked[0].prompt)["data"]["examples"] == [d["brief"] for d in documents[:2]]
+    ask(model, shown=Shown(training[:2], manifest))
+    assert json.loads(model.asked[0].prompt)["data"]["examples"] == [s.task.brief for s in training[:2]]
+
+    held = [s for s in samples if split[s.id] != "train"]
+    # Every held-out sample, alone and dressed up as a training one.
+    bad = [Shown([s], manifest) for s in held]
+    bad += [Shown([replace(s, id=training[0].id, family=training[0].family)], manifest) for s in held]
+    # No manifest, a changed one, a relabelled one and one for another seed.
+    relabelled: Any = {**manifest, "entries": [{**e, "split": "train"} for e in entries]}
+    del relabelled["sha256"]
+    bad += [
+        Shown(training[:1]), Shown(training[:1], {}), Shown(training[:1], {**manifest, "seed": ""}),
+        Shown(held[:1], {**relabelled, "sha256": digest_of(relabelled)}),
+    ]  # fmt: skip
+    left = build_manifest(samples, labels, str(manifest["seed"]), withdrawn=[training[0].source])
+    bad.append(Shown([training[0]], left))
+    for shown in bad:
+        with refused("CONTAMINATED"):
+            examples(shown)
+    # Nor is there a way around the check through the planner.
+    model = Script('{"abstain":"needs-a-person"}')
+    p = ask(model, shown=bad[0])
+    assert (p.status, p.reason) == ("refused", "CONTAMINATED") and not model.asked
 
 
 SCENE = read_frozen(canonical(TASK.scene.to_json()))

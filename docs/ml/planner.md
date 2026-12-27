@@ -12,7 +12,7 @@ The model can do three things: ask one of four read-only questions about the sce
 | A scene that changes meanwhile | The revision is asked for again before the answer leaves |
 | An edit somebody declined | It isn't offered again |
 | Endless work | Limits on turns, tool calls, tokens and time. The caller can cancel |
-| Held-out examples in a prompt | Each example needs a training family and may have no other field. The check runs whenever a prompt is built |
+| Held-out examples in a prompt | The data set's manifest has to list each example, by digest, as training. The check runs whenever a prompt is built |
 
 Without a model the answer is `unavailable`, with the baseline's order still in it. The four questions give the exact answers in `contracts/model-service/cases.v1.json`, which the TypeScript service runs too.
 
