@@ -9,10 +9,11 @@
  * in a sandbox or not at all. SCENO_PLAYWRIGHT is optional.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdirSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_SHA } from '../src/product/pin.ts';
+import type { Inventory } from './skips.ts';
 
 /**
  * The runner stops a file after 60 s. That fits the normal run, in which the
@@ -21,6 +22,10 @@ import { PRODUCT_SHA } from '../src/product/pin.ts';
  */
 const LIMIT = '--test-timeout=240000';
 const root = fileURLToPath(new URL('../', import.meta.url));
+
+/** The tests that wait for an offline renderer, from the list that scripts/skips.ts compares with every CI run. */
+const NO_RENDERER = 'SCENO_BPY_PYTHON is not set: no offline renderer was run';
+const drawn = (JSON.parse(readFileSync(join(root, 'contracts/testing/skips.v1.json'), 'utf8')) as Inventory).entries.filter((e) => e.reasons.length === 1 && e.reasons[0] === NO_RENDERER).flatMap((e) => e.tests);
 
 /** Skipped although everything is there, and why that is right. */
 export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; /** What the test itself has to say, where its name alone is not enough. */ readonly reason?: string; readonly why: string }[] = [
@@ -37,6 +42,8 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   { test: 'the native search over a synthetic corpus', unless: 'native/target/release/sceno-retrieval', reason: 'blocked: build native/ first (cargo build --release -p sceno-retrieval)', why: 'It needs the search program, and this job builds none yet (#220).' },
   ...['the real programs answer through the desk'].map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'blocked: build native/ first (cargo build --release)', why: 'It needs the native programs, and this job builds none yet (#220).' })),
   ...['an issue, a native lookup, a verified patch, a person, and a note that names the program', 'a stand-in is shown as one, and nothing is learned from it', 'a result that is old, foreign or withdrawn ends the run, and a missing program does not'].map((test) => ({ test, unless: 'native/target/release/sceno-index', reason: 'blocked: build native/ first (cargo build --release -p sceno-index)', why: 'They need the index program, and this job builds none yet (#220).' })),
+  ...drawn.map((test) => ({ test, unless: 'SCENO_BPY_PYTHON', reason: NO_RENDERER, why: 'It needs a Python with Blender. docs/gpu/render.md says how to run it.' })),
+  { test: 'three.js and Cycles show the same objects in the same places, and the same direct light', unless: 'SCENO_PLAYWRIGHT', reason: 'SCENO_PLAYWRIGHT is not set', why: 'With Blender it also needs a browser.' },
   ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
   ...['a loop, a lost parent and damaged columns are refused', 'an older revision, changed rights and another project get no answer at all', 'what a camera frames is what the scene query says, for every place and shape of its frame', 'what stands on the line from a camera is listed, and what is hidden from the reader is not', 'cues and their ticks are read from the score', 'distances, gaps, hierarchy, light and frames are those of the scene query', 'every golden scene goes through, and its boxes contain the corners the product gives', 'nothing that is sent out names a hidden thing', 'what a reader may not see is refused or marked, and cannot be told apart from what is not there']
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together. No workflow has both yet, so it runs by hand: docs/native/interface.md.' })),
