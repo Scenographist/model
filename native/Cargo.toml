@@ -3,7 +3,7 @@
 resolver = "3"
 members = ["crates/*"]
 # These bring many crates of others and keep a lock of their own. A folder that is not there yet does no harm here.
-exclude = ["crates/sceno-gpu", "crates/sceno-simulation", "crates/sceno-temporal"]
+exclude = ["crates/sceno-gpu", "crates/sceno-simulation", "crates/sceno-temporal", "crates/sceno-job"]
 
 [workspace.package]
 version = "0.1.0"
