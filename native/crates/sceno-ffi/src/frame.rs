@@ -2,7 +2,7 @@
 //! protocol, and this layout is replaced by it. `docs/native/interface.md`
 //! describes every byte.
 
-use sceno_types::{Code, Digest, Error, Hasher, Limits, Result, reserve};
+use sceno_types::{Code, Digest, Error, Hasher, Limits, Result};
 use std::io::{ErrorKind, Read, Write};
 
 pub const MAGIC: [u8; 8] = *b"SCENONAT";
@@ -12,6 +12,8 @@ pub const HEADER: usize = 40;
 /// Bytes of one row of that table.
 pub const ROW: usize = 24;
 pub const MAX_SECTIONS: usize = 32;
+/// Bytes of a section for which memory is asked before any has arrived.
+const STEP: usize = 1 << 20;
 
 /// What a section holds. Numbers are little-endian and follow each other without gaps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,10 +170,17 @@ impl Frame {
         }
         let mut sections = Vec::with_capacity(count);
         for (tag, kind, len, row) in rows {
-            let mut bytes = reserve(len, "a section")?;
-            bytes.resize(len, 0);
-            if fill(from, &mut bytes)? != len {
-                return Err(Error::malformed(format!("the input ends inside section {tag}")));
+            // Memory grows with what has arrived. A few bytes that promise a large section get little.
+            let mut bytes = Vec::new();
+            while bytes.len() < len {
+                let (have, more) = (bytes.len(), (len - bytes.len()).min(bytes.len().max(STEP)));
+                bytes
+                    .try_reserve_exact(more)
+                    .map_err(|_| Error::new(Code::OutOfMemory, format!("no memory for section {tag}")))?;
+                bytes.resize(have + more, 0);
+                if fill(from, &mut bytes[have..])? != more {
+                    return Err(Error::malformed(format!("the input ends inside section {tag}")));
+                }
             }
             if check(&row[..16], &bytes) != row[16..] {
                 return Err(Error::malformed(format!("section {tag} was damaged on the way")));
