@@ -8,12 +8,17 @@
  */
 import { isPlainObject } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
-import { divide, quantity, QUANTITY_PLACES, show } from './amount.ts';
+import { amount, divide, quantity, QUANTITY_PLACES, show } from './amount.ts';
 import { METRICS, rateFor, RATES, type Metric, type Rate } from './rates.ts';
 import { costPerTask, latest, price, sift, type Measured, type Period, type UnitCost } from './usage.ts';
 
 /** Work on a local machine. None of these has a price. */
-export const LOCAL_METRICS = { 'local.cpu-ms': 'cpu-ms', 'local.gpu-ms': 'gpu-ms' } as const;
+export const LOCAL_METRICS = {
+  'local.wall-ms': 'wall-ms', 'local.load-ms': 'wall-ms', 'local.cpu-ms': 'cpu-ms', 'local.gpu-ms': 'gpu-ms', 'local.peak-memory-bytes': 'bytes', 'local.peak-device-memory-bytes': 'bytes',
+  'local.input-tokens': 'tokens', 'local.output-tokens': 'tokens', 'local.tool-calls': 'calls',
+} as const;
+/** The most at one time. Peaks of two operations don't add up to anything. */
+const PEAKS: ReadonlySet<string> = new Set(['local.peak-memory-bytes', 'local.peak-device-memory-bytes']);
 export type OperationMetric = Metric | keyof typeof LOCAL_METRICS;
 const UNITS: Readonly<Record<OperationMetric, string>> = { ...METRICS, ...LOCAL_METRICS };
 /** Storage is kept for a time and not used by an operation. */
@@ -30,6 +35,8 @@ export interface Operation {
   readonly outcome: 'verified' | 'unverified' | 'failed';
   /** Measured quantities. A metric that is left out was not recorded, which is not zero. */
   readonly used: Readonly<Partial<Record<OperationMetric, string>>>;
+  /** What a provider really charged for it. Left out or null when nobody knows, which is not zero. Never worked out from `used`. */
+  readonly billed?: { readonly currency: string; readonly amount: string } | null;
 }
 /** The metrics that each kind of operation uses. Without this list, a forgotten metric would look free. */
 export type Uses = Readonly<Record<string, readonly OperationMetric[]>>;
@@ -40,7 +47,7 @@ export interface UnitUse {
   /** Operations with a number for this metric, and those without one. */
   readonly recorded: number;
   readonly missing: number;
-  /** Over the recorded ones. All are null when there is none. The total is a lower bound when some are missing. */
+  /** Over the recorded ones. All are null when there is none. The total is a lower bound when some are missing, and null for a peak. */
   readonly total: string | null;
   readonly mean: string | null;
   readonly median: string | null;
@@ -53,9 +60,11 @@ export interface KindReport {
   readonly verified: number;
   readonly failed: number;
   readonly units: readonly UnitUse[];
-  /** All spending on this kind, failures included, for each verified result. */
+  /** All spending on this kind at list prices, failures included, for each verified result. */
   readonly perVerified: UnitCost;
   /** Metrics that kept the cost of an operation unknown, with the reason. */
+  /** The same from amounts that a provider charged. Kept apart from `perVerified`, and never added to it. */
+  readonly billed: { readonly recorded: number; readonly missing: number; readonly perVerified: UnitCost };
   readonly unpriced: readonly { readonly metric: OperationMetric; readonly reason: string }[];
 }
 /** How much of a meter the operations explain. */
@@ -71,9 +80,10 @@ export interface OperationReport {
 
 const whole = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v), text = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const counted = (v: unknown): boolean => { try { return typeof v === 'string' && quantity(v) >= 0n; } catch { return false; } };
+const charge = (v: unknown): boolean => { try { return v == null || (isPlainObject(v) && /^[A-Z]{3}$/.test(String(v['currency'])) && typeof v['amount'] === 'string' && amount(v['amount']) >= 0n); } catch { return false; } };
 export const isOperation = (o: unknown): o is Operation =>
   isPlainObject(o) && text(o['id']) && whole(o['revision']) && text(o['kind']) && whole(o['from']) && whole(o['to']) && o['from'] <= o['to'] && ['verified', 'unverified', 'failed'].includes(o['outcome'] as string)
-  && isPlainObject(o['used']) && Object.entries(o['used']).every(([m, q]) => canBeUsed(m) && counted(q));
+  && charge(o['billed']) && isPlainObject(o['used']) && Object.entries(o['used']).every(([m, q]) => canBeUsed(m) && counted(q));
 
 /** The smallest value that at least this share of the values do not exceed. */
 const rank = (sorted: readonly bigint[], percent: number): bigint => sorted[Math.max(0, Math.ceil((sorted.length * percent) / 100) - 1)]!;
@@ -84,7 +94,7 @@ function unitUse(metric: OperationMetric, all: readonly Operation[]): UnitUse {
   const base = { metric, unit: UNITS[metric], recorded: v.length, missing: all.length - v.length };
   if (!v.length) return { ...base, total: null, mean: null, median: null, p95: null, largest: null };
   const sum = v.reduce((a, b) => a + b, 0n);
-  return { ...base, total: shown(sum), mean: shown(divide(sum, BigInt(v.length))), median: shown(rank(v, 50)), p95: shown(rank(v, 95)), largest: shown(v.at(-1)!) };
+  return { ...base, total: PEAKS.has(metric) ? null : shown(sum), mean: shown(divide(sum, BigInt(v.length))), median: shown(rank(v, 50)), p95: shown(rank(v, 95)), largest: shown(v.at(-1)!) };
 }
 
 /**
@@ -123,7 +133,11 @@ export function perOperation(given: readonly Operation[], o: { period: Period; u
       return sum;
     };
     const tasks = all.map((x) => ({ id: x.id, revision: x.revision, verified: x.outcome === 'verified', cost: cost(x), currency: 'USD' }));
-    return [{ kind, operations: all.length, verified: tasks.filter((t) => t.verified).length, failed: all.filter((x) => x.outcome === 'failed').length, units: metrics.map((m) => unitUse(m, all)), perVerified: sure(costPerTask(tasks)), unpriced: [...open].map(([metric, reason]) => ({ metric, reason })) }];
+    // An operation without an amount has no currency either, and must not look like a second one.
+    const paid = all.filter((x) => x.billed), currency = paid[0]?.billed?.currency ?? '';
+    const charged = costPerTask(all.map((x) => ({ id: x.id, revision: x.revision, verified: x.outcome === 'verified', cost: x.billed ? amount(x.billed.amount) : null, currency: x.billed?.currency ?? currency })));
+    const billed = { recorded: paid.length, missing: all.length - paid.length, perVerified: sure({ ...charged, numerator: paid.length ? charged.numerator : null, currency: charged.currency || null }) };
+    return [{ kind, operations: all.length, verified: tasks.filter((t) => t.verified).length, failed: all.filter((x) => x.outcome === 'failed').length, units: metrics.map((m) => unitUse(m, all)), perVerified: sure(costPerTask(tasks)), billed, unpriced: [...open].map(([metric, reason]) => ({ metric, reason })) }];
   });
   const explained = (o.measured ?? []).filter((m) => canBeUsed(m.metric)).map((m): Explained => {
     const by = inside.reduce((a, x) => a + quantity(x.used[m.metric] ?? '0'), 0n), base = { metric: m.metric, measured: m.quantity === null ? null : shown(m.quantity), byOperations: shown(by) };
@@ -141,12 +155,33 @@ export function perOperation(given: readonly Operation[], o: { period: Period; u
 }
 
 /** The part of an attempt in `src/bench/usage` that is used here. Connector code imports nothing from there. */
-export interface LocalAttempt { readonly taskId: string; readonly repetition: number; readonly status: 'completed' | 'refused' | 'failed' | 'timeout'; readonly cpuMs: number | null }
-/** Attempts of a local run as operations. `verified` names the attempts whose result a separate check accepted. */
+export interface LocalAttempt {
+  readonly taskId: string;
+  readonly repetition: number;
+  readonly status: 'completed' | 'refused' | 'failed' | 'timeout';
+  readonly wallMs: number | null;
+  readonly cpuMs: number | null;
+  readonly loadMs: number | null;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly toolCalls: number | null;
+  readonly peakMemoryBytes: number | null;
+  readonly peakDeviceMemoryBytes: number | null;
+  readonly billed: { readonly currency: string; readonly minorUnits: number } | null;
+}
+const FROM = { 'local.wall-ms': 'wallMs', 'local.load-ms': 'loadMs', 'local.cpu-ms': 'cpuMs', 'local.peak-memory-bytes': 'peakMemoryBytes', 'local.peak-device-memory-bytes': 'peakDeviceMemoryBytes', 'local.input-tokens': 'inputTokens', 'local.output-tokens': 'outputTokens', 'local.tool-calls': 'toolCalls' } as const;
+/** A cent is a hundredth, and a yen has no part. */
+function fromMinor(b: { readonly currency: string; readonly minorUnits: number }): { currency: string; amount: string } {
+  if (!/^[A-Z]{3}$/.test(b.currency) || !whole(b.minorUnits) || b.minorUnits < 0) throw new Refusal('USAGE_OPERATIONS', 'a billed amount needs a currency and whole smallest units');
+  return { currency: b.currency, amount: show(BigInt(b.minorUnits), new Intl.NumberFormat('en', { style: 'currency', currency: b.currency }).resolvedOptions().maximumFractionDigits ?? 2) };
+}
+
+/** Attempts of a local run as operations. `verified` names the attempts whose result a separate check accepted. What an attempt doesn't know stays out. */
 export function fromAttempts(kind: string, attempts: readonly LocalAttempt[], verified: ReadonlySet<string>, period: Period): Operation[] {
   return attempts.map((a) => {
     const id = `${a.taskId}#${a.repetition}`, answered = a.status === 'completed' || a.status === 'refused';
     if (!answered && verified.has(id)) throw new Refusal('USAGE_OPERATIONS', `${id} gave no result, so nothing could be verified`);
-    return { id, revision: 1, kind, ...period, outcome: !answered ? 'failed' : verified.has(id) ? 'verified' : 'unverified', used: a.cpuMs === null ? {} : { 'local.cpu-ms': a.cpuMs.toFixed(QUANTITY_PLACES) } };
+    const used = Object.fromEntries(Object.entries(FROM).flatMap(([metric, field]) => { const v = a[field]; return v === null ? [] : [[metric, v.toFixed(QUANTITY_PLACES)]]; }));
+    return { id, revision: 1, kind, ...period, outcome: !answered ? 'failed' : verified.has(id) ? 'verified' : 'unverified', used, billed: a.billed && fromMinor(a.billed) };
   });
 }
