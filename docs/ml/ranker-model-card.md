@@ -5,19 +5,20 @@
 | | `pairwise-linear/1` | `compact-set/1` |
 | --- | --- | --- |
 | Purpose | The product's own recipe, `evals/ranker/recipe.v1.json` | A small network that sees the whole choice |
-| Input | 7 features of the product | 9 scene features and 23 features of every candidate, some from the scene graph |
+| Input | 7 features of the product | 16 scene features and 28 features of every candidate, with sight lines, waits between cues, lights, locks and open questions |
 | Structure | One linear layer | Scene and candidate encoders, the mean of all allowed candidates, one scoring head |
 | Loss | Pairwise logistic | Listwise softmax |
-| Parameters | 8 | 5,473 |
-| Weights on disk | 712 bytes | 23 KB |
-| Peak memory of the process | 257 MB, almost all PyTorch | 262 MB |
-| One task | 1.7 ms median, 2.3 ms at 95% | 2.1 ms median, 2.9 ms at 95% |
-| Tasks in a second, batches of 32 | 820 with features and gate, 195,000 for the network alone | 840 and 67,000 |
-| NDCG@3 on validation, 20 random starts | 0.79 on average, 0.75 to 0.83 | 0.80 on average, 0.66 to 0.94 |
+| Parameters | 8 | 5,857 |
+| Weights on disk | 712 bytes | 25 KB |
+| Peak memory of the process | 258 MB, almost all PyTorch | 264 MB |
+| One task | 1.9 ms median, 3.3 ms at 95% | 2.5 ms median, 3.9 ms at 95% |
+| Tasks in a second, batches of 32 | 506 with features and gate, 132,000 for the network alone | 568 and 67,000 |
+| NDCG@3 on validation, 20 random starts | 0.79 on average, 0.75 to 0.83 | 0.82 on average, 0.66 to 0.98 |
+| Right edit first in 96 [challenge rooms](dataset.md#the-challenge-rooms), 20 random starts | 31 on average, 13 to 53 | 33 on average, 0 to 84 |
 
 Measured with random weights on a shared 4-core cloud CPU: [cost](evidence/ranker-cost-2026-12-27.json) by `sceno-ml cost`, [time](evidence/ranker-times-2026-12-27.json) by `sceno-ml times` over all 838 tasks. Nearly all of the time goes into the features, not into the network.
 
-**The last row is a warning.** On the same tasks a random order scores 0.77, the product's rule 0.75 and the hand-written `wishes/1` 0.999. One lucky start reaches 0.94 without having learned anything. A single good number after training would therefore prove little, so the comparison is made against `wishes/1`, by family and on the test split.
+**The last two rows are a warning.** On the same tasks a random order scores 0.77, the product's rule 0.75 and the hand-written `wishes/2` 0.999. In the challenge rooms these are 36, 53 and 96 of 96. One lucky start reaches 0.98 without having learned anything. A single good number after training would therefore prove little, so the comparison is made against `wishes/2`, by family and on the test split.
 
 **Intended use:** ordering edits that have already passed every hard check. **Not for:** deciding what is allowed, structural or fire safety, making edits, or judging people's work.
 
@@ -49,7 +50,7 @@ Three things are missing:
 
 ## Promotion
 
-Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/1` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. The code then answers `ready-for-owner-decision` at best. It never promotes a model. Today it answers `blocked`.
+Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/2` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. The code then answers `ready-for-owner-decision` at best. It never promotes a model. Today it answers `blocked`.
 
 When the ranker may answer is decided on the validation split by `sceno-ml calibrate`: only above the margin at which at least 80% of first places were right, at the lower end of the interval. With too little evidence there is no such margin and it never answers. The record names the checkpoint, and `sceno-ml measure` refuses to open the test split without it.
 

@@ -53,17 +53,20 @@ def _times() -> dict[str, object]:
 
 
 def _evaluate(root: Path, check: bool) -> dict[str, object]:
+    from .evaluation.challenge import report  # noqa: PLC0415
     from .evaluation.compare import baselines  # noqa: PLC0415
     from .runtime.artifacts import pretty  # noqa: PLC0415
 
-    out, where = baselines(), root / "contracts/ml/scene-cue/baseline-results.v1.json"
-    if not where.parent.is_dir():
+    where = root / "contracts/ml/scene-cue"
+    if not where.is_dir():
         raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
-    if not check:
-        where.write_bytes(pretty(out))
-    elif not where.is_file() or where.read_bytes() != pretty(out):
-        raise Refusal("RESULTS_STALE", "run `sceno-ml evaluate` and review the difference")
-    return dict(out)
+    results = {"baseline-results.v1.json": baselines(), "challenge-results.v1.json": report()}
+    for name, out in results.items():
+        if not check:
+            (where / name).write_bytes(pretty(out))
+        elif not (where / name).is_file() or (where / name).read_bytes() != pretty(out):
+            raise Refusal("RESULTS_STALE", "run `sceno-ml evaluate` and review the difference")
+    return {**results["baseline-results.v1.json"], "challenge": results["challenge-results.v1.json"]}
 
 
 def _rehearse(recipe: Path) -> dict[str, object]:

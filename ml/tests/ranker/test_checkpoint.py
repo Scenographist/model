@@ -223,8 +223,8 @@ def test_nothing_is_promoted_today() -> None:
     split = {e["id"]: e["split"] for e in entries}
     pairs = [(s, labels[s.id]) for s in samples if split[s.id] == "validation"]
     scorer = LearnedScorer(build("compact-set/1", 9), "random")
-    report = compare(pairs, {"wishes/1": run(pairs, wishes, "wishes/1"), "random": run(pairs, scorer, "random")}, "wishes/1")
-    found = promotion(report, "wishes/1", "random", 1.0, 0)
+    report = compare(pairs, {"wishes/2": run(pairs, wishes, "wishes/2"), "random": run(pairs, scorer, "random")}, "wishes/2")
+    found = promotion(report, "wishes/2", "random", 1.0, 0)
     assert found["state"] == "blocked" and isinstance(found["reasons"], list) and len(found["reasons"]) == 3
     best = {
         "ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "answeredFamilies": 40, "samples": 100,
@@ -232,20 +232,20 @@ def test_nothing_is_promoted_today() -> None:
     }  # fmt: skip
     ideal: dict[str, Any] = {
         "evidence": "measured-with-people",
-        "reference": "wishes/1",
-        "scorers": {"m": best, "wishes/1": {"abstention": {"wrong": 0}}},
+        "reference": "wishes/2",
+        "scorers": {"m": best, "wishes/2": {"abstention": {"wrong": 0}}},
     }
-    assert promotion(ideal, "wishes/1", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
+    assert promotion(ideal, "wishes/2", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
     picky = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "answeredFamilies": 3, "abstention": {"expected": 20, "wrong": 77}}}}
-    reasons = promotion(picky, "wishes/1", "m", 5.0, 30)["reasons"]
+    reasons = promotion(picky, "wishes/2", "m", 5.0, 30)["reasons"]
     assert reasons == ["3 of 30 unseen families", "no answer in 77 of 80 tasks that have one"]
-    silent = {**ideal, "scorers": {"m": best, "wishes/1": {"abstention": {"wrong": 1}}}}
-    assert promotion(silent, "wishes/1", "m", 5.0, 30)["reasons"] == ["wishes/1 was held back from 1 tasks"]
-    assert promotion({**ideal, "scorers": {"m": best}}, "wishes/1", "m", 5.0, 30)["state"] == "blocked"
+    silent = {**ideal, "scorers": {"m": best, "wishes/2": {"abstention": {"wrong": 1}}}}
+    assert promotion(silent, "wishes/2", "m", 5.0, 30)["reasons"] == ["wishes/2 was held back from 1 tasks"]
+    assert promotion({**ideal, "scorers": {"m": best}}, "wishes/2", "m", 5.0, 30)["state"] == "blocked"
     nan = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "ndcgMinusReference": {"low95": math.nan}}}}
-    assert promotion(nan, "wishes/1", "m", 5.0, 30)["state"] == "blocked"
+    assert promotion(nan, "wishes/2", "m", 5.0, 30)["state"] == "blocked"
     for time in (math.nan, math.inf, -1.0):
-        assert promotion(ideal, "wishes/1", "m", time, 30)["reasons"] == ["too slow, or not measured"]
+        assert promotion(ideal, "wishes/2", "m", time, 30)["reasons"] == ["too slow, or not measured"]
 
 
 def test_temperature() -> None:
