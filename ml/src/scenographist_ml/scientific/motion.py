@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import ArrayLike
 from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
 
 from .checked import Array, Refused, Result, numbers
 
@@ -103,3 +104,31 @@ def spheres_touch(a: MovingSphere, b: MovingSphere, horizon: float) -> float | N
     # The smaller root, in the form that does not subtract two nearly equal numbers.
     t = apart / (-closing + np.sqrt(room))
     return float(t) if t <= end else None
+
+
+def falling_touch(a: MovingSphere, b: MovingSphere, pull_a: ArrayLike, pull_b: ArrayLike, horizon: float) -> float | None:
+    """The first time from 0 to `horizon` at which two spheres touch, each with a constant acceleration, or None.
+
+    The squared distance is of fourth degree in time. Between two times at which it turns it only rises or only falls, so
+    each stretch has at most one crossing. A touch that is lighter than 1e-12 of the squared radius may be missed.
+    """
+    p = numbers("centre", a.centre, (3,)) - numbers("centre", b.centre, (3,))
+    v = numbers("velocity", a.velocity, (3,)) - numbers("velocity", b.velocity, (3,))
+    g = (numbers("pull", pull_a, (3,)) - numbers("pull", pull_b, (3,))) / 2
+    r = float(numbers("radius", a.radius, (), at_least=0)) + float(numbers("radius", b.radius, (), at_least=0))
+    end = float(numbers("horizon", horizon, (), at_least=0))
+
+    def gap(t: float) -> float:
+        way = p + v * t + g * t * t
+        return float(way @ way) - r * r
+
+    if gap(0) <= 0:
+        return 0.0
+    slope = np.polynomial.Polynomial([2 * p @ v, 2 * (v @ v + 2 * p @ g), 6 * v @ g, 4 * g @ g])
+    turns = [float(t.real) for t in np.atleast_1d(slope.trim().roots()) if abs(t.imag) <= 1e-7 * (1 + abs(t)) and 0 < t.real < end]
+    before = 0.0
+    for t in [*sorted(turns), end]:
+        if gap(t) <= 1e-12 * r * r:
+            return float(brentq(gap, before, t, xtol=1e-14)) if gap(t) < 0 else t
+        before = t
+    return None
