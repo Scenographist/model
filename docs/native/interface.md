@@ -1,0 +1,62 @@
+# The process boundary `sceno-native`
+
+**Provisional.** Issue #222 owns the shared protocol. When it is there, it replaces the frame on this page, and the operations stay.
+
+The program reads requests from standard input and writes one answer for each to standard output, in order. It takes no arguments, opens no file and no connection. To cancel, end the process.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | the input ended and every request was answered; an answer can be a refusal |
+| 1 | the caller closed the output |
+| 2 | a frame could not be read; the last answer says why |
+
+## Frame
+
+All numbers are little-endian. A request and an answer have the same form.
+
+| Byte | Type | Request | Answer |
+|---|---|---|---|
+| 0 | 8 bytes | `SCENONAT` | the same |
+| 8 | u32 | version, 1 | the same |
+| 12 | u32 | operation | 0 done, 1 refused |
+| 16 | u64 | number chosen by the caller | the same number |
+| 24 | u64 | steps allowed, 0 for 1,000,000,000 | steps taken |
+| 32 | u32 | number of sections, at most 32 | the same |
+| 36 | 4 bytes | start of the SHA-256 of bytes 0 to 35 | the same |
+
+Then one row of 24 bytes for each section, and after the last row the sections themselves, without gaps.
+
+| Byte | Type | |
+|---|---|---|
+| 0 | u32 | tag: what the section means to the operation, once per frame |
+| 4 | u32 | 1 text (UTF-8), 2 f64, 3 f32, 4 u32, 5 u64, 6 bytes |
+| 8 | u64 | length in bytes |
+| 16 | 8 bytes | start of the SHA-256 of bytes 0 to 15 of this row and the section |
+
+The checks find damage. They do not prove who sent something.
+
+## Operations
+
+| Number | Name | Sections in | Sections out |
+|---|---|---|---|
+| 1 | `describe` | none | 1 name and version, 2 operations, 3 versions of frame and error codes, 4 limits: vertices, triangles, objects, bytes, results |
+| 2 | `mesh.digest` | 1 positions, f64 or f32 in threes; 2 corners, u32 in threes | 1 the digest that `meshDigest` gives |
+
+## Refusal
+
+Section 1 is the code, section 2 a sentence for people.
+
+| Code | When |
+|---|---|
+| `NON_FINITE` | NaN or an infinity |
+| `MALFORMED_INPUT` | the input contradicts itself or its description |
+| `OUT_OF_BOUNDS` | a coordinate beyond ±10,000 m |
+| `UNIT_MISMATCH` | units that do not fit together |
+| `UNSUPPORTED_VERSION` | a frame of another version |
+| `UNSUPPORTED` | understood, and not something this program does |
+| `LIMIT_EXCEEDED` | more items or bytes than allowed |
+| `WORK_BUDGET` | the steps ran out before there was an answer |
+| `CANCELLED` | the caller cancelled |
+| `OUT_OF_MEMORY` | the system gave no memory |
+| `STALE` | asked about another revision |
+| `NOT_FOUND` | not there, or not visible to the one who asks; the two are never told apart |

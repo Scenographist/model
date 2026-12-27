@@ -1,0 +1,13 @@
+[package]
+name = "sceno-types"
+description = "Units, frames, typed buffers, limits and errors that the native crates share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sha2.workspace = true
+
+[lints]
+workspace = true
