@@ -11,6 +11,8 @@ import { type RuntimeProfile, sealProfile } from '../runtime/profile.ts';
 
 export const SCOPE = Object.freeze({ tenant: 'synthetic-tenant', project: 'synthetic-project' });
 export const MACHINE = Object.freeze({ fingerprint: sha256('synthetic machine'), device: 'cpu' });
+/** The same made-up machine by the product's rule. */
+export const PRODUCT_MACHINE = sha256('the machine by the rule of the product');
 
 export interface SyntheticAuthority extends GrantAuthority {
   readonly keyId: string;
@@ -75,7 +77,7 @@ export function productAdmission(profile: RuntimeProfile, g: NativeGrant, overri
     schema: PRODUCT_ADMISSION_SCHEMA, repository: PRODUCT_REPOSITORY, model: { id: g.model.id, sha256: g.model.weightsDigest },
     license: { spdx: g.license.spdx, textSha256: g.license.textDigest, reviewedBy: g.license.reviewedBy },
     runtime: { name: g.runtime.name, version: g.runtime.version, sha256: g.runtime.buildDigest, libraries: {}, endpoint: productEndpoint(profile.endpoint) ?? 'unix:/none' },
-    machine: { fingerprint: sha256('the machine by the rule of the product'), device: productDevice(g.machine.device) ?? 'cpu', context: g.budgets.contextTokens },
+    machine: { fingerprint: PRODUCT_MACHINE, device: productDevice(g.machine.device) ?? 'cpu', context: g.budgets.contextTokens },
     purpose: 'qualification', requestedBy: g.requestedBy, approver: g.approvedBy, approvedAt: new Date(g.notBefore).toISOString(), expiresAt: new Date(g.expiresAt).toISOString(), ...overrides,
   };
 }
