@@ -31,7 +31,7 @@ Deployments, DNS, Access, WAF, secrets, migrations, deletion and spending always
 | `disabled` | Records the signal, suggests nothing, also for high impact | No |
 | `observe` | Records what it would do | No |
 | `propose` | Records what it would do, for a person to do by hand | No |
-| `supervised` | Makes a job for 15 minutes | After a single-use approval by a person |
+| `supervised` | Makes a job for 15 minutes | After a single-use approval by a person whom the policy lists |
 | `restricted` | Makes a job for 15 minutes | Yes, on the simulated inventory |
 
 `observe` and `propose` do the same in this version. A host shows proposals to somebody and keeps observations for later.
@@ -40,12 +40,15 @@ Deployments, DNS, Access, WAF, secrets, migrations, deletion and spending always
 
 ```ts
 const governor = new Governor({ inventory, now, audit });
-governor.install(policy);              // owner, opt-in, end within 90 days, limits
+governor.install(policy);              // owner, opt-in, approvers, end within 90 days, limits
 const [r] = governor.tick([signal]);   // the host decides when; there are no timers
 const approval = governor.approve(r.jobId, 'person:owner');
 await governor.run(r.jobId, approval);
 governor.stop('person:owner', 'emergency');
 ```
+
+Only somebody in `approvers` of the policy can approve, and never the one who asked for the job. A host that knows who asked puts it into `by` of the signal; without it the job says `governor`. If a signal has a `by` that is no `person:` or `agent:` id, nobody can approve its job.
+A policy reference belongs to one policy for the life of the governor, also after a withdrawal. A second one with the same reference is refused, whoever its tenant is.
 
 Everything is checked again just before a run. The budget is taken before the first call. Reading and storing are separate. After the read the clock, the policy and the job are checked again, so a stop or an expiry between them keeps the old copy.
 
@@ -105,6 +108,8 @@ The first version believed the age in the signal. 25 of its 289 suggestions were
 
 ## Limits
 
+- The governor checks the name of an approver against the policy and does not check who somebody is. The host has to know that.
+- A state that was saved before `approvers` existed is refused (`STATE_INVALID`). A person starts a new governor.
 - Jobs run one at a time in one process. Two governors are noticed only when they share an audit.
 - The daily budget is the last 24 hours, not a calendar day. A failed read costs its full reservation.
 - Escalations are not grouped. Each new signal gives one, which can be too many.

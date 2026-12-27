@@ -31,3 +31,8 @@ def test_every_file_has_a_digest() -> None:
         for name, p in packages(where).items():
             files = [*p.get("wheels", []), *([p["sdist"]] if "sdist" in p else [])]
             assert all(f["hash"].startswith("sha256:") for f in files) and (files or "editable" in p["source"] or "virtual" in p["source"]), name
+
+
+def test_no_package_that_downloads_models_is_locked() -> None:
+    for where in (ML, ML / "profiles/cuda"):
+        assert not [n for n in packages(where) if n.split()[0] in ("huggingface-hub", "transformers", "hf-xet", "requests", "httpx")]
