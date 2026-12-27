@@ -20,8 +20,8 @@ const policy = { decide: () => ({ allow: true, reason: "measurement" }) }, admis
 const nameAt = new Map<string, string[]>();
 for (const c of chunks) { const at = `${c.locator.source}:${c.locator.startLine}:${c.locator.endLine}`; nameAt.set(at, [...(nameAt.get(at) ?? []), c.keys[2] as string]); }
 const keysOf = (l: Locator) => nameAt.get(`${l.source}:${l.startLine}:${l.endLine}`) ?? [];
-// A label may name a class where the index has its method, or the other way round.
-const same = (label: string, key: string) => key === label || key.startsWith(`${label}.`);
+// A label may name a class where the index has its method, or a column without its table.
+const same = (label: string, key: string) => key === label || key.startsWith(`${label}.`) || (/\.sql#[^.]+$/.test(label) && key.startsWith(`${label.split("#")[0]}#`) && key.endsWith(`.${label.split("#")[1]}`));
 // The cited lines are read by Git itself, not through an index.
 const lines = new Map<string, string[]>();
 const cited = ({ source, startLine, endLine }: Locator): string => {

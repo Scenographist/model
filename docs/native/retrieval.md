@@ -126,6 +126,58 @@ With seven to nine questions each, one question moves a domain by 0.11 to 0.14. 
 
 The other five sets are regression sets now. The gate was fitted on them, so their figures are no evidence. On `heldout-240`, 13 of 70 are declined by mistake (35 before) and 39 of 50 without an answer are declined (45 before).
 
+## Why not better: what was tried after that
+
+All six question sets are used now, these 153 included. They are development data and prove nothing about new questions. Together they have 318 questions with an answer and 175 without. An answer needs one source or several, 375 in all, and 153 of these are not among the first five:
+
+| What is true of the lost source | Sources |
+| --- | ---: |
+| At most a sixth of the question's words are anywhere in it, comments and path included | 60 |
+| At most a third | 45 |
+| Another declaration of the right file is among the first five | 31 |
+| More than a third, and others rank higher | 17 |
+| It is not in the corpus | 0 |
+
+So for 105 of 153 the code and the person use different words. Of the 55 questions that need several sources, 16 find all, 19 some and 20 none.
+
+A mistake in the measurement was found on the way: four labels name a column without its table (`#cue_tick`), and the index calls it `review_comments.cue_tick`. They count as found now. It moves recall@10 on the 153 questions from 0.60 to 0.61 and recall@5 not at all.
+
+About fifty settings were tried on the six sets. The table shows the gain over the same search without the change. The interval is 95%, from resampling the questions, and it is too narrow, because the best of many was looked for.
+
+| Idea | Recall@5 | Interval | On the newest 153 |
+| --- | ---: | --- | ---: |
+| Titles of the tests that use a declaration, as one more part of it | +0.016 | 0.002 to 0.031 | −0.005 |
+| Paragraphs of the product's documents that name it | +0.006 | −0.009 to 0.022 | −0.011 |
+| General synonyms from WordNet, up to three senses, with the two above | +0.025 | 0.000 to 0.052 | +0.005 |
+| Words of the first five hits added to the question | +0.003 | −0.017 to 0.025 | −0.021 |
+| Each part of a long question scored by itself | +0.011 | −0.006 to 0.030 | −0.011 |
+| Other weights, saturation, a limit for rare words, links, files | within ±0.02 but for the worst | | |
+
+None of them clearly helps on the newest questions, and WordNet lets more questions without an answer through (76% declined in place of 81%). None was added. More work on words is not worth it.
+
+**The gate is at its limit too.** Fitted on five sets and tried on the sixth, each in turn, the same four signals decline 27% by mistake and 83% rightly. More signals of the same kind give 25% and 78%. Only the length of the question separates better, 13% and 77%, and that is a habit of the authors and stays out. No threshold on these signals reaches at most 20% and at least 80% at once.
+
+What is missing is something that knows that two texts mean the same: a trained encoder, and for the near misses a reranker that reads both. The code for them is in #229. Neither has been admitted (#219).
+
+## Time
+
+The benchmark of #227 ([PR 308](https://github.com/Scenographist/model/pull/308)) reports 25 ms for 60 questions over 5,000 short made-up declarations, and 2.5 ms for TypeScript. The two did different work: TypeScript only ranked, and the native side also went through the channel, asked for the right to each hit again and weighed the evidence. `scripts/profile-native-retrieval.ts` takes this apart. Milliseconds for one question, the middle of 20 rounds, on a shared machine with 4 cores:
+
+| | Made up, 5,000 | Product, 8,951 |
+| --- | ---: | ---: |
+| TypeScript, ranking alone | 0.04–0.06 | 10.4–11.1 |
+| Native: an empty request there and back | 0.01–0.05 | 0.04–0.1 |
+| Native: that and the ranking | 0.04–0.07 | 0.6–0.8 |
+| Digests of ten texts, for the rights | 0.09–0.13 | 0.11–0.13 |
+| **Native, complete, before** | 0.21 | 0.86 |
+| **Native, complete, now** | 0.05 | 0.63 |
+| Build: TypeScript / native with the texts sent | 170–250 / 180–290 | 1,690–2,250 / 990–1,580 |
+| Memory of the process, peak | 19 MB | 76 MB with two scopes, 45 MB with one |
+
+- **The cause was the digest**, computed again for every hit of every question. The texts are frozen copies, so it is taken once now, when they are opened. The right itself is still asked for each hit and each question. All 493 questions give the same answers as before, field by field.
+- **On small texts the native search has no benefit.** Ranking takes TypeScript no longer than the way to another process and back. A corpus like that should stay in TypeScript.
+- **On the product's code it ranks about 15 times as fast** and builds faster. Its declarations are longer and share words, so there is much more to add up. But 11 ms is far below the limit of 250 ms, so speed alone is no reason to turn it on.
+
 ## Vectors
 
 No trained encoder is admitted, so none was measured. The hash baseline of #229 made ranking worse on the 220 older questions, so it stays off too:
@@ -149,7 +201,6 @@ Even the largest is inside the limit of 250 ms. An approximate index would give 
 
 ## Limits
 
-- A `#` comment that holds a `*` or a web address loses the text before it. It was found in review and left as it is: a change of ranking needs new questions.
 - Up to 64 words, padding a question still makes every missing word weigh less.
 - The questions are used now. The next change of ranking, gate or filter needs new ones.
 - #240 asks for an independent review before promotion. Two language models are none.
@@ -172,6 +223,10 @@ node bin/run-tests.mjs tests/retrieval/native.test.ts
 
 ```bash
 node bin/run.mjs scripts/measure-native-retrieval.ts <product checkout> tests/retrieval/code-questions.challenge-240.json --ids
+```
+
+```bash
+node bin/run.mjs scripts/profile-native-retrieval.ts <product checkout> tests/retrieval/code-questions.challenge-240.json
 ```
 
 ```bash
