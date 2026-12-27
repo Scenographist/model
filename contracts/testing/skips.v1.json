@@ -792,6 +792,31 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/scene/context/context.test.ts",
+   "tests": [
+    "a fact that did not fit leaves the question open",
+    "a hidden object is as if it did not exist, a deleted one is named, and another revision gives nothing",
+    "a measurement comes from the scene, and never from a text that states one",
+    "a quoted order stays a string, and nothing found is no answer",
+    "code goes to engineers only, and weak hits to nobody",
+    "disputed research comes whole or not at all, and one text comes once",
+    "geometry, frames, light, cameras, cues, files and hierarchy all come as computed facts",
+    "rights are asked per use, and a withdrawal on the way voids everything",
+    "that a file stands in the scene gives nobody a right to it",
+    "the Python side reads the same context"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 242,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/scene/contract/contract.test.ts",
    "tests": [
     "scene contract at the locked revision"
