@@ -642,7 +642,10 @@
    "tests": [
     "a GPU is refused, and never replaced by the CPU",
     "a still repeats exactly, and one drawn wrong is rejected however alike the whole picture is",
-    "brightness and place agree with sums done by hand"
+    "brightness and place agree with sums done by hand",
+    "surfaces in the same place are refused where the camera sees them",
+    "textures, spots, glow, metal, background, near and far agree with sums done by hand",
+    "the renderer ends when its caller dies"
    ],
    "groups": [],
    "reasons": [
@@ -652,7 +655,7 @@
     "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
    ],
    "issue": 239,
-   "status": "ran and passed with Blender 5.3.1 on a CPU, 26 December 2026",
+   "status": "ran and passed with Blender 5.3.1 on a CPU, 27 December 2026",
    "remedy": "none for the code; docs/gpu/render.md has the command"
   },
   {
