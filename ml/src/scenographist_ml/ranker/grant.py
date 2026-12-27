@@ -15,6 +15,8 @@ class Request:
     code_revision: str
     #: Digest of the source files that run. A revision is only what the caller says.
     code_sha256: str
+    #: Digest of the paused run to go on from, if any. Its folder cannot vouch for itself.
+    resume_sha256: str | None = None
     purpose: str = "training"
 
 

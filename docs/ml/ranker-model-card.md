@@ -32,7 +32,7 @@ A rehearsal reads the real splits, runs one epoch forward and backward, and vali
 
 ## Training
 
-`train` asks for a permission that names the recipe, the data and the digest of the source files that run, before it reads a label and again before it writes the result. It reads only the data set the permission names. If the permission is gone at the end, the files of this run are removed. Files of an earlier run that this one continued stay where they are, and a `paused` one is refused as a scorer. The only verifier today refuses. Four things are missing:
+`train` asks for a permission that names the recipe, the data and the digest of the source files that run, before it reads a label and again before it writes the result. It reads only the data set the permission names, and goes on only from the paused run whose digest the permission names. If the permission is gone at the end, the files of this run are removed. Files of an earlier run that this one continued stay where they are, and a `paused` one is refused as a scorer. The only verifier today refuses. Four things are missing:
 
 1. A training purpose and its authority ([219](https://github.com/Scenographist/model/issues/219)). The present admission contract denies training.
 2. Preferences from people. On the synthetic formula the baseline scores 0.99, so nothing is left to gain.
@@ -41,7 +41,7 @@ A rehearsal reads the real splits, runs one epoch forward and backward, and vali
 
 ## Promotion
 
-Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/1` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. Only answered families count, and a missing answer scores 0. The code then answers `ready-for-owner-decision` at best. It never promotes a model. Today it answers `blocked`.
+Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/1` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. The code then answers `ready-for-owner-decision` at best. It never promotes a model. Today it answers `blocked`.
 
 Whether the ranker may abstain is decided on the validation split: it answers only above a margin at which enough first places were right. With too little evidence there is no such margin.
 

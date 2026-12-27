@@ -93,11 +93,15 @@ def rehearse(root: Path, recipe: Recipe) -> dict[str, Json]:
 
 def train(
     root: Path, out: Path, recipe: Recipe, code_revision: str, *, verifier: Verifier = no_authority,
-    resume: Path | None = None, cancelled: Callable[[], bool] = lambda: False,
+    resume: Path | None = None, resume_sha256: str | None = None, cancelled: Callable[[], bool] = lambda: False,
 ) -> Outcome:  # fmt: skip
-    """Asks for permission before it reads one label, and again before it writes the weights."""
+    """Asks for permission before it reads one label, and again before it writes the weights.
+
+    `resume_sha256` is the digest of the paused manifest. The permission names it too.
+    """
     need(re.fullmatch(r"[0-9a-f]{40}", code_revision), "CONFIG_REFUSED", "the full revision of the code")
-    request = Request(recipe.digest(), read_manifest(root)["sha256"], code_revision, checkpoint.code_digest())
+    need((resume is None) == (resume_sha256 is None), "RESUME_REFUSED", "a paused run and its digest go together")
+    request = Request(recipe.digest(), read_manifest(root)["sha256"], code_revision, checkpoint.code_digest(), resume_sha256)
     grant = permitted(request, verifier)
     written: list[Path] = []
     with deterministic(recipe.seed):
@@ -107,6 +111,7 @@ def train(
         progress, best = Progress(), None
         if resume:
             progress, best = restore(resume, model, optimizer, request)
+            need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
         out.mkdir(parents=True, exist_ok=True)
 
         def keep(at: Progress, state: dict[str, Tensor]) -> None:
@@ -120,6 +125,8 @@ def train(
         outcome = fit(model, lambda n: data.epoch(model, n), lambda: data.validate(model), recipe, steps_per_epoch=data.steps, optimizer=optimizer,
                       progress=progress, best_state=best, after_epoch=keep, cancelled=cancelled)  # fmt: skip
     need(outcome.progress.best_epoch >= 0, "NOTHING_LEARNED", f"the run ended ({outcome.stop}) before one epoch was finished")
+    untouched = checkpoint.state_digest(copy_state(build(recipe.architecture, recipe.seed)))
+    need(checkpoint.state_digest(outcome.state) != untouched, "NOTHING_LEARNED", "the best weights are the ones it started with")
     try:
         permitted(request, verifier)
     except Refusal:
@@ -137,6 +144,7 @@ def train(
 def restore(directory: Path, model: torch.nn.Module, optimizer: torch.optim.AdamW, request: Request) -> tuple[Progress, dict[str, Tensor]]:
     """Goes on where a run stopped, with the same recipe, data and code only."""
     m = checkpoint.read_manifest(directory)
+    need(m["sha256"] == request.resume_sha256, "RESUME_REFUSED", "not the paused run that was permitted")
     need(m["kind"] == "paused", "RESUME_REFUSED", "not a run that can go on")
     same = (read_recipe(m["recipe"]).digest(), m["dataManifestSha256"], m["codeRevision"], m["codeSha256"])
     need(

@@ -52,7 +52,7 @@ def save(
     need(re.fullmatch(r"[0-9a-f]{40}", code_revision) and re.fullmatch(r"[0-9a-f]{64}", manifest_sha256), "CHECKPOINT_REFUSED", "full digests")
     at = progress or Progress()
     need((kind != "initial") == (grant is not None), "CHECKPOINT_REFUSED", "learned weights name their permission, and nothing else has one")
-    need(kind == "initial" or at.best_epoch >= 0, "CHECKPOINT_REFUSED", "no epoch was finished, so nothing was learned")
+    need(kind == "initial" or 0 <= at.best_epoch < at.epoch <= at.step, "CHECKPOINT_REFUSED", "no epoch was finished, so nothing was learned")
     directory.mkdir(parents=True, exist_ok=False)
     files: dict[str, Json] = {}
     parts = {"weights": state, "current": current, "optimizer": optimizer_tensors(optimizer) if optimizer else None}
@@ -87,7 +87,8 @@ def read_manifest(directory: Path) -> dict[str, Any]:
     need(isinstance(m, dict) and set(m) == _FIELDS and m["schema"] == CHECKPOINT_SCHEMA, "CHECKPOINT_REFUSED", "another kind of file")
     need(digest_of({k: v for k, v in m.items() if k != "sha256"}) == m["sha256"], "CHECKPOINT_REFUSED", "the manifest was changed")
     need(m["kind"] in ("initial", "paused", "trained") and (m["kind"] != "initial") == bool(m["grant"]), "CHECKPOINT_REFUSED", "kind and permission")
-    need(m["kind"] == "initial" or m["progress"]["bestEpoch"] >= 0, "CHECKPOINT_REFUSED", "no epoch was finished")
+    p = m["progress"]
+    need(m["kind"] == "initial" or 0 <= p["bestEpoch"] < p["epoch"] <= p["step"], "CHECKPOINT_REFUSED", "no epoch was finished")
     names = {"version": FEATURE_VERSION, "scene": list(SCENE_FEATURES), "candidate": list(CANDIDATE_FEATURES)}
     need(m["featureNames"] == names and m["vocabulary"] == VOCABULARY, "CHECKPOINT_REFUSED", "made for other features or operations")
     return dict(m)
