@@ -13,7 +13,7 @@ import { type Backend, BackendError, type BackendFailure, type GenerateRequest, 
 import { type RuntimeProfile, sealProfile } from '../profile.ts';
 import type { Transport } from '../transport.ts';
 import { type Launch, launchDigestOf } from './launch.ts';
-import type { RuntimeProcess, Supervisor } from './process.ts';
+import { endFailure, type RuntimeProcess, type Supervisor } from './process.ts';
 
 export interface SupervisedOptions {
   readonly supervisor: Supervisor;
@@ -70,7 +70,7 @@ export function supervisedBackend(options: SupervisedOptions): SupervisedBackend
   /** `paid`: the gateway has taken this request from the budget, so it may be the last one. */
   const live = (paid = false): Backend => {
     if (!inner || !owned) throw new BackendError('RUNTIME_UNREACHABLE');
-    if (owned.state !== 'running') throw new BackendError(owned.endReason === 'memory' ? 'OUT_OF_MEMORY' : 'RUNTIME_UNREACHABLE');
+    if (owned.state !== 'running') throw new BackendError(endFailure(owned.endReason));
     if (denials().some((d) => !(paid && d.code === 'BUDGET_EXHAUSTED')) || (paid && !admission.redeem())) throw new BackendError('NOT_AUTHORIZED');
     if (owned.artifacts && !owned.artifacts.unchanged()) throw new BackendError('ARTIFACT_REFUSED');
     return inner;

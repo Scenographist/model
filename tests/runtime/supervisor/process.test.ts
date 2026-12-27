@@ -11,8 +11,8 @@ import { isFixtureLaunch } from '../../../src/runtime/supervisor/backend.ts';
 import { buildDigestOf, launchDigestOf, treeDigest } from '../../../src/runtime/supervisor/launch.ts';
 import { linux, type Platform } from '../../../src/runtime/supervisor/platform.ts';
 import { MAX_CRASHES, proveIsolation, Supervisor } from '../../../src/runtime/supervisor/process.ts';
-import { systemClock } from '../../../src/core/clock.ts';
-import { workerRig, type WorkerRigOptions } from '../../../src/testing/native-worker.ts';
+import { ManualClock, systemClock } from '../../../src/core/clock.ts';
+import { type WorkerRig, workerRig, type WorkerRigOptions } from '../../../src/testing/native-worker.ts';
 import { NEEDS_SANDBOX, refusal, running, until } from './helpers.ts';
 
 installNetworkGuard('local-only', { relax: true });
@@ -126,6 +126,32 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     r.authority.revoke();
     assert.equal(await refusal(r.gateway.generate({ prompt: 'p', output: text })), 'ADMISSION_REVOKED');
     assert.deepEqual([r.gateway.state, r.backend.process!.state], ['closed', 'stopped']);
+  });
+
+  const taken: [string, (r: WorkerRig, clock: ManualClock) => void][] = [
+    ['the epoch moves on', (r) => r.authority.revoke()], ['the kill switch is on', (r) => r.authority.stop(true)], ['the approval is withdrawn', (r) => r.authority.withdraw(r.grant)], ['the time is over', (r, clock) => clock.advance(r.grant.expiresAt - clock.now())],
+  ];
+  for (const [name, take] of taken) it(`an answer that is being written ends when ${name}`, async () => {
+    // It has one second, which is less than an answer may take.
+    const clock = new ManualClock(), r = rig({ mode: 'stall', clock, grant: { expiresAt: clock.now() + 1000 } });
+    await r.gateway.load();
+    const pid = r.backend.process!.pid!, asked = r.gateway.generate({ prompt: 'p', output: text });
+    setTimeout(() => take(r, clock), 100);
+    const a = await asked;
+    assert.deepEqual([a.ok, !a.ok && a.code, r.gateway.state, r.backend.process!.state, linux.usage(pid)], [false, 'NOT_AUTHORIZED', 'closed', 'stopped', null]);
+    assert.match(events(r.supervisor).join(), /ended:revoked$/);
+  });
+
+  it('a process that does nothing is ended as well, and that is no crash', async () => {
+    const supervisor = new Supervisor({ clock: systemClock });
+    for (let i = 0; i < 4; i++) {
+      const r = rig({ supervisor });
+      await r.gateway.load();
+      r.authority.revoke();
+      await until(() => r.backend.process!.state === 'stopped');
+      assert.deepEqual([r.backend.process!.state, r.backend.process!.endReason], ['stopped', 'revoked']);
+      await r.gateway.unload();
+    }
   });
 
   it('the backend asks for permission itself, so that nobody can go around the gateway', async () => {
