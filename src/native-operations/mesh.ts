@@ -2,9 +2,9 @@
 import { checkMesh, signedVolumeQ, solidDefect, topology, type Mesh, type Topology } from '../spatial/geometry/mesh.ts';
 import { digestJson } from '../core/digest.ts';
 import { validate } from '../core/json-schema.ts';
-import { tensor, type Tensor } from './frame.ts';
-import type { Operation } from './route.ts';
-import type { WorkerSpec } from './worker.ts';
+import { tensor, type Tensor } from '../native/frame.ts';
+import type { Operation } from '../native/route.ts';
+import type { WorkerSpec } from '../native/worker.ts';
 
 const tensors = (m: Mesh): readonly Tensor[] => [
   tensor('positions', 'f64', [m.vertices.length, 3], Float64Array.from(m.vertices.flat())),

@@ -1,7 +1,7 @@
 // Checks each mesh of a proposal before it is signed. A mesh that is not closed
 // stops the whole proposal. The review reads, and changes nothing.
 import { Refusal } from '../core/refusal.ts';
-import { meshSolid, meshTopology } from '../native/mesh-operations.ts';
+import { meshSolid, meshTopology } from '../native-operations/mesh.ts';
 import type { NativeRoute } from '../native/route.ts';
 import type { Mesh } from '../spatial/geometry/mesh.ts';
 import type { Review } from './service.ts';
