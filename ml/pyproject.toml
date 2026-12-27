@@ -54,6 +54,11 @@ files = ["src", "tests"]
 module = "scipy.*"
 ignore_missing_imports = true
 
+# Only on a machine with that runtime. Both adapters load them when they start (#219).
+[[tool.mypy.overrides]]
+module = ["mlx.*", "mlx_lm.*", "vllm.*"]
+ignore_missing_imports = true
+
 [tool.ruff]
 line-length = 150
 target-version = "py312"

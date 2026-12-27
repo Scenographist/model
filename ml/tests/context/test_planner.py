@@ -9,7 +9,7 @@ import pytest
 
 from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.context import SceneContext, read_context
-from scenographist_ml.context.planner import propose_grounded
+from scenographist_ml.context.planner import Grounded, propose_grounded
 from scenographist_ml.data.generate import sample_of
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.adapter import Ask, Plan, Turn, propose
@@ -71,7 +71,8 @@ def test_the_model_reads_the_context_and_the_plan_names_it() -> None:
     alone = Script(BEST)
     propose(TASK, lambda: revision_of(TASK), alone)
     plain = json.loads(alone.asked[0].prompt)
-    assert {k: v for k, v in data.items() if k != "context"} == plain["data"]
+    assert {k: v for k, v in data.items() if k != "context"} == {k: v for k, v in plain["data"].items() if k != "context"}
+    assert plain["data"].get("context") is None
     assert {k: v for k, v in json.loads(model.asked[0].prompt).items() if k != "data"} == {k: v for k, v in plain.items() if k != "data"}
 
 
@@ -138,3 +139,12 @@ def test_a_context_that_does_not_fit_is_refused_and_not_cut() -> None:
     model = Script(BEST)
     p = run(model, context(long))
     assert (p.status, p.reason, p.choice, model.asked) == ("refused", "PROMPT_TOO_LARGE", None, [])
+
+
+def test_a_prompt_that_already_has_a_context_is_not_overwritten() -> None:
+    model, c = Script(BEST), context()
+    grounded = Grounded(model, c, lambda: True, lambda: 1_000)
+    asked = Ask(canonical({"data": {"context": {"items": []}}}), TASK.scene, (), (), 100, lambda: None)
+    with refused("PROMPT_SHAPE"):
+        grounded.step(asked)
+    assert model.asked == []
