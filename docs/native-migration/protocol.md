@@ -74,6 +74,33 @@ serve(Worker("sceno-planner", "0.1.0", build, "computed", {("scene.rank", 1): ra
 serve_stdio(&Worker::cpu("sceno-geometry", "0.1.0", build).with("mesh.topology", 1, topology))
 ```
 
+## The programs that do not use it
+
+Three programs have a channel of their own. `tests/native/side-protocols.test.ts` asks all three the questions that the one protocol answers.
+
+| | `sceno-index` and `sceno-retrieval` | `sceno-job` |
+| --- | --- | --- |
+| Form | One line of JSON in, one out. Raw bytes follow a line that announces them | One file in, one file out, then it ends |
+| Caller | `NativeIndexProcess` in `src/index/native.ts`, one class for both | The product's agent, which takes jobs from its queue |
+| Strict schema | Yes. An unknown operation or field ends the program | Yes. Exit code 2 and a code |
+| Another version | The control side compares the contract in the greeting, and the digest of the program | The agent pins the digest of the bundle |
+| Bytes | The index checks each file against its Git id. **The vectors of the search have only a length** | The input has no digest here. The agent checks it |
+| Too much | 16 or 64 MB a line, 1 MB a file, 512 MB of vectors, 64 MB an answer | 64 MB, 4 million numbers, 256 threads |
+| Stopping | Only by ending the program. The next caller starts a new one and sends everything again | The same. A stopped job leaves no answer |
+| Deadline | On the control side only | The agent's |
+| Old rights | Each question names project, reader, commit and epoch, and all have to fit | It sees no rights. The agent decides |
+| Canonical form, MAC, sequence | None | Not needed: one input, one answer |
+
+**They stay apart for now.** The one protocol carries a question and forgets it. The index and the search hold a scope between questions, and that is why they are fast. Moving them would mean a new kind of state in the protocol, and it would repair nothing that a test shows broken. The job worker has to fit the product's agent, which starts programs with files.
+
+A move becomes worth it when one of these is true: a search has to be stopped without losing its scope, another process than ours writes to the pipe, or a fourth program needs a scope.
+
+Open points, for the owner of both programs:
+
+- A digest for the vectors, as for the files of the index. Now a changed byte gives another order and no error.
+- `NativeIndexProcess.start` leaves a program running that answers the greeting with something else than `ok`.
+- The index answers a last line that has no end. The search refuses it. Both should refuse.
+
 ## What it costs
 
 Measured on 26 December 2026 with `node bin/run.mjs scripts/native-protocol-cost.ts`: 4 cores of an Intel Xeon at 2.1 GHz, Linux, Node 22.24.0. Median and 95th percentile of 20 runs, in milliseconds. The numbers are positions, three `f32` for each vertex.

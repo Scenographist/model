@@ -12,7 +12,7 @@ type P3 = readonly [number, number, number];
 export interface NativeSection { readonly tag: number; readonly kind: "text" | "f64" | "u32" | "u64"; readonly data: ArrayBufferView }
 /** Which scene, and as whom. Both sides compare all of it before anything is answered. */
 export interface SceneAsked { readonly projectId: string; readonly sceneId: string; readonly revision: number; readonly sceneDigest: string; readonly viewDigest: string }
-export const QUESTIONS = ["world", "local", "relative", "bounds", "ancestors", "children", "centre-distance", "clear-gap", "relation", "lit-by", "cues", "in-frame", "on-line"] as const;
+export const QUESTIONS = ["world", "local", "relative", "bounds", "ancestors", "children", "centre-distance", "clear-gap", "relation", "lit-by", "cues", "in-frame", "on-line", "rule", "rules"] as const;
 export interface SceneQuestion { readonly ask: (typeof QUESTIONS)[number]; readonly of: string; readonly to?: string }
 
 const NONE = 0xffffffff, WITHHELD = 0xfffffffe;
@@ -68,6 +68,17 @@ export function nativeScene(view: View, questions: readonly SceneQuestion[], ask
     cues.push(text(c.nativeKey), p.order, p.trigger.type === "time" ? 0 : 1, targets.length);
     ticks.push(BigInt(p.trigger.type === "time" ? p.trigger.at ?? 0 : 0));
   }
+  const rules: number[] = [], needed: number[] = [];
+  for (const r of of("requirement")) {
+    // The objects of a rule in the order in which it names them. One that was removed since is still a name in the rule.
+    const all = (stored.get(`constrains ${r.ref}`) ?? []).toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((e) => {
+      const key = view.entities.get(e.to)?.nativeKey ?? decodeURIComponent(e.to.slice(e.to.indexOf("#object:") + 8));
+      return view.mayName("object", key) ? text(key) : WITHHELD;
+    });
+    const p = r.properties as { rule: string; required: number }, kind = ["minimum-centre-distance", "minimum-width"].indexOf(p.rule);
+    if (kind < 0 || all.length !== 2 - kind) throw new Refusal("unsupported-rule", `${p.rule} is no rule that the native scene knows`);
+    rules.push(text(r.nativeKey), kind, all[0]!, all[1] ?? NONE); needed.push(p.required);
+  }
   const rows = questions.flatMap((q) => [QUESTIONS.indexOf(q.ask) + 1, text(q.of), q.to === undefined ? NONE : text(q.to)]);
 
   const encoded = [...texts.keys()].map((s) => { if (!s.isWellFormed()) throw new Refusal("invalid-text", "an id is no well-formed text"); return Buffer.from(s, "utf8"); });
@@ -76,7 +87,7 @@ export function nativeScene(view: View, questions: readonly SceneQuestion[], ask
   return [
     { tag: 10, kind: "text", data: Buffer.concat(encoded) }, u32(11, encoded.map((b) => (end += b.length))), u32(12, names),
     { tag: 13, kind: "u64", data: BigUint64Array.from([now.revision, asked.revision, view.partial ? 1 : 0, 0].map(BigInt)) },
-    u32(14, objects), f64(15, places), u32(16, lights), f64(17, beams), u32(18, cameras), f64(19, optics), u32(20, cues), { tag: 21, kind: "u64", data: BigUint64Array.from(ticks) }, u32(22, targets), u32(23, rows),
+    u32(14, objects), f64(15, places), u32(16, lights), f64(17, beams), u32(18, cameras), f64(19, optics), u32(20, cues), { tag: 21, kind: "u64", data: BigUint64Array.from(ticks) }, u32(22, targets), u32(23, rows), u32(24, rules), f64(25, needed),
   ];
 }
 
@@ -91,6 +102,8 @@ export type NativeFact =
   | { readonly is: "lights"; readonly lights: readonly { readonly id: string; readonly inside: boolean | "undecided"; readonly degrees: number | null }[] }
   | { readonly is: "cues"; readonly cues: readonly { readonly id: string; readonly tick: number | null }[] }
   | { readonly is: "frame"; readonly box: "outside" | "partly" | "whole" | "undecided"; /** Of its middle in front of the lens. */ readonly depth: number }
+  /** What the authors of the scene wrote down, as it stands. `unknown`: an object is not there, has no size or may not be seen. */
+  | { readonly is: "rules"; readonly rules: readonly { readonly id: string; readonly kept: boolean | "unknown"; readonly needed: number; readonly actual: number | null }[] }
   /** Boxes on the straight line, nearest first. What is not here is not on it; what is here can still be free, because a box is larger than the thing in it. */
   | { readonly is: "line"; readonly boxes: readonly { readonly id: string; readonly crosses: true | "undecided"; readonly metres: number }[] };
 /** `complete` is false when something was left out for this reader. */
@@ -115,6 +128,7 @@ export function readAnswers(sections: ReadonlyMap<number, { readonly bytes: Buff
       () => ({ is: "cues", cues: ids.map((id, j) => ({ id, tick: n[j]! < 0 ? null : n[j]! })) }),
       () => ({ is: "frame", box: (["outside", "partly", "whole", "undecided"] as const)[n[0]!]!, depth: n[1]! }),
       () => ({ is: "line", boxes: ids.map((id, j) => ({ id, crosses: n[2 * j] === 1 || "undecided", metres: n[2 * j + 1]! })) }),
+      () => ({ is: "rules", rules: ids.map((id, j) => ({ id, kept: ([false, true, "unknown"] as const)[n[3 * j]!]!, needed: n[3 * j + 1]!, actual: n[3 * j + 2]! < 0 ? null : n[3 * j + 2]! })) }),
     ];
     const fact = facts[row(i, 0)];
     if (!fact) throw new Refusal("native-answer", `there is no fact ${row(i, 0)}`);

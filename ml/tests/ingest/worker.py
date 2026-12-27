@@ -3,12 +3,13 @@
 It asks its parent `live` in the middle of a plan, as a real worker would ask the control plane.
 """
 
+import base64
 import json
 import sys
 from dataclasses import replace
 from typing import Any, Literal
 
-from scenographist_ml.canonical import canonical
+from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.context import read_context
 from scenographist_ml.context.planner import propose_grounded
 from scenographist_ml.data.generate import sample_of
@@ -16,10 +17,11 @@ from scenographist_ml.errors import Refusal
 from scenographist_ml.ingest import ProjectionStore, read_projection
 from scenographist_ml.planner.adapter import Ask, Turn, propose
 from scenographist_ml.planner.baseline import revision_of
-from scenographist_ml.retrieval import EmbeddingEngine, HashEncoder
+from scenographist_ml.retrieval import EmbeddingEngine, HashEncoder, embed_texts
 
 STORE = ProjectionStore()
-ENGINE = EmbeddingEngine(HashEncoder(64), STORE)
+ENGINE_ENCODER = HashEncoder(64)
+ENGINE = EmbeddingEngine(ENGINE_ENCODER, STORE)
 
 
 def say(value: dict[str, Any]) -> None:
@@ -59,7 +61,17 @@ def answer(m: dict[str, Any]) -> dict[str, Any]:
         return {"added": got.added}
     if m["op"] == "embed":
         made = ENGINE.records(m["project"], epoch=m["epoch"], now_ms=now)
-        return {"ids": list(made.ids), "computed": made.computed, "reused": made.reused}
+        out: dict[str, Any] = {"ids": list(made.ids), "computed": made.computed, "reused": made.reused}
+        if m.get("vectors"):
+            out |= {
+                "encoder": made.identity.digest,
+                "dimension": made.identity.dimension,
+                "vectors": base64.b64encode(made.matrix.tobytes()).decode(),
+            }
+        return out
+    if m["op"] == "question":
+        asked = embed_texts(ENGINE_ENCODER, [m["text"]], questions=True)
+        return {"encoder": asked.identity.digest, "vectors": base64.b64encode(asked.matrix.tobytes()).decode()}
     if m["op"] == "drop":
         return {"gone": STORE.drop(m["project"], m["digest"]), "held": STORE.held()}
     c = read_context(
@@ -76,7 +88,7 @@ def answer(m: dict[str, Any]) -> dict[str, Any]:
     task = replace(task, scene=replace(task.scene, id=c.scene.scene, revision=c.scene.revision))
     best = propose(task, lambda: revision_of(task), None).response.ranked[0].candidate.id
     plan = propose_grounded(task, lambda: revision_of(task), Script(canonical({"choose": best})), c, live=live, now_ms=lambda: now)
-    return {"status": plan.status, "reason": plan.reason, "choice": plan.choice}
+    return {"status": plan.status, "reason": plan.reason, "choice": plan.choice, "digest": digest_of([c.digest, plan.choice])}
 
 
 while True:

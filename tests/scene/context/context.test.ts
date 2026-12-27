@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { digestOf } from "../../../src/research/canonical.ts";
 import type { Projection, ProjectionItem } from "../../../src/research/projection.ts";
 import { sha256 } from "../../../src/research/canonical.ts";
-import { checkCitations, contextLine, openDisputes, sceneContext, type ContextAsk, type ContextPorts, type SceneContext } from "../../../src/scene/context/index.ts";
+import { basisOf, checkCitations, contextLine, openDisputes, sceneContext, type ContextAsk, type ContextPorts, type SceneContext } from "../../../src/scene/context/index.ts";
 import type { ReadAuthority, SceneQuery } from "../../../src/scene/query/index.ts";
 import { exhibition, full, records } from "../graph/support.ts";
 import { box, needsProduct } from "../support.ts";
@@ -116,6 +116,30 @@ test("geometry, frames, light, cameras, cues, files and hierarchy all come as co
   const odd = await ready(await ports(), ask("Check", { queries: [{ kind: "camera", of, subject: null }, { kind: "lighting", of, ask: "level" }, { kind: "cue-state", of, seconds: 900 }, { kind: "judgement", topic: "safety" }, { kind: "position", of: { name: "Plinth" } }] }));
   assert.deepEqual([lacks(odd).slice(0, 5), odd.answerable], [["not-a-camera", "no-photometry", "out-of-range", "not-assessed", "ask:ambiguous-name"], false]);
   assert.deepEqual(odd.missing[4]!.choices, ["plinth-a", "plinth-b"]);
+});
+
+test("each item says whether it was supplied, computed or inferred, and what is unavailable is no item", needsProduct, async () => {
+  const of = { id: "plinth-b" }, queries: SceneQuery[] = [{ kind: "position", of }, GAP, { kind: "lighting", of, ask: "lit-by" }, { kind: "cue-state", of, seconds: 3 }, { kind: "lighting", of, ask: "level" }];
+  const c = await ready(await ports({ research: research([claim("A", "A computed plinth is 9 m wide.")]) }, everything, full()), ask("Check the computed plinth", { queries }));
+  assert.deepEqual([c.items.map((i) => [i.source.ref, basisOf(i)]), c.missing.map((m) => m.code)], [[["scene:position", "supplied"], ["scene:distance", "computed"], ["scene:lighting", "inferred"], ["scene:cue-state", "inferred"], ["wave:A", "supplied"]], ["no-photometry", "measurement-not-established"]]);
+  // What an inferred fact rests on is in its words.
+  for (const i of c.items.filter((x) => basisOf(x) === "inferred")) assert.match(i.wording!, /not certain: /);
+  assert.deepEqual((JSON.parse(contextLine(c)) as { items: { basis: string }[] }).items.map((i) => i.basis), c.items.map(basisOf));
+  assert.deepEqual(["native:clear-gap", "native:world", "native:lit-by"].map((ref) => basisOf({ kind: "scene-fact", source: { ref, revision: "3", sha256: "", lines: null } })), ["computed", "supplied", "inferred"]);
+  // Both languages know the same queries.
+  const lists = (text: string, name: string) => [...new RegExp(`${name}[^=]*= [^]*?[({]([^)}]*)[)}]`).exec(text)![1]!.matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
+  const [ts, py] = ["src/scene/context/index.ts", "ml/src/scenographist_ml/context/bundle.py"].map((f) => readFileSync(new URL(`../../../${f}`, import.meta.url), "utf8"));
+  for (const name of ["SUPPLIED", "COMPUTED"]) { assert.ok(lists(ts!, name).length > 5); assert.deepEqual(lists(ts!, name), lists(py!, name)); }
+});
+
+test("an id that names another thing now makes another state, also under the same revision number", needsProduct, async () => {
+  const swapped = records({ live: exhibition(3, (s) => { for (const o of s.objects) if (o.id.startsWith("plinth-")) o.id = o.id === "plinth-a" ? "plinth-b" : "plinth-a"; }) });
+  const q = ask("Where is it?", { queries: [{ kind: "position", of: { id: "plinth-a" } }] }), a = await ready(await ports(), q), b = await ready(await ports({}, everything, swapped), q);
+  assert.equal(a.scene.revision, b.scene.revision);
+  assert.ok(a.scene.sha256 !== b.scene.sha256 && a.items[0]!.text !== b.items[0]!.text);
+  // It happens while the context is made: nothing comes.
+  const [before, after] = [(await ports()).scene, (await ports({}, everything, swapped)).scene];
+  for (const n of [1, 2]) { let asked = 0; assert.deepEqual(await sceneContext({ ...(await ports()), scene: { answer: (x) => (asked++ < n ? before : after).answer(x) } }, q), { status: "refused", reason: "context-outdated" }); }
 });
 
 test("a hidden object is as if it did not exist, a deleted one is named, and another revision gives nothing", needsProduct, async () => {

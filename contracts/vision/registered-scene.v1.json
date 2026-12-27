@@ -1,0 +1,867 @@
+{
+ "schema": "scenographist.registered-scene.v1",
+ "evidence": "synthetic",
+ "rights": {
+  "status": "original",
+  "note": "Written for this repository. Every surface is a box made from the numbers below."
+ },
+ "conventions": {
+  "length": "metres",
+  "world": "right-handed, +Y up",
+  "camera": "+X right, +Y up, looks along -Z",
+  "worldFromCamera": "rows; world = M * camera",
+  "yaw": "degrees about +Y, counter-clockwise seen from above",
+  "pixels": "row 0 is the top; the middle of pixel (column, row) is (column + 0.5, row + 0.5)",
+  "intrinsics": "in pixels at the first resolution, measured from the top left corner; a larger picture multiplies all four",
+  "clipping": "near and far are depths",
+  "depth": "metres along the camera's -Z, not along the ray; 0 where nothing is",
+  "normal": "unit vector in world axes, turned towards the camera; 0 0 0 where nothing is",
+  "object": "the id of the object; 0 where nothing is",
+  "rgb": "scene-linear Rec.709, 32-bit floats",
+  "storage": "little-endian, rows from the top, no header"
+ },
+ "resolutions": [
+  [
+   320,
+   240
+  ],
+  [
+   640,
+   480
+  ]
+ ],
+ "renderer": {
+  "name": "Blender Cycles",
+  "version": "5.3.1",
+  "device": "cpu",
+  "seed": 292,
+  "samples": 32,
+  "bounces": 2,
+  "ambient": [
+   0.25,
+   0.25,
+   0.28
+  ]
+ },
+ "tolerances": {
+  "note": "Fixed before the first picture was drawn. For renderer passes, not for estimates from a photo.",
+  "judgedFromPixels": 64,
+  "recallOverlap": 0.5,
+  "maskOverlap": 0.97,
+  "depthMetres": 0.002,
+  "normalDegrees": 0.5,
+  "shareWithin": 0.999,
+  "outlinePixels": 2,
+  "openedMetres": 0.05,
+  "openedPixels": 16,
+  "colourDifference": 0.02
+ },
+ "scenes": [
+  {
+   "id": "doorway",
+   "about": "A wall with an open door. The cabinet behind it is partly hidden, the crate wholly.",
+   "objects": [
+    {
+     "id": 1,
+     "name": "floor",
+     "color": [
+      0.35,
+      0.33,
+      0.3
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        -0.05,
+        0
+       ],
+       "size": [
+        12,
+        0.1,
+        12
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "wall",
+     "color": [
+      0.7,
+      0.68,
+      0.62
+     ],
+     "boxes": [
+      {
+       "center": [
+        -1.75,
+        1.35,
+        0
+       ],
+       "size": [
+        2.5,
+        2.7,
+        0.2
+       ],
+       "yawDeg": 0
+      },
+      {
+       "center": [
+        1.75,
+        1.35,
+        0
+       ],
+       "size": [
+        2.5,
+        2.7,
+        0.2
+       ],
+       "yawDeg": 0
+      },
+      {
+       "center": [
+        0,
+        2.4,
+        0
+       ],
+       "size": [
+        1,
+        0.6,
+        0.2
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "cabinet",
+     "color": [
+      0.15,
+      0.3,
+      0.55
+     ],
+     "boxes": [
+      {
+       "center": [
+        0.55,
+        0.6,
+        -2
+       ],
+       "size": [
+        1,
+        1.2,
+        0.5
+       ],
+       "yawDeg": 20
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "crate",
+     "color": [
+      0.6,
+      0.2,
+      0.1
+     ],
+     "boxes": [
+      {
+       "center": [
+        -2,
+        0.3,
+        -1.2
+       ],
+       "size": [
+        0.6,
+        0.6,
+        0.6
+       ],
+       "yawDeg": 0
+      }
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "kind": "sun",
+     "direction": [
+      -0.4,
+      -1,
+      -0.5
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "intensity": 2.5
+    }
+   ],
+   "camera": {
+    "worldFromCamera": [
+     [
+      0.9983399416756088,
+      -0.004410162390778177,
+      0.05742744398655467,
+      0.3
+     ],
+     [
+      0.0,
+      0.9970642138484326,
+      0.07656992531540625,
+      1.6
+     ],
+     [
+      -0.05759653509666974,
+      -0.0764428147734884,
+      0.9954090291002811,
+      5.2
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fx": 300,
+    "fy": 300,
+    "cx": 160,
+    "cy": 120,
+    "near": 0.1,
+    "far": 100
+   },
+   "revision": "39d717468caa311166f5cb52627380eca676c1bad78410165e758b1de1efd08c"
+  },
+  {
+   "id": "twins",
+   "about": "Five equal cubes. Only the number tells them apart.",
+   "objects": [
+    {
+     "id": 1,
+     "name": "floor",
+     "color": [
+      0.35,
+      0.33,
+      0.3
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        -0.05,
+        0
+       ],
+       "size": [
+        12,
+        0.1,
+        12
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "cube-1",
+     "color": [
+      0.55,
+      0.25,
+      0.12
+     ],
+     "boxes": [
+      {
+       "center": [
+        -1.6,
+        0.25,
+        0
+       ],
+       "size": [
+        0.5,
+        0.5,
+        0.5
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "cube-2",
+     "color": [
+      0.55,
+      0.25,
+      0.12
+     ],
+     "boxes": [
+      {
+       "center": [
+        -0.8,
+        0.25,
+        -0.5
+       ],
+       "size": [
+        0.5,
+        0.5,
+        0.5
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "cube-3",
+     "color": [
+      0.55,
+      0.25,
+      0.12
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        0.25,
+        0
+       ],
+       "size": [
+        0.5,
+        0.5,
+        0.5
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "cube-4",
+     "color": [
+      0.55,
+      0.25,
+      0.12
+     ],
+     "boxes": [
+      {
+       "center": [
+        0.8,
+        0.25,
+        -0.5
+       ],
+       "size": [
+        0.5,
+        0.5,
+        0.5
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "cube-5",
+     "color": [
+      0.55,
+      0.25,
+      0.12
+     ],
+     "boxes": [
+      {
+       "center": [
+        1.6,
+        0.25,
+        0
+       ],
+       "size": [
+        0.5,
+        0.5,
+        0.5
+       ],
+       "yawDeg": 0
+      }
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "kind": "sun",
+     "direction": [
+      -0.4,
+      -1,
+      -0.5
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "intensity": 2.5
+    }
+   ],
+   "camera": {
+    "worldFromCamera": [
+     [
+      0.9965457582448796,
+      -0.02763935351791735,
+      0.0783110328194535,
+      0.4
+     ],
+     [
+      0.0,
+      0.9429897082583566,
+      0.3328218894826773,
+      1.9
+     ],
+     [
+      -0.08304547985373997,
+      -0.3316722422150082,
+      0.9397323938334419,
+      4.6
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fx": 320,
+    "fy": 320,
+    "cx": 160,
+    "cy": 120,
+    "near": 0.1,
+    "far": 100
+   },
+   "revision": "fca1c362aecbe210ffd6f458be9a5ebecc24e96f080855adb78d727d015736b5"
+  },
+  {
+   "id": "stage",
+   "about": "A stage with one lamp whose place is known: its housing hangs at 4 m, 1.5 m left of the middle.",
+   "objects": [
+    {
+     "id": 1,
+     "name": "floor",
+     "color": [
+      0.35,
+      0.33,
+      0.3
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        -0.05,
+        0
+       ],
+       "size": [
+        16,
+        0.1,
+        14
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "deck",
+     "color": [
+      0.12,
+      0.12,
+      0.13
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        0.4,
+        -1
+       ],
+       "size": [
+        8,
+        0.8,
+        5
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "back wall",
+     "color": [
+      0.4,
+      0.38,
+      0.42
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        2.5,
+        -3.6
+       ],
+       "size": [
+        9,
+        5,
+        0.2
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "bar",
+     "color": [
+      0.5,
+      0.5,
+      0.52
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        4.35,
+        0
+       ],
+       "size": [
+        7,
+        0.12,
+        0.12
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "lamp housing",
+     "color": [
+      0.8,
+      0.7,
+      0.1
+     ],
+     "boxes": [
+      {
+       "center": [
+        -1.5,
+        4.05,
+        0
+       ],
+       "size": [
+        0.36,
+        0.48,
+        0.36
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "plinth",
+     "color": [
+      0.6,
+      0.6,
+      0.58
+     ],
+     "boxes": [
+      {
+       "center": [
+        0.6,
+        1.3,
+        -1
+       ],
+       "size": [
+        0.8,
+        1,
+        0.8
+       ],
+       "yawDeg": 35
+      }
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "kind": "sun",
+     "direction": [
+      -0.4,
+      -1,
+      -0.5
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "intensity": 2.5
+    },
+    {
+     "kind": "spot",
+     "position": [
+      -1.5,
+      3.8,
+      0
+     ],
+     "target": [
+      0.6,
+      1.8,
+      -1
+     ],
+     "coneDeg": 30,
+     "color": [
+      1,
+      0.85,
+      0.6
+     ],
+     "intensity": 300
+    }
+   ],
+   "camera": {
+    "worldFromCamera": [
+     [
+      0.9921163776246257,
+      -0.005230469460448625,
+      0.12521076406689033,
+      1.2
+     ],
+     [
+      0.0,
+      0.999128635059447,
+      0.041736921355630105,
+      2.6
+     ],
+     [
+      -0.1253199634894264,
+      -0.04140788322855162,
+      0.9912518821962152,
+      9.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fx": 260,
+    "fy": 260,
+    "cx": 160,
+    "cy": 120,
+    "near": 0.1,
+    "far": 100
+   },
+   "revision": "717c1e0612e2f2d70d53f29269521fb32703c61b7c3d6db57f9d18b8736ec10f"
+  },
+  {
+   "id": "tilted",
+   "about": "A camera that looks down and is rolled by 12 degrees, with its principal point off the middle.",
+   "objects": [
+    {
+     "id": 1,
+     "name": "floor",
+     "color": [
+      0.35,
+      0.33,
+      0.3
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        -0.05,
+        0
+       ],
+       "size": [
+        12,
+        0.1,
+        12
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "table",
+     "color": [
+      0.45,
+      0.28,
+      0.15
+     ],
+     "boxes": [
+      {
+       "center": [
+        0,
+        0.72,
+        0
+       ],
+       "size": [
+        1.6,
+        0.08,
+        0.9
+       ],
+       "yawDeg": 0
+      },
+      {
+       "center": [
+        -0.7,
+        0.34,
+        0.35
+       ],
+       "size": [
+        0.08,
+        0.68,
+        0.08
+       ],
+       "yawDeg": 0
+      },
+      {
+       "center": [
+        0.7,
+        0.34,
+        0.35
+       ],
+       "size": [
+        0.08,
+        0.68,
+        0.08
+       ],
+       "yawDeg": 0
+      },
+      {
+       "center": [
+        -0.7,
+        0.34,
+        -0.35
+       ],
+       "size": [
+        0.08,
+        0.68,
+        0.08
+       ],
+       "yawDeg": 0
+      },
+      {
+       "center": [
+        0.7,
+        0.34,
+        -0.35
+       ],
+       "size": [
+        0.08,
+        0.68,
+        0.08
+       ],
+       "yawDeg": 0
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "box",
+     "color": [
+      0.1,
+      0.45,
+      0.35
+     ],
+     "boxes": [
+      {
+       "center": [
+        0.3,
+        0.91,
+        0.05
+       ],
+       "size": [
+        0.4,
+        0.3,
+        0.3
+       ],
+       "yawDeg": 25
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "block",
+     "color": [
+      0.5,
+      0.1,
+      0.2
+     ],
+     "boxes": [
+      {
+       "center": [
+        -1.3,
+        0.4,
+        -0.9
+       ],
+       "size": [
+        0.5,
+        0.8,
+        0.5
+       ],
+       "yawDeg": 50
+      }
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "kind": "sun",
+     "direction": [
+      -0.4,
+      -1,
+      -0.5
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "intensity": 2.5
+    }
+   ],
+   "camera": {
+    "worldFromCamera": [
+     [
+      0.8317366307757921,
+      -0.4165136709684065,
+      0.36705658817429726,
+      1.4
+     ],
+     [
+      0.17521166603549185,
+      0.8243060795624584,
+      0.538349662655636,
+      2.8
+     ],
+     [
+      -0.5267969714328291,
+      -0.3834525382531609,
+      0.7585836155602144,
+      3.1
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "fx": 310,
+    "fy": 310,
+    "cx": 148.5,
+    "cy": 131.25,
+    "near": 0.1,
+    "far": 100
+   },
+   "revision": "8d0be8b3f6720d8d76b8c43255a252ded558f6ef95d945c1b5fe5e0e08881d28"
+  }
+ ]
+}

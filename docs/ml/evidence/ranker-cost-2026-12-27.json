@@ -14,27 +14,27 @@
    },
    "latency": {
     "count": 110,
-    "p50Ms": 1.799196,
-    "p95Ms": 2.576171,
-    "maxMs": 4.189524
+    "p50Ms": 2.028064,
+    "p95Ms": 3.320689,
+    "maxMs": 3.873196
    },
    "parameters": 8,
-   "checkpointBytes": 712,
+   "checkpointBytes": 808,
    "tasksPerSecond": {
     "1": {
-     "whole": 711,
-     "network": 12929
+     "whole": 522,
+     "network": 12587
     },
     "32": {
-     "whole": 824,
-     "network": 195290
+     "whole": 506,
+     "network": 131538
     },
     "128": {
-     "whole": 825,
-     "network": 379070
+     "whole": 595,
+     "network": 347894
     }
    },
-   "peakBytes": 256970752,
+   "peakBytes": 258048000,
    "environment": {
     "python": "3.13.18",
     "torch": "2.16.0+cpu",
@@ -50,33 +50,33 @@
    "split": "validation",
    "ndcgOfRandomWeights": {
     "seeds": 20,
-    "mean": 0.8016092082574785,
-    "lowest": 0.6597072600451918,
-    "highest": 0.9443015721073343
+    "mean": 0.8220392131422903,
+    "lowest": 0.659870397910382,
+    "highest": 0.9775687152119951
    },
    "latency": {
     "count": 110,
-    "p50Ms": 2.221509,
-    "p95Ms": 2.990974,
-    "maxMs": 5.38867
+    "p50Ms": 2.664089,
+    "p95Ms": 5.87729,
+    "maxMs": 15.862077
    },
-   "parameters": 5473,
-   "checkpointBytes": 23340,
+   "parameters": 5857,
+   "checkpointBytes": 24972,
    "tasksPerSecond": {
     "1": {
-     "whole": 655,
-     "network": 4373
+     "whole": 428,
+     "network": 1657
     },
     "32": {
-     "whole": 840,
-     "network": 66936
+     "whole": 568,
+     "network": 67120
     },
     "128": {
-     "whole": 839,
-     "network": 111671
+     "whole": 434,
+     "network": 79241
     }
    },
-   "peakBytes": 262352896,
+   "peakBytes": 263876608,
    "environment": {
     "python": "3.13.18",
     "torch": "2.16.0+cpu",
