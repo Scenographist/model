@@ -122,7 +122,7 @@ fn one(out: &mut Builder, statement: &Stmt, start: usize, end: usize) {
         |out: &mut Builder, kind, name: &str, within| out.relation(kind, None, Some(unquote(name)), start, within);
     match statement {
         Stmt::CreateTable { tbl_name, body, .. } => {
-            let table = add(out, tbl_name.name.0, "table");
+            let Some(table) = add(out, tbl_name.name.0, "table") else { return };
             if let CreateTableBody::ColumnsAndConstraints { columns, constraints, .. } = body {
                 let spans = items(out.text(), start, end);
                 for (i, column) in columns.iter().enumerate() {
@@ -137,7 +137,7 @@ fn one(out: &mut Builder, statement: &Stmt, start: usize, end: usize) {
                         Some(table),
                         false,
                     );
-                    foreign(out, column, f, table);
+                    foreign(out, column, f, Some(table));
                 }
                 for c in constraints.iter().flat_map(|c| c.iter()) {
                     if let TableConstraint::ForeignKey { clause, .. } = &c.constraint {
@@ -151,14 +151,14 @@ fn one(out: &mut Builder, statement: &Stmt, start: usize, end: usize) {
         }
         Stmt::CreateIndex { idx_name, tbl_name, .. } => {
             let s = add(out, idx_name.name.0, "index");
-            point(out, "index-on", tbl_name.0, Some(s));
+            point(out, "index-on", tbl_name.0, s);
         }
         Stmt::CreateView { view_name, .. } => {
             add(out, view_name.name.0, "view");
         }
         Stmt::CreateTrigger { trigger_name, tbl_name, commands, .. } => {
             let s = add(out, trigger_name.name.0, "trigger");
-            point(out, "trigger-on", tbl_name.name.0, Some(s));
+            point(out, "trigger-on", tbl_name.name.0, s);
             for command in commands.iter() {
                 let to = match command {
                     TriggerCmd::Update { tbl_name, .. }
@@ -166,13 +166,13 @@ fn one(out: &mut Builder, statement: &Stmt, start: usize, end: usize) {
                     | TriggerCmd::Delete { tbl_name, .. } => tbl_name.name.0,
                     TriggerCmd::Select(_) => continue,
                 };
-                point(out, "writes", to, Some(s));
+                point(out, "writes", to, s);
             }
         }
         Stmt::AlterTable(table, body) => match body {
             AlterTableBody::AddColumn(column) => {
                 let s = add(out, &format!("{}.{}", unquote(table.name.0), unquote(column.col_name.0)), "column");
-                point(out, "alters", table.name.0, Some(s));
+                point(out, "alters", table.name.0, s);
                 foreign(out, column, start, s);
             }
             AlterTableBody::RenameTo(name) => {
@@ -201,10 +201,10 @@ fn one(out: &mut Builder, statement: &Stmt, start: usize, end: usize) {
     }
 }
 
-fn foreign(out: &mut Builder, column: &ColumnDefinition, at: usize, within: usize) {
+fn foreign(out: &mut Builder, column: &ColumnDefinition, at: usize, within: Option<usize>) {
     for c in column.constraints.iter() {
         if let ColumnConstraint::ForeignKey { clause, .. } = &c.constraint {
-            out.relation("references", None, Some(unquote(clause.tbl_name.0)), at, Some(within));
+            out.relation("references", None, Some(unquote(clause.tbl_name.0)), at, within);
         }
     }
 }

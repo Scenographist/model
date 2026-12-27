@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { after, test } from "node:test";
 import { mergeRecords, NativeIndex, NativeIndexProcess, type NativeScope } from "../../src/index/native.ts";
 import type { RetrievalSymbol } from "../../src/index/retrieval-records.ts";
@@ -29,6 +29,11 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
   after(() => { native.close(); repo.remove(); });
   const first = repo.commit(FILES), reader = repo.reader(first);
 
+  await t.test("a relative path runs the program that was hashed", async () => {
+    const other = await NativeIndexProcess.start(relative(process.cwd(), binary), { sha256: native.build.sha256 });
+    assert.deepEqual(other.build, native.build);
+    other.close();
+  });
   await t.test("every declaration reads back from Git, and TypeScript is left to its compiler", async () => {
     const index = await NativeIndex.open(native, reader, new Rights()), all = await index.symbols();
     assert.ok(all.length === 8 && all.every((s) => index.textOf(s).length > 0 && !s.path.endsWith(".ts")));

@@ -5,6 +5,7 @@ mod python;
 mod rust;
 mod sql;
 
+use std::collections::HashMap;
 use std::ops::{ControlFlow, Range};
 use std::time::{Duration, Instant};
 
@@ -12,7 +13,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tree_sitter::{Node, ParseOptions, ParseState, Parser};
 
-use crate::{Language, MAX_FILE_BYTES, MAX_SYMBOLS_PER_FILE, PARSE_MS};
+use crate::{
+    Language, MAX_FILE_BYTES, MAX_HASHED_BYTES, MAX_NAME_BYTES, MAX_SYMBOLS_PER_FILE, MAX_TEXT_BYTES, PARSE_MS,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -143,6 +146,10 @@ pub(crate) struct Builder<'a> {
     error_lines: Vec<usize>,
     partial: bool,
     unbound_calls: usize,
+    ordinals: HashMap<(&'static str, String), usize>,
+    /// Bytes of names kept, and bytes hashed.
+    text_bytes: usize,
+    hashed_bytes: usize,
 }
 
 impl<'a> Builder<'a> {
@@ -159,6 +166,9 @@ impl<'a> Builder<'a> {
             error_lines: vec![],
             partial: false,
             unbound_calls: 0,
+            ordinals: HashMap::new(),
+            text_bytes: 0,
+            hashed_bytes: 0,
         }
     }
     /// What the grammar saw: the file without its byte order mark.
@@ -173,6 +183,8 @@ impl<'a> Builder<'a> {
     }
     fn full(&self) -> bool {
         self.symbols.len() >= MAX_SYMBOLS_PER_FILE
+            || self.text_bytes >= MAX_TEXT_BYTES
+            || self.hashed_bytes >= MAX_HASHED_BYTES
     }
     fn partial(&mut self) {
         self.partial = true;
@@ -205,7 +217,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// `span` and `name` are ranges in `text()`.
+    /// `span` and `name` are ranges in `text()`. `None` when it is left out: then nothing inside it is listed either.
     fn symbol(
         &mut self,
         name: String,
@@ -214,15 +226,26 @@ impl<'a> Builder<'a> {
         name_at: usize,
         parent: Option<usize>,
         broken: bool,
-    ) -> usize {
-        if self.full() {
+    ) -> Option<usize> {
+        if self.full() || name.len() > MAX_NAME_BYTES {
             self.partial();
-            return self.symbols.len().saturating_sub(1);
+            return None;
         }
         let text = self.text();
         let trimmed = text[span.clone()].trim_ascii_end().len();
         let (start, end) = (span.start + self.base, span.start + trimmed + self.base);
-        let ordinal = self.symbols.iter().rev().filter(|s| s.kind == kind && s.name == name).count();
+        let next = self.ordinals.entry((kind, name.clone())).or_default();
+        let ordinal = *next;
+        *next += 1;
+        self.text_bytes += name.len();
+        // All names of one statement have its span.
+        let digest = match self.symbols.last() {
+            Some(s) if (s.start_byte, s.end_byte) == (start, end) => s.digest.clone(),
+            _ => {
+                self.hashed_bytes += end - start;
+                hex(&Sha256::digest(&self.bytes[start..end]))
+            }
+        };
         self.symbols.push(Symbol {
             name,
             kind,
@@ -231,14 +254,21 @@ impl<'a> Builder<'a> {
             start_line: self.line(start),
             end_line: self.line(end.saturating_sub(1).max(start)),
             name_line: self.line(name_at + self.base),
-            digest: hex(&Sha256::digest(&self.bytes[start..end])),
+            digest,
             partial: broken,
             parent,
             ordinal,
         });
-        self.symbols.len() - 1
+        Some(self.symbols.len() - 1)
     }
-    fn node(&mut self, name: String, kind: &'static str, whole: Node, named: Node, parent: Option<usize>) -> usize {
+    fn node(
+        &mut self,
+        name: String,
+        kind: &'static str,
+        whole: Node,
+        named: Node,
+        parent: Option<usize>,
+    ) -> Option<usize> {
         self.symbol(name, kind, whole.byte_range(), named.start_byte(), parent, whole.has_error())
     }
     fn relation(
@@ -249,9 +279,14 @@ impl<'a> Builder<'a> {
         at: usize,
         within: Option<usize>,
     ) {
-        if self.relations.len() >= MAX_SYMBOLS_PER_FILE {
+        let size = module.as_ref().map_or(0, String::len) + name.as_ref().map_or(0, String::len);
+        if self.relations.len() >= MAX_SYMBOLS_PER_FILE
+            || self.text_bytes >= MAX_TEXT_BYTES
+            || size > 2 * MAX_NAME_BYTES
+        {
             return self.partial();
         }
+        self.text_bytes += size;
         let start_byte = at + self.base;
         self.relations.push(Relation { kind, module, name, start_byte, line: self.line(start_byte), within });
     }

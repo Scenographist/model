@@ -41,18 +41,20 @@ Coverage against the second reference list (`tests/index/second-reference`), whi
 
 - The two other lines are tables that a migration renames. The list names the line of the rename, the index the line of `CREATE TABLE`.
 - I tuned the SQL rules on the pin. `fc301ba1` was read once after that. It showed two names too many, caught errors (`except E as x`), which I then removed. So its zero is no longer unseen; the recall was the same before.
-- **Calls:** I compared all 4,056 Python calls that the index lists at `fc301ba1` with `jedi` 0.19.2. The index resolved 2,153, and `jedi` gave the same place for 2,150. The other three are lines with two calls of one name, where my script compared the wrong one. `jedi` also resolved one that the index left unknown: a name that another file only passes on.
+- **Calls** at `fc301ba1`: Python's `ast` sees 11,712. The index lists 4,227 and counts the other 7,485 as unbound, so none is lost. It resolves 2,300 of those listed, and `jedi` 0.19.2 gives the same place for all 2,300. `jedi` also finds one that the index leaves unknown: a name that another file only passes on. I had seen these calls before, so this is no unseen test. At the pin: 9,141 seen, 3,304 listed, 5,837 unbound, and all 1,814 resolved ones agree.
 - No list exists for Rust, shaders, C++ or configuration. Only written examples cover those.
 
 | Speed and memory | Pin |
 | --- | ---: |
-| Cold: 596 files, 4.1 MB, policy asked per file | 0.47 s |
-| The same commit again, nothing parsed | 32 ms |
-| Lookup, p50 and p95 | 0.05 and 0.11 ms |
-| References, p50 and p95 | 0.04 and 0.06 ms |
-| Peak memory of the process | 34 MB |
+| Cold: 596 files, 4.1 MB, policy asked per file | 0.58 s |
+| The same commit again, nothing parsed | 38 ms |
+| Lookup, p50 and p95 | 0.06 and 0.17 ms |
+| References, p50 and p95 | 0.05 and 0.10 ms |
+| Peak memory of the process | 33 MB |
 
 The TypeScript index takes 10 s and 373 MB, but it reads 13,400 TypeScript declarations as well, so the two don't compare. Reading from Git isn't in these times.
+
+The raw results, with the digest of the program that gave them: [`measured.v1.json`](measured.v1.json).
 
 ## How it works
 
@@ -61,13 +63,14 @@ The TypeScript index takes 10 s and 373 MB, but it reads 13,400 TypeScript decla
 - **Scopes.** A question names scope, project, principal, commit and epoch, and all must match. Names are resolved inside the scope, so a target in a denied file reads `unknown`, like one that doesn't exist. Counts cover allowed files only.
 - **Revocation.** A higher epoch deletes every extract and scope of the project. `NativeIndex` reads the epoch again after each answer and throws away one made under old rights.
 - **Identity.** The ID comes from path, language, kind, name and order among equals. It stays the same when lines move. `digest` tells whether the text changed.
-- **SQL** files in a `migrations` folder run in order. So a declaration knows whether a later file drops it, or what it is called now.
+- **SQL** files in a `migrations` folder run in order. So a declaration knows whether a later file drops it, or what it is called now. If one file of the folder can't be read to its end, `dropped` is null for all that no other file drops: nobody knows what the unreadable part removes.
 - **States:** `complete`, `partial`, `too-large`, `not-utf8`, `timed-out`, `failed`. What the grammar couldn't read is never guessed, and `languages[…].notComplete` gives the file and the lines.
-- **Configuration** gives keys two levels deep, never values.
+- **Configuration** gives keys two levels deep, never values. A pair with an error in it, or without a plain key, is left out.
+- **A Python name bound in two ways**, such as `try: import a as x` and `except ImportError: import b as x`, is bound to neither. In a package, `import json` isn't the `json.py` beside it.
 
 ## Threat boundary
 
-The files are untrusted. The caller is trusted with the rights: no principal talks to the process. A file over 1 MiB isn't parsed, a parse ends after 2 s, nesting stops at 100 levels, and a panic in a parser becomes `failed`. The grammars are C code and could crash the process. Then every request refuses with `native-stopped`; nothing falls back in silence. There is no sandbox around it yet: that is for the supervisor of #222.
+The files are untrusted. The caller is trusted with the rights: no principal talks to the process. A file over 1 MiB isn't parsed, a parse ends after 2 s, names stop at 1,000 bytes each and 8 MiB in a file, hashing at 64 MiB, nesting stops at 100 levels, and a panic in a parser becomes `failed`. The grammars are C code and could crash the process. Then every request refuses with `native-stopped`; nothing falls back in silence. It holds 64 open scopes. One more closes the oldest of the project with the most, so a caller that never closes doesn't lock out others. There is no sandbox around it yet: that is for the supervisor of #222.
 
 ## Limits
 
@@ -97,6 +100,12 @@ node bin/run.mjs scripts/measure-native-index.ts ../scenographist --against list
 ```
 
 `list.json` comes from `tests/index/second-reference/enumerate.py`.
+
+```bash
+python tests/index/second-reference/calls.py ../scenographist fc301ba131ee00d04d3dac59795a188d61896a15 native/target/release/sceno-index
+```
+
+That one needs `jedi` 0.19.2, which is no dependency of this repository.
 
 ## Roll back
 
