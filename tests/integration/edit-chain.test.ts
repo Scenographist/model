@@ -100,7 +100,7 @@ async function run(p: Product, way: Way = {}): Promise<Outcome> {
     const question: PlanQuestion = { schema: 'sceno.model.layout-question/v1', projectId: way.project ?? 'project-1', documentSha256, epoch: p.epoch, permission: GRANT,
       scene: { id: frozen.id, revision: frozen.revision, discipline: frozen.discipline, bounds: frozen.bounds, objects: frozen.objects.map(plain) } as PlanQuestion['scene'],
       brief: 'Keep one metre between the pillar and the case.', constraints, objectives: way.wish === undefined ? [] : [{ kind: 'distance', refs: ['pillar', 'case'], value: way.wish }], timing: { durationTicks: 705_600_000, cues: {}, muted: [] }, candidates: [], mayChange: { case: ['position'] },
-      slides: { case: { metres: 3, area: null } }, shifts: {}, search: { seed: 1, budget: 400, grid: 15, keep: 8 } };
+      slides: { case: { metres: 3, area: null, lift: null } }, shifts: {}, search: { seed: 1, budget: 400, grid: 15, keep: 8 } };
     await way.beforePlan?.();
     live = await p.digest();
     at = 'plan';
