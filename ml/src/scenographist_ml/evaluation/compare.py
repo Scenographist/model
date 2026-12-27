@@ -53,9 +53,10 @@ def run(pairs: Pairs, scorer: Scorer, name: str, *, learned: bool = False, min_m
         scores = scorer(task, task.candidates)
         raw = tuple(c.id for c, _ in sorted(zip(task.candidates, scores, strict=True), key=lambda p: (-p[1], p[0].id)))
         value = None
-        if labels.expected == "rank" and response.reason is None:
-            # Judged on the allowed candidates, in the order in which a person would see them.
-            value = ndcg([labels.candidates[r.candidate.id].grade for r in response.ranked], K)
+        if labels.expected == "rank":
+            # Judged on the allowed candidates, in the order in which a person would see them. No answer where there
+            # is one scores 0, so nobody gets better by answering only the easy tasks.
+            value = ndcg([labels.candidates[r.candidate.id].grade for r in response.ranked], K) if response.reason is None else 0.0
         out.append(Row(sample, labels, response, raw, value, millis))
     return out
 
@@ -74,6 +75,7 @@ def report(rows: Sequence[Row]) -> dict[str, Json]:
     scores = [r.ndcg for r in rows if r.ndcg is not None]
     return {
         "samples": len(rows), "families": len({r.sample.family for r in rows}), "k": K,
+        "answeredFamilies": len({r.sample.family for r in ranked}),
         "ranked": len(ranked), "candidatesShown": len(shown), "acceptedHardViolations": accepted_bad,
         "ndcg": mean(scores), "ndcgCount": len(scores),
         "topIsBest": share([r.labels.candidates[c.id].grade == max(x.grade for x in r.labels.candidates.values()) for r, c in first
@@ -129,3 +131,14 @@ def compare(pairs: Pairs, runs: Mapping[str, Sequence[Row]], reference: str) -> 
         difference: Json = None if found is None else {"mean": found[0], "low95": found[1], "high95": found[2], "samples": len(gap)}
         out[name] = {**report(rows), "ndcgMinusReference": difference}
     return {"schema": REPORT_SCHEMA, "evidence": "synthetic", "reference": reference, "samples": len(pairs), "scorers": out}
+
+
+def times() -> dict[str, Json]:
+    """How long each scorer took for every frozen task, on this machine and at this moment."""
+    from ..data.files import frozen  # noqa: PLC0415
+    from ..runtime.tensors import environment  # noqa: PLC0415
+
+    samples, labels, manifest = frozen()
+    pairs = [(s, labels[s.id]) for s in samples]
+    found: dict[str, Json] = {name: latency(run(pairs, scorer, name)) for name, scorer in BASELINES.items()}
+    return {"evidence": "measured", "data": "synthetic", "manifestSha256": manifest["sha256"], "environment": environment(), "scorers": found}
