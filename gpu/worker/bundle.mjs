@@ -2,6 +2,7 @@
 //   cd <product> && node --import tsx <model>/gpu/worker/bundle.mjs <sceno-job> <cpu|gpu> <revision> <bundle.tar>
 // The files go into the product's worker bundle (native/cloud/bundle-pack.ts). This one is not an agent by itself.
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,6 +20,9 @@ export function crates(kind) {
 }
 
 export async function workerFiles(program, kind) {
+  // The list of crates is worked out from the source, so the program has to be of the same kind.
+  const built = execFileSync(path.resolve(program), ['kind'], { encoding: 'utf8' }).trim();
+  if (built !== kind) throw new Error(`${program} was built as ${built}, not ${kind}`);
   const here = name => readFile(path.join(import.meta.dirname, name));
   return new Map([
     ['native/worker/crates.json', { bytes: Buffer.from(`${JSON.stringify(crates(kind), null, 1)}\n`) }],
@@ -38,7 +42,7 @@ export async function pack(files, revision) {
   return { ...await buildBundle(manifest, async digest => mirror.get(digest) ?? null), manifest };
 }
 
-if (process.argv[1] === import.meta.filename) {
+if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   const [program, kind, revision, out] = process.argv.slice(2);
   if (!out || !['cpu', 'gpu'].includes(kind)) { console.error('usage: bundle.mjs <sceno-job> <cpu|gpu> <revision> <bundle.tar>'); process.exit(2); }
   const { tar, sha256, bytes, manifest } = await pack(await workerFiles(program, kind), revision);

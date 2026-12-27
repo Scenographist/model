@@ -72,6 +72,7 @@ test('the same files give the same bundle, the product accepts it, and it holds 
     assert.equal(crates.some(c => c.name === 'wgpu'), kind === 'gpu');
     assert.ok(crates.every(c => c.licence), 'every crate states a licence');
   }
+  await assert.rejects(workerFiles(programs.gpu, 'cpu'), /was built as gpu, not cpu/);
   const changed = path.join(root, 'changed');
   await cp(path.join(root, 'cpu'), changed, { recursive: true });
   await writeFile(path.join(changed, 'native/worker/recipe.mjs'), '// changed');
@@ -166,13 +167,17 @@ test('bad input, parameters, time and space end as failures with their reason', 
   bad('text', Buffer.from('no scene')); bad('short', json({ points: [[0, 0]], normals: [[0, 1, 0]], lights: [], triangles: [] }));
   bad('on-light', json({ points: [[0, 3, 0]], normals: [[0, 1, 0]], lights: [[0, 3, 0, 1]], triangles: [] }));
   bad('key', json({ points: [], normals: [], lights: [], triangles: [], more: [] }));
+  bad('too-bright', json({ points: [[0, 0, 0]], normals: [[0, 1, 0]], lights: [[0, 0.00001, 0, 1e300]], triangles: [] }));
+  bad('too-many', json({ points: Array(3000).fill([0, 0, 0]), normals: Array(3000).fill([0, 1, 0]), lights: Array(3000).fill([0, 3, 0, 1]), triangles: [] }));
+  n.add('too-far', 'native.rays', json({ boxes: [[5, 0, 0, 6, 1, 1]], rays: [[0, 0.5, 0.5, 1e-310, 0, 0, null]] }));
+  for (const one of ['light', 'receipt']) bad(`only-${one}`, small, { outputs: [{ name: one, maxBytes: 4000, mediaType: 'application/json' }] });
   bad('param', small, { params: { program: '/bin/sh' } }); bad('threads', small, { params: { threads: 1000 } });
   bad('time', long(), { limits: { ...limits, wallClockMs: 1500 } });
   bad('output', small, { outputs: [{ name: 'light', maxBytes: 4, mediaType: 'application/json' }, { name: 'receipt', maxBytes: 4000, mediaType: 'application/json' }] });
   n.mock.jobs.get('threads').assignment.inputs[0].sha256 = '0'.repeat(64);
-  await n.agent.run(8);
+  await n.agent.run(13);
   const said = Object.fromEntries(n.agent.results.map(r => [r.jobId, `${r.status} ${r.reason}`]));
-  for (const [id, why] of Object.entries({ text: /recipe: .*BAD_INPUT/s, short: /every row of normals|every row of points/, 'on-light': /Singular/, key: /holds exactly/, param: /BAD_PARAMS/, threads: /sha256/, time: /timeout/, output: /output/ }))
+  for (const [id, why] of Object.entries({ text: /recipe: .*BAD_INPUT/s, short: /every row of normals|every row of points/, 'on-light': /Singular/, key: /holds exactly/, 'too-bright': /NOT_FINITE/, 'too-many': /OVER_LIMIT/, 'too-far': /NOT_FINITE|recipe/, 'only-light': /BAD_OUTPUTS/, 'only-receipt': /BAD_OUTPUTS/, param: /BAD_PARAMS/, threads: /sha256/, time: /timeout/, output: /output/ }))
     assert.match(said[id], why, id);
   assert.ok(n.agent.results.every(r => r.status === 'failed'));
   assert.deepEqual([n.stored.size, running()], [0, 0]);
@@ -181,9 +186,11 @@ test('bad input, parameters, time and space end as failures with their reason', 
 test('a program that ends without a whole and plausible answer is a failure, whatever it says', async () => {
   const program = path.join(product, 'native/worker/sceno-job'), good = await readFile(program);
   const report = (items, kind = 'cpu') => `echo '{"items":${items},"device":{"class":"${kind}","name":"x","driver":null}}'`;
+  const lux = rows => `echo "{\\"lux\\":[${rows}]}" > "$5"`;
   const cases = {
-    silent: 'exit 0', nothing: report(2), fewer: `echo '{"lux":[1]}' > "$5"; ${report(2)}`, cut: `printf '{"lux":[1,' > "$5"; ${report(2)}`,
-    device: `echo '{"lux":[1,2]}' > "$5"; ${report(2, 'gpu')}`, killed: `echo '{"lux":[1,2]}' > "$5"; ${report(2)}; kill -9 $$`, code: `echo '{"lux":[1,2]}' > "$5"; ${report(2)}; exit 3`,
+    silent: 'exit 0', nothing: report(2), fewer: `${lux('[1,1]')}; ${report(1)}`, cut: `printf '{"lux":[[1,' > "$5"; ${report(2)}`, flat: `${lux('1,2')}; ${report(2)}`,
+    narrow: `${lux('[1],[1]')}; ${report(2)}`, empty: `${lux('[1,null],[1,1]')}; ${report(2)}`, negative: `${lux('[1,-1],[1,1]')}; ${report(2)}`,
+    device: `${lux('[1,2],[3,4]')}; ${report(2, 'gpu')}`, killed: `${lux('[1,2],[3,4]')}; ${report(2)}; kill -9 $$`, code: `${lux('[1,2],[3,4]')}; ${report(2)}; exit 3`,
   };
   try {
     const n = await node();
@@ -194,11 +201,13 @@ test('a program that ends without a whole and plausible answer is a failure, wha
       assert.deepEqual([id, n.result(id)[0]?.status], [id, 'failed']);
     }
     // The control: a stand-in that does everything right is accepted, so the cases above fail for their own reason.
-    await writeFile(program, `#!/bin/sh\necho '{"lux":[1,2]}' > "$5"; ${report(2)}\n`);
-    n.add('control', 'native.light', small);
+    await writeFile(program, `#!/bin/sh\n${lux('[$3,2],[3,4]')}; ${report(2)}\n`);
+    n.add('control', 'native.light', small, { params: { threads: 3 } });
     await n.agent.run(1);
     assert.equal(n.result('control')[0].status, 'succeeded', n.result('control')[0].reason);
     assert.equal(n.stored.size, 2);
+    // The stand-in answers with the number of threads that it was started with.
+    assert.deepEqual([n.read('control-a1/light').lux[0][0], n.read('control-a1/receipt').params], [3, { threads: 3 }]);
   } finally { await rm(program); await writeFile(program, good, { mode: 0o755 }); }
 });
 

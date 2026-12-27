@@ -1,4 +1,5 @@
 //! `sceno-job <light|rays> <cpu|software|hardware> <threads> <input> <output>`
+//! `sceno-job kind` prints `cpu` or `gpu`: what this program was built with.
 //!
 //! Reads one file, writes one file, and prints one line of JSON about the device. It opens nothing else and has no
 //! network code. The same input gives the same bytes, so a second attempt at a job has the same digest.
@@ -14,7 +15,9 @@ use std::sync::atomic::AtomicBool;
 use sceno_simulation::light::{Light, illuminance};
 use serde_json::{Value, json};
 
-const MOST_BYTES: u64 = 256 << 20;
+const MOST_BYTES: u64 = 64 << 20;
+/// Numbers in one answer, about 80 MB as text.
+const MOST_ANSWERS: usize = 1 << 22;
 const MOST_THREADS: usize = 256;
 
 struct Refused(&'static str, String);
@@ -70,8 +73,15 @@ fn light(input: &Path, device: &str, threads: usize) -> Result<Done, Refused> {
         .map(|[a, b, c, d, e, f, g, h, i]| [[a, b, c], [d, e, f], [g, h, i]])
         .collect();
     let points = input.rows("points")?;
+    if points.len().checked_mul(lights.len()).is_none_or(|n| n > MOST_ANSWERS) {
+        return Err(Refused("OVER_LIMIT", format!("points times lights is at most {MOST_ANSWERS}")));
+    }
     let lux = illuminance(&points, &input.rows("normals")?, &lights, &triangles, threads, &AtomicBool::new(false))
         .map_err(|e| bad(format!("{e:?}")))?;
+    // JSON has no infinity. It would be written as null, which looks like an answer.
+    if !lux.iter().all(|x| x.is_finite()) {
+        return Err(Refused("NOT_FINITE", "a light level is too large for a number".into()));
+    }
     // One row per point, with a number for each light.
     let rows: Vec<&[f64]> =
         if lights.is_empty() { vec![&[]; points.len()] } else { lux.chunks(lights.len()).collect() };
@@ -117,6 +127,9 @@ fn rays(input: &Path, device: &str, threads: usize) -> Result<Done, Refused> {
             (hits, json!({ "class": class, "name": engine.info.name, "driver": driver.trim() }))
         }
     };
+    if !hits.iter().flatten().all(|h| h.t.is_finite()) {
+        return Err(Refused("NOT_FINITE", "a hit is too far along its ray for a number".into()));
+    }
     Ok(Done {
         items: hits.len(),
         output: json!({ "hits": hits.iter().map(|h| h.map(|h| (h.index, h.t))).collect::<Vec<_>>() }),
@@ -156,7 +169,12 @@ fn run(args: &[String]) -> Result<Value, Refused> {
 }
 
 fn main() -> ExitCode {
-    match run(&std::env::args().skip(1).collect::<Vec<_>>()) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args == ["kind"] {
+        println!("{}", if cfg!(feature = "gpu") { "gpu" } else { "cpu" });
+        return ExitCode::SUCCESS;
+    }
+    match run(&args) {
         Ok(report) => {
             println!("{report}");
             ExitCode::SUCCESS
