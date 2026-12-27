@@ -33,6 +33,41 @@ There are 20 rooms for each kind, and 70 each for the last two. Two variants of 
 
 Clearance, route order and "camera inside" are the product's rules. The others (`sightline`, `hidden`, `inside-zone`, `outside-zone`, `cue-gap`) exist only here. A line of sight runs from 10 cm below the top of a head to the centre or eyes of what is looked at, and any solid box in its way blocks it. The product has no word for these rules yet, so an edit that passes here is still checked by the product without them.
 
+Samples of each kind in each split. The split goes by a digest of the family, so a kind with few families can be thin: `sequence` has no validation sample.
+
+| Kind | Train | Validation | Test |
+| --- | --- | --- | --- |
+| acoustics | 30 | 2 | 8 |
+| circulation | 18 | 14 | 8 |
+| cues | 26 | 4 | 10 |
+| emitter | 28 | 8 | 4 |
+| exhibition | 30 | 2 | 8 |
+| film | 30 | 4 | 6 |
+| game | 26 | 10 | 4 |
+| immersive | 24 | 8 | 6 |
+| lighting | 26 | 6 | 8 |
+| openings | 36 | 2 | 2 |
+| sequence | 32 | 0 | 8 |
+| sightlines | 32 | 4 | 4 |
+| stage | 26 | 10 | 4 |
+| virtual-production | 36 | 2 | 2 |
+| ambiguous (no edit is right: ask) | 100 | 16 | 24 |
+| infeasible (no edit is right) | 102 | 18 | 20 |
+
+## What must not change an answer
+
+`tests/data/test_invariance.py` gives every object and cue another name, reverses the order of all lists, and mirrors the room across its width and its depth. Labels and features stay the same for all 16 kinds. One rule knows left from right: the product reads "in order" as "from left to right", so a mirrored route is the reversed route. A room that is turned instead of mirrored is not tested.
+
+The same file has pairs of rooms that differ in one thing: a lock, a measure that nobody gave, one tick of a cue, and a hair of clearance. The answer changes in each.
+
+## The first version
+
+The first version had 216 samples from 108 families, with digest `b9a7807f07f02eb9b9cc2b447686e68dfbeb0acce963dc9ec9459259f3572489`. Its files are in the history, and its code still makes them byte for byte:
+
+```bash
+git worktree add --detach ../cue-data-v1 e8567284 && cd ../cue-data-v1/ml && uv run --locked sceno-ml dataset --check --root ..
+```
+
 ## Rules
 
 - **Hard rules and wishes are apart.** Edits that break a rule stay in the set, with the reason, as negative examples.
