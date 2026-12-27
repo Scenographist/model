@@ -226,11 +226,22 @@ def test_nothing_is_promoted_today() -> None:
         "ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "answeredFamilies": 40, "samples": 100,
         "abstention": {"expected": 20, "wrong": 8},
     }  # fmt: skip
-    ideal = {"evidence": "measured-with-people", "reference": "wishes/1", "scorers": {"m": best}}
+    ideal: dict[str, Any] = {
+        "evidence": "measured-with-people",
+        "reference": "wishes/1",
+        "scorers": {"m": best, "wishes/1": {"abstention": {"wrong": 0}}},
+    }
     assert promotion(ideal, "wishes/1", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
-    picky = {**ideal, "scorers": {"m": {**best, "answeredFamilies": 3, "abstention": {"expected": 20, "wrong": 77}}}}
+    picky = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "answeredFamilies": 3, "abstention": {"expected": 20, "wrong": 77}}}}
     reasons = promotion(picky, "wishes/1", "m", 5.0, 30)["reasons"]
     assert reasons == ["3 of 30 unseen families", "no answer in 77 of 80 tasks that have one"]
+    silent = {**ideal, "scorers": {"m": best, "wishes/1": {"abstention": {"wrong": 1}}}}
+    assert promotion(silent, "wishes/1", "m", 5.0, 30)["reasons"] == ["wishes/1 was held back from 1 tasks"]
+    assert promotion({**ideal, "scorers": {"m": best}}, "wishes/1", "m", 5.0, 30)["state"] == "blocked"
+    nan = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "ndcgMinusReference": {"low95": math.nan}}}}
+    assert promotion(nan, "wishes/1", "m", 5.0, 30)["state"] == "blocked"
+    for time in (math.nan, math.inf, -1.0):
+        assert promotion(ideal, "wishes/1", "m", time, 30)["reasons"] == ["too slow, or not measured"]
 
 
 def test_temperature() -> None:
@@ -264,12 +275,12 @@ def grants(times: int) -> Any:
     return verify
 
 
-def pretend(epochs: int) -> Any:
-    """Stands in for the loop. It takes no step, so no weight in these tests ever learns from the data."""
+def pretend(epochs: int, shift: float = 1.0) -> Any:
+    """Stands in for the loop. It takes no step and only adds a number, so no weight in these tests learns from the data."""
 
-    def fit(model: torch.nn.Module, *_: object, after_epoch: Any, **__: object) -> Outcome:
-        at = Progress(epochs, epochs, 1.0, epochs - 1, 12.5)
-        state = copy_state(model)
+    def fit(model: torch.nn.Module, *_: object, after_epoch: Any, steps_per_epoch: int, **__: object) -> Outcome:
+        at = Progress(epochs, epochs * steps_per_epoch, 1.0, epochs - 1, 12.5)
+        state = {k: v + shift for k, v in copy_state(model).items()}
         if epochs:
             after_epoch(at, state)
         return Outcome("cancelled", at, (), state)
@@ -304,13 +315,56 @@ def test_a_paused_run_can_go_on_and_cannot_score(data: Path, tmp_path: Path, mon
         open_scorer(paused, m["sha256"])
     r = recipe()
     model = build(r.architecture, 1)
-    request = Request(r.digest(), read_manifest(data)["sha256"], CODE, code_digest())
+    request = Request(r.digest(), read_manifest(data)["sha256"], CODE, code_digest(), m["sha256"])
     # Time already spent counts against the budget.
     assert training.restore(paused, model, make_optimizer(model, r), request)[0].seconds == 12.5
     with refused("RESUME_REFUSED"):
         training.restore(paused, model, make_optimizer(model, r), replace(request, code_sha256="0" * 64))
     with refused("RESUME_REFUSED"):
-        training.restore(tmp_path / "out" / "best", model, make_optimizer(model, r), request)
+        training.restore(paused, model, make_optimizer(model, r), replace(request, resume_sha256=None))
+    done = tmp_path / "out" / "best"
+    with refused("RESUME_REFUSED"):
+        training.restore(done, model, make_optimizer(model, r), replace(request, resume_sha256=read_checkpoint(done)["sha256"]))
+
+
+def test_random_numbers_cannot_enter_through_a_paused_run(data: Path, tmp_path: Path) -> None:
+    """The real loop. A made-up folder that claims to have finished every epoch."""
+    r, digest = recipe(), read_manifest(data)["sha256"]
+    model = build(r.architecture, 3)
+
+    def forged(name: str, at: Progress) -> str:
+        optimizer = make_optimizer(model, r)
+        for p in model.parameters():
+            p.grad = torch.zeros_like(p)
+        optimizer.step()
+        m = save(tmp_path / name, "paused", copy_state(model), r, code_revision=CODE, manifest_sha256=digest, grant="invented", progress=at,
+                 optimizer=optimizer, current=copy_state(model))  # fmt: skip
+        return str(m["sha256"])
+
+    with refused("CHECKPOINT_REFUSED"):
+        forged("no-step", Progress(r.epochs, 0, 1.0, 0))
+    own = forged("claims", Progress(r.epochs, r.epochs, 1.0, 0))
+    seen: list[str | None] = []
+
+    def only_new_runs(request: Request) -> Grant:
+        seen.append(request.resume_sha256)
+        return Grant("made-up-for-a-test", replace(request, resume_sha256=None))
+
+    for named, code in ((None, "RESUME_REFUSED"), (own, "TRAINING_NOT_AUTHORIZED")):
+        with refused(code):
+            training.train(data, tmp_path / "out", r, CODE, verifier=only_new_runs, resume=tmp_path / "claims", resume_sha256=named)
+    assert seen == [own]
+    # Even with a permission for it, its count of steps gives it away.
+    with refused("RESUME_REFUSED"):
+        training.train(data, tmp_path / "out", r, CODE, verifier=grants(9), resume=tmp_path / "claims", resume_sha256=own)
+    assert not (tmp_path / "out").exists()
+
+
+def test_weights_that_never_moved_are_not_trained(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(training, "fit", pretend(1, 0.0))
+    with refused("NOTHING_LEARNED"):
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(9))
+    assert not (tmp_path / "out" / "best").exists()
 
 
 def test_data_exchanged_after_the_permission(data: Path, tmp_path: Path) -> None:
