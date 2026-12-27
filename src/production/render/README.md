@@ -19,6 +19,8 @@ A stage runs only if the one before it passed. A good average never outweighs a 
 
 The interactive viewport and the offline still are separate workloads and are never compared with each other. A viewport frame also needs a session log, because pixels cannot show a lost context or an old texture. No function writes a reference. A reference is approved by its digest, which a person changes in review.
 
+`renderOffline` draws an offline still with Blender's Cycles: see [docs/gpu/render.md](../../../docs/gpu/render.md).
+
 ## Optional measurements
 
 ```bash
