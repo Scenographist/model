@@ -13,10 +13,34 @@ file → policy → quarantine → reconcile → project() → ProjectionGate �
 
 Missing for the real run:
 
-1. Access to the Drive folder, or these files: `Scenographist_ChatGPT2_missing_29.tsv`, `SCENO-CHATGPT2-LOCAL-INTEL-Wave07-Bundle.zip`, every tab of the Master Register, the correction logs and the Definitive R&D Engineering Strategy.
+1. Access to the Drive folder, or the export described below.
 2. An operator who registers each file by its digest and grants the inspection.
 3. Use records and admissions for each entry. The admission contract of the product has no kind for research claims yet, so its reader refuses them all.
 4. Somebody other than the author who compares the counts and reviews the rights.
+
+## The export that is needed
+
+`npm run --silent cli -- research request` prints it, and [`contracts/research/export-request.v1.json`](../../contracts/research/export-request.v1.json) holds the same. Put the files outside any Git checkout, next to two files of your own:
+
+| File | Holds |
+| --- | --- |
+| `manifest.json` | Each file with its digest, Drive ID, revision, times, class, columns and what it claims about its rights ([format](../research-intake.md#manifest)) |
+| `permissions.json` | For each digest, a person's answer to seven questions: `read`, `cite`, `index`, `embed`, `evaluate`, `train`, `redistribute` |
+
+One entry of `permissions.json`, in `{ "schema": "sceno.model.research-permissions/v1", "project": "…", "files": [ … ] }`:
+
+```json
+{ "sha256": "<64 hex digits>", "answers": { "read": "granted", "cite": "granted", "index": "denied", "embed": "denied", "evaluate": "unknown", "train": "denied", "redistribute": "denied" },
+  "basis": "the license or agreement a yes rests on", "decidedBy": "person:<name>", "decidedAt": "2026-12-27T00:00:00Z", "expiresAt": "2027-06-27T00:00:00Z", "withdrawnAt": null }
+```
+
+- No answer follows from another one. That a file can be opened, or that it names a license, answers nothing. `unknown` refuses like `denied`.
+- A record made from several files may do only what **all** of them allow, until the first of them runs out.
+- To withdraw a file, set `withdrawnAt`. It counts at the next question, and everything made from the file ends with it.
+- `train` and `redistribute` are recorded and still have no way out of this code.
+- The schema asks for a `person:`. It can't prove that a person answered.
+
+Then `npm run --silent cli -- research preflight --source <dir>` compares names and digests. It reads no row and permits nothing. It exits with 2 until every requested file is there, has its digest and may be read. Generated data never counts as complete.
 
 ## What a record needs
 

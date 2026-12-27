@@ -470,7 +470,7 @@ pub fn solve(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>
     let answer = json!({
         "contract": ANSWER, "status": out.status.as_str(), "problem": digest.to_string(), "unchanged": say.checked(&out.unchanged),
         "alternatives": out.alternatives.iter().map(|a| say.alternative(a)).collect::<Vec<_>>(), "leftOut": out.left_out,
-        "conflicts": conflicts, "failing": failing, "effort": { "baseline": say.effort(&out.baseline), "search": say.effort(&out.search) }, "notice": NOTICE,
+        "conflicts": conflicts, "open": out.open.map(c::Open::as_str), "failing": failing, "effort": { "baseline": say.effort(&out.baseline), "search": say.effort(&out.search) }, "notice": NOTICE,
     });
     Ok(vec![Section::text(1, &answer.to_string())])
 }

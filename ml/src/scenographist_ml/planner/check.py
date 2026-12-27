@@ -1,0 +1,80 @@
+"""Runs the whole pipeline on the validation tasks with the real solver, and judges what comes out once more."""
+
+import json
+import time
+from collections import Counter
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+from ..canonical import Json, canonical
+from ..data.files import frozen
+from ..data.schema import Sample, judge, open_questions, read_candidate
+from ..errors import need
+from .baseline import revision_of
+from .layout import MAX_FREEDOMS, Slide
+from .pipeline import Live, Outside, Request, run
+from .solver import Solver
+
+DOCUMENT = "0" * 64
+#: How far an object may slide, in metres. The tasks don't say.
+REACH = 3.0
+
+
+def request_of(sample: Sample) -> Request | None:
+    """What the written candidates of a task move becomes what the solver may move. Their places are not passed on."""
+    task, by = sample.task, sample.task.scene.by_id()
+    targets = dict.fromkeys(o.target for c in task.candidates for o in c.ops if o.type == "move" and not by[o.target].locked)
+    cues = dict.fromkeys(i for c in task.candidates for i in c.cues if i in task.timing.cues and i not in task.timing.muted)
+    slides = {i: Slide(REACH) for i in list(targets)[: MAX_FREEDOMS - 1]}
+    shifts = dict.fromkeys(list(cues)[: MAX_FREEDOMS - len(slides)], (0, task.timing.duration - 1))
+    if not slides and not shifts:
+        return None
+    may = {i: frozenset({"position"}) for i in slides}
+    return Request("synthetic", replace(task, candidates=()), DOCUMENT, 1, may, slides, shifts)
+
+
+def measure(solver: Solver) -> dict[str, Json]:
+    samples, labels, manifest = frozen()
+    rows: Any = manifest["entries"]
+    entry: dict[str, Any] = {e["id"]: e for e in rows}
+    ends: dict[str, Counter[str]] = {}
+    refused: Counter[str] = Counter()
+    times: list[float] = []
+    broken = wrongly = skipped = shown = 0
+    for s in samples:
+        if entry[s.id]["split"] != "validation":
+            continue
+        q = request_of(s)
+        if q is None:
+            skipped += 1
+            continue
+        live = Live(revision_of(q.task), DOCUMENT, 1)
+        start = time.perf_counter()
+        made = run(q, Outside(lambda live=live: live, lambda *_: "synthetic", solver))  # type: ignore[misc]
+        times.append((time.perf_counter() - start) * 1000)
+        p: Any = json.loads(canonical(made.to_json()))
+        end = p["status"] if p["status"] == "proposed" else f"{p['status']}: {p['reason']}"
+        ends.setdefault(entry[s.id]["taskFamily"], Counter())[end] += 1
+        evidence = p["evidence"]
+        shown += len(evidence["candidates"])
+        if evidence["ranking"]:
+            refused.update(w["code"] for r in evidence["ranking"]["response"]["refused"] for w in r["witnesses"])
+        if p["status"] == "proposed":
+            wrongly += labels[s.id].expected == "abstain"
+            chosen = next(r for r in evidence["ranking"]["response"]["ranked"] if r["id"] == p["candidateId"])
+            broken += not _holds(q, chosen)
+    need(times, "NOTHING_MEASURED", "no task has anything that may move")
+    times.sort()
+    return {
+        "manifestSha256": manifest["sha256"], "split": "validation", "solver": {"id": solver.name, "sha256": solver.sha256}, "reachMetres": REACH,
+        "tasks": len(times), "skipped": skipped, "ends": {k: dict(sorted(v.items())) for k, v in sorted(ends.items())},
+        "candidatesRanked": shown, "solverLayoutsRefusedByHardChecks": dict(sorted(refused.items())),
+        "proposalsThatBreakARule": broken, "proposalsWhereAbstentionWasExpected": wrongly,
+        "latency": {"p50Ms": times[len(times) // 2], "p95Ms": times[min(len(times) - 1, int(len(times) * 0.95))], "maxMs": times[-1]},
+    }  # fmt: skip
+
+
+def _holds(q: Request, chosen: Mapping[str, Any]) -> bool:
+    c = read_candidate({k: v for k, v in chosen.items() if k in ("id", "ops", "cues")})
+    return judge(q.task, c).feasible and not open_questions(q.task, c)

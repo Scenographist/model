@@ -52,10 +52,12 @@ fn main() {
     }
     ms.sort_by(f64::total_cmp);
     println!(
-        "{{\"faces\":{},\"what\":\"{what}\",\"repeats\":{repeats},\"p50\":{:.3},\"max\":{:.3},\"meshMb\":{:.1},\"peakMb\":{:.1},{result}}}",
+        "{{\"faces\":{},\"what\":\"{what}\",\"repeats\":{repeats},\"p50\":{:.3},\"p95\":{:.3},\"max\":{:.3},\"facesPerSecond\":{:.0},\"meshMb\":{:.1},\"peakMb\":{:.1},{result}}}",
         t.len(),
         ms[ms.len() / 2],
+        ms[(ms.len() * 95 / 100).min(ms.len() - 1)],
         ms[ms.len() - 1],
+        t.len() as f64 / ms[ms.len() / 2] * 1e3,
         before as f64 / 1024.0,
         peak_kb() as f64 / 1024.0
     );

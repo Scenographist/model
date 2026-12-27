@@ -90,8 +90,9 @@ revision settles it.
 
 **Cost per verified task** is all known spending, failed tasks included, divided
 by the verified tasks. With no verified task it is `not-applicable`. If one cost
-is missing it is `incomplete`. It is a function for other modules. The tool does
-not show it, because #93 names no input for it.
+is missing it is `incomplete`. The tool does not show it, because #93 names no
+input for it. `operations.ts` works it out from records of the operations, see
+[below](#what-one-operation-costs).
 
 **A budget** can be `reached` on incomplete data and never `within`. Currencies
 are not converted. **An anomaly** needs enough finished earlier windows of the
@@ -100,6 +101,33 @@ answer that shows an alert says `new`, later ones `repeat`. A budget step
 includes the lower ones, so a correction downwards is no new alert. The state itself is in
 every answer, so nothing is lost if one answer does not arrive. The memory of
 alerts is lost at a restart.
+
+## What one operation costs
+
+`perOperation` in `operations.ts` takes records of finished operations, such as
+one export or one plan, and reports for each kind:
+
+| Part | Meaning |
+| --- | --- |
+| `units` | Total, mean, median, 95th percentile and largest quantity of each metric, and how many operations have no number |
+| `perVerified` | All spending on this kind, failures included, for each result that something else has checked |
+| `unpriced` | Which metrics keep the cost unknown, and why |
+| `explained` | How much of a meter the operations account for |
+
+- **The price is a list price** for one more unit after the included quantity.
+  The included quantity and rounding belong to the whole account, so the sum over
+  operations is not the bill. It is not added to billed or estimated amounts.
+- **Every kind lists its metrics.** One that is not recorded is
+  `usage-not-recorded`, and the cost is `incomplete`.
+- **Time on a machine of one's own** (`local.cpu-ms`, `local.gpu-ms`) is counted
+  and has no price: `no-price-for-own-machine`. No GPU price is assumed.
+- **A record that cannot be used** makes the report partial and the cost per
+  result `incomplete`, since it may have cost anything.
+- **More than was measured** means that an operation was counted twice or ran on
+  something else.
+
+`fromAttempts` turns a local run of `src/bench/usage` into operations. Nothing in
+the product writes such records yet, so every example is synthetic.
 
 ## Provider sources
 
@@ -136,6 +164,7 @@ no fixed fees, so it will not match an invoice total by itself.
 | What | Status |
 | --- | --- |
 | Arithmetic against the examples on the public price pages | Tested |
+| Cost of one operation | Tested with invented records |
 | Tool through the MCP server of #94 | Tested with fixtures |
 | Real meters, bills, invoices or project rules | Not tested, none was available |
 

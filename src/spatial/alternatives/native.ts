@@ -51,6 +51,11 @@ export type NativeResult = Head & (
     readonly alternatives: readonly NativeAlternative[];
     readonly leftOut: number;
     readonly conflicts: readonly { readonly limit: string; readonly why: NativeFailure['why']; readonly ids: readonly string[]; readonly bestAndNeed: readonly [number, number] | null; readonly witnesses: readonly NativeWitness[] }[];
+    /**
+     * For `exhausted`, which is never a proof that there is no layout. unmeasured: one layout surely breaks nothing, but something
+     * in it is not known. grid-tried: every place of the grid surely breaks a limit. budget: the tries ran out before that.
+     */
+    readonly open: 'unmeasured' | 'grid-tried' | 'budget' | null;
     readonly failing: Readonly<Record<string, number>>;
     readonly effort: Readonly<Record<'baseline' | 'search', NativeEffort>>;
   });

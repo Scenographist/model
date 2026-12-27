@@ -290,16 +290,33 @@ def scene_violations(scene: Scene) -> list[Witness]:
     return out
 
 
+type RuleKind = Literal["min-clearance", "route-order", "camera-inside", "sightline", "hidden", "inside-zone", "outside-zone", "cue-gap"]
+PRODUCT_RULES = ("min-clearance", "route-order", "camera-inside")
+_PAIRS: Mapping[str, tuple[str, str]] = {
+    "sightline": ("from", "to"), "hidden": ("from", "to"), "inside-zone": ("zoneId", "objectId"), "outside-zone": ("zoneId", "objectId"),
+}  # fmt: skip
+
+
 @dataclass(frozen=True, slots=True)
 class Constraint:
-    """`min-clearance` between two objects, `route-order` of stops along +x, or `camera-inside`."""
+    """A hard requirement. The kinds in `PRODUCT_RULES` are the product's. The others exist only here: whether one thing
+    is in sight of another or hidden from it, which side of a zone it is on, and the time between two cues."""
 
-    kind: Literal["min-clearance", "route-order", "camera-inside"]
+    kind: RuleKind
+    #: Objects, or cues for `cue-gap`. For a zone, the zone comes first.
     objects: tuple[str, ...]
     #: Metres for a clearance. None means that nobody has said how much is needed.
     metres: float | None = None
+    #: The least time from the first cue to the second. None as above.
+    ticks: int | None = None
 
     def to_json(self) -> dict[str, Json]:
+        if self.kind in ("sightline", "hidden"):
+            return {"kind": self.kind, "from": self.objects[0], "to": self.objects[1]}
+        if self.kind in ("inside-zone", "outside-zone"):
+            return {"kind": self.kind, "zoneId": self.objects[0], "objectId": self.objects[1]}
+        if self.kind == "cue-gap":
+            return {"kind": self.kind, "first": self.objects[0], "second": self.objects[1], "ticks": self.ticks}
         if self.kind == "min-clearance":
             return {"kind": self.kind, "between": list(self.objects), "metres": self.metres}
         if self.kind == "route-order":
@@ -321,7 +338,53 @@ def read_constraint(value: object) -> Constraint:
         return Constraint("route-order", tuple(_text(i, 1, 100, "id") for i in v["stops"]))
     if kind == "camera-inside":
         return Constraint("camera-inside", (_text(_keys(value, ("kind", "cameraId"), "a camera rule")["cameraId"], 1, 100, "id"),))
+    if isinstance(kind, str) and kind in _PAIRS:
+        v = _keys(value, ("kind", *_PAIRS[kind]), f"{kind}")
+        one, two = (_text(v[k], 1, 100, "id") for k in _PAIRS[kind])
+        need(one != two, "SCENE_REFUSED", "a rule needs two different objects")
+        return Constraint(kind, (one, two))  # type: ignore[arg-type]
+    if kind == "cue-gap":
+        v = _keys(value, ("kind", "first", "second", "ticks"), "a cue rule")
+        need(v["ticks"] is None or (type(v["ticks"]) is int and 0 < v["ticks"] < 2**52), "SCENE_REFUSED", "ticks")
+        return Constraint("cue-gap", (_text(v["first"], 1, 100, "id"), _text(v["second"], 1, 100, "id")), None, v["ticks"])
     raise Refusal("SCENE_REFUSED", "a constraint is not known")
+
+
+def eye(o: SceneObject) -> Vec:
+    """Where a person looks from, 10 cm below the top of the head. Of anything else it is the centre."""
+    return (o.position[0], o.position[1] + o.size[2] / 2 - 0.1, o.position[2]) if o.kind == "figure" else o.position
+
+
+def in_the_way(scene: Scene, a: SceneObject, b: SceneObject) -> list[str]:
+    """Solid boxes that the straight line from `a` to `b` passes through. Touching one is not passing through it."""
+    start, end = eye(a), eye(b)
+    out = []
+    for o in scene.objects:
+        if o.id in (a.id, b.id) or not KINDS[o.kind][0]:
+            continue
+        low, high = box(o)
+        enter, leave = 0.0, 1.0
+        for k in range(3):
+            step = end[k] - start[k]
+            if abs(step) < 1e-12:
+                if not low[k] < start[k] < high[k]:
+                    enter, leave = 1.0, 0.0
+                continue
+            near, far = sorted(((low[k] - start[k]) / step, (high[k] - start[k]) / step))
+            enter, leave = max(enter, near), min(leave, far)
+        if leave - enter > 1e-9:
+            out.append(o.id)
+    return out
+
+
+def _zone_failure(kind: str, zone: SceneObject, o: SceneObject) -> float | None:
+    """By how many metres an object is on the wrong side of a zone, or None."""
+    (zl, zh), (ol, oh) = box(zone), box(o)
+    if kind == "inside-zone":
+        beyond = max(max(zl[k] - ol[k], oh[k] - zh[k]) for k in range(3))
+        return beyond if beyond > 1e-7 else None
+    depth = min(min(zh[k], oh[k]) - max(zl[k], ol[k]) for k in range(3))
+    return depth if depth > 1e-7 else None
 
 
 def footprint_gap(a: SceneObject, b: SceneObject) -> float:
@@ -336,6 +399,8 @@ def constraint_failures(scene: Scene, constraints: Sequence[Constraint]) -> list
     out: list[Witness] = []
     by_id = scene.by_id()
     for c in constraints:
+        if c.kind == "cue-gap":
+            continue
         found = [by_id.get(i) for i in c.objects]
         for i, o in zip(c.objects, found, strict=True):
             if o is None:
@@ -351,6 +416,14 @@ def constraint_failures(scene: Scene, constraints: Sequence[Constraint]) -> list
             for a, b in zip(there, there[1:], strict=False):
                 if not b.position[0] > a.position[0]:
                     out.append({"code": c.kind, "objects": [a.id, b.id], "metres": b.position[0] - a.position[0]})
+        elif c.kind in ("sightline", "hidden"):
+            blockers = in_the_way(scene, there[0], there[1])
+            if bool(blockers) is (c.kind == "sightline"):
+                out.append({"code": c.kind, "objects": [*c.objects, *blockers], "metres": None})
+        elif c.kind in ("inside-zone", "outside-zone"):
+            wrong = _zone_failure(c.kind, there[0], there[1])
+            if wrong is not None:
+                out.append({"code": c.kind, "objects": list(c.objects), "metres": wrong})
         else:
             o = there[0]
             beyond = max(abs(o.position[0]) - scene.bounds[0] / 2, abs(o.position[2]) - scene.bounds[1] / 2)
@@ -360,7 +433,21 @@ def constraint_failures(scene: Scene, constraints: Sequence[Constraint]) -> list
 
 
 def unknown_constraints(constraints: Sequence[Constraint]) -> list[Constraint]:
-    return [c for c in constraints if c.kind == "min-clearance" and c.metres is None]
+    return [c for c in constraints if (c.kind == "min-clearance" and c.metres is None) or (c.kind == "cue-gap" and c.ticks is None)]
+
+
+def cue_rule_failures(cues: Mapping[str, int], constraints: Sequence[Constraint]) -> list[Witness]:
+    """Pairs of cues that are too close or in the wrong order."""
+    out: list[Witness] = []
+    for c in constraints:
+        if c.kind != "cue-gap":
+            continue
+        missing = [i for i in c.objects if i not in cues]
+        if missing:
+            out.append({"code": "cue-missing", "objects": [*missing], "metres": None})
+        elif c.ticks is not None and cues[c.objects[1]] - cues[c.objects[0]] < c.ticks:
+            out.append({"code": "cue-gap", "objects": list(c.objects), "metres": None})
+    return out
 
 
 def timing_problems(cues: Mapping[str, int], duration: int) -> list[Witness]:

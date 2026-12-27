@@ -28,15 +28,15 @@ function option(id: string, candidate: string, runtime: string, more: Partial<Ru
 }
 const A = option('small-a', 'small', 'run-a'), B = option('small-b', 'small', 'run-b'), L = option('large-a', 'large', 'run-a');
 
-const cell = (o: RuntimeOption, { first = 100, decode = 50, load = 1000, ...more }: Partial<ServingCell> & { first?: number; decode?: number; load?: number } = {}): ServingCell => {
+const cell = (o: RuntimeOption, { first = 100, decode = 50, load = 1000, cancel = 50, ...more }: Partial<ServingCell> & { first?: number; decode?: number; load?: number; cancel?: number } = {}): ServingCell => {
   const same = (n: number) => summarize([available(n), available(n)]);
-  return { id: `${o.id}/8192/c1`, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 8192, concurrency: 1, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, launchDigest: o.admission.grant!.runtime.launchDigest, model: null, inputTokens: available(8000), firstLoadMs: available(load), repeatLoadMs: available(load), peakBytes: available(GIB), attempts: 2, failures: {}, metrics: { firstTextMs: same(first), inputTokensPerSecond: same(1), decodeTokensPerSecond: same(decode), wallMs: same(1), cancelMs: same(1) }, ...more };
+  return { id: `${o.id}/8192/c1`, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 8192, concurrency: 1, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, launchDigest: o.admission.grant!.runtime.launchDigest, model: null, inputTokens: available(8000), firstLoadMs: available(load), repeatLoadMs: available(load), peakBytes: available(GIB), attempts: 2, failures: {}, metrics: { firstTextMs: same(first), inputTokensPerSecond: same(1), decodeTokensPerSecond: same(decode), wallMs: same(1), cancelMs: same(cancel) }, ...more };
 };
 const receipt = (cells: readonly ServingCell[], ageMs = 1000, hostFingerprint = MACHINE.fingerprint): ServingReceipt => {
   const body = { schema: 'sceno.model.serving-receipt/v1', measuredAt: new Date(FIXTURE_EPOCH - ageMs).toISOString(), hostFingerprint, plan: { contexts: [8192], concurrency: [1], outputTokens: 16, warmups: 1, repetitions: 2, cancellations: 0, seed: 1 }, cells, counts: { measured: 0, synthetic: cells.length, unsupported: 0, blocked: 0, failed: 0 } } as const;
   return { ...body, digest: digestJson(body) };
 };
-const NEED: Need = { scope: SCOPE, purpose: 'evaluation', task: fixtureTask(), structured: 'forced', concurrency: 1, outputTokens: 16, maxFirstTextMs: 500, minDecodeTokensPerSecond: 10, maxMemoryBytes: 4 * GIB };
+const NEED: Need = { scope: SCOPE, purpose: 'evaluation', task: fixtureTask(), structured: 'forced', concurrency: 1, outputTokens: 16, maxFirstTextMs: 500, minDecodeTokensPerSecond: 10, maxCancelMs: 100, maxMemoryBytes: 4 * GIB };
 const pick = ({ need = {}, ...more }: Omit<Partial<SelectInput>, 'need'> & { need?: Partial<Need> } = {}): Selection =>
   selectRuntime({ options: [L, B, A], registry, results, receipts: [receipt([cell(A), cell(B, { decode: 60 }), cell(L, { decode: 500, first: 1 })])], machine: { fingerprint: MACHINE.fingerprint, memory: () => ({ totalBytes: 16 * GIB, freeBytes: 8 * GIB }) }, warm: new Set(), now: FIXTURE_EPOCH, ...more, need: { ...NEED, ...need } });
 const chosen = (s: Selection): string => (s.outcome === 'selected' ? s.option : s.reason);
@@ -85,6 +85,9 @@ test('budgets, device memory and the form of the answer are limits, not wishes',
   const out = (need: Partial<Need>, more: Partial<SelectInput> = {}): readonly string[] => { const s = pick({ options: [A], ...more, need }); assert.equal(chosen(s), 'NONE_ELIGIBLE'); return codes(s); };
   assert.deepEqual(out({ maxFirstTextMs: 99 }), ['TOO_SLOW_TO_START']);
   assert.deepEqual(out({ minDecodeTokensPerSecond: 51 }), ['TOO_SLOW']);
+  assert.deepEqual(out({ maxCancelMs: 49 }), ['TOO_SLOW_TO_STOP']);
+  // An answer that nobody managed to stop was not measured.
+  assert.deepEqual(out({}, { receipts: [receipt([{ ...cell(A), metrics: { ...cell(A).metrics, cancelMs: summarize([]) } }])] }), ['METRIC_MISSING']);
   assert.deepEqual(out({ maxMemoryBytes: GIB - 1 }), ['OVER_MEMORY_BUDGET']);
   assert.deepEqual(out({}, { receipts: [receipt([cell(A, { load: 60_000 })])] }), ['OVER_BUDGET']);
   assert.deepEqual(out({ concurrency: 2 }).includes('TOO_FEW_LANES'), true);

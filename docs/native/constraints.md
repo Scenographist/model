@@ -17,6 +17,18 @@ A weight never buys a hard limit: a layout that breaks one is gone before the go
 
 **Unknown is never yes and never a proof.** It has a reason: no scale, a door that nobody measured, an object that is only drawn (`measured: false`), a height or opacity that nobody gave, a line of sight that only grazes, a cue that waits for a person.
 
+An answer without a layout says which of these it is:
+
+| `status` | `open` | Meaning |
+|---|---|---|
+| `infeasible` | – | **proved**, and the conflict names the limit and the objects |
+| `exhausted` | `unmeasured` | one layout surely breaks nothing, but something in it is not known. To measure it can decide |
+| `exhausted` | `grid-tried` | every place of the grid surely breaks a limit. Between them nothing is proved. More tries change nothing; a finer grid can |
+| `exhausted` | `budget` | the tries ran out before the grid did |
+| `cannot-measure`, `stale` | – | the drawing has no scale, or another revision |
+
+If the work of the whole question is too much, it is refused with `WORK_BUDGET`, which is no answer about layouts.
+
 ## For a planner or a model that ranks
 
 1. Send the question as text: `layout.solve`. Each layout comes with its id, moves, values, gains and witnesses. The answer names the question by the SHA-256 of its bytes.
@@ -38,11 +50,11 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 ## Evidence
 
 - **By hand:** 17 Rust tests with answers worked out on paper: a locked object, a door of 0.89 m for a body of 0.9 m, an impossible distance, overlapping cues, unknown sizes, a goal of weight 1,000 against a hard limit, bad ids, cancelling.
-- **Small cases by trying everything:** `scripts/native_planner.py` tries up to 14,883 layouts in whole millimetres, with rules of its own. The number of permitted layouts and the best loss agree in all 5 cases.
+- **Small cases by trying everything:** `scripts/native_planner.py` tries up to 14,883 layouts in whole millimetres, with rules of its own. The number of permitted layouts and the best loss agree in all 5 cases, and in a sixth nothing is permitted and the answer says so.
 - **Against TypeScript:** 50 random questions have the same status, conflicts, ids, moves, values and gains. In 160 random scenes, a yes or no about ways, routes and sight never contradicts the exact reference.
 - **Damaged questions:** each value of a question that uses every kind of limit and goal is replaced by odd ones. There is always an answer or a refusal.
 - **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first four were also in the TypeScript reference, and are repaired there too. The reference still accepts a route outside every room. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer. A second automated review found the first two again, and three more: a field that is there twice silently replaced the first one, layouts kept all their witnesses and took 5 GB, and four broken versions of the code that no test noticed. All are repaired.
-- 34 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
+- 33 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
 
 These cases were written by the developer of the solver. They are not an independent qualification.
 
