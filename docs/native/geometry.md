@@ -89,7 +89,6 @@ The TypeScript version answers less. It does not look for faces on a line, verti
 - **The goal of that pull request is not met**, so TypeScript stays the default: over the channel the kernel is slower at 10,000 faces, where it should be as fast, and 1.5 times as fast at 100,000, where it should be 3 times.
 - The rest is not the kernel. A question costs about 1.2 ms whatever its size. At 100,000 faces both sides together spend about 4 ms on SHA-256 and 1.5 ms on reading the buffers.
 - What made the kernel faster: the profile showed a third of the time in filling 12-byte sides and a quarter in sorting them. A side is now one 64-bit number. A closed surface needs no union-find: walking around each vertex once shows that it is whole. Positions go into buckets instead of a sort. A triangle that clearly has an area in one view is not looked at in the other two. The general way stays for every other mesh, and a test compares the two on 3,000 damaged tori and on all orientations of three small surfaces.
-- **Stage by stage**, p50 in milliseconds, 20 samples, from `scripts/native-stages.ts`: see the table below.
 - Not done: threads, because the kernel is a third of the time over the channel, so even four times as fast would not reach the goal. SIMD: walking through indices leaves little for it. Checking only what changed: no caller keeps a mesh between two questions yet.
 
 ```bash
@@ -99,6 +98,30 @@ cd native && cargo build --release --locked --all-targets
 ```bash
 node bin/run.mjs scripts/native-benchmark.ts 1000000 receipt.json
 ```
+
+### Stage by stage
+
+One topology question about a torus, whose 12 counts are known on paper. 20 samples, Xeon 2.10 GHz, `node bin/run.mjs scripts/native-stages.ts 1000000 receipt.json`, receipt with the SHA-256 of each input in `evidence/geometry-stages-2026-12-27.json`:
+
+| Milliseconds, p50 / p95 | 1,000 faces | 10,000 faces | 100,000 faces | 1,000,000 faces |
+|---|---|---|---|---|
+| Caller: list of lists to flat arrays | 0.15 / 0.97 | 1.07 / 2.60 | 15 / 16 | 189 / 322 |
+| Caller: frame and SHA-256 | 0.04 / 0.11 | 0.29 / 0.34 | 2.91 / 5.34 | 35 / 178 |
+| Native: read and check SHA-256 | 0.02 / 0.03 | 0.19 / 0.25 | 2.64 / 2.75 | 24 / 27 |
+| Native: bytes to numbers, each checked | 0.02 / 0.02 | 0.18 / 0.23 | 2.41 / 2.62 | 28 / 41 |
+| Native: validate the mesh | 0.00 / 0.00 | 0.02 / 0.03 | 0.29 / 0.34 | 5.80 / 8.29 |
+| **Native: topology** | 0.04 / 0.05 | 0.41 / 0.63 | 7.43 / 9.93 | 145 / 184 |
+| Native: write the answer | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.01 |
+| All with the start of a new process | 3.78 / 4.23 | 5.27 / 6.72 | 24 / 30 | 237 / 295 |
+| Exact TypeScript reference, topology | 11 / 29 | 109 / 164 | 1218 / 1482 | not run |
+| Not asked here: volume and search for crossings | 4.73 / 4.92 | 32 / 43 | 216 / 247 | 1705 / 2371 |
+| Peak memory, native / reference | 3 / 117 MB | 5 / 193 MB | 22 / 649 MB | 193 / – MB |
+| Wrong counts of 12, native / reference | 0 / 0 | 0 / 0 | 0 / 0 | 0 / – |
+
+- At 100,000 faces the kernel is about 60% of the native time. Two times SHA-256 and the checked copy cost about as much together as the kernel.
+- The largest single cost is on the TypeScript side: a mesh as a list of lists has to become flat. A caller that keeps typed arrays does not pay it.
+- The search for crossings is another question, about 30 times as dear as the topology. It must not be in a comparison of topology.
+- The reference here is the exact one, which nobody asks for speed. The fair opponent is the fast TypeScript above.
 
 ## Limits
 
