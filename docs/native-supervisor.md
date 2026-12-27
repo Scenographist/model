@@ -39,6 +39,17 @@ There is no other runtime to fall back to, no download and no remote address. An
 
 On both systems the probe decides. If the macOS rules turn out to be wrong, a start is refused with `ISOLATION_UNAVAILABLE`; it does not run with less protection.
 
+## Why a start or an answer failed
+
+The caller gets one code, and these four cases never share one:
+
+| Case | Code |
+| --- | --- |
+| The runtime is not there, is busy, crashed or is in quarantine | `RUNTIME_UNAVAILABLE`, `RUNTIME_UNREACHABLE` |
+| A file, a launch or a model is not the approved one | `ARTIFACT_REFUSED`, `IDENTITY_MISMATCH` |
+| Time ran out | `START_TIMEOUT` for a start, `WALL_BUDGET_EXCEEDED` for an answer |
+| It was not allowed, or no longer is | `NOT_AUTHORIZED` and the codes of the grant |
+
 ## Limits and ends
 
 Every 100 ms the supervisor adds up the memory and threads of the process and all its descendants. It ends the process for too much memory, too many threads, too many files in its socket folder, too long a life, when it can no longer be read, or when its permission is gone. A process can go over a limit between two looks. For CPU runtimes `strictMemory` also sets a kernel limit on private memory.
