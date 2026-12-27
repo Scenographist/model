@@ -68,6 +68,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sceno-protocol"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "sceno-types"
 version = "0.1.0"
 dependencies = [
