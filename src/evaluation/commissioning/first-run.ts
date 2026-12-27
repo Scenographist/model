@@ -16,6 +16,8 @@ export const FIRST_RUN_SCHEMA = 'sceno.model.first-run/v1';
 
 export interface FirstRun {
   readonly schema: typeof FIRST_RUN_SCHEMA;
+  /** What it is for. The first run sees no customer and no private data, and its answers go to nobody but the scorer. */
+  readonly workload: { readonly question: string; readonly purpose: 'evaluation'; readonly data: 'synthetic' | 'public'; readonly tools: readonly string[] } | null;
   readonly artifact: { readonly id: string; readonly revision: string; readonly format: 'gguf' | 'safetensors'; readonly quantization: string; readonly files: readonly ArtifactFile[]; readonly convertedFrom: string | null } | null;
   readonly rights: { readonly spdx: string; readonly textSha256: string; readonly reviewedBy: string; readonly permitsEvaluation: boolean } | null;
   readonly hardware: { readonly fingerprint: string; readonly productFingerprint: string; readonly device: string } | null;
@@ -23,6 +25,8 @@ export interface FirstRun {
   readonly memory: { readonly requiredBytes: number; readonly limitBytes: number; readonly contextTokens: number } | null;
   readonly evaluation: { readonly suiteDigest: string; readonly cases: number; readonly mustPass: number; readonly scoredBy: string } | null;
   readonly budget: { readonly requests: number; readonly outputTokens: number; readonly wallMs: number; readonly notBefore: string; readonly expiresAt: string; readonly spendUsd: 0 } | null;
+  /** Who can stop it at any moment, and when that was last tried on this machine. */
+  readonly killSwitch: { readonly heldBy: string; readonly stopsWithinMs: number; readonly triedAt: string; readonly evidenceSha256: string } | null;
   readonly rollback: { readonly returnTo: 'disabled'; readonly removeFiles: boolean; readonly checkedBy: string } | null;
   readonly people: { readonly requestedBy: string; readonly approver: string } | null;
 }
@@ -30,6 +34,7 @@ export type Part = Exclude<keyof FirstRun, 'schema'>;
 
 const date = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' }, bytes = count(2 ** 50), yes = { type: 'boolean' };
 const PARTS: Readonly<Record<Part, unknown>> = {
+  workload: closed({ question: { type: 'string', minLength: 10, maxLength: 400 }, purpose: { const: 'evaluation' }, data: { enum: ['synthetic', 'public'] }, tools: { type: 'array', maxItems: 64, uniqueItems: true, items: name } }),
   artifact: closed({
     id: name, revision: { type: 'string', pattern: GIT_SHA.source }, format: { enum: ['gguf', 'safetensors'] }, quantization: name, convertedFrom: { oneOf: [{ type: 'null' }, sha] },
     files: { type: 'array', minItems: 1, maxItems: 512, items: closed({ path: name, role: { enum: ['weights', 'config', 'tokenizer', 'template'] }, bytes, sha256: sha }) },
@@ -41,6 +46,7 @@ const PARTS: Readonly<Record<Part, unknown>> = {
   evaluation: closed({ suiteDigest: sha, cases: count(10_000), mustPass: count(10_000), scoredBy: name }),
   // One short run that costs nothing. Another kind of run needs another plan.
   budget: closed({ requests: count(1000), outputTokens: count(65_536), wallMs: count(600_000), notBefore: date, expiresAt: date, spendUsd: { const: 0 } }),
+  killSwitch: closed({ heldBy: name, stopsWithinMs: count(60_000), triedAt: date, evidenceSha256: sha }),
   rollback: closed({ returnTo: { const: 'disabled' }, removeFiles: yes, checkedBy: name }),
   people: closed({ requestedBy: name, approver: name }),
 };
@@ -48,13 +54,14 @@ const PLAN_JSON_SCHEMA = closed({ schema: { const: FIRST_RUN_SCHEMA }, ...Object
 
 /** Who has to decide each part, and on what. */
 export const DECIDED_BY: Readonly<Record<Part, string>> = Object.freeze({
+  workload: 'owner: the question that this run answers, on which data, and which tools the model may ask for',
   artifact: 'owner: the exact model, its revision and the digest of every file', rights: 'rights owner: the licence was read, and it permits an evaluation', hardware: 'machine owner: this machine and this device',
   runtime: 'owner: the build made from the pinned source, and the exact start', memory: 'person who measured it: what it needs and the most it may take', evaluation: 'owner: the cases, how many must pass, and who scores',
-  budget: 'owner: how many requests, how long, and until when', rollback: 'owner: what serves afterwards and who checks that nothing is left', people: 'owner: who asks and who approves',
+  budget: 'owner: how many requests, how long, and until when', killSwitch: 'operator: who holds it, and proof that it was tried on this machine', rollback: 'owner: what serves afterwards and who checks that nothing is left', people: 'owner: who asks and who approves',
 });
 
 /** Nothing is decided, so nothing is filled in. */
-export const EMPTY_PLAN: FirstRun = Object.freeze({ schema: FIRST_RUN_SCHEMA, artifact: null, rights: null, hardware: null, runtime: null, memory: null, evaluation: null, budget: null, rollback: null, people: null });
+export const EMPTY_PLAN: FirstRun = Object.freeze({ schema: FIRST_RUN_SCHEMA, workload: null, artifact: null, rights: null, hardware: null, runtime: null, memory: null, evaluation: null, budget: null, killSwitch: null, rollback: null, people: null });
 
 export interface Gate { readonly id: string; readonly needs: string; readonly decidedBy: string; readonly upstream: string }
 /** What no plan can change. Each needs a reviewed change or a decision of the owner. */
@@ -84,11 +91,11 @@ const RUNTIMES: Readonly<Record<string, { version: string; format: string; devic
 };
 
 /** `host` is this machine when the plan is for it. It is read, not believed. */
-export function checkFirstRun(plan: unknown, host: HostCapability): PlanResult {
+export function checkFirstRun(plan: unknown, host: HostCapability, now: number = Date.now()): PlanResult {
   const gates = GATES.filter((g) => g.id !== 'reviewed-authority' || REVIEWED_AUTHORITY === null);
   if (!validate(PLAN_JSON_SCHEMA, plan).valid) return { status: 'BLOCKED', planDigest: null, open: [], problems: [`it is not a closed ${FIRST_RUN_SCHEMA} document`], gates, productAdmission: null };
   const p = structuredClone(plan) as FirstRun, problems: string[] = [], wrong = (what: string): void => { problems.push(what); };
-  const { artifact, rights, hardware, runtime, memory, evaluation, budget, rollback, people } = p;
+  const { artifact, rights, hardware, runtime, memory, evaluation, budget, killSwitch, rollback, people } = p;
   const open = (Object.keys(PARTS) as Part[]).filter((part) => p[part] === null).map((part) => ({ part, decision: DECIDED_BY[part] }));
 
   if (rights && !rights.permitsEvaluation) wrong('the licence does not permit an evaluation');
@@ -116,8 +123,12 @@ export function checkFirstRun(plan: unknown, host: HostCapability): PlanResult {
   if (budget) {
     const from = Date.parse(budget.notBefore), to = Date.parse(budget.expiresAt);
     if (!(to > from) || to - from > 7 * 86_400_000) wrong('a first run must end within 7 days');
+    if (now >= to) wrong('the time of this plan is over');
+    // A switch that was tried long ago, or on another setup, may not work now.
+    const tried = killSwitch ? Date.parse(killSwitch.triedAt) : null;
+    if (tried !== null && !(tried <= now && from - tried <= 7 * 86_400_000)) wrong('the kill switch was not tried in the 7 days before the run');
   }
-  if (people) for (const [who, what] of [[people.approver, 'approve'], [rights?.reviewedBy, 'review the licence'], [evaluation?.scoredBy, 'score'], [rollback?.checkedBy, 'check the rollback']] as const) if (who && samePerson(who, people.requestedBy)) wrong(`whoever asks cannot ${what}`);
+  if (people) for (const [who, what] of [[people.approver, 'approve'], [rights?.reviewedBy, 'review the licence'], [evaluation?.scoredBy, 'score'], [rollback?.checkedBy, 'check the rollback'], [killSwitch?.heldBy, 'hold the kill switch']] as const) if (who && samePerson(who, people.requestedBy)) wrong(`whoever asks cannot ${what}`);
 
   let productAdmission: PlanResult['productAdmission'] = null;
   if (artifact && rights && hardware && runtime && memory && budget && people && !problems.length) {
