@@ -7,14 +7,14 @@
   "bundles": [
     {
       "kind": "cpu",
-      "revision": "244-cpu-2",
-      "sha256": "dcdefb778ff279de14e32dbab01d78e5a7013a81dcf752800b6af1ffb40c2a60",
-      "bytes": 565760,
+      "revision": "244-cpu-3",
+      "sha256": "07e83c3d6c49c651677669749b77cc0558e694e8b2aeee0242d8aa036ed84ee0",
+      "bytes": 566272,
       "files": [
         {
           "path": "native/worker/crates.json",
-          "bytes": 988,
-          "sha256": "103db1ba33045c4e1a527c3028319227efd205c72899befe96260e9973e474f2",
+          "bytes": 1424,
+          "sha256": "7c0fbae62205421c55940ac9edd82ea512fb3a24e3b48cd69dfc5cedbfc553fb",
           "executable": false
         },
         {
@@ -32,21 +32,21 @@
         {
           "path": "native/worker/sceno-job",
           "bytes": 553000,
-          "sha256": "f775f612fc9d3510d3cd8778655f26c16dcfc8912063c65582b6e0086d1c4935",
+          "sha256": "56741069d630411300f93e55bc31332e1e2dde78eefd0d090a4171da3e5edcf7",
           "executable": true
         }
       ]
     },
     {
       "kind": "gpu",
-      "revision": "244-gpu-2",
-      "sha256": "6ebea85e6871ea0fac8958c51f23a398ce5000a148a09d532ca3544ca718f86d",
-      "bytes": 5073920,
+      "revision": "244-gpu-3",
+      "sha256": "684ae748f697d995f53b60617ac3a7b0804540226a9c312330e9326ba51d89c4",
+      "bytes": 5080576,
       "files": [
         {
           "path": "native/worker/crates.json",
-          "bytes": 10977,
-          "sha256": "fd6c99123bc5b0d7cd510ba7ead5c8a6be7e820d395183c539a8b97216f4ecba",
+          "bytes": 16471,
+          "sha256": "3d7bc22678ee8900f2a8d4c4e34480ee303ea8fb5c9a3a0aa1367793703fb95e",
           "executable": false
         },
         {
@@ -63,8 +63,8 @@
         },
         {
           "path": "native/worker/sceno-job",
-          "bytes": 5051376,
-          "sha256": "1f7c7611efdc91ae0f4d92ccd12cd85f420900cf09197131f13ea3b2660b6cdc",
+          "bytes": 5052120,
+          "sha256": "65cc09f440d2ad7dfa39c19b5f05811b8193de3d7e8b4b11c17dd6bfe28ac724",
           "executable": true
         }
       ]
