@@ -61,7 +61,7 @@ Eight faults were put into the recipes one at a time. The tests found all eight.
 
 [The record](evidence/worker-bundles.json) names each file by digest. The program came out the same, byte for byte, from two folders with two package caches **on this one machine**. Another machine has not been tried. It needs the same Rust version and the same C linker.
 
-A bundle holds the program, the two recipe files and a list of its crates: 6 in the CPU bundle and 70 in the GPU bundle, besides `sceno-job` itself. It has no model weights, credentials or addresses. The licences are what the crates state. Nobody has reviewed them.
+A bundle holds the program, the two recipe files and a list of its crates: 6 in the CPU bundle and 70 in the GPU bundle, besides `sceno-job` itself. The list comes from the source and its lock file. Nothing in the program proves it. It has no model weights, credentials or addresses. The licences are what the crates state. Nobody has reviewed them.
 
 ## Limits
 

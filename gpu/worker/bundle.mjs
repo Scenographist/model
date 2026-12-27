@@ -2,21 +2,26 @@
 //   cd <product> && node --import tsx <model>/gpu/worker/bundle.mjs <sceno-job> <cpu|gpu> <revision> <bundle.tar>
 // The files go into the product's worker bundle (native/cloud/bundle-pack.ts). This one is not an agent by itself.
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const product = name => import(pathToFileURL(path.resolve(name)).href);
 
-/** Every crate in the program with its version, licence and digest, as the lock file and the crates state them. */
+/**
+ * Every crate that the source builds the program from: version and licence as the crate states them, digest as the lock
+ * file does. The program itself cannot prove this list.
+ */
 export function crates(kind) {
   const manifest = path.join(import.meta.dirname, '../../native/crates/sceno-job/Cargo.toml');
   const args = ['--locked', '--manifest-path', manifest, ...(kind === 'gpu' ? ['--features', 'gpu'] : [])];
   const cargo = a => execFileSync('cargo', [...a, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   const about = new Map(JSON.parse(cargo(['metadata', '--format-version', '1', '--filter-platform', 'x86_64-unknown-linux-gnu'])).packages.map(p => [`${p.name} v${p.version}`, p]));
   const names = cargo(['tree', '--edges', 'normal', '--prefix', 'none', '--target', 'x86_64-unknown-linux-gnu']).split('\n').map(l => l.split(' ').slice(0, 2).join(' '));
-  return [...new Set(names.filter(Boolean))].sort().map(name => { const p = about.get(name); return { name: p.name, version: p.version, licence: p.license ?? (p.source ? null : 'this repository'), source: p.source ?? 'this repository' }; });
+  const lock = readFileSync(path.join(path.dirname(manifest), 'Cargo.lock'), 'utf8');
+  const digests = new Map([...lock.matchAll(/^name = "(.+)"\nversion = "(.+)"\nsource = .+\nchecksum = "([0-9a-f]{64})"$/gm)].map(([, name, version, sum]) => [`${name} v${version}`, sum]));
+  return [...new Set(names.filter(Boolean))].sort().map(name => { const p = about.get(name); return { name: p.name, version: p.version, licence: p.license ?? (p.source ? null : 'this repository'), source: p.source ?? 'this repository', sha256: digests.get(name) ?? null }; });
 }
 
 export async function workerFiles(program, kind) {

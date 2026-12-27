@@ -71,6 +71,7 @@ test('the same files give the same bundle, the product accepts it, and it holds 
     const crates = JSON.parse(await readFile(path.join(root, kind, 'native/worker/crates.json')));
     assert.equal(crates.some(c => c.name === 'wgpu'), kind === 'gpu');
     assert.ok(crates.every(c => c.licence), 'every crate states a licence');
+    assert.ok(crates.every(c => (c.source === 'this repository' ? c.sha256 === null : /^[0-9a-f]{64}$/.test(c.sha256))), 'every crate from outside has a digest');
   }
   await assert.rejects(workerFiles(programs.gpu, 'cpu'), /was built as gpu, not cpu/);
   const changed = path.join(root, 'changed');
