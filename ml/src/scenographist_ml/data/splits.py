@@ -56,14 +56,15 @@ def _close(a: Sequence[float], b: Sequence[float], reach: float) -> bool:
 def check_disjoint(samples: Iterable[Sample], splits: Mapping[str, Split]) -> None:
     """Refuses a family, a scene or a near copy that is in two splits."""
     where: dict[tuple[str, str], Split] = {}
-    scenes: dict[tuple[str, Split], Sample] = {}
+    # Cues belong to a layout and are no part of a scene, so both name it.
+    layouts: dict[tuple[str, tuple[int, ...], Split], Sample] = {}
     for s in samples:
         split, digest = splits[s.id], s.task.scene.digest()
         for kind, key in (("family", s.family), ("scene", digest)):
             if where.setdefault((kind, key), split) != split:
                 raise Refusal("SPLIT_LEAK", f"one {kind} is in {where[kind, key]} and {split}")
-        scenes.setdefault((digest, split), s)
-    rows = [(split, s) for (_, split), s in scenes.items()]
+        layouts.setdefault((digest, tuple(sorted(s.task.timing.cues.values())), split), s)
+    rows = [(split, s) for (*_, split), s in layouts.items()]
     for (one, a), (other, b) in itertools.combinations(rows, 2):
         if one != other and near_copy(a, b):
             raise Refusal("SPLIT_LEAK", f"one layout is in {one} and {other}")
