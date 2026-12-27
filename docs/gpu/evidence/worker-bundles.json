@@ -7,9 +7,9 @@
   "bundles": [
     {
       "kind": "cpu",
-      "revision": "244-cpu-1",
-      "sha256": "3ef59f70c8146909d190341dd5af572cad165fd36229e52902e1a8ecff671b7a",
-      "bytes": 563712,
+      "revision": "244-cpu-2",
+      "sha256": "dcdefb778ff279de14e32dbab01d78e5a7013a81dcf752800b6af1ffb40c2a60",
+      "bytes": 565760,
       "files": [
         {
           "path": "native/worker/crates.json",
@@ -19,8 +19,8 @@
         },
         {
           "path": "native/worker/recipe.mjs",
-          "bytes": 4427,
-          "sha256": "0b0b0398c96d6394aa309808fab39ad70d735c303b4c79f7c1a2d9c6803b8f2b",
+          "bytes": 5197,
+          "sha256": "f7bcb59196ab8873ad3510779f9c31fafc0c820e919d2c85208afb9ab0f83436",
           "executable": false
         },
         {
@@ -31,17 +31,17 @@
         },
         {
           "path": "native/worker/sceno-job",
-          "bytes": 552328,
-          "sha256": "34bd1c787c5c1bed260c9629d41a287d8561b2a7a4df98da99ed7e93a4deb059",
+          "bytes": 553000,
+          "sha256": "f775f612fc9d3510d3cd8778655f26c16dcfc8912063c65582b6e0086d1c4935",
           "executable": true
         }
       ]
     },
     {
       "kind": "gpu",
-      "revision": "244-gpu-1",
-      "sha256": "6fbe0712a68fbc9bee266347f0fb56810938b6d7b15311571cfc3d8fe937c6fd",
-      "bytes": 5071872,
+      "revision": "244-gpu-2",
+      "sha256": "6ebea85e6871ea0fac8958c51f23a398ce5000a148a09d532ca3544ca718f86d",
+      "bytes": 5073920,
       "files": [
         {
           "path": "native/worker/crates.json",
@@ -51,8 +51,8 @@
         },
         {
           "path": "native/worker/recipe.mjs",
-          "bytes": 4427,
-          "sha256": "0b0b0398c96d6394aa309808fab39ad70d735c303b4c79f7c1a2d9c6803b8f2b",
+          "bytes": 5197,
+          "sha256": "f7bcb59196ab8873ad3510779f9c31fafc0c820e919d2c85208afb9ab0f83436",
           "executable": false
         },
         {
@@ -63,8 +63,8 @@
         },
         {
           "path": "native/worker/sceno-job",
-          "bytes": 5050256,
-          "sha256": "950468595823167ab495ce70f77ed90b56de7d99653e9aa25fac1aeded78919c",
+          "bytes": 5051376,
+          "sha256": "1f7c7611efdc91ae0f4d92ccd12cd85f420900cf09197131f13ea3b2660b6cdc",
           "executable": true
         }
       ]
