@@ -59,33 +59,47 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 
 ## Results
 
-27 December 2026, 52 pull requests on main at `42bf2e53`.
+27 December 2026, 50 pull requests on main at `ec6d097e`. The owner merged [251](https://github.com/Scenographist/model/pull/251), [253](https://github.com/Scenographist/model/pull/253), [254](https://github.com/Scenographist/model/pull/254), [261](https://github.com/Scenographist/model/pull/261), [282](https://github.com/Scenographist/model/pull/282) that evening.
 
-**Merged one after the other** (twice, both times tree `957bd35d`): 43 fit. One was already inside another. Eight conflict, and all of them in lists or records that several branches add to:
+**Merged one after the other:** 44 fit, and six conflict. In the morning it was eight, on an older main. All six are in lists or records that several branches add to:
 
 | Pull request | File | How it is solved |
 | --- | --- | --- |
-| [279](https://github.com/Scenographist/model/pull/279) | `contracts/testing/skips.v1.json` | Keep the entries of both |
-| [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [285](https://github.com/Scenographist/model/pull/285) | `native/Cargo.toml` and `Cargo.lock` | Keep one line for each crate, and let Cargo write the lock |
-| [277](https://github.com/Scenographist/model/pull/277) | `ml/pyproject.toml`, the CUDA one, and `uv.lock` | Keep the groups of both, and let uv write the locks |
-| [283](https://github.com/Scenographist/model/pull/283) | `scripts/product-tests.ts` | Keep one line for each test |
-| [267](https://github.com/Scenographist/model/pull/267), [303](https://github.com/Scenographist/model/pull/303) | `docs/closure-packets.md` | Take the file of [210](https://github.com/Scenographist/model/pull/210). It holds what both add, and a program writes it |
+| [346](https://github.com/Scenographist/model/pull/346), [347](https://github.com/Scenographist/model/pull/347) | `contracts/testing/skips.v1.json` | Keep the entries of both |
+| [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283) | `native/Cargo.lock` | Keep one line for each crate, and let Cargo write the lock |
+| [285](https://github.com/Scenographist/model/pull/285) | `docs/closure-packets.md` | Take the file of [210](https://github.com/Scenographist/model/pull/210), and let `scripts/issue-record.ts write` make it again |
+
+**What Git does not see.** Branches that merge without a conflict can still break each other. Seven such places came up today, and [296](https://github.com/Scenographist/model/pull/296) or [301](https://github.com/Scenographist/model/pull/301) repairs each:
+
+- The words for four questions about a scene are missing where [283](https://github.com/Scenographist/model/pull/283) meets [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317). The check of types fails.
+- The module map of [253](https://github.com/Scenographist/model/pull/253) did not know the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314).
+- The list of sources was old after three branches had added pages.
+- `src/service` imported a type of `src/scene`, which the module map forbids. Now it names the few facts that it reads.
+- The linter took a cancellation id in [343](https://github.com/Scenographist/model/pull/343) for a password. Only the check of Python found it, and its owner knows.
+- The crates that [346](https://github.com/Scenographist/model/pull/346) brings along were missing in the list of dependencies.
+- Eleven tests that need the product or the native programs were not on the list of skipped tests.
 
 **The solved tree** is [296](https://github.com/Scenographist/model/pull/296), with [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308) on top.
 
-**The checks on the solved tree** all pass, at `d50a2cfa` in 25 minutes. `--verify` accepts the receipt.
+**The checks on the solved tree** all pass, at `e0b8ab21`, tree `a9355d70`, in 27 minutes.
 
 | Check | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| TypeScript, without the product | 3,608 | 0 | 173 |
-| TypeScript with the product at the pin | 4,113 | 0 | 25 |
-| Rust, debug and optimised, five workspaces | 890 | 0 | 2 |
+| TypeScript, without the product | 3,705 | 0 | 198 |
+| TypeScript with the product at the pin | 4,218 | 0 | 42 |
+| Rust, debug and optimised, five workspaces | 930 | 0 | 2 |
 | of these, shaders on a software driver | 56 | 0 | 0 |
 | Rust side of the protocol | 13 | 0 | 0 |
+| Python | 1,143 | 0 | 4 |
 
-Also passed: Python with its format, types and about 770 tests, its side of the protocol, `npm run check`, `doctor`, and all seven locks.
+Also passed: format and types of Python, its side of the protocol, `npm run check`, `doctor`, and all seven locks. `--verify` accepts the receipt.
 
-By hand on the same tree, because they need more than the rehearsal gives them: 17 tests with a browser, 3 with Python and the product together, and 17 of the job program with product main. All pass. The two job programs came out byte for byte as on the machine of their author.
+While this ran, [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283) and [285](https://github.com/Scenographist/model/pull/285) took in main. With their new heads the commit is `12f081ab`. Its tree is the same to the last byte, so the results hold for it, and the manifest names it. `--verify` ties a receipt to one commit: the receipt of the checks belongs to `e0b8ab21`.
 
-**Not run:** 14 tests of the offline renderer (Blender is not here), the receiving applications, and everything that needs a GPU, a Mac or weights.
+**With four more on top.** [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320) and [321](https://github.com/Scenographist/model/pull/321) stand on [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308). All four together, at tree `e5f5945c`, gave 4,299 passed, 0 failed and 25 skipped with the product, a browser and Python. That was before the last merges. That tree is on no branch. [324](https://github.com/Scenographist/model/pull/324) shows a part of it and is not for merging either.
 
+**One request through all of it.** [348](https://github.com/Scenographist/model/pull/348) stands on [319](https://github.com/Scenographist/model/pull/319) and [347](https://github.com/Scenographist/model/pull/347). It sends one signed request through the real processes twice, interrupts it six times, and tries twenty ways in which nothing may be shown. All of it passed, see `docs/native-migration/design-replay.md` there.
+
+With [321](https://github.com/Scenographist/model/pull/321) the solver proves that a wish is impossible, where it only had found nothing before. The expected word in `tests/integration/edit-chain.test.ts` changes with it.
+
+**Not run here:** everything that needs a GPU, a Mac or weights, the receiving applications, and Blender. Session 04 ran the Blender files on the earlier tree `b83059fb`: 38 passed, 1 skipped.

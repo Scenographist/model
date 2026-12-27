@@ -3,15 +3,15 @@
  "about": "Which branches belong together, and what the result has to pass. scripts/rehearse-stack.mjs --refresh writes new heads; people write the rest.",
  "repository": "Scenographist/model",
  "model": {
-  "base": "42bf2e533b61aeea62765c919a43f06a724b6461"
+  "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f"
  },
  "product": {
   "pinned": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
-  "candidate": "fe546ba4c7b54997eaa2a36fd10c1221aa62cb59"
+  "candidate": "5fd3f6a52d572dc95ced89c4f6498ffb51f16b26"
  },
  "candidate": {
   "pullRequest": 308,
-  "head": "d50a2cfa13202f83f7cbbd2ef152cea8ea97410a"
+  "head": "12f081abb76aff33b9495ea591f681e4fbad7e66"
  },
  "samePatch": [
   [
@@ -25,38 +25,18 @@
  ],
  "pullRequests": [
   {
-   "number": 249,
-   "branch": "s06/input-budget",
-   "head": "1aa7054bbde3ac8a08aaac9f250aada027526895",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": []
-  },
-  {
-   "number": 253,
-   "branch": "s06/native-architecture",
-   "head": "5b03e2e43939eae9e5802ae9b79af083f10d0ea7",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": []
-  },
-  {
    "number": 259,
    "branch": "s06/product-pin",
-   "head": "5f83c75ba63fd5a83c30aa7cb05725f4098041a4",
-   "baseBranch": "s06/input-budget",
-   "base": "1aa7054bbde3ac8a08aaac9f250aada027526895",
-   "dependsOn": [
-    249
-   ],
+   "head": "c88834941c811c86f4b5d23ceea9ab915b4994fc",
+   "baseBranch": "main",
+   "base": "70283f665f6f2dd403080d0670ed223ee3ef5398",
+   "dependsOn": [],
    "packages": []
   },
   {
    "number": 260,
    "branch": "s06/native-ci",
-   "head": "7cabfc61662934523a2663589b93395e4b9b5024",
+   "head": "a11365fca538ac21744a568dfabd92665bbd3244",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -65,71 +45,46 @@
   {
    "number": 210,
    "branch": "s06/stage-refresh",
-   "head": "8d6144862c9b44b651c9c4b54cba6fcb9831be0d",
+   "head": "7d7afa64450a918cbf95cb50ebedeca4bed1eeb1",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": []
-  },
-  {
-   "number": 202,
-   "branch": "claude/16-routing-evidence",
-   "head": "865c7adc5977d097cc17cc2bd7177176b0abf41f",
-   "baseBranch": "main",
-   "base": "c4ea596723d05808fdcb3a74f9fd38507cbbec92",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": []
   },
   {
    "number": 212,
    "branch": "claude/s01-identity-inspect",
-   "head": "f07e7138a584c6a1d4050a3d5efe79709a0a5289",
+   "head": "e317118a0a9ef5390b8a70a319f9109269fcfea4",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": []
   },
   {
-   "number": 307,
-   "branch": "cf/identity-host",
-   "head": "5ce1acc19b805a6c9a40c379b7b7d92d6007ffc5",
-   "baseBranch": "claude/s01-identity-inspect",
-   "base": "f07e7138a584c6a1d4050a3d5efe79709a0a5289",
-   "dependsOn": [
-    212
-   ],
+   "number": 322,
+   "branch": "cf/64-one-replay",
+   "head": "5f9e0b601526c66b53606df93e2b68edd6edf9e8",
+   "baseBranch": "main",
+   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
+   "dependsOn": [],
    "packages": []
   },
   {
    "number": 306,
    "branch": "claude/93-cost-per-operation",
-   "head": "29808d637661a9dfc68b3f9049a8107b188f2646",
+   "head": "8562c376869bb18058d888108656c62101a1b564",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": []
   },
   {
-   "number": 254,
-   "branch": "native/217-workspace",
-   "head": "d74710ca9a535cbff2c40e2f6e4f07599cea001a",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": [
-    "cargo:sceno-ffi",
-    "cargo:sceno-types"
-   ]
-  },
-  {
    "number": 255,
    "branch": "native/221-geometry",
-   "head": "b96148e516ff03e1f14054587d63a7e6e57b2c5e",
-   "baseBranch": "native/217-workspace",
-   "base": "d74710ca9a535cbff2c40e2f6e4f07599cea001a",
-   "dependsOn": [
-    254
-   ],
+   "head": "9e60c8b25554936cc10e20649745e0e12fa2a9c5",
+   "baseBranch": "main",
+   "base": "8e1777af0e9f901d56ea2e723f4841f1b78b9774",
+   "dependsOn": [],
    "packages": [
     "cargo:sceno-geometry"
    ]
@@ -137,9 +92,9 @@
   {
    "number": 263,
    "branch": "native/224-scene",
-   "head": "2e2a6cd51a1d8ce85d0a4887a1a0ff8b84facf34",
+   "head": "dd844f64c0eeb8c0e683dac7fe591389452993d1",
    "baseBranch": "native/221-geometry",
-   "base": "b96148e516ff03e1f14054587d63a7e6e57b2c5e",
+   "base": "9e60c8b25554936cc10e20649745e0e12fa2a9c5",
    "dependsOn": [
     255
    ],
@@ -150,9 +105,9 @@
   {
    "number": 278,
    "branch": "native/223-spatial",
-   "head": "0f9ace2ab2225b254aae72912a66a8b4efb83b2f",
+   "head": "911392c31730cceb1d66d3a832ba2ce659c44a8c",
    "baseBranch": "native/224-scene",
-   "base": "2e2a6cd51a1d8ce85d0a4887a1a0ff8b84facf34",
+   "base": "dd844f64c0eeb8c0e683dac7fe591389452993d1",
    "dependsOn": [
     263
    ],
@@ -163,9 +118,9 @@
   {
    "number": 284,
    "branch": "native/230-constraints",
-   "head": "d0042735e24aa07b008254628601082bd965b1c5",
+   "head": "08576758bf1efd9dea2cb38505d8e84bb715ac6e",
    "baseBranch": "native/223-spatial",
-   "base": "0f9ace2ab2225b254aae72912a66a8b4efb83b2f",
+   "base": "911392c31730cceb1d66d3a832ba2ce659c44a8c",
    "dependsOn": [
     278
    ],
@@ -176,9 +131,9 @@
   {
    "number": 286,
    "branch": "native/231-interop",
-   "head": "f565d02a80cedf946e64095171ef2ce977638828",
+   "head": "4f0b6b12d8515ea31af8be4bfa7318c7aff0df85",
    "baseBranch": "native/230-constraints",
-   "base": "d0042735e24aa07b008254628601082bd965b1c5",
+   "base": "08576758bf1efd9dea2cb38505d8e84bb715ac6e",
    "dependsOn": [
     284
    ],
@@ -189,9 +144,9 @@
   {
    "number": 298,
    "branch": "native/221-proofs",
-   "head": "346000b3680d9ecbefedb379f7761a173e03f1c6",
+   "head": "7346f4f35eef7446a35777154a61acf05ec354ac",
    "baseBranch": "native/231-interop",
-   "base": "f565d02a80cedf946e64095171ef2ce977638828",
+   "base": "4f0b6b12d8515ea31af8be4bfa7318c7aff0df85",
    "dependsOn": [
     286
    ],
@@ -200,9 +155,9 @@
   {
    "number": 299,
    "branch": "native/224-sight",
-   "head": "4b731eec6bd96429e54d3c46b15e1b48d3b86712",
+   "head": "893d48c6becad7078a5e6583bc0e1c4b986a6f7c",
    "baseBranch": "native/221-proofs",
-   "base": "346000b3680d9ecbefedb379f7761a173e03f1c6",
+   "base": "7346f4f35eef7446a35777154a61acf05ec354ac",
    "dependsOn": [
     298
    ],
@@ -211,9 +166,9 @@
   {
    "number": 302,
    "branch": "native/230-open",
-   "head": "17243dffe4e6350ea8fc952e494dd7aef127fd14",
+   "head": "49832f2722264fcd125776feb5810f455af540b4",
    "baseBranch": "native/224-sight",
-   "base": "4b731eec6bd96429e54d3c46b15e1b48d3b86712",
+   "base": "893d48c6becad7078a5e6583bc0e1c4b986a6f7c",
    "dependsOn": [
     299
    ],
@@ -222,9 +177,9 @@
   {
    "number": 304,
    "branch": "native/231-cad-trial",
-   "head": "b0c3479b7037bd34c469233d84918dd47215887d",
+   "head": "d062f791458d1b6a6b99596666f100b5f4ba0347",
    "baseBranch": "native/230-open",
-   "base": "17243dffe4e6350ea8fc952e494dd7aef127fd14",
+   "base": "49832f2722264fcd125776feb5810f455af540b4",
    "dependsOn": [
     302
    ],
@@ -233,9 +188,9 @@
   {
    "number": 309,
    "branch": "native/230-corpus",
-   "head": "6056730bac35ec3f11a479a8cf9ba939a60a5886",
+   "head": "88962e6bdbe3e3c5e4c137ceab015b58f6437909",
    "baseBranch": "native/231-cad-trial",
-   "base": "b0c3479b7037bd34c469233d84918dd47215887d",
+   "base": "d062f791458d1b6a6b99596666f100b5f4ba0347",
    "dependsOn": [
     304
    ],
@@ -244,57 +199,55 @@
   {
    "number": 310,
    "branch": "native/217-closure",
-   "head": "7679a3038838de560076b2dd43ae3455a32ed83c",
+   "head": "cb51e4705454f5e15a687b6683655765147ada9e",
    "baseBranch": "native/230-corpus",
-   "base": "6056730bac35ec3f11a479a8cf9ba939a60a5886",
+   "base": "88962e6bdbe3e3c5e4c137ceab015b58f6437909",
    "dependsOn": [
     309
    ],
    "packages": []
   },
   {
-   "number": 261,
+   "number": 316,
+   "branch": "native/221-metamorphic",
+   "head": "5e4bf29b651c6d6cfa999c1b3fb77cfa9cf348de",
+   "baseBranch": "native/217-closure",
+   "base": "cb51e4705454f5e15a687b6683655765147ada9e",
+   "dependsOn": [
+    310
+   ],
+   "packages": []
+  },
+  {
+   "number": 317,
+   "branch": "native/224-rules",
+   "head": "94fb2099d5f0e063860f31cd83a9afd9e18cac3b",
+   "baseBranch": "native/221-metamorphic",
+   "base": "5e4bf29b651c6d6cfa999c1b3fb77cfa9cf348de",
+   "dependsOn": [
+    316
+   ],
+   "packages": []
+  },
+  {
+   "number": 323,
+   "branch": "native/217-repeat-build",
+   "head": "f15995fd09d55784f7da8f15474eb70e23fb41c2",
+   "baseBranch": "native/224-rules",
+   "base": "94fb2099d5f0e063860f31cd83a9afd9e18cac3b",
+   "dependsOn": [
+    317
+   ],
+   "packages": []
+  },
+  {
+   "number": 346,
    "branch": "s06/native-protocol",
-   "head": "64825565ffb56f6d2f47b188da4f0a48e7554953",
+   "head": "f75cbc7c9c718405d9d0f48d69c4f2b67dccd039",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": []
-  },
-  {
-   "number": 262,
-   "branch": "s06/native-protocol-rust",
-   "head": "d35da34c4ae6f3c44501f534221fa20ef103b78f",
-   "baseBranch": "native/217-workspace",
-   "base": "ef483d8661c3fc4e3e681b886c21f5c0e40e0db1",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [
-    254
-   ],
-   "packages": [
-    "cargo:sceno-ffi",
-    "cargo:sceno-protocol",
-    "cargo:sceno-types"
-   ]
-  },
-  {
-   "number": 269,
-   "branch": "s06/native-benchmarks",
-   "head": "9b46ae2eaa48cde1d709bdde548906c38735ad4d",
-   "baseBranch": "s06/native-protocol",
-   "base": "3667373de9527b226c40f31baf5c97b7cc77ccda",
-   "dependsOn": [
-    261
-   ],
-   "packages": []
-  },
-  {
-   "number": 279,
-   "branch": "s06/native-service",
-   "head": "824971884390f56bf3a2d48f327e986c48021d1f",
-   "baseBranch": "s06/native-benchmarks",
-   "base": "9b46ae2eaa48cde1d709bdde548906c38735ad4d",
-   "dependsOn": [
-    269
+    255
    ],
    "packages": [
     "cargo:sceno-geometry"
@@ -303,7 +256,7 @@
   {
    "number": 250,
    "branch": "native/admission",
-   "head": "8b2c188ba19ce1dcdecf28794ad5ab18689904d3",
+   "head": "fa4f9da5fb3bac3ba1edfafd2715be732f2e0a80",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -312,7 +265,7 @@
   {
    "number": 258,
    "branch": "native/supervisor",
-   "head": "03d4aa4a7a85b5be6fa0385d0429278bd00b2d13",
+   "head": "7515b717430e8f6ab7c7059b403186b53726b038",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -321,7 +274,7 @@
   {
    "number": 264,
    "branch": "native/llama-cpp",
-   "head": "807f0ffe9ecfe7617496fcda3f6cfb80b5c025dc",
+   "head": "99e6066e0116a4c068600c4b03f558170819c8f0",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -330,7 +283,7 @@
   {
    "number": 268,
    "branch": "native/mlx",
-   "head": "ea7fbac5e1174bb92f13ba5c37b6d8b5992a8355",
+   "head": "7c2cddec650f388b7f26334c895a48c5cc9234db",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -339,7 +292,7 @@
   {
    "number": 280,
    "branch": "native/vllm",
-   "head": "bcefede50a56a78dbb9e0418ad84bcf8125636d1",
+   "head": "23988ea242ac2270ec6666423c606b514be5678d",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -348,7 +301,7 @@
   {
    "number": 281,
    "branch": "native/selection",
-   "head": "c944fb9d47467f115a65315ca86bb3d25b0511e3",
+   "head": "333c9095a043e1b8268d5032e8acc88e08507654",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -357,49 +310,45 @@
   {
    "number": 305,
    "branch": "native/first-run",
-   "head": "e54eda9dd911eb98085d9b9fe75b5a8ed7fc5eaf",
+   "head": "b843e49e284497e44d003b4d1b28f963bedddcb4",
    "baseBranch": "native/selection",
-   "base": "c944fb9d47467f115a65315ca86bb3d25b0511e3",
+   "base": "333c9095a043e1b8268d5032e8acc88e08507654",
    "dependsOn": [
     281
    ],
    "packages": []
   },
   {
+   "number": 314,
+   "branch": "native/289-replay",
+   "head": "9b39e3f681889854ff3be30fde34b9025ad415cb",
+   "baseBranch": "main",
+   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
    "number": 252,
    "branch": "claude/237-ray-boxes",
-   "head": "771f663820b92d654a9762aea90b5161bc303ee3",
+   "head": "c54e12eaa6e28e57951993fe86251d3a6a3d3a98",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": []
   },
   {
-   "number": 251,
-   "branch": "claude/216-gpu-capabilities",
-   "head": "7efc9f5fe59040d4e9d34363ed7b726d813812bd",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": [
-    "cargo:sceno-gpu"
-   ]
-  },
-  {
    "number": 257,
    "branch": "claude/238-simulation",
-   "head": "7145379a25ed05d7ac0e180040b1107ce873e215",
+   "head": "6ef7de1fa1796db2c8ff254f398bbe386959286c",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
    "dependsOn": [],
-   "packages": [
-    "cargo:sceno-simulation"
-   ]
+   "packages": []
   },
   {
    "number": 266,
    "branch": "claude/241-temporal",
-   "head": "5337db4a3747cbbdfbf8b1233b9840b1e7f22f1e",
+   "head": "2febbf1e641fc658122a22707ac8b5bada6405b5",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -410,41 +359,27 @@
   {
    "number": 267,
    "branch": "claude/239-render",
-   "head": "fd29b3bf9d8fdedb5e5bc1845dd3f4135604536c",
+   "head": "8394739aa09ebcdd63f06ba2bdbd3f1f2e594b89",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
    "packages": []
   },
   {
-   "number": 282,
-   "branch": "claude/244-worker",
-   "head": "09f1e4732e904d67da7dc9b97f1068df4b97ae9a",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": [
-    "cargo:sceno-job"
-   ]
-  },
-  {
    "number": 271,
    "branch": "claude/215-ml-foundation",
-   "head": "f360ba9dbfd75556e4027045ef1a812e9eb927cc",
+   "head": "1d55adaa063d3f55d22bee18c171adba354bfea6",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
    "dependsOn": [],
-   "packages": [
-    "python:scenographist-ml",
-    "python:scenographist-ml-cuda"
-   ]
+   "packages": []
   },
   {
    "number": 300,
    "branch": "claude/246-scene-pipeline",
-   "head": "6a1b86eb6f009195ed749bebcf82c608c42a7d92",
+   "head": "ce06253c3dcd831d7bdf83a9395b7ec9ef3f84d3",
    "baseBranch": "claude/246-tool-grounded-planner",
-   "base": "365f8e34878d0a33c98262b506d57fd13e68f4d9",
+   "base": "47cc4c2e69286242df31ee7dc77e1f5c662efead",
    "dependsOn": [
     275
    ],
@@ -453,9 +388,9 @@
   {
    "number": 272,
    "branch": "claude/226-scene-cue-data",
-   "head": "885d1c375cfd58a94aa046492c2868dc2dc3cf97",
+   "head": "37382ad5c5e9d0c0146e050c185f6a6537aef6b7",
    "baseBranch": "claude/215-ml-foundation",
-   "base": "f360ba9dbfd75556e4027045ef1a812e9eb927cc",
+   "base": "1d55adaa063d3f55d22bee18c171adba354bfea6",
    "dependsOn": [
     271
    ],
@@ -464,9 +399,9 @@
   {
    "number": 273,
    "branch": "claude/233-baseline-planner",
-   "head": "75b2e5d674f3076705eee583b70d47dc7d31499a",
+   "head": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
    "baseBranch": "claude/226-scene-cue-data",
-   "base": "885d1c375cfd58a94aa046492c2868dc2dc3cf97",
+   "base": "37382ad5c5e9d0c0146e050c185f6a6537aef6b7",
    "dependsOn": [
     272
    ],
@@ -475,9 +410,9 @@
   {
    "number": 274,
    "branch": "claude/243-compact-ranker",
-   "head": "5004491f5bc0e67303631ef5866a4a1f72196a12",
+   "head": "4e168439cbe04e04c8e47b345a9a9274263d6ed5",
    "baseBranch": "claude/233-baseline-planner",
-   "base": "75b2e5d674f3076705eee583b70d47dc7d31499a",
+   "base": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
    "dependsOn": [
     273
    ],
@@ -486,9 +421,9 @@
   {
    "number": 275,
    "branch": "claude/246-tool-grounded-planner",
-   "head": "365f8e34878d0a33c98262b506d57fd13e68f4d9",
+   "head": "47cc4c2e69286242df31ee7dc77e1f5c662efead",
    "baseBranch": "claude/243-compact-ranker",
-   "base": "5004491f5bc0e67303631ef5866a4a1f72196a12",
+   "base": "4e168439cbe04e04c8e47b345a9a9274263d6ed5",
    "dependsOn": [
     274
    ],
@@ -497,94 +432,116 @@
   {
    "number": 276,
    "branch": "claude/236-reading-drawings",
-   "head": "87f9aac02999869ac495c3a85c5c32ec762d6f29",
+   "head": "4eeecae6fce57785c0fbdd9c12fb4028f38edc68",
    "baseBranch": "claude/215-ml-foundation",
-   "base": "f360ba9dbfd75556e4027045ef1a812e9eb927cc",
+   "base": "1d55adaa063d3f55d22bee18c171adba354bfea6",
    "dependsOn": [
     271
    ],
    "packages": []
   },
   {
-   "number": 265,
-   "branch": "claude/eager-dijkstra-d74moj-ingest",
-   "head": "902c8c639838827d6f4697bb1a83d8cf4f22508e",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": [
-    "python:scenographist-ml"
-   ]
-  },
-  {
    "number": 256,
    "branch": "claude/eager-dijkstra-d74moj-native",
-   "head": "bac3ac255882cbb87b2659014e52c7c21f312764",
+   "head": "aa40ba48aa4ca6adf1435c7eb49860fc1cc26302",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": [
-    "cargo:sceno-ffi",
-    "cargo:sceno-index",
-    "cargo:sceno-types"
+    "cargo:sceno-index"
    ]
   },
   {
    "number": 270,
    "branch": "claude/eager-dijkstra-d74moj-hybrid",
-   "head": "80bc0c8c0c7d8f66d1491fe9626217da06b2ccb5",
+   "head": "712171051b2aa75725d270dbf4e87b7cdeff1381",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": [
     "cargo:sceno-retrieval"
    ]
   },
   {
-   "number": 277,
-   "branch": "claude/eager-dijkstra-d74moj-embed",
-   "head": "e98d38bdd94fbcf303aa24e6540c9a87c458ee8f",
-   "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
-   "dependsOn": [],
-   "packages": [
-    "python:scenographist-ml",
-    "python:scenographist-ml-cuda"
-   ]
-  },
-  {
    "number": 283,
    "branch": "claude/eager-dijkstra-d74moj-context",
-   "head": "94c95c05d2c3cb472ba69d0e9fe7375a16f93030",
+   "head": "1432914d4de72ef602bf693e36c6801b3c5e8db1",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": [
-    "cargo:sceno-ffi",
     "cargo:sceno-geometry",
     "cargo:sceno-scene",
-    "cargo:sceno-spatial",
-    "cargo:sceno-types",
-    "python:scenographist-ml",
-    "python:scenographist-ml-cuda"
+    "cargo:sceno-spatial"
    ]
   },
   {
    "number": 285,
    "branch": "claude/eager-dijkstra-d74moj-agents",
-   "head": "fdb6a2d9be0b62a8430d65781702324be57a2a1e",
+   "head": "4dbe5bd4c664104a2eb9c76b4cbb7063be4be861",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": []
   },
   {
-   "number": 303,
-   "branch": "claude/eager-dijkstra-d74moj-incident",
-   "head": "a2d6e890862a73db679f359fd1921ac6c81b3da6",
+   "number": 313,
+   "branch": "claude/292-registered-scenes",
+   "head": "2c025bd445087ce9388795d9eedcfba534746158",
    "baseBranch": "main",
-   "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
+   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
    "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 315,
+   "branch": "claude/eager-dijkstra-d74moj-forest",
+   "head": "f95cecde34d75b763848197ebeb5c8f806cedaa3",
+   "baseBranch": "main",
+   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 318,
+   "branch": "claude/291-preference-evaluation",
+   "head": "4306fc932d3dba2a67cf35180d110d41a14c2988",
+   "baseBranch": "claude/233-baseline-planner",
+   "base": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
+   "dependsOn": [
+    273
+   ],
+   "packages": []
+  },
+  {
+   "number": 335,
+   "branch": "fix/325-embedding-release",
+   "head": "37b1d6968f1089a102c0e4bd7e1812582e8f437b",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 343,
+   "branch": "feat/336-embedding-channel",
+   "head": "29edd3481678a8fdcdecc9e47d46052717ac30c4",
+   "baseBranch": "fix/325-embedding-release",
+   "base": "37b1d6968f1089a102c0e4bd7e1812582e8f437b",
+   "dependsOn": [
+    335
+   ],
+   "packages": []
+  },
+  {
+   "number": 347,
+   "branch": "s06/scene-outcomes",
+   "head": "b4a2afba39db1b0bf3ac4ed5ae9ef45e4236a935",
+   "baseBranch": "claude/215-ml-foundation",
+   "base": "1d55adaa063d3f55d22bee18c171adba354bfea6",
+   "dependsOn": [
+    271
+   ],
    "packages": []
   }
  ],
