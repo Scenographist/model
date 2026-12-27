@@ -499,3 +499,210 @@ fn the_cache_gives_only_what_was_asked_for() {
     c.put(scene("p", 1, b"a"));
     assert!(c.is_empty());
 }
+
+fn turned(id: &str, position: P3, rotation: P3, size: P3) -> Object {
+    Object { placement: Some(Placement { position, rotation, scale: [1.0; 3] }), size: Some(size), ..at(id, position) }
+}
+fn seen(camera: Object, sensor_mm: [f64; 2], focal_mm: f64, things: Vec<Object>) -> Scene {
+    let lens = Camera { object: camera.id.clone(), sensor_mm, focal_mm };
+    build(SceneInput { cameras: vec![lens], ..input(Space::World, [vec![camera], things].concat()) }).unwrap()
+}
+
+#[test]
+fn a_box_stands_in_beside_or_across_the_frame_of_a_camera() {
+    // The frame is one metre to each side at one metre from the lens.
+    let things = vec![
+        at("ahead", [0.0, 0.0, -5.0]),
+        at("behind", [0.0, 0.0, 5.0]),
+        // Its near side ends at x = 4.5, 4.5 m away: exactly on the edge. Or 0.1 m farther out, or in.
+        at("edge", [4.0, 0.0, -5.0]),
+        at("across", [0.0, 4.1, -5.0]),
+        at("within", [0.0, -3.9, -5.0]),
+        // Far side 5.5 m away and 5.5 m out. Only an edge of the box touches the edge of the frame.
+        at("grazes", [6.0, 0.0, -5.0]),
+        at("beside", [6.0001, 0.0, -5.0]),
+        // It starts in the plane of the lens and goes back.
+        at("at the lens", [0.0, 0.0, 0.5]),
+        // Leans over the camera from behind, half a metre from the lens. Some corners are far in front of it.
+        turned("leaning", [0.0, -0.5, 0.75f64.sqrt()], [30.0, 0.0, 0.0], [100.0, 100.0, 1.0]),
+        // All corners are outside, and it fills the frame. The same behind the camera, and around it.
+        turned("wall", [0.0, 0.0, -3.0], [0.0; 3], [100.0, 100.0, 1.0]),
+        turned("back wall", [0.0, 0.0, 3.0], [0.0; 3], [100.0, 100.0, 1.0]),
+        turned("room", [0.0; 3], [0.0; 3], [20.0; 3]),
+        // It passes the frame at a corner. Every corner of the box is above, right, or both.
+        turned("slanted", [5.2, 5.2, -5.0], [0.0, 0.0, -45.0], [40.0, 0.1, 0.1]),
+        turned("less slanted", [4.7, 4.7, -5.0], [0.0, 0.0, -45.0], [40.0, 0.1, 0.1]),
+    ];
+    let s = seen(at("camera", [0.0; 3]), [36.0, 36.0], 18.0, things);
+    let state = |id: &str| match fact(&s, Query::InFrame("camera", id)) {
+        Fact::Frame { state, depth } => (state, depth),
+        other => panic!("{other:?}"),
+    };
+    for (id, want) in [
+        ("ahead", Framed::Whole),
+        ("behind", Framed::Outside),
+        ("edge", Framed::Undecided),
+        ("across", Framed::Partly),
+        ("within", Framed::Whole),
+        ("grazes", Framed::Undecided),
+        ("beside", Framed::Outside),
+        ("at the lens", Framed::Outside),
+        ("leaning", Framed::Outside),
+        ("wall", Framed::Partly),
+        ("back wall", Framed::Outside),
+        ("room", Framed::Partly),
+        ("slanted", Framed::Outside),
+        ("less slanted", Framed::Partly),
+    ] {
+        assert_eq!(state(id).0, want, "{id}");
+    }
+    assert_eq!([state("ahead").1, state("behind").1], [5.0, -5.0]);
+    // Turned a quarter to the left it looks along −X. The frame is higher than wide.
+    let camera = turned("camera", [1.0, 2.0, 3.0], [0.0, 90.0, 0.0], [1.0; 3]);
+    let s = seen(camera, [12.0, 36.0], 18.0, vec![at("up", [-9.0, 10.0, 3.0]), at("side", [-9.0, 2.0, 11.0])]);
+    let state = |id: &str| fact(&s, Query::InFrame("camera", id));
+    assert!(matches!(state("up"), Fact::Frame { state: Framed::Whole, depth } if (depth - 10.0).abs() < 1e-12));
+    assert!(matches!(state("side"), Fact::Frame { state: Framed::Outside, .. }));
+    assert_eq!(ask(&s, Query::InFrame("camera", "up")).unwrap().witnesses, ["camera", "up"]);
+    assert_eq!(code(ask(&s, Query::InFrame("up", "side"))), Code::Unsupported);
+    // If something is hidden from this reader, it may be the lens.
+    let mut hidden = input(Space::World, vec![at("a", [0.0; 3]), at("b", [2.0; 3])]);
+    hidden.partial = true;
+    assert_eq!(code(ask(&build(hidden).unwrap(), Query::InFrame("a", "b"))), Code::Withheld);
+}
+
+#[test]
+fn a_frame_is_never_wrong_about_points_in_a_box() {
+    let mut r = Rng(230);
+    let mut counts = [0; 4];
+    for _ in 0..4000 {
+        let mut any = |x: f64| [0, 1, 2].map(|_| (r.unit() * 2.0 - 1.0) * x);
+        let (eye, turn, middle, other, size) =
+            (any(5.0), any(180.0), any(8.0), any(180.0), any(3.0).map(|x| x.abs() + 0.01));
+        let s = seen(turned("c", eye, turn, [0.1; 3]), [36.0, 24.0], 24.0, vec![turned("x", middle, other, size)]);
+        let Fact::Frame { state, .. } = fact(&s, Query::InFrame("c", "x")) else { panic!() };
+        let (back, own) = (rotation_xyz(turn).unwrap(), rotation_xyz(other).unwrap());
+        let mut within = [false, false];
+        for _ in 0..60 {
+            let p = [0, 1, 2].map(|k| size[k] * (r.unit() - 0.5));
+            let d = [0, 1, 2].map(|i| (0..3).map(|k| own[i][k] * p[k]).sum::<f64>() + middle[i] - eye[i]);
+            let q = [0, 1, 2].map(|k| (0..3).map(|i| back[i][k] * d[i]).sum::<f64>());
+            within[usize::from(q[2] < 0.0 && q[0].abs() < -0.75 * q[2] && q[1].abs() < -0.5 * q[2])] = true;
+        }
+        match state {
+            Framed::Whole => assert_eq!(within, [false, true]),
+            Framed::Outside => assert_eq!(within, [true, false]),
+            _ => {}
+        }
+        counts[state as usize] += 1;
+    }
+    assert!(counts[0] > 500 && counts[1] > 300 && counts[2] > 100, "{counts:?}");
+}
+
+#[test]
+fn boxes_on_a_line_come_in_order_and_with_what_is_not_known() {
+    let line = |s: &Scene| match fact(s, Query::OnLine("eye", "goal")) {
+        Fact::Line(l) => l,
+        other => panic!("{other:?}"),
+    };
+    let things = vec![
+        at("eye", [0.0; 3]),
+        at("goal", [10.0, 0.0, 0.0]),
+        at("second", [5.0, 0.0, 0.0]),
+        at("first", [3.0, 0.4, -0.4]),
+        // The line runs in its side.
+        at("touched", [7.0, 0.5, 0.0]),
+        at("missed", [7.0, 0.0, 0.5001]),
+        at("before", [-2.0, 0.0, 0.0]),
+        at("after", [12.0, 0.0, 0.0]),
+        Object { visible: false, ..at("unseen", [5.0, 0.0, 0.0]) },
+        Object { measured: false, ..at("drawn", [8.0, 0.0, 0.0]) },
+        Object { size: None, ..at("group", [5.0, 0.0, 0.0]) },
+        turned("around", [0.0; 3], [0.0; 3], [2.0; 3]),
+        // A box of 2 m on its edge reaches the line at x = 9 − √2 / 2; one with its edge just above does not.
+        turned("on edge", [9.0, 0.0, 0.0], [0.0, 45.0, 0.0], [1.0; 3]),
+        turned("above", [5.0, 0.7072, 0.0], [45.0, 0.0, 0.0], [1.0; 3]),
+        turned("long", [5.0, 4.0, -4.1], [45.0, 0.0, 0.0], [1.0, 1.0, 30.0]),
+    ];
+    let s = build(input(Space::World, things)).unwrap();
+    let got = line(&s);
+    let names: Vec<_> = got.iter().map(|(n, c, _)| (n.as_str(), *c == Crossing::Sure)).collect();
+    let want = [
+        ("around", true),
+        ("first", true),
+        ("long", true),
+        ("second", true),
+        ("touched", false),
+        ("drawn", false),
+        ("on edge", true),
+    ];
+    assert_eq!(names, want);
+    for (n, at) in [("around", 0.0), ("first", 2.5), ("second", 4.5), ("drawn", 7.5), ("on edge", 9.0 - 0.5f64.sqrt())]
+    {
+        assert!(got.iter().any(|(m, _, x)| m == n && (x - at).abs() < 1e-12), "{n}");
+    }
+    let witnesses = ask(&s, Query::OnLine("eye", "goal")).unwrap().witnesses;
+    assert!(witnesses.is_sorted() && witnesses.len() == got.len() + 2);
+    // The other way round it is the same boxes.
+    let Fact::Line(mut back) = fact(&s, Query::OnLine("goal", "eye")) else { panic!() };
+    back.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut there = got.clone();
+    there.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        back.iter().map(|x| (&x.0, x.1)).collect::<Vec<_>>(),
+        there.iter().map(|x| (&x.0, x.1)).collect::<Vec<_>>()
+    );
+    // Two things with one middle.
+    let one = vec![at("eye", [0.0; 3]), at("goal", [0.0; 3]), at("x", [0.2; 3]), at("y", [2.0; 3])];
+    assert_eq!(line(&build(input(Space::World, one)).unwrap()), [("x".to_owned(), Crossing::Sure, 0.0)]);
+}
+
+/// The distance from a box to a point on a line has one valley, so cutting it in three finds the bottom. `closest` shares
+/// nothing with the answer.
+#[test]
+fn a_box_is_on_a_line_exactly_if_its_nearest_point_is() {
+    let mut r = Rng(224);
+    let (mut met, mut free) = (0, 0);
+    for round in 0..20_000 {
+        let mut any = |x: f64| [0, 1, 2].map(|_| (r.unit() * 2.0 - 1.0) * x);
+        let far = [1.0, 100.0, 5000.0][round % 3];
+        let (base, a, b, c) = (any(far), any(4.0), any(4.0), any(2.0));
+        let (rotation, mut size) = (any(180.0), any(3.0).map(f64::abs));
+        // Also flat ones and ones along the axes.
+        if round % 5 == 0 {
+            size[round % 3] = 0.0;
+        }
+        let rotation = if round % 7 == 0 { rotation.map(|x| (x / 90.0).round() * 90.0) } else { rotation };
+        let add = |p: P3| [0, 1, 2].map(|k| base[k] + p[k]);
+        let thing = turned("x", add(c), rotation, size);
+        let s = build(input(Space::World, vec![at("eye", add(a)), at("goal", add(b)), thing])).unwrap();
+        let b = Obb { centre: add(c), half: size.map(|x| x / 2.0), rotation: rotation_xyz(rotation).unwrap() };
+        let (from, to) = (s.place(0).unwrap().origin, s.place(1).unwrap().origin);
+        let away = |t: f64| {
+            let p = [0, 1, 2].map(|k| from[k] + t * (to[k] - from[k]));
+            let d = sub(p, b.closest(&p));
+            (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+        };
+        let (mut low, mut high) = (0.0, 1.0);
+        for _ in 0..100 {
+            let (m, n) = (low + (high - low) / 3.0, high - (high - low) / 3.0);
+            if away(m) <= away(n) { high = n } else { low = m }
+        }
+        let least = away(low).min(away(high));
+        let Fact::Line(l) = fact(&s, Query::OnLine("eye", "goal")) else { panic!() };
+        match l.first() {
+            None => {
+                assert!(least > 5e-9, "{least}");
+                free += 1;
+            }
+            Some((_, sure, metres)) => {
+                assert!(least < 2e-8, "{least} {sure:?}");
+                // Where it is entered it is there, and just before it is not.
+                let long = sub(to, from).iter().map(|x| x * x).sum::<f64>().sqrt();
+                assert!(away(metres / long) < 1e-7 && (*metres < 1e-6 || away((metres - 1e-6) / long) > 0.0));
+                met += 1;
+            }
+        }
+    }
+    assert!(met > 1000 && free > 5000, "{met} {free}");
+}
