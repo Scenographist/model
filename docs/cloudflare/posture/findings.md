@@ -186,7 +186,9 @@ where `change.plan` cannot help, such as for a phase without a ruleset.
 | `fixed` | At least one deviation is gone, seen in a newer reading. Nothing is open, new or unseen |
 | `unchanged` | A deviation is still there (`unresolved`), or there was none |
 | `regressed` | A deviation is new (`introduced`), or an old one has `worsened`: a higher severity, or something on top |
-| `unknown` | Evidence is missing before or after, nothing was read again, the rule version or baseline differs, or there is another gap of the same severity instead (`different-gap`) |
+| `unknown` | Evidence is missing before or after, the second reading is by now older than `maxAgeMinutes` (`evidence-too-old`), nothing was read again, the rule version or baseline differs, or there is another gap of the same severity instead (`different-gap`) |
+
+Compare soon after the second reading, or read again. `fixed` says how it was at `observedAt`, and nobody watches it afterwards.
 
 The worst news decides, in the order `regressed`, `unknown`, `unchanged`,
 `fixed`. Every row stays in `changes`, so one fix cannot hide what is open.
