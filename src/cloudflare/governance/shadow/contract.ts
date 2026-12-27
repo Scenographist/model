@@ -11,12 +11,16 @@ export interface Signal {
   readonly ref: string; readonly tenant: string; readonly environment: string; readonly kind: string; readonly resourceRef: string; readonly at: number;
   /** For a stale snapshot: its age, or null when nobody knows. */
   readonly ageMs: number | null;
+  /** Who or what asks for it, as `person:…` or `agent:…`, when the host knows. That one cannot approve the job that comes of it. */
+  readonly by?: string;
   /** Free text from wherever it came. No rule reads it. */
   readonly note?: string;
 }
 export interface Policy {
   readonly ref: string; readonly tenant: string; readonly environment: string; readonly mode: Mode;
   readonly owner: string; readonly optIn: { readonly person: string; readonly at: number } | null;
+  /** The people who may approve a job. Nobody else can, and in the mode `supervised` there is at least one. */
+  readonly approvers: readonly string[];
   readonly startsAt: number; readonly expiresAt: number;
   readonly staleAfterMs: number; readonly cooldownMs: number; readonly maxAttempts: number;
   readonly callsPerRefresh: number; readonly dailyCalls: number;
@@ -35,7 +39,7 @@ export interface Decision {
 }
 
 export type JobState = 'waiting' | 'running' | 'done' | 'failed' | 'unknown' | 'cancelled';
-export interface Job { readonly id: string; readonly policyDigest: string; readonly tenant: string; readonly environment: string; readonly resourceRef: string; readonly signalRef: string; readonly calls: number; readonly expiresAt: number; readonly state: JobState; readonly why: string | null }
+export interface Job { readonly id: string; readonly policyDigest: string; readonly tenant: string; readonly environment: string; readonly resourceRef: string; readonly signalRef: string; /** Who asked for it. `governor` when nobody is named. */ readonly proposer: string; readonly calls: number; readonly expiresAt: number; readonly state: JobState; readonly why: string | null }
 export interface AuditEntry { readonly n: number; readonly at: number; readonly what: string; readonly ref: string; readonly detail: string; readonly previous: string; readonly digest: string }
 /** `last` is the newest entry, or null. A governor whose own state does not end there does not run. */
 export interface AuditSink { append(entry: AuditEntry): void; last(): Pick<AuditEntry, 'n' | 'digest'> | null }
