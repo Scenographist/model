@@ -1,6 +1,6 @@
 # Closure packets
 
-One for each of the 68 open implementation issues, at `main` `48bf4a5`. The short form is [completion-matrix.md](completion-matrix.md).
+One for each of the 68 open implementation issues, at `main` `c4ea596`. The short form is [completion-matrix.md](completion-matrix.md).
 
 **No issue can close now**, because none has an independent review by a person. The reviewer checks the criteria, runs the tests, and writes in the issue: their name, the commit, the result and any limit. Then the issue can close.
 
@@ -241,7 +241,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #17 Isolated code changes
 
-**READY FOR AUTHORIZED MERGE.** Merge #206: a sandboxed job can outlive an owner that is killed in the first milliseconds (reproduced on `main`). Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Its last repair, #206, is on `main`.
 
 - met: The verifier reproduces the intended failure and repair on identical bytes.
 - met: Changed commands, model-generated shell text, disallowed paths and unavailable containment are refused.
@@ -250,10 +250,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/execution/ |
-| On main in | `93e84a0` |
+| On main in | `c4ea596` |
 | Tests | `node bin/run-tests.mjs tests/execution/engineering.test.ts` |
-| Agent review | A job can outlive its killed owner. The repair in #206 was tried and read, no finding open that blocks. |
-| Continues in | [206](https://github.com/Scenographist/model/pull/206) |
+| Agent review | A job can outlive its killed owner. The repair, #206, is on `main`. It was tried and read, and no finding is open that blocks. |
+| Continues in | - |
 | Can close | No |
 
 ### #18 Advisory CI evidence
@@ -715,10 +715,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/verification/simulator |
-| On main in | `48bf4a5` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/verification/simulator/simulator.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. The part from #161 has no review of any kind. |
-| Continues in | [189](https://github.com/Scenographist/model/pull/189) |
+| Agent review | No finding is known. The part from #161, #189 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #75 Trusted project profiles, scoped handles and credential lifetimes
@@ -774,7 +774,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #84 Redacted decisions, dispatch intents and recovery receipts
 
-**READY FOR AUTHORIZED MERGE.** Merge #193, so that no write leaves after its time. Then the review. The owner has not chosen the deployed store.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. The owner has not chosen the deployed store.
 
 - met: Failure before durable intent sends nothing; failure after dispatch leaves a recoverable unknown record. tests/cloudflare/identity/audit/crash.test.ts:45, :119; audit.test.ts 'when the journal cannot commit, nothing runs'; broker-release/planned.test.ts:207.
 - met: Duplicates give one effect and linked audit IDs; an export cannot reveal another project. tests/cloudflare/identity/audit/audit.test.ts 'of 100 concurrent copies', 'an export holds one project'.
@@ -783,10 +783,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/identity/audit, src/cloudflare/changes/reconcile |
-| On main in | `e05c5d1` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/identity/audit/*.test.ts tests/cloudflare/changes/reconcile/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [193](https://github.com/Scenographist/model/pull/193) |
+| Continues in | - |
 | Can close | No |
 
 ### #85 List accounts and zones and build the resource graph
@@ -800,10 +800,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/inventory/graph |
-| On main in | `48bf4a5` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/inventory/graph/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [171](https://github.com/Scenographist/model/pull/171) |
+| Continues in | - |
 | Can close | No |
 
 ### #86 Reconcile Worker versions, source, bindings, routes, builds and Pages
@@ -859,7 +859,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #89 Compile validated change plans from scoped intent and ownership
 
-**READY FOR AUTHORIZED MERGE.** Merge #193, so that no write leaves after its time. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: Equivalent desired states give the same plan; drift or conflicting ownership blocks. tests/cloudflare/changes/planner/planner.test.ts:56, :103; effect.test.ts:113; guards.test.ts:28.
 - met: Splitting cannot lower risk; deletion needs explicit X even in development. tests/cloudflare/changes/planner/planner.test.ts:184, :229; review.test.ts:171.
@@ -868,10 +868,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/changes/planner, src/cloudflare/architecture/broker-release/host |
-| On main in | `48bf4a5` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/changes/planner/*.test.ts tests/cloudflare/architecture/broker-release/planned.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [193](https://github.com/Scenographist/model/pull/193) |
+| Continues in | - |
 | Can close | No |
 
 ### #90 Collect DNS, TLS, WAF, Access and API Shield evidence
@@ -885,10 +885,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/posture/controls |
-| On main in | `48bf4a5` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/posture/controls/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [171](https://github.com/Scenographist/model/pull/171) |
+| Continues in | - |
 | Can close | No |
 
 ### #91 Query Worker analytics, queue health and security events
@@ -902,10 +902,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/signals/analytics |
-| On main in | `040886b` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/signals/analytics/integrated.test.ts tests/cloudflare/signals/analytics/metrics.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [171](https://github.com/Scenographist/model/pull/171), [201](https://github.com/Scenographist/model/pull/201) |
+| Continues in | - |
 | Can close | No |
 
 ### #92 Correlate logs and traces with build, deployment and service health
@@ -919,10 +919,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/signals/incident-evidence |
-| On main in | `040886b` |
-| Tests | `node bin/run-tests.mjs tests/cloudflare/signals/incident-evidence/investigate.test.ts tests/cloudflare/signals/incident-evidence/logs.test.ts` |
+| On main in | `2690969` |
+| Tests | `node bin/run-tests.mjs tests/cloudflare/signals/incident-evidence/from-tools.test.ts tests/cloudflare/signals/incident-evidence/investigate.test.ts tests/cloudflare/signals/incident-evidence/logs.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [171](https://github.com/Scenographist/model/pull/171), [201](https://github.com/Scenographist/model/pull/201) |
+| Continues in | - |
 | Can close | No |
 
 ### #93 Estimate per-operation costs and detect usage anomalies
@@ -936,10 +936,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/signals/usage |
-| On main in | `040886b` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/signals/usage/inspect.test.ts tests/cloudflare/signals/usage/usage.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [201](https://github.com/Scenographist/model/pull/201) |
+| Continues in | - |
 | Can close | No |
 
 ### #94 Serve a policy-filtered MCP registry over isolated stdio
@@ -961,7 +961,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #95 Evaluate defensive baselines and verify remediation
 
-**BLOCKED ON EXTERNAL VALIDATION.** People have to label the cases. The newest set meets the numbers of CF-P3, but agents wrote its labels. #172.
+**BLOCKED ON EXTERNAL VALIDATION.** People have to label the cases. The newest set has 1 of 50 clean cases flagged, and agents wrote its labels.
 
 - met: Findings name resources and traceable evidence; missing after-data never resolves a finding. tests/cloudflare/posture/findings/findings.test.ts:37, :56, :95, :172; integrated.test.ts:21.
 - met in simulation only: Evaluate the CF-P3 thresholds on independently labeled cases, report failures, do not tune the holdout. contracts/cloudflare/verification/scorecard/evaluations/posture-findings-3: recall 98.75%, 30 of 30 critical, 130 cases, but independentReviewer is null, model-agent labels, and the rules changed afterwards (6426fcb).
@@ -970,10 +970,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/posture/findings |
-| On main in | `d6bff39` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/posture/findings/*.test.ts tests/cloudflare/verification/scorecard/evaluations.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [172](https://github.com/Scenographist/model/pull/172) |
+| Continues in | - |
 | Can close | No |
 
 ### #96 Rehearse Worker builds, uploads and development deployments
@@ -1012,7 +1012,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #98 Gate DNS, route, TLS, WAF, Access and secret recipes
 
-**READY FOR AUTHORIZED MERGE.** Merge #193. Then the review.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person.
 
 - met: All variants reject wrong zone, stale state, absent scope, replayed approval or unowned dependency. tests/cloudflare/changes/hosted/refusals.test.ts:55 has eight variants under the real policy, where Access stays closed; :150 has all nine in the five cases, on the planner alone.
 - met: Secret projections hold only opaque refs; TTL lag is pending. tests/cloudflare/changes/edge-changes/edge.test.ts:195, :144; changes/hosted/edge.test.ts:66.
@@ -1021,10 +1021,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 | | |
 | --- | --- |
 | Source | src/cloudflare/changes/edge-changes, src/cloudflare/changes/hosted |
-| On main in | `48bf4a5` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/changes/edge-changes/*.test.ts tests/cloudflare/changes/hosted/edge.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [193](https://github.com/Scenographist/model/pull/193) |
+| Continues in | - |
 | Can close | No |
 
 ### #99 Verify paired releases and rehearse compatible rollback
@@ -1080,19 +1080,19 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #102 Per-operation contract, redaction and isolation conformance
 
-**READY FOR AUTHORIZED MERGE.** Merge #189, which judges the planner and the optional services. 23 permissions stay proposals until the provider confirms them.
+**READY FOR INDEPENDENT REVIEW.** Only the review by a person. 23 permissions stay proposals until the provider confirms them.
 
-- in part: Every enabled variant has positive, denied, provider error and redaction coverage. Suite run at this commit: 831 tested, 0 failed, 67 rows blocked for 44 operations (planner, writes, releases, jobs, usage, health, posture), and 23 of these also rest on proposed permissions. Separate checks cover state and edge writes, releases and recoveries, but against stand-ins.
+- met: Every enabled variant has positive, denied, provider error and redaction coverage. Brought by #161 and #189 and #175.
 - met: Seeded unauthorized dispatch, leaked canary, duplicate mutation and swallowed failure each turn the suite red. tests/cloudflare/verification/conformance/conformance.test.ts (planted defects), siblings.test.ts:29, writes.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
 | --- | --- |
 | Source | src/cloudflare/verification/conformance, tests/cloudflare/verification/conformance |
-| On main in | `48bf4a5` |
+| On main in | `2690969` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/verification/conformance/*.test.ts` |
-| Agent review | No finding is known on `main`, but the open part of the work has no review yet. The part from #161, #175 has no review of any kind. |
-| Continues in | [189](https://github.com/Scenographist/model/pull/189) |
+| Agent review | No finding is known. The part from #161, #189, #175 has no review of any kind. |
+| Continues in | - |
 | Can close | No |
 
 ### #103 Score five phase gates, reliability, retrieval quality and cost
