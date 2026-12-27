@@ -134,6 +134,21 @@ describe('authority is read again for every request', () => {
   });
 });
 
+test('a model may ask only for the tools that its grant names', async () => {
+  const tool = (...names: string[]) => ({ kind: 'tool' as const, tools: Object.fromEntries(names.map((n) => [n, { type: 'object', additionalProperties: false, properties: {} }])) });
+  const s = setup({ grant: { tools: ['scene.find'] } }), none = setup();
+  await s.gateway.load(); await none.gateway.load();
+  assert.equal(await refusal(none.gateway.generate({ prompt: 'p', output: tool('scene.find') })), 'TOOL_NOT_GRANTED');
+  assert.equal(await refusal(s.gateway.generate({ prompt: 'p', output: tool('scene.find', 'scene.write') })), 'TOOL_NOT_GRANTED');
+  assert.deepEqual([s.admission.spent, none.admission.spent, s.gateway.state], [0, 0, 'ready'], 'no prompt left, and the grant still works');
+  assert.notEqual(await refusal(s.gateway.generate({ prompt: 'p', output: tool('scene.find') })), 'TOOL_NOT_GRANTED');
+  assert.equal(s.admission.spent, 1);
+  assert.throws(() => s.gateway.requireTools(['constructor']), { code: 'TOOL_NOT_GRANTED' });
+  // A document without the list is no grant, so nobody can leave it out.
+  const { tools: _, ...without } = s.grant;
+  assert.deepEqual(setup({ options: { signed: s.authority.issue(without as NativeGrant) } }).codes(), ['ADMISSION_INVALID']);
+});
+
 test('the request budget is spent once per prompt and then ends', async () => {
   const s = setup({ grant: { budgets: { ...nativeGrant(fixtureProfile()).budgets, requests: 2 } } });
   await s.gateway.load();
