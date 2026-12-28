@@ -173,6 +173,11 @@ def test_an_order_has_every_field_equally_often_and_early(stage: int) -> None:
     assert ids == build.order(ENTRIES, 3, stage) != build.order(ENTRIES, 4, stage)
 
 
+def test_what_the_rules_forbid_wrongly_is_never_learned_from() -> None:
+    assert not {k for s in build.STAGES for k in s} & set(build.NOT_IN_THE_RULES)
+    assert {k for s in build.STAGES for k in s} | set(build.NOT_IN_THE_RULES) == {e["change"] for e in ENTRIES}
+
+
 def test_an_order_refuses_a_field_that_is_short() -> None:
     first = next(n for n, e in enumerate(ENTRIES) if e["split"] == "train" and e["change"] == "none")
     with pytest.raises(Refusal, match="IMBALANCED"):
