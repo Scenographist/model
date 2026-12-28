@@ -241,6 +241,17 @@ MUTANTS = [
     ('sceno-scene', 'scene.rs', 'positive(r.metres, "length", &r.id)?;', ''),
     ('sceno-scene', 'scene.rs', '                && a == b\n', '                && a == b && false\n'),
     ('sceno-scene', 'scene.rs', 'Link::None => return Err(Error::malformed(format!("the rule {} names no object", r.id))),', 'Link::None => {}'),
+    ('sceno-constraints', 'facts.rs', 'd.measured.then(|| d.width())', 'Some(d.width())'),
+    ('sceno-constraints', 'facts.rs', 'matches!(own[..], [r] if o.within(&plan.rooms[r as usize]))', 'own.len() == 1'),
+    ('sceno-constraints', 'facts.rs', 'if o.overlaps(r) {', 'if true {'),
+    ('sceno-constraints', 'facts.rs', '!a.is_empty() && !b.is_empty()', 'true'),
+    ('sceno-constraints', 'facts.rs', 'Some(plan.chain(a, b, |_| true))', 'Some(plan.chain(a, b, |i| plan.doors[i].measured))'),
+    ('sceno-constraints', 'facts.rs', '.filter(|(_, d)| d.rooms.contains(&(i as u32)))', '.filter(|(_, d)| d.rooms[0] == i as u32)'),
+    ('sceno-constraints', 'facts.rs', '- (b[0] - o[0]) * (a[1] - o[1])', ''),
+    ('sceno-constraints', 'facts.rs', '.sum::<f64>().abs() / 2.0', '.sum::<f64>().abs()'),
+    ('sceno-constraints', 'facts.rs', 'body.map_or(Ok(()), Footprint::validate)?;', ''),
+    ('sceno-constraints', 'facts.rs', 'let vague = plan.doors.iter().any(|d| !d.measured);', 'let vague = false;'),
+    ('sceno-constraints', 'facts.rs', 'work.take(corners * path.len() as u64)?;', ''),
 ]
 # Files whose tests are in another crate.
 TESTED_BY = {'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}

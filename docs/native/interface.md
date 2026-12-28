@@ -49,6 +49,7 @@ The checks find damage. They do not prove who sent something.
 | 8 | `layout.confirm` | 1 the same question; 2 `{problem, order: [{id, moves}]}`, JSON text | 1 the checked layouts in that order, JSON text |
 | 9 | `glb.read` | 1 the file, bytes; 2 one u32: 0 data only, 1 with topology (if left out), 2 with solid and volume | 1 the answer, JSON text; 2 positions, f64 in threes; 3 triangles, u32 in threes |
 | 13 | `scene.changes` | 10 to 22, 24 and 25 for the earlier revision, and the same numbers and 100 for the later one | 1 the answer, JSON text |
+| 14 | `plan.facts` | 1 `{scene, revision, body}`, JSON text | 1 the answer, JSON text |
 
 10 to 12 are not used here; #326 has asked for them.
 
@@ -82,6 +83,10 @@ An answer is a row of five u32: kind, 1 if nothing was left out, and where its n
 ### `boxes.ask`
 
 `src/spatial/geometry/native-boxes.ts` writes and reads this. A question is its kind (1 overlap, 2 nearest, 3 first), its layers, a box to leave out or `0xffffffff`, and how many it wants. Its numbers are a box, a motion, and how far: metres for nearest, lengths of the motion for first. If one question is refused, all are.
+
+### `plan.facts`
+
+`src/spatial/routes/native.ts` writes and reads this. The contract is `sceno.native.plan-facts/v1`. `scene` is the scene of `layout.solve`, `revision` the one that the asker is looking at, and `body` a footprint or null. See [constraints.md](constraints.md#facts-about-a-plan).
 
 ### `layout.solve` and `layout.confirm`
 
