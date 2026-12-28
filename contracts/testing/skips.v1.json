@@ -254,6 +254,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/scene-outcomes.test.ts",
+   "tests": [
+    "the pinned product carries out, refuses and flags the same answers"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 344,
+   "status": "ran and passed with the product at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/trials/product-parity.test.ts",
    "tests": [
     "the thresholds and every decision match the pinned product"
