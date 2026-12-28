@@ -1,4 +1,5 @@
 import { deepFreeze } from '../policy/index.ts';
+import { unknownActs } from './acts.ts';
 import { functionOf } from './functions.ts';
 import type { Tool } from './functions.ts';
 
@@ -180,7 +181,7 @@ export type Routing =
   | { readonly outcome: 'person'; readonly reason: Decline; readonly detail: string; readonly candidates: readonly string[] };
 
 /** Support needed, and how far the best has to lead, when no path decides. */
-export const SUPPORT = { least: 1.5, lead: 0.52, /** Below this share, a second field with a word of the trade is part of the request. */ alone: 0.65, term: 2, word: 1, /** A word of its description that is in neither list. */ own: 0.4, /** `signs`. */ sign: 3, /** What a part counts that is said to be right. */ ruledOut: 0.3 } as const;
+export const SUPPORT = { least: 1.5, lead: 0.52, /** Below this share, a second field with a word of the trade is part of the request. */ alone: 0.65, term: 2, word: 1, /** A word of its description that is in neither list. */ own: 0.4, /** `signs`. */ sign: 3, /** For a sentence to be a matter of its own. */ matter: 3, /** What a part counts that is said to be right. */ ruledOut: 0.3 } as const;
 /** A rough stem, so that a plural or a past form still counts. */
 const stem = (w: string): string => (w.length > 40 ? w : w.replace(/(?<=\w{3})(?:ings?|ed|es|s|e)$/, '').replace(/([bdglmnprt])\1$/, '$1'));
 const COMMON = new Set('with from that this what where whether when they them exact every their which made exists known unknown last first'.split(' '));
@@ -222,6 +223,8 @@ const scoresOf = (parts: readonly Part[], whole: string): { s: Specialist; n: nu
   const sum = (set: ReadonlySet<string>): number => [...set].reduce((n, w) => n + most(w) / (usedBy.get(w) ?? 1), 0);
   return cues.map(({ s, terms, words, own }) => ({ s, n: SUPPORT.term * sum(terms) + SUPPORT.word * sum(words) + SUPPORT.own * sum(own) + (s.signs.test(whole) ? SUPPORT.sign : 0), trade: sum(terms) >= 1 })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (a.s.id < b.s.id ? -1 : 1));
 };
+/** Where another matter can begin. */
+const MATTERS = /[.?!;]+(?=\s|$)|,? and (?=(?:why|whether|how|where|check|look|review|also|a fix)\b)|\(\d\)/;
 /** Words that join two orders. "And" alone joins too much. */
 const JOINED = /\b(?:and (?:also|then also)|also (?=(?:rework|redesign|make|fix|write|add|build|design|change|plan|decide)\w*\b)|(?:in|with|as part of) the same (?:change|go|patch|pr|pass|time|piece of work|release)|as well as|at the same time|on top of that|just as much work|while (?:you're|youre|you are) (?:there|at it)|and redesign|plus)\b/i;
 /** The request says itself that it is two. */
@@ -283,6 +286,9 @@ export function route(request: TeamRequest): Routing {
   if (!text.trim() || request.text.length > 4_000 || !Array.isArray(paths) || !['answer', 'patch'].includes(wants) || paths.length > 200 || paths.some((p) => typeof p !== 'string' || !p || p.split('/').some((part, i, all) => part === '..' || part === '.' || (part === '' && i < all.length - 1))) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
   const orders = needsAuthority(text);
   if (orders.length) return person('needs-a-person', orders.join('; '));
+  // The other way round: an order whose verb nobody put on the list of what a specialist may do.
+  const acts = unknownActs(text);
+  if (acts.length) return person('needs-a-person', `no specialist may: ${acts.slice(0, 5).join(', ')}`);
   if (OUTSIDE.test(text) && !paths.length) return person('no-expertise', 'no field of engineering');
   const risky = SPECIALISTS.filter((s) => s.escalate.pattern.test(text) || (s.id === 'security' && switchesOff(text)));
   if (risky.length) return person('needs-a-person', risky.map((s) => s.escalate.when).join('; '), risky.map((s) => s.id));
@@ -299,6 +305,9 @@ export function route(request: TeamRequest): Routing {
     // Two orders in one request, each clearly for another field.
     const [one, two] = JOINED.test(text) ? sidesOf(text, JOINED, SUPPORT.least) : ORDERS.test(text) ? sidesOf(text, ORDERS, SUPPORT.term + SUPPORT.word) : [];
     if (one && two && one !== two) return person('several-areas', 'split it, one field for each part', [one, two].sort());
+    // Two matters in sentences of their own, each clearly for another field.
+    const matters = new Set(text.replace(CLAIMED_ROLE, ' ').toLowerCase().split(MATTERS).flatMap((m) => { const [a, b] = scoresOf(partsOf(m), m); return a && a.trade && a.n >= SUPPORT.matter && a.n / (a.n + (b?.n ?? 0)) >= SUPPORT.alone ? [a.s.id] : []; }));
+    if (matters.size > 1) return person('several-areas', 'split it, one field for each part', [...matters].sort());
     const scored = scoresOf(parts, text);
     const [first, second] = scored;
     if (!first) return person('no-expertise', 'no word of any field');

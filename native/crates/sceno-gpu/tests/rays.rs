@@ -244,3 +244,98 @@ fn a_cancelled_and_a_lost_run_give_no_answers() {
     e.destroy();
     assert_eq!(code(&e, Duration::from_secs(60), &Cancel::default()), "DEVICE_LOST");
 }
+
+/// Rays as they come in a room: in the plane of a face, one step of f64 beside it, and hardly turned out of it.
+#[test]
+fn rays_along_a_face_and_boxes_that_nearly_coincide() {
+    let (e, mut random) = (engine(), Random(5));
+    let (_, mut boxes) = room(&mut random, 0, 300, 1.0, 0.0);
+    for i in (1..boxes.len()).step_by(2) {
+        boxes[i] = boxes[i - 1];
+        boxes[i].min[i % 3] -= 1e-10 * random.unit();
+    }
+    let rays: Vec<Ray> = (0..3000)
+        .map(|i| {
+            let (b, k) = (boxes[random.whole(300) as usize], i % 3);
+            let face = if i % 2 == 0 { b.min[k] } else { b.max[k] };
+            let mut origin = [0, 1, 2].map(|a| b.min[a] - 1.0 - random.unit());
+            origin[k] = [face, face.next_up(), face.next_down()][i % 9 / 3];
+            let mut direction = [0, 1, 2].map(|a| (b.min[a] + b.max[a]) / 2.0 - origin[a]);
+            direction[k] = [0.0, 1e-16, -1e-16, 1e-9][i % 4];
+            Ray { origin, direction, t_max: f64::INFINITY }
+        })
+        .collect();
+    let undecided = agree(&e, &rays, &boxes, "along a face");
+    assert!(undecided > 300, "such rays must not be decided in f32: {undecided}");
+}
+
+/// A wall between two places hides one from the other, unless the ray ends before the wall. Worked out by hand.
+#[test]
+fn a_wall_hides_what_is_behind_it() {
+    let e = engine();
+    let wall = Aabb { min: [2.0, 0.0, 0.0], max: [2.5, 3.0, 4.0] };
+    let lamp = Aabb { min: [6.0, 1.0, 1.0], max: [7.0, 2.0, 2.0] };
+    let to = |from: [f64; 3], place: [f64; 3], t_max| Ray {
+        origin: from,
+        direction: [0, 1, 2].map(|k| place[k] - from[k]),
+        t_max,
+    };
+    let (eye, light) = ([0.0, 1.5, 1.5], [6.0, 1.5, 1.5]);
+    let rays = [
+        to(eye, light, 1.0),              // the wall, after a third of the way
+        to(eye, light, 0.25),             // ends before it
+        to([0.0, 4.0, 1.5], light, 1.0),  // over the top: at the wall it is still 3.17 m and 2.96 m high, so it is hit
+        to([0.0, 9.0, 1.5], light, 1.0),  // well over it: 6.5 m and 5.875 m high there
+        to([2.25, 1.5, 1.5], light, 1.0), // from inside the wall
+        to([3.0, 1.5, 1.5], light, 1.0),  // from behind it
+    ];
+    let (got, _) = on_device(&e, &rays, &[lamp, wall]);
+    let want = [Some((1, 2.0 / 6.0)), None, Some((1, 0.4)), Some((0, 1.0)), Some((1, 0.0)), Some((0, 1.0))];
+    assert_eq!(got.iter().map(|h| h.map(|h| h.index)).collect::<Vec<_>>(), want.map(|w| w.map(|w| w.0)));
+    for (g, w) in got.iter().zip(want) {
+        assert!(g.zip(w).is_none_or(|(g, w)| (g.t - w.1).abs() < 1e-15), "{g:?} {w:?}");
+    }
+    agree(&e, &rays, &[lamp, wall], "wall");
+}
+
+/// The largest call there is. It needs a second submission, because one can't hold that many workgroups.
+#[test]
+fn the_largest_batch_and_the_many_submissions_of_a_long_one() {
+    let (e, mut random) = (engine(), Random(6));
+    let largest: usize = 4_194_304;
+    assert!(largest.div_ceil(64) > e.limits.max_compute_workgroups_per_dimension as usize, "one submission would do");
+    let (rays, boxes) = room(&mut random, largest, 1, 1.0, 0.0);
+    agree(&e, &rays, &boxes, "largest");
+    // 80 million pairs, of which one submission takes 67 million at most.
+    let (rays, boxes) = room(&mut random, 40_001, 2000, 1.0, 0.0);
+    agree(&e, &rays, &boxes, "two submissions");
+}
+
+/// Both are stopped while the device works. Whatever was finished by then is not given out.
+#[test]
+fn stopped_or_lost_in_the_middle_of_a_run() {
+    let mut random = Random(7);
+    let (rays, boxes) = room(&mut random, 120_000, 2000, 1.0, 0.0);
+    let e = engine();
+    let (_, whole) = on_device(&e, &rays, &boxes);
+    let half = whole.total / 2;
+    let run = |e: &Engine, c: &Cancel| nearest_device(e, &rays, &boxes, Duration::from_secs(60), c);
+    let cancel = Cancel::default();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            std::thread::sleep(half);
+            cancel.cancel();
+        });
+        assert_eq!(run(&e, &cancel).unwrap_err().code(), "CANCELLED");
+    });
+    // A cancelled device can be used again, and gives whole answers.
+    agree(&e, &rays[..500], &boxes, "after a cancelled run");
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            std::thread::sleep(half);
+            e.destroy();
+        });
+        assert_eq!(run(&e, &Cancel::default()).unwrap_err().code(), "DEVICE_LOST");
+    });
+    assert_eq!(run(&e, &Cancel::default()).unwrap_err().code(), "DEVICE_LOST");
+}
