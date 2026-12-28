@@ -1,4 +1,4 @@
-"""`PYTHONPATH=src python -m tests.context.session.measure 2000 2199 > result.json`, from `ml/`. Prints counts and no text."""
+"""`PYTHONPATH=src python -m tests.context.session.measure 3000 3199 > result.json`, from `ml/`. Prints counts and no text."""
 
 import json
 import os
@@ -30,7 +30,7 @@ def speed(turns: int) -> dict[str, float]:
 
 
 def main(first: int, last: int) -> None:
-    out: dict[str, object] = {"schema": "sceno.model.session-context-measured/v2", "seeds": [first, last], "made_up": True, "tokens": "estimate"}
+    out: dict[str, object] = {"schema": "sceno.model.session-context-measured/v3", "seeds": [first, last], "made_up": True, "tokens": "estimate"}
     out["speed"] = [speed(n) for n in (5, 20, 50)]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         for turns in (5, 20, 50):
