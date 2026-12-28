@@ -34,7 +34,7 @@ class Spool:
         lists, places = one.mask.shape
         need(lists == 1 and one.scene.dtype == one.candidates.dtype == torch.float32, "BATCH_REFUSED", "one list of single precision")
         raw = [one.scene.numpy().tobytes(), one.candidates.numpy().tobytes(), one.mask.numpy().tobytes()]
-        raw.append(one.grades.to(torch.uint8).numpy().tobytes())
+        raw.append(one.grades.to(torch.int8).numpy().tobytes())
         size = sum(map(len, raw))
         need(self._at[-1] + size <= MAX_SPOOL_BYTES, "DATASET_TOO_LARGE", "the numbers need too much room on the disk")
         self._file.writelines(raw)
@@ -68,7 +68,7 @@ class Spool:
             scene[row] = _numbers(raw[:one])
             each[row, :n] = _numbers(raw[one:two]).reshape(n, _EACH)
             mask[row, :n] = torch.frombuffer(raw[two:three], dtype=torch.bool)
-            grades[row, :n] = torch.frombuffer(raw[three:], dtype=torch.uint8).to(torch.int64)
+            grades[row, :n] = torch.frombuffer(raw[three:], dtype=torch.int8).to(torch.int64)
         return Batch(scene, each, mask, grades)
 
     def fill(self, lists: Iterable[Batch]) -> Self:

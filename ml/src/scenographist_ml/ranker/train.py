@@ -22,7 +22,7 @@ from ..errors import Refusal, need
 from ..runtime.tensors import deterministic
 from . import checkpoint, lifecycle
 from .authority import request_json
-from .batch import Batch, labelled
+from .batch import NOBODY_SAID, Batch, labelled
 from .config import Recipe, read_recipe
 from .grant import Grant, Request, Verifier, no_authority, permitted
 from .loop import Outcome, Progress, backward, copy_state, fit, make_optimizer
@@ -40,7 +40,8 @@ def useful(pairs: Iterable[tuple[Sample, Labels]]) -> Iterator[Batch]:
 
 
 def _loss(model: Ranker, batch: Batch, recipe: Recipe) -> Tensor:
-    return LOSSES[recipe.loss](model(batch), batch.grades, batch.mask)
+    # What nobody judged is scored and takes no part in a comparison.
+    return LOSSES[recipe.loss](model(batch), batch.grades, batch.mask & (batch.grades > NOBODY_SAID))
 
 
 @dataclass(slots=True)

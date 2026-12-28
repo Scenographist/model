@@ -42,6 +42,31 @@ def _dataset(root: Path, check: bool, out: Path | None) -> dict[str, object]:
     return {"files": {n: len(b) for n, b in files.items()}, "changed": [] if check else stale}
 
 
+def _expert(root: Path, check: bool) -> dict[str, object]:
+    """Compiles the made-up expert edits and keeps what it gives, or compares."""
+    import tempfile  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .data.expert_fixture import write  # noqa: PLC0415
+    from .data.expert_pairs import export  # noqa: PLC0415
+
+    where = root / "contracts/ml/expert-pairs"
+    with tempfile.TemporaryDirectory() as scratch:
+        intake, rights = write(Path(scratch) / "in")
+        manifest, receipt = export(Path(scratch) / "in", Path(scratch) / "out", intake, rights)
+        listed = parse_json((Path(scratch) / "in/intake.json").read_bytes())
+    files = {f"{k}.v1.json": json.dumps(v, indent=1) + "\n" for k, v in (("intake", listed), ("manifest", manifest), ("receipt", receipt))}
+    if check:
+        changed = [n for n, text in files.items() if not (where / n).is_file() or (where / n).read_text() != text]
+        if changed:
+            raise Refusal("CONTRACT_CHANGED", f"{', '.join(changed)} is not what the code makes")
+    else:
+        where.mkdir(parents=True, exist_ok=True)
+        for n, text in files.items():
+            (where / n).write_text(text)
+    return {"checked" if check else "written": sorted(files), "synthetic": True, "totals": receipt["totals"], "refused": receipt["refused"]}
+
+
 def _times() -> dict[str, object]:
     from .evaluation.compare import times  # noqa: PLC0415
     from .ranker.model import build  # noqa: PLC0415
@@ -167,6 +192,9 @@ def main(argv: list[str] | None = None) -> int:
     data.add_argument("--root", type=Path, default=Path(), help="the repository")
     data.add_argument("--check", action="store_true")
     data.add_argument("--out", type=Path, help="write all samples and labels into this empty folder instead")
+    expert = sub.add_parser("expert-pairs", help="compile the made-up expert edits into the committed contract, or check it")
+    expert.add_argument("--root", type=Path, default=Path(), help="the repository")
+    expert.add_argument("--check", action="store_true")
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -185,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _doctor()
             case "smoke":
                 out = _smoke()
+            case "expert-pairs":
+                out = _expert(args.root, args.check)
             case "times":
                 out = _times()
             case "evaluate":
