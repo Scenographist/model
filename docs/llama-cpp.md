@@ -72,6 +72,8 @@ git clone --depth 1 --branch v1.2.0 https://github.com/ggml-org/llama.cpp /tmp/l
 runtimes/llama-cpp/build.sh /tmp/llama.cpp /tmp/llama-build cpu
 ```
 
+Two CPU builds of one clone into two folders of one machine had the same digest, `d0f3aeb5…`. A clone in another folder was not tried. Another compiler gives another digest, so the digest is taken on the machine that builds. Metal and CUDA were not built.
+
 It is built without TLS, downloads, a web page or subprocesses. It cannot fetch a model or become a router: without a model file it ends.
 
 ## Devices
