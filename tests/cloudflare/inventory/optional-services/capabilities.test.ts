@@ -155,6 +155,18 @@ test('entitlement: stated, absent and expired', async () => {
   assert.deepEqual([(await setup({}, say(false, ISO)).look('vectorize'))].map((d) => [d['entitled'], d.availability]), [['unknown', 'available']], 'an old statement decides nothing');
 });
 
+test('what one service is entitled to says nothing about another', async () => {
+  for (const [i, yes] of CAPABILITIES.entries()) {
+    const no = CAPABILITIES[(i + 1) % CAPABILITIES.length]!, validUntil = '2030-01-01T00:00:00.000Z';
+    for (const order of [[yes, no], [no, yes]]) {
+      const profile = { ...PROFILE, entitlements: order.map((capability) => ({ capability, entitled: capability === yes, validUntil })) };
+      const seen = [];
+      for (const kind of CAPABILITIES) seen.push((await setup({}, profile).look(kind))['entitled']);
+      assert.deepEqual(seen, CAPABILITIES.map((c) => (c === yes ? 'yes' : c === no ? 'no' : 'unknown')), `${yes} but not ${no}`);
+    }
+  }
+});
+
 test('nothing assigned means nothing to look for', async () => {
   const none = { ...SCOPE, resources: [] };
   const { look, w } = setup({}, { ...PROFILE, declared: ['vectorize'] }, none);
