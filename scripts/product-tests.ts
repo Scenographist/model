@@ -9,10 +9,11 @@
  * in a sandbox or not at all. SCENO_PLAYWRIGHT is optional.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdirSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_SHA } from '../src/product/pin.ts';
+import type { Inventory } from './skips.ts';
 
 /**
  * The runner stops a file after 60 s. That fits the normal run, in which the
@@ -22,11 +23,17 @@ import { PRODUCT_SHA } from '../src/product/pin.ts';
 const LIMIT = '--test-timeout=240000';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
+/** The tests that wait for an offline renderer, from the list that scripts/skips.ts compares with every CI run. */
+const NO_RENDERER = 'SCENO_BPY_PYTHON is not set: no offline renderer was run';
+const drawn = (JSON.parse(readFileSync(join(root, 'contracts/testing/skips.v1.json'), 'utf8')) as Inventory).entries.filter((e) => e.reasons.length === 1 && e.reasons[0] === NO_RENDERER).flatMap((e) => e.tests);
+
 /** Skipped although everything is there, and why that is right. */
 export const EXPECTED: readonly { readonly test: string; /** A variable, or a file of this repository, that ends the excuse. */ readonly unless: string | null; /** What the test itself has to say, where its name alone is not enough. */ readonly reason?: string; readonly why: string }[] = [
   { test: 'refuses on this host when its sandbox is missing', unless: null, why: 'It checks a host without Bubblewrap. It runs in the normal CI.' },
   { test: 'the golden film scenes fill the frame as worked out by hand, and repeat', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the renderer draws the hand-worked numbers', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
+  ...drawn.map((test) => ({ test, unless: 'SCENO_BPY_PYTHON', reason: NO_RENDERER, why: 'It needs a Python with Blender. docs/gpu/render.md says how to run it.' })),
+  { test: 'three.js and Cycles show the same objects in the same places, and the same direct light', unless: 'SCENO_PLAYWRIGHT', reason: 'SCENO_PLAYWRIGHT is not set', why: 'With Blender it also needs a browser.' },
   { test: 'a software-rasterized viewport repeats, reports itself as software, and survives a real context loss', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'a golden scene drawn wrong in one way at a time', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
@@ -38,11 +45,17 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
   { test: 'the Rust process gives the counted answers for every known mesh', unless: 'native/target/release/sceno-compute', why: 'It needs the built Rust program. The workflow Native builds it and runs this.' },
   ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
-  ...['a loop, a lost parent and damaged columns are refused', 'an older revision, changed rights and another project get no answer at all', 'cues and their ticks are read from the score', 'distances, gaps, hierarchy, light and frames are those of the scene query', 'every golden scene goes through, and its boxes contain the corners the product gives', 'nothing that is sent out names a hidden thing', 'what a reader may not see is refused or marked, and cannot be told apart from what is not there']
+  ...['a loop, a lost parent and damaged columns are refused', 'an older revision, changed rights and another project get no answer at all', 'what a camera frames is what the scene query says, for every place and shape of its frame', 'what stands on the line from a camera is listed, and what is hidden from the reader is not', 'cues and their ticks are read from the score', 'distances, gaps, hierarchy, light and frames are those of the scene query', 'every golden scene goes through, and its boxes contain the corners the product gives', 'nothing that is sent out names a hidden thing', 'the native programs give the same answers', 'a no beside a door that nobody measured is a no of the exact reference too', 'the rules of the scene stand as the product says, kept, broken or without their object', 'after a removal the old revision is stale, the new one does not know the thing, and nothing may still hang on it', 'what a reader may not see is refused or marked, and cannot be told apart from what is not there']
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together. No workflow has both yet, so it runs by hand: docs/native/interface.md.' })),
   ...['damaged and impossible requests are refused', 'it passes the check that this repository has for every accelerator', 'moving boxes meet what the exact reference says, in its order', 'overlaps and layers are those of a loop with the reference']
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
-  ...['the native scene settles what the scene query cannot, with its witnesses', 'a hidden object is one that does not exist, and a list that hides something says so']
+  ...['a planner in Python finds the same optimum by hand, and orders the layouts', 'a ranking can only order what is permitted', 'every layout that is given passes the reference, also for a way through a door', 'stale, without a scale, misspelt and about nothing', 'the same layouts, ids, values and proofs as the reference, for 50 random questions without a search for a way', 'ways, routes and sight never say the opposite of the exact reference']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
+  ...['a good file keeps what an engine needs, a damaged one does not, and no application is qualified', 'both refuse damage, and the native reader says why by a code', 'one mesh in many places is counted as often as it is there', 'recorded runs of Blender and Godot put the same file in the same places', 'the fixtures of #29: the record of the reference, and the same losses against the source', 'the surface of each mesh is checked', 'what is an object, and under which one it stands', 'a movement inside a moved and scaled parent is told in the world', 'a picture outside the folder is never found, and one inside the file says its kind']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
+  ...["a scene from the product's own GLB writer reads the same"]
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together. No workflow has both yet, so it runs by hand: docs/native/interface.md.' })),
+  ...['the native scene settles what the scene query cannot, with its witnesses', 'a hidden object is one that does not exist, and a list that hides something says so', 'a rule of the scene enters with its state, and not without the objects that it rests on']
     .map((test) => ({ test, unless: 'native/target/release/sceno-native', reason: 'native/target has no sceno-native; run "cargo build --locked" in native/', why: 'It needs the built Rust program and the product together.' })),
   ...['one withdrawn file leaves the worker, survives its restart, and takes nothing else along', 'a withdrawal while a plan is made leaves no plan'].map((test) => ({ test, unless: 'SCENO_ML_PYTHON', reason: 'blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock', why: 'They need the Python worker. docs/ml/ingest.md has the command.' })),
   ...['one file is withdrawn at every step, way: epoch', 'one file is withdrawn at every step, way: restart', 'one file is withdrawn at every step, way: silent', 'one file is withdrawn at every step, way: told', 'the same bytes, allowed again, start a new life and end no old refusal', 'a withdrawal among 10 records', 'a withdrawal among 1000 records'].map((test) => ({ test, unless: 'SCENO_ML_PYTHON', reason: 'blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock', why: 'They need the Python worker and two Rust programs. scripts/withdrawal-chain.ts runs them, and fails if one is missing.' })),

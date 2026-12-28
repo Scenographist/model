@@ -149,6 +149,9 @@ test('the checker refuses what a proposer should never have sent', () => {
   assert.ok(f('plinth', [0.6, -1]).includes('no-overlap'));
   // Touching is not overlapping.
   assert.ok(!f('plinth', [0.4, -1.4]).includes('no-overlap'));
+  // 0.4 + 0.2 is not quite 0.6 as a number, and still they only touch.
+  const near = problem({ limits: [], scene: scene({ solids: [solid('plinth', rect(0.1, 0, 0.4, 1)), solid('box', rect(0.6, 0, 1, 1))] }) });
+  assert.deepEqual([0.2, 0.200001].map((x) => check(near, near.scene, [{ object: 'plinth', by: [x, 0] }]).failures.length), [0, 1]);
 });
 
 test('malformed questions are refused', () => {

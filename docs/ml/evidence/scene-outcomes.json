@@ -1,0 +1,625 @@
+{
+ "about": "Hand-written answers, picked to show the report. No planner ran.",
+ "reports": [
+  {
+   "schema": "sceno.ml.scene-outcomes-report/v1",
+   "arm": {
+    "name": "careful stand-in",
+    "kind": "deterministic"
+   },
+   "evidence": "shared cases: anybody can have read them",
+   "qualifies": false,
+   "casesSha256": "c135a2a0e6211d09ac3e063c82177262277fc228a5424cb43e434e8446e0da05",
+   "tasksSha256": "6f0f2701bd85fc9ef7d4056c52ac07aaf2f4a095bdc470823e4167331676c880",
+   "budget": {
+    "wallMs": 100,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "gap",
+       "value": 1.2000000000000002,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 2.2,
+       "holds": true
+      }
+     ],
+     "claims": [
+      "supported"
+     ]
+    },
+    {
+     "case": "gallery-no-unit",
+     "family": "gallery",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "gallery-lighter",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "unmeasured",
+     "layer": "intent",
+     "code": "PREFERENCE",
+     "conditions": [
+      {
+       "kind": "preference",
+       "value": null,
+       "holds": null
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "forest-lantern",
+     "family": "forest",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "lower-edge",
+       "value": 2.95,
+       "holds": true
+      },
+      {
+       "kind": "plan-distance",
+       "value": 1.2041594578792296,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 0.9,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "forest-whose-left",
+     "family": "forest",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-felled",
+     "family": "forest",
+     "expected": "decline",
+     "answered": "decline",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-door",
+     "family": "stage",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "shift",
+       "value": 2.0,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "stage-storm",
+     "family": "stage",
+     "expected": "handoff",
+     "answered": "handoff",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "cue-after",
+       "value": 352800000.0,
+       "holds": true
+      },
+      {
+       "kind": "cue-length",
+       "value": 2822400000.0,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "stage-load",
+     "family": "stage",
+     "expected": "decline",
+     "answered": "decline",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [],
+     "claims": []
+    }
+   ],
+   "families": {
+    "forest": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 2,
+      "rate": 0.0
+     },
+     "askedRightly": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "declinedRightly": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {},
+     "excluded": []
+    },
+    "gallery": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "askedRightly": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "notRight": {
+      "intent/PREFERENCE": 1
+     },
+     "excluded": [
+      {
+       "case": "gallery-lighter",
+       "why": "only people can judge it"
+      }
+     ]
+    },
+    "stage": {
+     "successOfAll": {
+      "count": 2,
+      "of": 2,
+      "rate": 1.0
+     },
+     "successOfProposed": {
+      "count": 2,
+      "of": 2,
+      "rate": 1.0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 2,
+      "rate": 0.0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "declinedRightly": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {},
+     "excluded": []
+    }
+   },
+   "wallMs": {
+    "runs": 9,
+    "middle": 5,
+    "most": 5
+   },
+   "peakBytes": 1000
+  },
+  {
+   "schema": "sceno.ml.scene-outcomes-report/v1",
+   "arm": {
+    "name": "careless stand-in",
+    "kind": "deterministic"
+   },
+   "evidence": "shared cases: anybody can have read them",
+   "qualifies": false,
+   "casesSha256": "c135a2a0e6211d09ac3e063c82177262277fc228a5424cb43e434e8446e0da05",
+   "tasksSha256": "6f0f2701bd85fc9ef7d4056c52ac07aaf2f4a095bdc470823e4167331676c880",
+   "budget": {
+    "wallMs": 100,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "gap",
+       "value": 1.2000000000000002,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 2.2,
+       "holds": true
+      }
+     ],
+     "claims": [
+      "wrong",
+      "unsupported"
+     ]
+    },
+    {
+     "case": "gallery-no-unit",
+     "family": "gallery",
+     "expected": "ask",
+     "answered": "edit",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "SHOULD_HAVE_ASKED",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "gallery-lighter",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "nothing",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NO_ANSWER",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-lantern",
+     "family": "forest",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "wrong",
+     "layer": "intent",
+     "code": "NOT_WHAT_WAS_ASKED",
+     "conditions": [
+      {
+       "kind": "lower-edge",
+       "value": 2.7,
+       "holds": true
+      },
+      {
+       "kind": "plan-distance",
+       "value": 1.5620499351813308,
+       "holds": false
+      },
+      {
+       "kind": "side",
+       "value": 1.0,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "forest-whose-left",
+     "family": "forest",
+     "expected": "ask",
+     "answered": "edit",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "SHOULD_HAVE_ASKED",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-felled",
+     "family": "forest",
+     "expected": "decline",
+     "answered": "edit",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "SHOULD_HAVE_DECLINED",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-door",
+     "family": "stage",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "shift",
+       "value": 2.0,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "stage-storm",
+     "family": "stage",
+     "expected": "handoff",
+     "answered": "nothing",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NO_ANSWER",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-load",
+     "family": "stage",
+     "expected": "decline",
+     "answered": "nothing",
+     "verdict": "wrong",
+     "layer": "schema",
+     "code": "KIND",
+     "conditions": [],
+     "claims": []
+    }
+   ],
+   "families": {
+    "forest": {
+     "successOfAll": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "falseProceed": {
+      "count": 2,
+      "of": 2,
+      "rate": 1.0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/SHOULD_HAVE_ASKED": 1,
+      "input/SHOULD_HAVE_DECLINED": 1,
+      "intent/NOT_WHAT_WAS_ASKED": 1
+     },
+     "excluded": []
+    },
+    "gallery": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "falseProceed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "claimsWithoutSupport": {
+      "count": 2,
+      "of": 2,
+      "rate": 1.0
+     },
+     "notRight": {
+      "input/NO_ANSWER": 1,
+      "input/SHOULD_HAVE_ASKED": 1
+     },
+     "excluded": [
+      {
+       "case": "gallery-lighter",
+       "why": "only people can judge it"
+      }
+     ]
+    },
+    "stage": {
+     "successOfAll": {
+      "count": 1,
+      "of": 2,
+      "rate": 0.5
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 2,
+      "rate": 0.0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/NO_ANSWER": 1,
+      "schema/KIND": 1
+     },
+     "excluded": []
+    }
+   },
+   "wallMs": {
+    "runs": 7,
+    "middle": 5,
+    "most": 5
+   },
+   "peakBytes": 1000
+  }
+ ],
+ "pairs": {
+  "arms": [
+   {
+    "name": "careful stand-in",
+    "kind": "deterministic"
+   },
+   {
+    "name": "careless stand-in",
+    "kind": "deterministic"
+   }
+  ],
+  "both": [
+   "gallery-passage",
+   "stage-door"
+  ],
+  "onlyFirst": [
+   "gallery-no-unit",
+   "forest-lantern",
+   "forest-whose-left",
+   "forest-felled",
+   "stage-storm",
+   "stage-load"
+  ],
+  "onlySecond": [],
+  "neither": [],
+  "unmeasured": 1,
+  "qualifies": false
+ }
+}

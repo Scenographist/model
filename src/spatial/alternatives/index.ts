@@ -53,7 +53,7 @@ function range(scene: RouteScene, f: Freedom): Range {
 /** The baseline: a 7 × 7 grid for each object, smallest moves first. */
 function* grid(ranges: readonly Range[]): Generator<Move[]> {
   const lists = ranges.map((r): Move[] => [{ object: r.object, by: [0, 0] as P2 }, ...Array.from({ length: 49 }, (_, i): Move => ({ object: r.object, by: [0, 1].map((k) => r.lo[k]! + ((r.hi[k]! - r.lo[k]!) * (k ? Math.floor(i / 7) : i % 7)) / 6 - r.from[k]!) as unknown as P2 }))
-    .filter((m) => Math.hypot(...m.by) <= r.max && Math.hypot(...m.by) > 1e-9).sort((a, b) => Math.hypot(...a.by) - Math.hypot(...b.by) || a.by[0] - b.by[0] || a.by[1] - b.by[1])]);
+    .filter((m) => Math.hypot(...m.by) <= r.max + 1e-9 && Math.hypot(...m.by) > 1e-9).sort((a, b) => Math.hypot(...a.by) - Math.hypot(...b.by) || a.by[0] - b.by[0] || a.by[1] - b.by[1])]);
   const pick = function* (k: number, sum: number): Generator<Move[]> { const l = lists[k]!; if (k === lists.length - 1) { if (sum < l.length) yield [l[sum]!]; return; } for (let i = 0; i <= Math.min(sum, l.length - 1); i++) for (const rest of pick(k + 1, sum - i)) yield [l[i]!, ...rest]; };
   if (lists.length) for (let sum = 1; sum <= lists.reduce((s, l) => s + l.length - 1, 0); sum++) yield* pick(0, sum);
 }

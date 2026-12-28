@@ -6,7 +6,7 @@ from random import Random
 
 from ..canonical import sha256_hex
 from ..data.candidates import Candidate
-from ..data.features import CANDIDATE_FEATURES, candidate_features, product_features
+from ..data.features import CANDIDATE_FEATURES, before, candidate_features, product_features
 from ..data.schema import Task
 
 type Scorer = Callable[[Task, Sequence[Candidate]], Sequence[float]]
@@ -14,9 +14,9 @@ type Scorer = Callable[[Task, Sequence[Candidate]], Sequence[float]]
 
 def product_reference(task: Task, candidates: Sequence[Candidate]) -> list[float]:
     """The product's `referenceScore`: fewer broken rules, fewer operations, less movement."""
-    out = []
+    out, known = [], before(task)
     for c in candidates:
-        f = product_features(task, c)
+        f = product_features(task, c, None, known)
         good = f.valid and not f.unsupported_ops
         score = -10 * f.constraint_failures - 2 * f.failure_delta - 0.5 * f.op_count - 0.1 * f.moved
         out.append(score if good else -1000.0)
@@ -25,13 +25,14 @@ def product_reference(task: Task, candidates: Sequence[Candidate]) -> list[float
 
 #: Points lost for each unit of a feature. Chosen by hand from the meaning of the units, not fitted to labels.
 WISH_WEIGHTS: Mapping[str, float] = {
-    "distanceMissMetres": 1.0, "heightMissMetres": 1.0, "cueMissSeconds": 1.0, "objectsTouched": 0.1, "moved": 0.05,
+    "distanceMissMetres": 1.0, "heightMissMetres": 1.0, "cueMissSeconds": 1.0, "objectsTouched": 0.1, "op:cue": 0.1, "moved": 0.05,
 }  # fmt: skip
 
 
 def wishes(task: Task, candidates: Sequence[Candidate]) -> list[float]:
     """Meets the brief's distances, heights and cue times best, and changes little."""
-    rows = [dict(zip(CANDIDATE_FEATURES, candidate_features(task, c), strict=True)) for c in candidates]
+    known = before(task)
+    rows = [dict(zip(CANDIDATE_FEATURES, candidate_features(task, c, None, known), strict=True)) for c in candidates]
     return [-sum(weight * row[name] for name, weight in WISH_WEIGHTS.items()) for row in rows]
 
 
@@ -54,8 +55,10 @@ def worst_first(task: Task, candidates: Sequence[Candidate]) -> list[float]:
     return [-s for s in wishes(task, candidates)]
 
 
+#: The first version did not count changed cues, so an edit that moved a cue for nothing tied with one that did not.
+WISHES = "wishes/2"
 BASELINES: Mapping[str, Scorer] = {
-    "wishes/1": wishes, "product-reference/1": product_reference, "shuffled/1": shuffled, "worst-first/1": worst_first,
+    WISHES: wishes, "product-reference/1": product_reference, "shuffled/1": shuffled, "worst-first/2": worst_first,
 }  # fmt: skip
 
 

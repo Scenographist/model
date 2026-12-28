@@ -33,6 +33,64 @@ There are 20 rooms for each kind, and 70 each for the last two. Two variants of 
 
 Clearance, route order and "camera inside" are the product's rules. The others (`sightline`, `hidden`, `inside-zone`, `outside-zone`, `cue-gap`) exist only here. A line of sight runs from 10 cm below the top of a head to the centre or eyes of what is looked at, and any solid box in its way blocks it. The product has no word for these rules yet, so an edit that passes here is still checked by the product without them.
 
+Samples of each kind in each split. The split goes by a digest of the family, so a kind with few families can be thin: `sequence` has no validation sample.
+
+| Kind | Train | Validation | Test |
+| --- | --- | --- | --- |
+| acoustics | 30 | 2 | 8 |
+| circulation | 18 | 14 | 8 |
+| cues | 26 | 4 | 10 |
+| emitter | 28 | 8 | 4 |
+| exhibition | 30 | 2 | 8 |
+| film | 30 | 4 | 6 |
+| game | 26 | 10 | 4 |
+| immersive | 24 | 8 | 6 |
+| lighting | 26 | 6 | 8 |
+| openings | 36 | 2 | 2 |
+| sequence | 32 | 0 | 8 |
+| sightlines | 32 | 4 | 4 |
+| stage | 26 | 10 | 4 |
+| virtual-production | 36 | 2 | 2 |
+| ambiguous (no edit is right: ask) | 100 | 16 | 24 |
+| infeasible (no edit is right) | 102 | 18 | 20 |
+
+## The challenge rooms
+
+The labels above come from a formula, so a high score can mean that a scorer found the formula. `data/challenge.py` has 120 other rooms, twelve of each of ten kinds, whose builder says which edits are right, which have to fail a rule and which are allowed and still wrong. The build stops when the hard rules disagree with the builder. `contracts/ml/scene-cue/challenge.v1.json` has the digest and the answer of each.
+
+| Kind | What makes it hard | Right |
+| --- | --- | --- |
+| obstructed-entrance | two things block one door, and moving either alone doesn't help | both moves |
+| restricted-route | the middle stop goes between two others and leaves a way along a wall | one |
+| turned-parent | a lamp on a turned rig; numbers in the rig's own frame are wrong | one |
+| a-centimetre | as near as a rule allows | one |
+| lights-at-odds | one lamp wanted near two things that stand far apart | any of three |
+| no-measure | one of two rules has no number | ask |
+| cues-in-a-chain | the light can't move without the music that follows it | both cues |
+| two-rules-no-room | each rule can be met alone, and the room is too narrow for both | none |
+| left-or-right | two places that mirror each other | either |
+| two-in-the-way | moving the only loose obstacle is not enough | move the camera |
+
+They are for measuring only: no split has them, and none nearly copies a room of the main set. They are still made up. They show whether a scorer keeps to the rules and the brief, not whether it has taste.
+
+## What a ranker sees
+
+`scene-cue-features/3` has 28 numbers for each edit and 16 for the room. Version 3 adds the wish that is missed most, how close a sight line passes to a solid thing, the tightest wait between two cues, lights and cameras that an edit touches, and what part of the room is locked or belongs to a parent. A measure that nobody gave is counted as unknown and never filled in.
+
+## What must not change an answer
+
+`tests/data/test_invariance.py` gives every object and cue another name, reverses the order of all lists, and mirrors the room across its width and its depth. Labels and features stay the same for all 16 kinds. One rule knows left from right: the product reads "in order" as "from left to right", so a mirrored route is the reversed route. A room that is turned instead of mirrored is not tested.
+
+The same file has pairs of rooms that differ in one thing: a lock, a measure that nobody gave, one tick of a cue, and a hair of clearance. The answer changes in each.
+
+## The first version
+
+The first version had 216 samples from 108 families, with digest `b9a7807f07f02eb9b9cc2b447686e68dfbeb0acce963dc9ec9459259f3572489`. Its files are in the history, and its code still makes them byte for byte:
+
+```bash
+git worktree add --detach ../cue-data-v1 e8567284 && cd ../cue-data-v1/ml && uv run --locked sceno-ml dataset --check --root ..
+```
+
 ## Rules
 
 - **Hard rules and wishes are apart.** Edits that break a rule stay in the set, with the reason, as negative examples.
@@ -53,6 +111,8 @@ Clearance, route order and "camera inside" are the product's rules. The others (
 | How many | all 838 samples | none |
 
 The formula uses the same distances that a baseline can compute. **It tests ranking code. A ranker that learns it has learned the formula, not what a designer prefers.** The records for people's choices have a reader, but no permission to read any. A useful training set needs them, with consent, through the research intake.
+
+How an expert's accepted edit becomes such a comparison, and what the owner has to supply for it: [expert pairs](expert-pairs.md).
 
 ## The same rules as the product
 

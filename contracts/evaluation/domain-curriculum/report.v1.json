@@ -1,0 +1,702 @@
+{
+ "schema": "scenographist-model.domain-curriculum-report/v1",
+ "manifestSha256": "2cd32cc592111366b8539aa45a8b93fffcb60ba4179af3aa7b5466e11e214837",
+ "splits": [
+  "train",
+  "validation"
+ ],
+ "synthetic": true,
+ "learned": false,
+ "scorers": {
+  "wishes/2": {
+   "answers": {
+    "right": 288,
+    "of": 288,
+    "interval95": [
+     0.9868,
+     1.0
+    ]
+   },
+   "pairs": {
+    "right": 252,
+    "of": 252,
+    "interval95": [
+     0.985,
+     1.0
+    ]
+   },
+   "notAllowedProposed": 0,
+   "worstDomain": null,
+   "domains": {
+    "stage-concert": {
+     "right": 48,
+     "of": 48,
+     "interval95": [
+      0.9259,
+      1.0
+     ]
+    },
+    "architecture": {
+     "right": 48,
+     "of": 48,
+     "interval95": [
+      0.9259,
+      1.0
+     ]
+    },
+    "film-virtual-production": {
+     "right": 48,
+     "of": 48,
+     "interval95": [
+      0.9259,
+      1.0
+     ]
+    },
+    "exhibition-museum": {
+     "right": 48,
+     "of": 48,
+     "interval95": [
+      0.9259,
+      1.0
+     ]
+    },
+    "immersive": {
+     "right": 48,
+     "of": 48,
+     "interval95": [
+      0.9259,
+      1.0
+     ]
+    },
+    "games": {
+     "right": 48,
+     "of": 48,
+     "interval95": [
+      0.9259,
+      1.0
+     ]
+    }
+   },
+   "changes": {
+    "none": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "constraint": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "position": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "relationship": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "viewpoint": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "timing": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "material": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "unknown": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "impossible": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    }
+   },
+   "scales": {
+    "small": {
+     "right": 96,
+     "of": 96,
+     "interval95": [
+      0.9615,
+      1.0
+     ]
+    },
+    "medium": {
+     "right": 112,
+     "of": 112,
+     "interval95": [
+      0.9668,
+      1.0
+     ]
+    },
+    "large": {
+     "right": 80,
+     "of": 80,
+     "interval95": [
+      0.9542,
+      1.0
+     ]
+    }
+   }
+  },
+  "product-reference/1": {
+   "answers": {
+    "right": 166,
+    "of": 288,
+    "interval95": [
+     0.5187,
+     0.6321
+    ]
+   },
+   "pairs": {
+    "right": 23,
+    "of": 252,
+    "interval95": [
+     0.0616,
+     0.1332
+    ]
+   },
+   "notAllowedProposed": 0,
+   "worstDomain": "architecture",
+   "domains": {
+    "stage-concert": {
+     "right": 31,
+     "of": 48,
+     "interval95": [
+      0.5044,
+      0.7657
+     ]
+    },
+    "architecture": {
+     "right": 22,
+     "of": 48,
+     "interval95": [
+      0.3258,
+      0.5971
+     ]
+    },
+    "film-virtual-production": {
+     "right": 24,
+     "of": 48,
+     "interval95": [
+      0.3639,
+      0.6361
+     ]
+    },
+    "exhibition-museum": {
+     "right": 32,
+     "of": 48,
+     "interval95": [
+      0.5254,
+      0.7832
+     ]
+    },
+    "immersive": {
+     "right": 29,
+     "of": 48,
+     "interval95": [
+      0.4631,
+      0.7298
+     ]
+    },
+    "games": {
+     "right": 28,
+     "of": 48,
+     "interval95": [
+      0.4428,
+      0.7115
+     ]
+    }
+   },
+   "changes": {
+    "none": {
+     "right": 5,
+     "of": 36,
+     "interval95": [
+      0.0608,
+      0.2866
+     ]
+    },
+    "constraint": {
+     "right": 32,
+     "of": 36,
+     "interval95": [
+      0.7469,
+      0.9559
+     ]
+    },
+    "position": {
+     "right": 4,
+     "of": 36,
+     "interval95": [
+      0.0441,
+      0.2531
+     ]
+    },
+    "relationship": {
+     "right": 4,
+     "of": 36,
+     "interval95": [
+      0.0441,
+      0.2531
+     ]
+    },
+    "viewpoint": {
+     "right": 32,
+     "of": 36,
+     "interval95": [
+      0.7469,
+      0.9559
+     ]
+    },
+    "timing": {
+     "right": 17,
+     "of": 36,
+     "interval95": [
+      0.3199,
+      0.6299
+     ]
+    },
+    "material": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "unknown": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "impossible": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    }
+   },
+   "scales": {
+    "small": {
+     "right": 57,
+     "of": 96,
+     "interval95": [
+      0.4937,
+      0.6865
+     ]
+    },
+    "medium": {
+     "right": 65,
+     "of": 112,
+     "interval95": [
+      0.4878,
+      0.6676
+     ]
+    },
+    "large": {
+     "right": 44,
+     "of": 80,
+     "interval95": [
+      0.4412,
+      0.6542
+     ]
+    }
+   }
+  },
+  "shuffled/1": {
+   "answers": {
+    "right": 145,
+    "of": 288,
+    "interval95": [
+     0.4461,
+     0.5608
+    ]
+   },
+   "pairs": {
+    "right": 38,
+    "of": 252,
+    "interval95": [
+     0.1119,
+     0.2002
+    ]
+   },
+   "notAllowedProposed": 0,
+   "worstDomain": "stage-concert",
+   "domains": {
+    "stage-concert": {
+     "right": 18,
+     "of": 48,
+     "interval95": [
+      0.2522,
+      0.5164
+     ]
+    },
+    "architecture": {
+     "right": 28,
+     "of": 48,
+     "interval95": [
+      0.4428,
+      0.7115
+     ]
+    },
+    "film-virtual-production": {
+     "right": 22,
+     "of": 48,
+     "interval95": [
+      0.3258,
+      0.5971
+     ]
+    },
+    "exhibition-museum": {
+     "right": 32,
+     "of": 48,
+     "interval95": [
+      0.5254,
+      0.7832
+     ]
+    },
+    "immersive": {
+     "right": 20,
+     "of": 48,
+     "interval95": [
+      0.2885,
+      0.5572
+     ]
+    },
+    "games": {
+     "right": 25,
+     "of": 48,
+     "interval95": [
+      0.3833,
+      0.6553
+     ]
+    }
+   },
+   "changes": {
+    "none": {
+     "right": 10,
+     "of": 36,
+     "interval95": [
+      0.1585,
+      0.4399
+     ]
+    },
+    "constraint": {
+     "right": 29,
+     "of": 36,
+     "interval95": [
+      0.6497,
+      0.9025
+     ]
+    },
+    "position": {
+     "right": 7,
+     "of": 36,
+     "interval95": [
+      0.0975,
+      0.3503
+     ]
+    },
+    "relationship": {
+     "right": 4,
+     "of": 36,
+     "interval95": [
+      0.0441,
+      0.2531
+     ]
+    },
+    "viewpoint": {
+     "right": 6,
+     "of": 36,
+     "interval95": [
+      0.0787,
+      0.3189
+     ]
+    },
+    "timing": {
+     "right": 17,
+     "of": 36,
+     "interval95": [
+      0.3199,
+      0.6299
+     ]
+    },
+    "material": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "unknown": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "impossible": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    }
+   },
+   "scales": {
+    "small": {
+     "right": 49,
+     "of": 96,
+     "interval95": [
+      0.412,
+      0.6081
+     ]
+    },
+    "medium": {
+     "right": 57,
+     "of": 112,
+     "interval95": [
+      0.4176,
+      0.5997
+     ]
+    },
+    "large": {
+     "right": 39,
+     "of": 80,
+     "interval95": [
+      0.3811,
+      0.5951
+     ]
+    }
+   }
+  },
+  "worst-first/2": {
+   "answers": {
+    "right": 97,
+    "of": 288,
+    "interval95": [
+     0.2847,
+     0.3932
+    ]
+   },
+   "pairs": {
+    "right": 0,
+    "of": 252,
+    "interval95": [
+     0.0,
+     0.015
+    ]
+   },
+   "notAllowedProposed": 0,
+   "worstDomain": "immersive",
+   "domains": {
+    "stage-concert": {
+     "right": 13,
+     "of": 48,
+     "interval95": [
+      0.1657,
+      0.41
+     ]
+    },
+    "architecture": {
+     "right": 16,
+     "of": 48,
+     "interval95": [
+      0.2168,
+      0.4746
+     ]
+    },
+    "film-virtual-production": {
+     "right": 17,
+     "of": 48,
+     "interval95": [
+      0.2343,
+      0.4956
+     ]
+    },
+    "exhibition-museum": {
+     "right": 20,
+     "of": 48,
+     "interval95": [
+      0.2885,
+      0.5572
+     ]
+    },
+    "immersive": {
+     "right": 13,
+     "of": 48,
+     "interval95": [
+      0.1657,
+      0.41
+     ]
+    },
+    "games": {
+     "right": 18,
+     "of": 48,
+     "interval95": [
+      0.2522,
+      0.5164
+     ]
+    }
+   },
+   "changes": {
+    "none": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "constraint": {
+     "right": 23,
+     "of": 36,
+     "interval95": [
+      0.4758,
+      0.7752
+     ]
+    },
+    "position": {
+     "right": 2,
+     "of": 36,
+     "interval95": [
+      0.0154,
+      0.1814
+     ]
+    },
+    "relationship": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "viewpoint": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "timing": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "material": {
+     "right": 0,
+     "of": 36,
+     "interval95": [
+      0.0,
+      0.0964
+     ]
+    },
+    "unknown": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    },
+    "impossible": {
+     "right": 36,
+     "of": 36,
+     "interval95": [
+      0.9036,
+      1.0
+     ]
+    }
+   },
+   "scales": {
+    "small": {
+     "right": 33,
+     "of": 96,
+     "interval95": [
+      0.2564,
+      0.4431
+     ]
+    },
+    "medium": {
+     "right": 38,
+     "of": 112,
+     "interval95": [
+      0.2582,
+      0.431
+     ]
+    },
+    "large": {
+     "right": 26,
+     "of": 80,
+     "interval95": [
+      0.2324,
+      0.4336
+     ]
+    }
+   }
+  }
+ },
+ "missing": [
+  "work of professionals",
+  "answers of reviewers",
+  "a sealed holdout",
+  "a permission to train",
+  "rights of assets",
+  "sound levels",
+  "light levels"
+ ],
+ "sha256": "bc7215eca363396de6c0f291eaef225ca6ff9a82b07252c6734e42ae0e4f49e8"
+}

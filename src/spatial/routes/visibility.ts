@@ -3,7 +3,7 @@
  * upright prism in exact arithmetic. What the camera frames is a different
  * question, answered in framing.ts.
  */
-import { ONE, Q, ZERO, cross2, lerp2, q2, sub2, toP3, type P2, type P3, type Q2, type Q3 } from '../geometry/exact.ts';
+import { ONE, Q, ZERO, cross2, lerp2, orient2, q2, sub2, toP3, type P2, type P3, type Q2, type Q3 } from '../geometry/exact.ts';
 import { locateQ, pointSegmentDistance } from '../geometry/polygon.ts';
 import { checkCoordinates } from '../geometry/contract.ts';
 import { besideDoor, sharedWall, withoutDoors } from './graph.ts';
@@ -106,8 +106,10 @@ function undrawnWalls(scene: RouteScene, eye: P3, to: P3): Unknown[] {
   for (const r of scene.rooms) r.outline.forEach((c, i) => {
     const d = r.outline[(i + 1) % r.outline.length]!, e: P2 = [d[0] - c[0], d[1] - c[1]], u: P2 = [b[0] - a[0], b[1] - a[1]], den = u[0] * e[1] - u[1] * e[0];
     if (den === 0) return;
-    const end = NEAR_M / Math.hypot(...u), t = ((c[0] - a[0]) * e[1] - (c[1] - a[1]) * e[0]) / den, k = ((c[0] - a[0]) * u[1] - (c[1] - a[1]) * u[0]) / den;
-    if (t <= end || t >= 1 - end || k < 0 || k > 1) return;
+    const end = NEAR_M / Math.hypot(...u), t = ((c[0] - a[0]) * e[1] - (c[1] - a[1]) * e[0]) / den;
+    if (t <= end || t >= 1 - end) return;
+    // Exact, so that a line through a corner crosses one of its two edges.
+    if (orient2(q2(a), q2(b), q2(c)) === orient2(q2(a), q2(b), q2(d))) return;
     const x: P2 = [a[0] + t * u[0], a[1] + t * u[1]];
     // On the opening itself, not only near its middle: another wall can pass close to a door.
     const doors = scene.portals.filter((p) => p.rooms.includes(r.id) && pointSegmentDistance(x, ...p.jambs) <= 1e-6), vague = doors.find((p) => p.provenance === 'unknown');

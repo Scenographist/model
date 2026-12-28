@@ -11,10 +11,14 @@ name = "sceno-native"
 path = "src/main.rs"
 
 [dependencies]
+sceno-constraints.workspace = true
 sceno-geometry.workspace = true
+sceno-interop.workspace = true
 sceno-scene.workspace = true
 sceno-spatial.workspace = true
 sceno-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

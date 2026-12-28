@@ -6,13 +6,32 @@ import type { Observation } from './observe.ts';
 export type Axis = 'width' | 'depth' | 'height';
 export interface Dimension { readonly axis: Axis | null; readonly metres: number }
 
-/** Reads one dimension and nothing else. Any other text, however it is phrased, is not a dimension. */
-export function readDimension(text: string): Dimension | null {
+export type Unit = 'mm' | 'cm' | 'm';
+const METRES: Readonly<Record<Unit, number>> = { mm: 0.001, cm: 0.01, m: 1 };
+/** 12'-6 1/2", 12 ft 6 in, 12', 6". Primes may be typed as quotes. */
+const FEET = /^(?:(width|depth|height) )?(?:(\d{1,4}) ?(?:'|\u2032|\u2019|ft)(?=[ 0-9-]|$))?(?: ?-? ?(\d{1,3})(?: (\d{1,2})\/(2|4|8|16|32|64))? ?(?:"|\u2033|\u201d|in))?$/;
+
+/** Reads one dimension and nothing else. Any other text, however it is phrased, is not a dimension. `unit` is what the page gives to its bare numbers. */
+export function readDimension(text: string, unit: Unit | null = null): Dimension | null {
   // No comma: "1,200" is 1.2 in one country and 1200 in another. No unit, no meaning.
-  const m = /^(?:(width|depth|height) )?(\d{1,6}(?:\.\d{1,4})?) ?(mm|cm|m)$/.exec(text);
-  if (!m) return null;
-  const metres = Number(m[2]) * { mm: 0.001, cm: 0.01, m: 1 }[m[3] as 'mm' | 'cm' | 'm'];
-  return metres > 0 && metres <= 1_000 ? { axis: (m[1] as Axis | undefined) ?? null, metres } : null;
+  const m = /^(?:(width|depth|height) )?(\d{1,6}(?:\.\d{1,4})?)(?: ?(mm|cm|m))?$/.exec(text), f = m ? null : FEET.exec(text);
+  const given = (m?.[3] as Unit | undefined) ?? unit;
+  let metres = 0;
+  if (m && given) metres = Number(m[2]) * METRES[given];
+  else if (f && (f[2] ?? f[3]) !== undefined && !(f[4] && Number(f[4]) >= Number(f[5])) && !(f[2] !== undefined && f[3] !== undefined && Number(f[3]) >= 12))
+    metres = Number(f[2] ?? 0) * 0.3048 + (Number(f[3] ?? 0) + (f[4] ? Number(f[4]) / Number(f[5]) : 0)) * 0.0254;
+  return metres > 0 && metres <= 1_000 ? { axis: ((m ?? f)?.[1] as Axis | undefined) ?? null, metres } : null;
+}
+
+/** The unit that a note gives to every bare number of the page: "All dimensions in mm". Null without one, or with two that differ. */
+export function pageUnit(observations: readonly Observation[]): Unit | null {
+  const units = new Set<Unit>();
+  for (const o of observations) {
+    const m = o.kind === 'text' ? /^(?:all )?dimensions (?:are )?in (mm|cm|m|millimet(?:re|er)s|centimet(?:re|er)s|met(?:re|er)s)\.?$/.exec(o.label.text.toLowerCase()) : null;
+    if (m) units.add(m[1]?.startsWith('mi') || m[1] === 'mm' ? 'mm' : m[1]?.startsWith('c') ? 'cm' : 'm');
+  }
+  const [unit] = units;
+  return units.size === 1 && unit ? unit : null;
 }
 
 export type Abstention =
@@ -72,7 +91,8 @@ export function measure(question: { target: string; axis: Axis }, observations: 
   if (question.axis !== axes.x && question.axis !== axes.y) return abstain('axis-not-in-view');
   if (axes[along] !== question.axis) return abstain('axis-mislabeled');
 
-  const stated = segments.flatMap((o) => { const d = readDimension(o.label.text); return d && !o.occluded ? [{ o, d, along: direction(o) }] : []; });
+  const unit = pageUnit(observations);
+  const stated = segments.flatMap((o) => { const d = readDimension(o.label.text, unit); return d && !o.occluded ? [{ o, d, along: direction(o) }] : []; });
   // A wrong axis name anywhere means that the names or the orientation can't be trusted here.
   if (stated.some((s) => s.d.axis !== null && s.along !== null && axes[s.along] !== s.d.axis)) return abstain('axis-mislabeled');
   // Drawings can be stretched, so only dimensions along the same direction set or check the scale.

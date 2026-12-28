@@ -35,3 +35,11 @@ A new crate of others, or another version, is a change to `native/Cargo.toml` wi
 ```bash
 cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo test --release --locked
 ```
+
+Build it twice and compare the bytes. The second build has an empty Cargo home, so every crate is downloaded again and checked against `Cargo.lock`. It takes about a minute and needs the network:
+
+```bash
+python3 scripts/native-repeat-build.py
+```
+
+A plain `cargo build` is not the same on two machines, because the program holds the path of the Cargo home for its panics. The script replaces that path and the folder of the build.
