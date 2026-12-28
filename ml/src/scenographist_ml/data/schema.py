@@ -127,7 +127,11 @@ def read_timing(value: object) -> Timing:
     cues, muted = v["cues"], v["muted"]
     ok = isinstance(cues, Mapping) and all(isinstance(k, str) and type(t) is int for k, t in cues.items())
     need(ok and type(v["durationTicks"]) is int and 0 < v["durationTicks"] < 2**52, "SAMPLE_REFUSED", "ticks")
-    need(isinstance(muted, list) and set(muted) <= set(cues), "SAMPLE_REFUSED", "a muted cue is not in the piece")
+    need(
+        isinstance(muted, list) and all(isinstance(i, str) for i in muted) and set(muted) <= set(cues),
+        "SAMPLE_REFUSED",
+        "a muted cue is not in the piece",
+    )
     need(not timing_problems(cues, v["durationTicks"]), "SAMPLE_REFUSED", "a cue is outside the piece")
     return Timing(v["durationTicks"], dict(cues), frozenset(muted))
 
@@ -135,8 +139,8 @@ def read_timing(value: object) -> Timing:
 def read_objective(value: object, scene: Scene, timing: Timing) -> Objective:
     v = closed(value, ("kind", "refs", "value"), "an objective")
     kind, refs, number = v["kind"], v["refs"], v["value"]
-    count = {"distance": 2, "height": 1, "cue": 1}.get(kind)
-    need(count and isinstance(refs, list) and len(refs) == count, "SAMPLE_REFUSED", "an objective")
+    count = {"distance": 2, "height": 1, "cue": 1}.get(kind) if isinstance(kind, str) else None
+    need(count and isinstance(refs, list) and len(refs) == count and all(isinstance(r, str) for r in refs), "SAMPLE_REFUSED", "an objective")
     known = timing.cues if kind == "cue" else scene.by_id()
     need(all(r in known for r in refs), "SAMPLE_REFUSED", "an objective names something that is not there")
     need(isinstance(number, int | float) and not isinstance(number, bool) and number >= 0, "SAMPLE_REFUSED", "value")

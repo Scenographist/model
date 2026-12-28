@@ -5,6 +5,7 @@ take time and memory. Every measurement runs in a process of its own, because a 
 """
 
 import contextlib
+import hashlib
 import json
 import math
 import subprocess
@@ -21,7 +22,7 @@ from typing import Any, Literal
 import torch
 from torch import Tensor
 
-from ..canonical import Json, canonical, digest_of, sha256_hex
+from ..canonical import Json, canonical, digest_of
 from ..data import files
 from ..data.files import frozen, read_split
 from ..data.schema import Labels, Sample, sample_digest
@@ -126,7 +127,6 @@ def _batch_bytes(b: Batch) -> int:
 def once(root: Path, recipe: Recipe, mode: Mode, steps: int = STEPS) -> dict[str, Json]:
     """One process: reading, scale, `steps` passes with gradients, `steps` validation batches and one checkpoint."""
     stage = _Stages()
-    seen: list[str] = []
 
     def passes(model: Ranker, losses: Iterable[Callable[[], Tensor]]) -> list[float]:
         out = []
@@ -150,12 +150,12 @@ def once(root: Path, recipe: Recipe, mode: Mode, steps: int = STEPS) -> dict[str
             model = build(recipe.architecture, recipe.seed)
             stage("scale", lambda: eager_scale(model, eager_batches(training, recipe.batch)))
             order = eager_order(len(training), recipe, 0)
-            seen = [training[i][0].id for i in order[: steps * recipe.batch]]
             some = [training[i] for i in order[: steps * recipe.batch]]
             losses = stage("passes", lambda: passes(model, [lambda b=b: _loss(model, b, recipe) for b in eager_batches(some, recipe.batch)]))
             held: int | None = None
             disk = 0
             first = eager_batches(some[: recipe.batch], recipe.batch)[0]
+            read_digest = _digest(eager_batches(some, recipe.batch))
             scores = stage("validation", lambda: _score(model, validation[:steps], recipe))
             count = len(training)
         else:
@@ -169,21 +169,24 @@ def once(root: Path, recipe: Recipe, mode: Mode, steps: int = STEPS) -> dict[str
                 disk = data.training.disk_bytes + data.validation.disk_bytes
                 order = [int(i) for i in data.order(0)]
                 first = data.training.read(order[: recipe.batch])
-                names = _names(root)
-                seen = [names[i] for i in order[: steps * recipe.batch]]
+                some_at = [order[at : at + recipe.batch] for at in range(0, min(len(order), steps * recipe.batch), recipe.batch)]
+                read_digest = _digest(map(data.training.read, some_at))
         stage("checkpoint", lambda: checkpoint.save(
             Path(scratch) / "c", "initial", copy_state(model), recipe, code_revision="0" * 40, manifest_sha256="0" * 64, grant=None))  # fmt: skip
     return {
         "mode": mode, "lists": count, "atStartBytes": begin, "indexBytes": held, "spoolBytes": disk, "largestBatchBytes": _batch_bytes(first),
-        "stages": stage.found, "samplesReadSha256": sha256_hex("\n".join(seen)), "stateSha256": checkpoint.state_digest(copy_state(model)),
+        "stages": stage.found, "batchesReadSha256": read_digest, "startingStateSha256": checkpoint.state_digest(copy_state(model)),
         "lossSum": math.fsum(losses), "validationSum": scores,
     }  # fmt: skip
 
 
-def _names(root: Path) -> list[str]:
-    """Ids of the training lists with an answer, in the order of the file."""
-    with (root / "labels-train.jsonl").open(encoding="utf-8") as f:
-        return [v["sample"] for v in map(json.loads, f) if v["expected"] == "rank"]
+def _digest(batches: Iterable[Batch]) -> str:
+    """Of the numbers themselves, so another row or another order gives another digest."""
+    whole = hashlib.sha256()
+    for b in batches:
+        for t in (b.scene, b.candidates, b.mask, b.grades):
+            whole.update(repr((tuple(t.shape), str(t.dtype))).encode() + t.contiguous().numpy().tobytes())
+    return whole.hexdigest()
 
 
 def _score(model: Ranker, batches: Iterable[Batch], recipe: Recipe, steps: int = STEPS) -> float:

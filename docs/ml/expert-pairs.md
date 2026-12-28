@@ -36,9 +36,13 @@ trained with it.** `sceno-ml train` doesn't read what it writes.
 | accepted an edit that was not among those shown | it joins the list as a candidate and is recorded as not shown |
 | did not mention an edit that was shown | that edit is in no pair. It is listed under `unsaid` |
 
-Two ways to write one edit count as one edit when they leave the same scene and cues. A forbidden edit is in no pair,
-because the rules decide about it and not a preference. An accepted edit that breaks a rule of its own task refuses the
+Two ways to write one edit count as one edit when they leave the same scene and cues. Whoever accepts one of them and
+rejects the other contradicts themselves, and the source is refused. A forbidden edit is in no pair,
+because the rules decide about it and not a preference. That is an edit that breaks a rule, leaves a requirement open
+or gives one thing two values. An accepted edit that breaks a rule of its own task refuses the
 whole source.
+
+A record that can't be read refuses its own source, and the others go on.
 
 **Generated alternatives** follow the product's recipe (4 for each accepted edit, seed 7). No person saw them. They
 stand in `generated` and not in `said`, are counted apart, and take part in a loss only when a caller asks for them.
@@ -68,7 +72,8 @@ uv run --locked sceno-ml expert-pairs --root .. --check
 
 ## When somebody withdraws
 
-`read_lists` asks for every source of a shard before it opens the shard, so a withdrawal works at once. `withdraw`
+`read_lists` asks for every source of a shard before it opens the shard, and once more for the source of each list right
+before it gives that list. So a withdrawal works from the next list on. `withdraw`
 then removes each shard with one of the sources (at most 32 lists each) and gives the set another digest. Whatever
 named the old one, such as a grant, a paused run or a finished ranker, now names a set that does not exist, and
 `eligible` says so. The other lists of a removed shard come back with a new export.
