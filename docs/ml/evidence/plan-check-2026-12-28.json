@@ -1,0 +1,243 @@
+{
+ "about": "sceno-ml plan-check --tasks for each set, after plans with a cue went to a person (#342). Run at f997ee29, which holds 25ab0aa3 of this branch and d0fb6a55 of pull request 348, whose native programs were built with cargo build --release --locked. 'by hand' is a plan that a person has to carry out, because a cue has to move.",
+ "now": {
+  "validation": {
+   "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+   "split": "validation",
+   "solver": {
+    "id": "sceno-native",
+    "sha256": "3e9e778b50e1395e9bb8a9d6a72d1b9957556e871d6a82527b76453b61ecb4e7"
+   },
+   "reachMetres": 3.0,
+   "tasks": 110,
+   "skipped": 0,
+   "counts": {
+    "answerable proposed": 67,
+    "answerable by hand": 4,
+    "answerable abstained": 5,
+    "answerable refused": 0,
+    "unanswerable proposed": 0,
+    "unanswerable by hand": 0,
+    "unanswerable abstained": 34,
+    "unanswerable refused": 0
+   },
+   "ends": {
+    "acoustics": {
+     "proposed": 2
+    },
+    "ambiguous": {
+     "abstained: unknown-requirement": 16
+    },
+    "circulation": {
+     "abstained: search-exhausted": 5,
+     "proposed": 9
+    },
+    "cues": {
+     "by hand": 4
+    },
+    "emitter": {
+     "proposed": 8
+    },
+    "exhibition": {
+     "proposed": 2
+    },
+    "film": {
+     "proposed": 4
+    },
+    "game": {
+     "proposed": 10
+    },
+    "immersive": {
+     "proposed": 8
+    },
+    "infeasible": {
+     "abstained: no-feasible-candidate": 10,
+     "abstained: proved-infeasible": 6,
+     "abstained: search-exhausted": 2
+    },
+    "lighting": {
+     "proposed": 6
+    },
+    "openings": {
+     "proposed": 2
+    },
+    "sightlines": {
+     "proposed": 4
+    },
+    "stage": {
+     "proposed": 10
+    },
+    "virtual-production": {
+     "proposed": 2
+    }
+   },
+   "candidatesRanked": 1751,
+   "solverLayoutsRefusedByHardChecks": {
+    "cue-gap": 4,
+    "outside-zone": 8,
+    "route-order": 210,
+    "sightline": 200
+   },
+   "proposalsThatBreakARule": 0,
+   "proposalsWhereAbstentionWasExpected": 0,
+   "latency": {
+    "p50Ms": 41.26270899996598,
+    "p95Ms": 60.07012300005954,
+    "maxMs": 66.90396400017562
+   }
+  },
+  "test": {
+   "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+   "split": "test",
+   "solver": {
+    "id": "sceno-native",
+    "sha256": "3e9e778b50e1395e9bb8a9d6a72d1b9957556e871d6a82527b76453b61ecb4e7"
+   },
+   "reachMetres": 3.0,
+   "tasks": 126,
+   "skipped": 0,
+   "counts": {
+    "answerable proposed": 59,
+    "answerable by hand": 18,
+    "answerable abstained": 5,
+    "answerable refused": 0,
+    "unanswerable proposed": 0,
+    "unanswerable by hand": 0,
+    "unanswerable abstained": 44,
+    "unanswerable refused": 0
+   },
+   "ends": {
+    "acoustics": {
+     "proposed": 8
+    },
+    "ambiguous": {
+     "abstained: unknown-requirement": 24
+    },
+    "circulation": {
+     "abstained: search-exhausted": 3,
+     "proposed": 5
+    },
+    "cues": {
+     "by hand": 10
+    },
+    "emitter": {
+     "proposed": 4
+    },
+    "exhibition": {
+     "proposed": 8
+    },
+    "film": {
+     "proposed": 6
+    },
+    "game": {
+     "abstained: search-exhausted": 2,
+     "proposed": 2
+    },
+    "immersive": {
+     "proposed": 6
+    },
+    "infeasible": {
+     "abstained: no-feasible-candidate": 4,
+     "abstained: proved-infeasible": 12,
+     "abstained: search-exhausted": 4
+    },
+    "lighting": {
+     "proposed": 8
+    },
+    "openings": {
+     "proposed": 2
+    },
+    "sequence": {
+     "by hand": 8
+    },
+    "sightlines": {
+     "proposed": 4
+    },
+    "stage": {
+     "proposed": 4
+    },
+    "virtual-production": {
+     "proposed": 2
+    }
+   },
+   "candidatesRanked": 1755,
+   "solverLayoutsRefusedByHardChecks": {
+    "cue-gap": 4,
+    "outside-zone": 12,
+    "route-order": 120,
+    "sightline": 70
+   },
+   "proposalsThatBreakARule": 0,
+   "proposalsWhereAbstentionWasExpected": 0,
+   "latency": {
+    "p50Ms": 37.250925000080315,
+    "p95Ms": 62.70061700001861,
+    "maxMs": 77.59669799997937
+   }
+  },
+  "challenge": {
+   "manifestSha256": "9c60df250de434c4bd8608a8f8b0db75e2b680737c71706e250f935bd17176d2",
+   "split": "challenge",
+   "solver": {
+    "id": "sceno-native",
+    "sha256": "3e9e778b50e1395e9bb8a9d6a72d1b9957556e871d6a82527b76453b61ecb4e7"
+   },
+   "reachMetres": 3.0,
+   "tasks": 120,
+   "skipped": 0,
+   "counts": {
+    "answerable proposed": 84,
+    "answerable by hand": 12,
+    "answerable abstained": 0,
+    "answerable refused": 0,
+    "unanswerable proposed": 0,
+    "unanswerable by hand": 0,
+    "unanswerable abstained": 24,
+    "unanswerable refused": 0
+   },
+   "ends": {
+    "a-centimetre": {
+     "proposed": 12
+    },
+    "cues-in-a-chain": {
+     "by hand": 12
+    },
+    "left-or-right": {
+     "proposed": 12
+    },
+    "lights-at-odds": {
+     "proposed": 12
+    },
+    "no-measure": {
+     "abstained: unknown-requirement": 12
+    },
+    "obstructed-entrance": {
+     "proposed": 12
+    },
+    "restricted-route": {
+     "proposed": 12
+    },
+    "turned-parent": {
+     "proposed": 12
+    },
+    "two-in-the-way": {
+     "proposed": 12
+    },
+    "two-rules-no-room": {
+     "abstained: search-exhausted": 12
+    }
+   },
+   "candidatesRanked": 2031,
+   "solverLayoutsRefusedByHardChecks": {
+    "sightline": 460
+   },
+   "proposalsThatBreakARule": 0,
+   "proposalsWhereAbstentionWasExpected": 0,
+   "latency": {
+    "p50Ms": 33.23299099997712,
+    "p95Ms": 41.43777199988108,
+    "maxMs": 49.07320299980711
+   }
+  }
+ }
+}

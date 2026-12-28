@@ -35,12 +35,22 @@ A cue that is only mentioned in the words of the brief is not seen here. Whoever
 | Neither the solver nor a draft found an allowed place | `abstained: search-exhausted` |
 | A rule has no number yet | `abstained: unknown-requirement` |
 | A wished cue may not move, or not that far | `abstained: cue-not-met`. The room is not edited alone |
+| A plan has a cue in it, alone or with a move | `abstained: cue-needs-a-person`, with a `handoff` and no edit |
 | The learned ranker isn't sure | `abstained: not-confident` |
 | The caller stops | `cancelled`, and the solver's process is ended |
 
 ## What a proposal holds
 
-`sceno.model.layout-proposal/v2` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. Cue times stand beside it, because the product has no operation for them.
+`sceno.model.layout-proposal/v2` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. 
+**A cue is work for a person** ([#342](https://github.com/Scenographist/model/issues/342)), because the product has no operation that moves one. A plan with a cue has no `edit` and no `candidateId`, so nobody can apply half of it. `handoff` has the whole plan instead, and is `null` where no cue has to move:
+
+| Field | What it says |
+| --- | --- |
+| `brief` | The words of the request |
+| `cues` | Each cue with its present tick, every wished tick as it was given, the planned one, and whether it is muted or may move |
+| `candidateId`, `heldEdit` | The move that belongs to it, checked twice |
+
+An end for another reason, such as `cue-not-met` or `proved-infeasible`, has the `handoff` with the wished ticks and no plan. A refusal has none: whoever lost the right to look learns nothing.
 
 `wishes` lists every distance, height and cue time that was asked for: by how much it is missed now, by how much after the edit, and whether it is met. A distance or height may stay unmet in a proposal. Then `met` is `false`, and whoever shows the proposal shows that too. Version 1 had no such list.
 
@@ -77,6 +87,7 @@ With the real solver, `wishes/2` as ranker, and 3 m of reach for every object ([
 | Challenge rooms, 24 without one | before and now | 0 | 24 |
 
 - **No proposal breaks a rule**, in any set.
+- **Plans with a cue are counted here as proposals.** Now they go to a person: 4 of the 71, 18 of the 77 and 12 of the 96 ([record](evidence/plan-check-2026-12-28.json)).
 - **The counts are the same with the rule for wished cues.** No task in these sets asks for a move and a cue together, which is why they never showed the fault.
 - **Why it gave no answer before:** 13 of the 32 needed sight of a person, who is no solid, or two stops moving together. 10 needed something hidden, and 4 a height. For the other 5 of 32 that stay, the written answer moves an object further than 3 m.
 - **The 10 that stay** (5 and 5) have no allowed layout among 20,000 random ones each. No answer is right for them.
