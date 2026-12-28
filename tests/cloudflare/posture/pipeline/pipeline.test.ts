@@ -63,9 +63,9 @@ test('a tool that the catalogue does not have is named in every reading that nee
 });
 
 test('the page names the binding of an unresolved relation, and leaves the place empty where there is none', async () => {
-  const r = await (await open()).run(), one = { kind: 'binds', from: 'ref-a', to: 'ref-b', state: 'absent' };
-  const text = markdown({ ...r, relationships: { ...r.relationships, unresolved: [{ ...one, label: 'DB' }, one] as typeof r.relationships.unresolved } });
-  assert.match(text, /\| binds \| ref-a \| ref-b \| DB \| absent \|\n\| binds \| ref-a \| ref-b \|  \| absent \|/);
+  const r = await (await open()).run(), one = { kind: 'binds', from: 'api', to: 'db', fromRef: 'ref-a', toRef: 'ref-b', state: 'absent' } as const;
+  const text = markdown({ ...r, relationships: { ...r.relationships, unresolved: [{ ...one, label: 'DB' }, one] } });
+  assert.match(text, /\| binds \| api \| db \| DB \| absent \|\n\| binds \| api \| db \|  \| absent \|/);
 });
 
 test('a session that ends on the way gives no report', async () => {
