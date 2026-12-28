@@ -114,7 +114,7 @@ test('publishing needs a permission that the workflow cannot make, and never dou
   // The answer is lost after the issue was made: it is found, not made again.
   x.github.failNext('lose-answer'); assert.deepEqual(await x.publish(packet), { issue: 1, pull: 2, created: 1, upToDate: true });
   assert.deepEqual(await Promise.all([x.publish(packet), x.publish(packet)]).then((l) => l.map((r) => r.created)), [0, 0]); assert.equal(x.github.items.length, 2);
-  const y = setup(scenario('failed rollback')), p2 = y.response.propose(y.response.investigate(y.input()).id).packet; y.github.failNext('fail'); await assert.rejects(y.publish(p2), code('UNKNOWN')); assert.equal(y.github.items.length, 0); await assert.rejects(y.publish(p2), code('UNKNOWN')); assert.throws(() => y.desk.absent(p2.marker, 'issue', 'incident-agent'), code('DENIED')); y.desk.absent(p2.marker, 'issue', 'person:reviewer'); assert.equal((await y.publish(p2)).created, 1);
+  const y = setup(scenario('failed rollback')), p2 = y.response.propose(y.response.investigate(y.input()).id).packet; y.github.failNext('fail'); await assert.rejects(y.publish(p2), code('UNKNOWN')); assert.equal(y.github.items.length, 0); await assert.rejects(y.publish(p2), code('UNKNOWN')); await assert.rejects(y.desk.absent(p2.marker, 'issue', 'incident-agent'), code('DENIED')); await y.desk.absent(p2.marker, 'issue', 'person:reviewer'); assert.equal((await y.publish(p2)).created, 1);
   // Two at the same moment, and nothing there yet.
   const z = setup(scenario('bad release')), p3 = z.response.propose(z.response.investigate(z.input()).id).packet; await Promise.all([z.publish(p3), z.publish(p3)]); assert.equal(z.github.items.length, 2);
   assert.equal(z.github.items.every((i) => i.title.includes(p3.marker)), true);
