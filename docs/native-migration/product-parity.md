@@ -1,6 +1,6 @@
 # The product pin against today's product
 
-Issue #214. Run on 26 and 27 December 2026. **The pin did not move.** This page follows [the earlier comparison](../product-compatibility.md) with newer candidates, and adds what native compute needs to know.
+Issue #214. Run from 26 to 28 December 2026. **The pin did not move.** This page follows [the earlier comparison](../product-compatibility.md) with newer candidates, and adds what native compute needs to know.
 
 | | Commit | Files |
 | --- | --- | --- |
@@ -10,7 +10,9 @@ Issue #214. Run on 26 and 27 December 2026. **The pin did not move.** This page 
 | **Second candidate**, product main on 27 December | `fe546ba4c7b54997eaa2a36fd10c1221aa62cb59` | 3,328, and 57 commits after the first |
 | **Third candidate**, product main later on 27 December | `5fd3f6a52d572dc95ced89c4f6498ffb51f16b26` | 6 commits after the second. No file changed that this repository locks |
 | **Fourth candidate**, product main at 20:08 UTC on 27 December | `f1f05eeeefe6e62fdb201136a8da9a8713a181af` | 3,356. No file changed that this repository locks |
-| **Product pull request 1478**, its merge into an older main | `16464167a3b8aa0bd4f669b3c0299cf7b7e5fe6e` | Still open |
+| **Fifth candidate**, product main at the start of 28 December | `5cdf6cce46ac7e08556ed784ea062e3fcc579c99` | 3,403. Has the client of the model service. No file changed that this repository locks |
+| Product main 20 minutes later | `2825de33d1200c0917f35a40f1b0e3ce670b8d1f` | Seven files of the web client changed, and nothing that this repository reads |
+| **Product pull request 1478**, its merge into an older main | `16464167a3b8aa0bd4f669b3c0299cf7b7e5fe6e` | Merged since, as `cce8c410` |
 
 ## Result
 
@@ -54,6 +56,29 @@ So these two gave no new cause, and the four decisions of a person below are sti
 - **Drift:** `tests/research/sources.test.ts` stores the commit. Written again, it passes.
 
 The whole suite was not repeated after the repair, only these files. One signed design request went through all processes at this commit as well, see [pull request 348](https://github.com/Scenographist/model/pull/348).
+
+### Fifth candidate, with the product's client
+
+The code of [pull request 348](https://github.com/Scenographist/model/pull/348) in a throwaway copy, with the Rust programs, Python, a browser and the packages of the product: 4,317 tests, 4,263 passed, 32 failed, 22 skipped. Seven of the 32 were no difference of the product, and are gone:
+
+- Two failed because the lock of the copy named the new commit and the old tree. With a right lock they pass.
+- One test of the replay took it for granted that it runs at the pin. Repaired in 348.
+- Four in `tests/service/product-client.test.ts` could not load the client, because it now reaches the module that also belongs to a program which writes files. Repaired in [pull request 301](https://github.com/Scenographist/model/pull/301) as in the route test: it loads, with a file system that refuses every call.
+
+**The other 25 are the ones of the fourth candidate**: the 23 below, the Python context, and sound from the side. No new cause, no defect of the product, and the pin stays where it is.
+
+| Class | Failed tests |
+| --- | ---: |
+| Model regression | 0 |
+| Changed behaviour of the product: how sound from the side is spread | 1 |
+| Changed contract: the interfaces and schemas in the table below | 5 |
+| Old fixture or evidence that names the old commit | 17 |
+| Tests that only contain other failing tests | 2 |
+| Missing dependency, unsupported capability, limit of the machine | 0 |
+
+The 22 skipped tests need Blender, a receiving application or a host without a sandbox, or one of three operations that the product lacks. The golden scenes were not compared, because their receipt names the pin.
+
+The files that failed ran again after the repairs, not the whole suite.
 
 ## Repaired here, for the pin and the candidate
 
@@ -99,7 +124,7 @@ At the second candidate:
 
 | Contract | Result | Same on both sides? |
 | --- | --- | --- |
-| Model service, `contracts/model-service/contract.v1.json`, SHA-256 `d4818c9e…f10b01` | All tests here pass | **In product pull request 1478, yes; on the product's main, no.** Main has neither a copy nor a client, also at the third candidate. The pull request holds the same bytes of the contract and of its shared cases |
+| Model service, `contracts/model-service/contract.v1.json`, SHA-256 `d4818c9e…f10b01` | All tests here pass | **Yes, on the product's main since `cce8c410`.** The contract and its shared cases are byte for byte the same, blobs `a41471fa` and `9e0480b0`. **The pin has neither** |
 | Scene operations, `shared/scene.ts` and `shared/ranker/spec.ts` | Edits, refusals and questions about scenes pass. The vocabulary is `scene-ops/2026-12-11`, as at the pin | After a review of the new registrations |
 | Runtime admission, `admission/v1` | All tests here pass | Yes. The product's ledger can now be held against a checkpoint outside it. Without one, a restored older copy makes a revoked approval count again |
 | `model-admission/v1`, new in the product | The same document at both candidates. `src/admission/product-admission.ts` of [pull request 250](https://github.com/Scenographist/model/pull/250) reads it | Only for the purpose `qualification`. The pin does not have it |
@@ -108,7 +133,7 @@ At the second candidate:
 
 ### The product's client against the service here
 
-`tests/service/product-client.test.ts` of [pull request 301](https://github.com/Scenographist/model/pull/301) takes the client from the product's Git objects and lets it talk to the service over a local connection. At `16464167` all four tests pass:
+`tests/service/product-client.test.ts` of [pull request 301](https://github.com/Scenographist/model/pull/301) takes the client from the product's Git objects and lets it talk to the service over a local connection. At `16464167` and at `5cdf6cce` all four tests pass:
 
 - a command is accepted, also after the model has looked something up in the frozen scene;
 - the table of a brief is accepted, and one with a wrong or an extra value is refused;
@@ -129,6 +154,12 @@ The model is a script in all of them. At the pin these tests are skipped, becaus
 | `firstPartyCommandModel` and `firstPartyBreakdownModel` make a new request id for each call | The service returns the first result only for the same id and bytes. A job that is tried again would run again. The caller has to keep the id and the request with its job |
 | They return the proposal and drop `usage`, the evidence and the request digest | The product's own ledger can settle a job with them, or show what answered, only if it gets them |
 | `accepts` has to be `model`, and every answer here says `fixture` | That is the switch that keeps it off. It stays until a real model is approved |
+
+**Do both sides also read the contract alike?** Each wrote its own reader, and equal files do not show that. `tests/service/product-contract.test.ts` alters the shared request and reply in one place at a time and gives each message to both readers. Of 1,278 messages both refuse the same 1,194 and accept the same 84, with the same code. One code can differ: the service refuses text that it cannot read exactly, such as 1e308, before it looks at the contract, and the product says that it breaks the contract.
+
+The product's own 58 tests of the client pass at `5cdf6cce`.
+
+Its command rail ran as well, in [pull request 348](https://github.com/Scenographist/model/pull/348): one sentence becomes the edit that was worked out by hand, and 14 bad cases show nothing. The rail sends a listing without groups, parents and the digest of the document. So whoever answers it has to read the whole scene from the product, and check that it is the listed one.
 
 `polygon-clipping` is no longer a package of the product. A test program that reads the pin's locked packages cannot run the candidate; the throwaway copy had the candidate's own lock.
 

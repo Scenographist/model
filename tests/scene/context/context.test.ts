@@ -125,7 +125,7 @@ test("each item says whether it was supplied, computed or inferred, and what is 
   // What an inferred fact rests on is in its words.
   for (const i of c.items.filter((x) => basisOf(x) === "inferred")) assert.match(i.wording!, /not certain: /);
   assert.deepEqual((JSON.parse(contextLine(c)) as { items: { basis: string }[] }).items.map((i) => i.basis), c.items.map(basisOf));
-  assert.deepEqual(["native:clear-gap", "native:world", "native:lit-by"].map((ref) => basisOf({ kind: "scene-fact", source: { ref, revision: "3", sha256: "", lines: null } })), ["computed", "supplied", "inferred"]);
+  assert.deepEqual(["native:clear-gap", "native:world", "native:lit-by", "native:rule", "native:rules", "native:on-line"].map((ref) => basisOf({ kind: "scene-fact", source: { ref, revision: "3", sha256: "", lines: null } })), ["computed", "supplied", "inferred", "computed", "computed", "computed"]);
   // Both languages know the same queries.
   const lists = (text: string, name: string) => [...new RegExp(`${name}[^=]*= [^]*?[({]([^)}]*)[)}]`).exec(text)![1]!.matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
   const [ts, py] = ["src/scene/context/index.ts", "ml/src/scenographist_ml/context/bundle.py"].map((f) => readFileSync(new URL(`../../../${f}`, import.meta.url), "utf8"));

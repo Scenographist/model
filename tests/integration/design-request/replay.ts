@@ -9,9 +9,11 @@ import { digestJson } from '../../../src/core/digest.ts';
 import { git } from '../../../src/product/git.ts';
 import { PRODUCT_SHA } from '../../../src/product/pin.ts';
 import { plannerDigest } from '../../../src/native-operations/planner.ts';
-import { product } from '../../product/support.ts';
 import { content, Desk, Host, message, type Outcome, type Programs, type Shown } from './desk.ts';
 import { fixture, FIXTURE_FILE, gallery, type GalleryScene } from './gallery.ts';
+import { judgeEdit, type Outcome as SceneOutcome, outcomeProblems, sameScene } from './outcome.ts';
+import { hasRail, rail, type Rail } from './rail.ts';
+import { installed, NOT_INSTALLED } from '../../service/client-modules.ts';
 
 export const REPORT = 'sceno.model.design-replay/v1';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -24,11 +26,12 @@ export interface Boundary { readonly part: string; readonly kind: Kind; readonly
 export interface CaseResult { readonly id: string; readonly at: string; readonly code: string; readonly previews: number; readonly asked: number }
 export interface Broken { readonly place: string; readonly asked: number; readonly then: string; readonly askedAfter: number; readonly newRequest: string }
 export interface Verified {
-  readonly candidateId: string; readonly plan: string; readonly context: string; readonly link: Shown['link']; readonly to: unknown; readonly gapM: number; readonly slideM: number;
+  readonly candidateId: string; readonly ops: Shown['ops']; readonly plan: string; readonly context: string; readonly link: Shown['link']; readonly to: unknown; readonly gapM: number; readonly slideM: number;
   readonly content: { readonly before: string; readonly cancelled: string; readonly applied: string; readonly undone: string }; readonly revisions: readonly number[];
 }
 export interface Run {
   readonly run: number; readonly verified: Verified; readonly cases: readonly CaseResult[];
+  /** What the scene is worth afterwards, said by a judge that knows only the request. */ readonly outcome: SceneOutcome; /** Null where the product has no client of the service. */ readonly rail: Rail | null;
   readonly again: { readonly asked: number; readonly sameBytes: boolean };
   readonly trip: { readonly native: string; readonly after: string; readonly reason: string | null; readonly sameEdit: boolean }; readonly defaults: readonly string[];
   /** Questions to the planner, and requests that were sent, over all of this run. */ readonly planner: { readonly asked: number; readonly requests: number; readonly most: number };
@@ -71,7 +74,7 @@ async function verified(host: Host, desk: Desk): Promise<Verified> {
   const { before, cancelled, applied, undone, revisions, unassessed } = await desk.tryOut(shown);
   need(before === cancelled && before === undone && applied !== before && unassessed !== '', 'cancel or undo did not give the scene back');
   need(content(desk.scene) === before, 'the scene of the product was changed');
-  return { candidateId: shown.candidateId, plan: (JSON.parse(JSON.stringify(plan)) as { plan: string }).plan, context: plan.context!, link: shown.link, to, gapM, slideM, content: { before, cancelled, applied, undone }, revisions };
+  return { candidateId: shown.candidateId, ops: shown.ops, plan: (JSON.parse(JSON.stringify(plan)) as { plan: string }).plan, context: plan.context!, link: shown.link, to, gapM, slideM, content: { before, cancelled, applied, undone }, revisions };
 }
 
 const lock = (s: GalleryScene): void => { s.objects.find((o) => o.id === 'case')!['locked'] = true; };
@@ -127,13 +130,15 @@ async function trip(programs: Programs, expected: Verified): Promise<{ trip: Run
 }
 
 export async function run(programs: Programs, number: number): Promise<Run> {
+  need(sameScene(gallery()), 'the judge has another scene before it');
+  const throughRail = hasRail() ? await rail(programs) : null;
   return withHost(programs, async (host) => {
     const one = await host.start(), v = await verified(host, new Desk()), cases = await refusals(programs, host), again = await repeated(host);
     // The same again at the end, after everything that went wrong in between.
     need(digestJson(await verified(host, new Desk())) === digestJson(v), 'the second answer of one process differs from the first');
     need(await one.stop() === 0, 'the service did not end by itself');
     const ids = readFileSync(`${host.dir}/asked`, 'utf8').split('\n').filter(Boolean), counts = ids.map((id) => host.asked(id));
-    return { run: number, verified: v, cases, again, ...(await trip(programs, v)), planner: { asked: ids.length, requests: new Set(ids).size, most: Math.max(...counts) } };
+    return { run: number, verified: v, cases, outcome: judgeEdit(programs.python, v.ops), rail: throughRail, again, ...(await trip(programs, v)), planner: { asked: ids.length, requests: new Set(ids).size, most: Math.max(...counts) } };
   });
 }
 
@@ -173,17 +178,18 @@ async function measure(programs: Programs): Promise<Report['measured']> {
 }
 
 export function boundaries(): Boundary[] {
-  const { adapter } = fixture.product, has = product().has(adapter.file);
+  const { adapter } = fixture.product, has = hasRail();
   return [
     { part: 'signed request and reply over a Unix socket', kind: 'real process', about: 'the service of this repository, with its requests in a file' },
     { part: 'the model', kind: 'fixture', about: 'a script that names the plan. No weights are admitted' },
     { part: 'context of the scene', kind: 'real code', about: 'in the service, from one made-up source' },
     { part: 'planner', kind: 'real process', about: 'Python, without learned weights' },
-    { part: 'solver', kind: 'real process', about: 'Rust, started by the planner' },
+    { part: 'solver', kind: 'real process', about: 'Rust, started by the planner. Its memory is sampled every 2 ms, so it needed at least that' },
     { part: 'ranker', kind: 'real process', about: 'Python, reads the context. In shadow, so its order counts for nobody' },
     { part: 'check of the limits', kind: 'real process', about: 'Rust in shadow, beside the one in TypeScript that counts' },
     { part: 'proposal, cancel, apply and undo', kind: 'real code', about: `the product's own functions at ${PRODUCT_SHA.slice(0, 8)}, on a copy that is thrown away. The person's assessment is made up` },
-    { part: "the product's client of the service", kind: 'blocked', about: has ? `${adapter.file} is there. It asks for commands and not for this request; tests/service/product-client.test.ts runs it` : `not in this commit of the product. It is in the product's pull request ${adapter.pullRequest}` },
+    { part: "the product's client of the service", kind: has ? 'real code' : 'blocked', about: has ? `${adapter.file} and the plan of its command rail, over the same socket. Its route did not run` : `not in this commit of the product. It is on product main since pull request ${adapter.pullRequest}` },
+    { part: 'the judge of the scene afterwards', kind: 'real process', about: 'Python, issue 344. It gets the operations and conditions that were written from the request' },
     { part: "the product's database, accounts, admission and billing", kind: 'unavailable', about: 'nothing of this ran, and nothing here says that it works' },
     { part: 'a learned order (issue 339)', kind: 'blocked', about: 'no trained weights, no rights and no approval' },
     { part: 'a request in free text (issue 340)', kind: 'blocked', about: 'nothing in this commit reads one. The request here is typed' },
@@ -223,6 +229,14 @@ export function reportProblems(value: unknown, now: Pick<Report, 'inputs' | 'mod
       bad(before === cancelled && before === undone && applied !== before, `run ${x.run}: cancel or undo`);
       bad(x.cases.map((c) => c.id).join() === fixture.cases.map((c) => c.id).join(), `run ${x.run}: a case is missing`);
       for (const c of fixture.cases) { const got = x.cases.find((y) => y.id === c.id); bad(got?.at === c.at && got.code === c.code && got.previews === 0, `run ${x.run}: ${c.id} ended with ${got?.at} ${got?.code}, ${got?.previews} previews`); }
+      for (const p of outcomeProblems(x.outcome)) bad(false, `run ${x.run}: ${p}`);
+      bad((x.rail !== null) === hasRail(), `run ${x.run}: the product's own client ${x.rail ? 'cannot have run' : 'did not run'}`);
+      if (x.rail) {
+        const { rail: y } = x;
+        bad(digestJson([y.candidateId, y.ops, y.content]) === digestJson([x.verified.candidateId, x.verified.ops, { before, applied, undone }]) && y.row.tool === 'move' && y.row.credits === 0, `run ${x.run}: the rail shows another edit`);
+        bad(y.looked === 1, `run ${x.run}: the rail did not check what the model looked at`);
+        for (const c of fixture.rail.cases) { const got = y.cases.find((z) => z.id === c.id); bad(got?.status === c.status && got.code === c.code && got.previews === 0 && got.cancelled === (c.id === 'gone'), `run ${x.run}: rail ${c.id} ended with ${got?.status} ${got?.code}, ${got?.previews} previews`); }
+      }
       bad(x.again.asked === fixture.again.asked && x.again.sameBytes === fixture.again.sameBytes, `run ${x.run}: a repeated request`);
       bad(x.trip.native === 'active native' && x.trip.after === 'native not asked' && x.trip.reason === 'unclean-end' && x.trip.sameEdit, `run ${x.run}: the route was not switched off as it should be: ${JSON.stringify(x.trip)}`);
       bad(x.defaults.join() === 'shadow present', `run ${x.run}: the stages are not back to shadow`);
@@ -238,12 +252,13 @@ export function reportProblems(value: unknown, now: Pick<Report, 'inputs' | 'mod
     bad(cold.samples === fixture.measured.cold && warm.samples === fixture.measured.warm, 'not every sample is there');
     bad([cold, warm].every((s) => s.p50Ms > 0 && s.p50Ms <= s.p95Ms && s.p95Ms <= s.mostMs) && bytes.request > 0 && bytes.reply > 0, 'no measurement');
     bad(q.asked === q.previews && q.previews === cold.samples + warm.samples, 'questions and previews do not match');
-    bad(['service', 'plan', 'rank', 'confirm'].every((p) => (peakBytes[p] ?? 0) > 0), 'a process left no measure of its memory');
+    bad(['service', 'plan', 'solver', 'rank', 'confirm'].every((p) => (peakBytes[p] ?? 0) > 0), 'a process left no measure of its memory');
     bad(digestJson(r.boundaries) === digestJson(now.boundaries), 'the boundaries are not those of this commit');
   } catch { out.push('a part of the report is missing'); }
   return out;
 }
 export const missing = (programs: Partial<Programs>): string[] => [
   ...(programs.python && existsSync(programs.python) ? [] : ['SCENO_ML_PYTHON: Python with the packages of ml/uv.lock']),
+  ...(hasRail() && !installed ? [`for a product with a client of the service: ${NOT_INSTALLED}`] : []),
   ...(programs.program && existsSync(programs.program) ? [] : ['native/target/release/sceno-native, or SCENO_NATIVE: cargo build --locked --release in native/']),
 ];

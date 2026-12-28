@@ -22,6 +22,7 @@ from scenographist_ml.data.scene import Constraint, Op, Scene, SceneObject, appl
 from scenographist_ml.data.schema import Objective, Task, Timing, judge, read_candidate
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.baseline import plan, revision_of
+from scenographist_ml.planner.check import journeys, measure
 from scenographist_ml.planner.layout import Slide, ask_about, wished
 from scenographist_ml.planner.pipeline import Artifact, Live, Outside, Ranking, Request, run
 from scenographist_ml.planner.solver import NAMES, SOLVE, NativeSolver, ask_frame, read_reply, solve
@@ -34,6 +35,7 @@ from .test_propose import Script
 
 ANSWERS = Path(__file__).resolve().parents[3] / "contracts/ml/planner/solver-answers.v1.json"
 CASE = ANSWERS.with_name("proposal-case.v1.json")
+JOURNEYS = ANSWERS.with_name("proposal-journeys.v1.json")
 PROGRAM, RECORD = os.environ.get("SCENO_NATIVE"), os.environ.get("SCENO_RECORD") == "1"
 DOCUMENT = "d" * 64
 
@@ -87,8 +89,10 @@ RULES = (
     Constraint("min-clearance", ("case", "door"), 2.0),
     Constraint("route-order", ("bar", "case")),
 )
-TASK = Task(SCENE, "Give the case more room", RULES, (Objective("distance", ("bar", "case"), 3.5), Objective("cue", ("dusk",), 900)),
+TASK = Task(SCENE, "Give the case more room", RULES, (Objective("distance", ("bar", "case"), 3.5),),
             Timing(2000, {"dawn": 0, "dusk": 1500}), ())  # fmt: skip
+#: The same, and a cue at another time.
+BOTH = replace(TASK, objectives=(*TASK.objectives, Objective("cue", ("dusk",), 900)))
 
 
 def request(task: Task = TASK, **more: Any) -> Request:
@@ -202,10 +206,82 @@ def test_edits_that_nobody_allowed_are_not_ranked() -> None:
 
 
 def test_cues_move_in_their_window() -> None:
-    task = replace(TASK, constraints=())
+    task = replace(BOTH, constraints=())
     p = World(task).ask(request(task, slides={}, may_change={}, shifts={"dusk": (0, 1999)}))
-    assert p["status"] == "proposed" and p["edit"] is None and p["cues"] == [{"cueId": "dusk", "fromTick": 1500, "toTick": 900}]
-    assert wished(TASK, {"dusk": (1000, 1999)}) == []
+    assert (p["status"], p["reason"], p["candidateId"], p["edit"]) == ("abstained", "cue-needs-a-person", None, None)
+    assert p["cues"] == [{"cueId": "dusk", "fromTick": 1500, "toTick": 900}]
+    (cue,) = p["handoff"]["cues"]
+    assert (cue["wishedTicks"], cue["plannedTick"], cue["mayMove"]) == ([900], 900, True) and p["handoff"]["heldEdit"] is None
+    assert wished(BOTH, {"dusk": (1000, 1999)}) == {}
+
+
+def test_a_cue_that_stays_is_no_change() -> None:
+    """One wish is met already and the other isn't. Only the second cue is in the edit."""
+    task = replace(TASK, timing=replace(TASK.timing, cues={"dawn": 100, "dusk": 1500}),
+                   objectives=(Objective("cue", ("dawn",), 100), Objective("cue", ("dusk",), 900)))  # fmt: skip
+    p = World(task).ask(request(task, shifts={"dawn": (0, 1999), "dusk": (0, 1999)}))
+    assert p["reason"] == "cue-needs-a-person" and p["cues"] == [{"cueId": "dusk", "fromTick": 1500, "toTick": 900}]
+    assert [c["cueId"] for c in p["handoff"]["cues"]] == ["dusk"]
+    assert [w["met"] for w in p["wishes"]] == [True, True]
+
+
+def test_a_layout_brings_the_wished_cue_along() -> None:
+    """It once came without the cue, and nothing said so (#345)."""
+    world = World(BOTH)
+    p = world.ask(request(BOTH, shifts={"dusk": (0, 1999)}))
+    # Whole, and for a person (#342): the product can move the case but not the cue, and half is not what was asked.
+    assert (p["status"], p["reason"], p["candidateId"], p["edit"]) == ("abstained", "cue-needs-a-person", None, None)
+    h = p["handoff"]
+    assert (h["because"], h["brief"]) == ("CUE_HAS_NO_OPERATION", BOTH.brief)
+    assert h["heldEdit"]["body"]["actions"][0]["op"]["id"] == "case" and h["candidateId"] in p["evidence"]["candidates"]
+    assert p["cues"] == [{"cueId": "dusk", "fromTick": 1500, "toTick": 900}]
+    distance, cue = p["wishes"]
+    assert (cue["kind"], cue["unit"], cue["missedByAfter"], cue["met"]) == ("cue", "s", 0, True) and cue["missedBy"] > 0
+    assert distance["missedByAfter"] < distance["missedBy"] == 2
+    # The solver was not told the time, so its layouts alone don't count. It judges the finished room and its cues.
+    assert world.solver.asked == [SOLVE, SOLVE]
+
+
+@pytest.mark.parametrize("shifts", [{}, {"dusk": (1000, 1999)}, {"dawn": (0, 1999)}])
+def test_without_the_wished_cue_there_is_no_edit_of_the_room(shifts: dict[str, tuple[int, int]]) -> None:
+    p = World(BOTH).ask(request(BOTH, shifts=shifts))
+    assert (p["status"], p["reason"], p["edit"], p["cues"]) == ("abstained", "cue-not-met", None, [])
+    assert p["evidence"]["cueUnmet"] and p["evidence"]["candidates"] == []
+    assert [w["met"] for w in p["wishes"]] == [None, None] and p["wishes"][1]["missedBy"] > 0
+    # What was asked for is kept for a person, with no plan for the room.
+    (cue,) = p["handoff"]["cues"]
+    assert (cue["cueId"], cue["wishedTicks"], cue["plannedTick"], cue["mayMove"]) == ("dusk", [900], None, "dusk" in shifts)
+    assert p["handoff"]["candidateId"] is p["handoff"]["heldEdit"] is None
+    # A cue that is on time already asks for nothing.
+    there = replace(BOTH, objectives=(*TASK.objectives, Objective("cue", ("dusk",), 1500)))
+    done = World(there).ask(request(there))
+    assert (done["status"], done["handoff"]) == ("proposed", None)
+
+
+def test_an_offered_edit_that_leaves_the_cue_out_is_not_ranked() -> None:
+    at = Op("move", "case", (1.0, 0.5, 0.0))
+    alone, near, whole = make([at]), make([at], {"dusk": 901}), make([at], {"dusk": 900})
+    task = replace(BOTH, candidates=(alone, near, whole))
+    p = World(task).ask(request(task, slides={"case": Slide(1e-3)}, shifts={"dusk": (900, 1500)}))
+    assert p["handoff"]["candidateId"] == whole.id and {alone.id, near.id} <= {*p["evidence"]["cueUnmet"]}
+    # Nor can a model name one of them.
+    model = Script(canonical({"choose": alone.id}))
+    p = World(task, model=model).ask(request(task, slides={"case": Slide(1e-3)}, shifts={"dusk": (900, 1500)}))
+    assert (p["status"], p["reason"]) == ("refused", "UNKNOWN_CANDIDATE")
+
+
+def test_a_cue_that_breaks_a_rule_is_not_left_out_either() -> None:
+    task = replace(BOTH, constraints=(*RULES, Constraint("cue-gap", ("dawn", "dusk"), None, 1200)))
+    p = World(task).ask(request(task, shifts={"dusk": (0, 1999)}))
+    assert (p["status"], p["reason"], p["edit"]) == ("abstained", "no-feasible-candidate", None)
+    witnesses = [w["code"] for r in p["evidence"]["ranking"]["response"]["refused"] for w in r["witnesses"]]
+    assert "cue-gap" in witnesses
+    assert p["handoff"]["cues"][0]["cueId"] == "dusk"
+
+
+def test_a_refusal_tells_nothing_about_the_cues() -> None:
+    p = World(BOTH, epochs=[4, 5]).ask(request(BOTH, shifts={"dusk": (0, 1999)}))
+    assert (p["status"], p["reason"], p["handoff"]) == ("refused", "PERMISSION_CHANGED", None)
 
 
 def test_no_answer_has_a_reason() -> None:
@@ -495,12 +571,34 @@ def test_time_runs_out() -> None:
 
 @pytest.mark.skipif(not PROGRAM, reason="needs SCENO_NATIVE, the program of #230")
 def test_the_validation_tasks_with_the_real_program() -> None:
-    from scenographist_ml.planner.check import measure  # noqa: PLC0415
-
     native = Recorded().native
     assert native is not None
     # What is left has no layout within 3 m among 20,000 random ones for each task.
-    for name, none, some in (("validation", 34, 71), ("test", 44, 77), ("challenge", 24, 96)):
+    for name, none, some, by_hand in (("validation", 34, 67, 4), ("test", 44, 59, 18), ("challenge", 24, 84, 12)):
         found: Any = measure(native, name)
         assert found["proposalsThatBreakARule"] == found["proposalsWhereAbstentionWasExpected"] == 0
-        assert (found["counts"]["unanswerable abstained"], found["counts"]["answerable proposed"]) == (none, some)
+        counts = found["counts"]
+        assert (counts["unanswerable abstained"], counts["answerable proposed"], counts["answerable by hand"]) == (none, some, by_hand)
+
+
+@pytest.mark.skipif(not PROGRAM, reason="SCENO_NATIVE names no program")
+def test_the_journeys_that_the_product_takes() -> None:
+    """`tests/ml/planner-proposal.test.ts` drafts, plays and takes back each of these with the product's own code."""
+    native = Recorded().native
+    assert native is not None
+    text = json.dumps({"synthetic": True, "cases": json.loads(canonical(journeys(native)))}, indent=1) + "\n"
+    if RECORD:
+        JOURNEYS.write_text(text)
+    assert JOURNEYS.read_text() == text
+
+
+def test_a_journey_names_what_was_there_before() -> None:
+    cases = json.loads(JOURNEYS.read_text())["cases"]
+    assert len(cases) >= 12 and any(c["cues"] for c in cases) and any(c["edit"] for c in cases)
+    for c in cases:
+        # The product can't move a cue, so a plan with one has no edit that could be applied without it (#342).
+        assert c["byHand"] == bool(c["cues"]) and not (c["byHand"] and c["edit"])
+        by = {o["id"]: o for o in c["scene"]["objects"]}
+        assert all(m["fromTick"] == c["cueTicks"][m["cueId"]] != m["toTick"] for m in c["cues"])
+        for a in c["edit"]["body"]["actions"] if c["edit"] else []:
+            assert a["op"]["position"] != by[a["op"]["id"]]["position"] and not by[a["op"]["id"]]["locked"]

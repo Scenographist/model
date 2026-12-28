@@ -4,6 +4,7 @@
 // there is a new grant.
 import type { Clock } from '../../core/clock.ts';
 import { Refusal } from '../../core/refusal.ts';
+import type { MemoryHold, MemoryLedger } from '../capacity/ledger.ts';
 import type { GenerateInput, GenerateResult, Gateway } from '../gateway.ts';
 import { sealProfile } from '../profile.ts';
 import { type RuntimeOption, type SelectInput, type Selection, selectRuntime } from './select.ts';
@@ -12,6 +13,8 @@ export interface PoolOptions {
   readonly clock: Clock;
   /** Memory for all models on one device together. */
   readonly budgetBytes: (device: string) => number;
+  /** When other work uses the same memory, the account that both take it from. It counts beside `budgetBytes`. */
+  readonly ledger?: MemoryLedger;
   /** Requests that may wait for one model. */
   readonly maxWaiting: number;
   /** An unused model is unloaded after this long. */
@@ -21,7 +24,7 @@ export interface Lease { readonly gateway: Gateway; /** Gives it back. Later cal
 
 interface Waiter { readonly give: (gateway: Gateway) => void; readonly refuse: (error: unknown) => void }
 interface Entry {
-  readonly key: string; readonly option: string; readonly device: string; readonly bytes: number; readonly gateways: readonly Gateway[];
+  readonly key: string; readonly option: string; readonly device: string; readonly bytes: number; readonly hold: MemoryHold | null; readonly gateways: readonly Gateway[];
   readonly free: Gateway[]; readonly waiting: Waiter[]; readonly loaded: Promise<void>;
   /** `lost`: it did not confirm that it let go of its memory, so the memory stays counted. */
   state: 'loading' | 'ready' | 'closing' | 'lost'; used: number; cancelIdle: (() => void) | null;
@@ -48,6 +51,19 @@ export class WarmPool {
     return [...this.#entries.values()].map((e) => ({ option: e.option, state: e.state, busy: e.gateways.length - e.free.length, waiting: e.waiting.length, bytes: e.bytes }));
   }
 
+  /** Loaded and unused, the oldest first. */
+  #idle(where: (e: Entry) => boolean): Entry[] { return [...this.#entries.values()].filter((e) => e.state === 'ready' && e.free.length === e.gateways.length && !e.waiting.length && where(e)).sort((a, b) => a.used - b.used); }
+  #inStore(store: string): Entry[] { return this.#idle((e) => this.#options.ledger?.store(e.device) === store); }
+  /** What unloading every unused model would give back. Without a ledger nothing is known about it. */
+  idleBytes(store: string): number { return this.#inStore(store).reduce((n, e) => n + e.bytes, 0); }
+  /** Unloads unused models, the oldest first, until so much is free for other work. */
+  makeRoom(store: string, bytes: number): Promise<void> {
+    return this.#inTurn(async () => {
+      const { ledger } = this.#options;
+      while (ledger && ledger.total(store) - ledger.used(store) < bytes) { const [oldest] = this.#inStore(store); if (!oldest) return; await this.#drop(oldest, new Refusal('EVICTED', 'the model was unloaded for other work')); }
+    });
+  }
+
   /** One at a time: whoever makes room must find it still there. */
   #inTurn<T>(work: () => Promise<T>): Promise<T> {
     const mine = this.#turn.then(work, work);
@@ -61,7 +77,7 @@ export class WarmPool {
     e.cancelIdle?.();
     for (const w of e.waiting.splice(0)) w.refuse(reason);
     await Promise.all(e.gateways.map((g) => g.unload()));
-    if (e.gateways.every((g) => g.state === 'closed')) this.#entries.delete(e.key); else e.state = 'lost';
+    if (e.gateways.every((g) => g.state === 'closed')) { this.#entries.delete(e.key); e.hold?.free(); } else e.state = 'lost';
   }
 
   #revoked(e: Entry): Refusal | null {
@@ -77,23 +93,28 @@ export class WarmPool {
 
   async #start(option: RuntimeOption, key: string): Promise<Entry> {
     const { budgetBytes } = this.#options, bytes = option.profile.memory.limitBytes, device = option.admission.grant?.machine.device ?? 'unknown', budget = budgetBytes(device);
-    const held = (): Entry[] => [...this.#entries.values()].filter((e) => e.device === device);
-    const idle = (): Entry[] => held().filter((e) => e.state === 'ready' && e.free.length === e.gateways.length && !e.waiting.length).sort((a, b) => a.used - b.used);
-    const sum = (list: readonly Entry[]): number => list.reduce((n, e) => n + e.bytes, 0);
-    while (sum(held()) + bytes > budget) {
-      const [oldest] = idle();
+    const { ledger } = this.#options, store = ledger?.store(device) ?? null, scope = option.admission.grant?.scope;
+    if (ledger && store === null) throw new Refusal('MEMORY_UNKNOWN', 'nobody measured the memory of this device');
+    const held = (): Entry[] => [...this.#entries.values()].filter((e) => e.device === device), sum = (list: readonly Entry[]): number => list.reduce((n, e) => n + e.bytes, 0);
+    const over = (gone: readonly Entry[] = []): boolean => sum(held().filter((e) => !gone.includes(e))) + bytes > budget || (ledger !== undefined && ledger.used(store!) - sum(gone) + bytes > ledger.total(store!));
+    while (over()) {
+      const idle = this.#idle((e) => (ledger ? ledger.store(e.device) === store : e.device === device)), [oldest] = idle;
       // Nothing is unloaded when that would not be enough.
-      if (!oldest || sum(held()) - sum(idle()) + bytes > budget) throw new Refusal('MEMORY_BUDGET', 'the models in use leave no room, and none is stopped for another');
+      if (!oldest || over(idle)) throw new Refusal('MEMORY_BUDGET', 'the models in use leave no room, and none is stopped for another');
       await this.#drop(oldest, new Refusal('EVICTED', 'the model was unloaded'));
     }
-    const gateways = option.open();
+    // Taken in the same turn as the last look, and before anything starts.
+    const hold = ledger ? ledger.take(JSON.stringify([scope?.tenant, scope?.project]), device, bytes) : null;
+    if (ledger && !hold) throw new Refusal('MEMORY_BUDGET', 'the memory was taken by other work');
+    let gateways: readonly Gateway[] = [];
+    try { gateways = option.open(); } catch (error) { hold?.free(); throw error; }
     // Without `shared`, one caller with a short limit would end the model of the others.
-    if (gateways.length !== option.lanes || !gateways.length || !gateways.every((g) => g.shared)) throw new Refusal('PROTOCOL_ERROR', 'the option did not open its lanes for sharing');
+    if (gateways.length !== option.lanes || !gateways.length || !gateways.every((g) => g.shared)) { hold?.free(); throw new Refusal('PROTOCOL_ERROR', 'the option did not open its lanes for sharing'); }
     const loaded = (async () => {
       const all = await Promise.allSettled(gateways.map((g) => g.load())), bad = all.find((r) => r.status === 'rejected');
       if (bad) throw bad.reason;
     })();
-    const entry: Entry = { key, option: option.id, device, bytes, gateways, free: [...gateways], waiting: [], loaded, state: 'loading', used: ++this.#uses, cancelIdle: null };
+    const entry: Entry = { key, option: option.id, device, bytes, hold, gateways, free: [...gateways], waiting: [], loaded, state: 'loading', used: ++this.#uses, cancelIdle: null };
     this.#entries.set(key, entry);
     try { await loaded; entry.state = 'ready'; return entry; } catch (error) {
       const code = error instanceof Refusal ? error.code : 'LOAD_FAILED';
