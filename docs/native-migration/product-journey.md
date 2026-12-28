@@ -32,6 +32,7 @@ After each one the test counts edits, receipts, takes, jobs, credit holds and pu
 | Pin `0c376906` | blocked: it has no client of the service yet |
 | Main `1aa05fee` | 25 of 26. An undo that stopped after its claim never happened, and every later one said "already undone" |
 | `f122fe0d`, the repair of that | 26 of 26 |
+| Main `eb51dfd4`, which has the repair | 26 of 26 |
 
 ## Limits
 
