@@ -28,7 +28,7 @@ function readBody(req: http.IncomingMessage): Promise<string | null> {
 export async function listen(service: ModelService, endpointText: string): Promise<Listening> {
   const anyPort = endpointText === 'http://127.0.0.1:0';
   const endpoint = anyPort ? { kind: 'loopback' as const, host: '127.0.0.1' as const, port: 0 } : parseEndpoint(endpointText);
-  if (endpoint.kind === 'inproc') throw new Refusal('ENDPOINT_REFUSED', 'an in-process endpoint has no socket');
+  if (endpoint.kind === 'inproc' || endpoint.kind === 'owned') throw new Refusal('ENDPOINT_REFUSED', 'this endpoint has no socket to listen on');
   const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_000, headersTimeout: 10_000 }, (req, res) => {
     const gone = new AbortController();
     res.on('close', () => { if (!res.writableFinished) gone.abort(); });
