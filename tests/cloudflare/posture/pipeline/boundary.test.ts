@@ -51,6 +51,11 @@ test('measurements: zero, no rows, a refusal and a half answer stay four differe
   const half = await of(() => data(all.slice(0, 3), [{ message: 'CANARY' }]));
   assert.equal(half.requests[2], false);
   assert.notEqual(half.requests[0], 'no-rows');
+  // Either of the two says that something is missing: the status of the answer, and the word of the series.
+  for (const less of [{ status: 'partial' }, { data: { completeness: 'partial' } }] as { status?: 'partial'; data?: object }[]) {
+    const r = await (await sound(() => null, { answer: (tool, i, x) => (tool === 'metrics.query' && i['series'] === 'requests' && x.data ? { ...x, ...less, data: { ...x.data, ...less.data } } as typeof x : x) })).run();
+    assert.equal(value(r, 'requests')[2], false, JSON.stringify(less));
+  }
   const r = await (await sound()).w.run({ window: null });
   assert.deepEqual([r.measurements, r.capabilities.find((c) => c.tool === 'metrics.query')!.state], [[], 'not-asked']);
 });
