@@ -195,6 +195,72 @@ describe('the gallery with the product', { skip }, () => {
     assert.equal(await code(offer, worst.order[0]!), 'preview');
   });
 
+  test('a parent that is turned, resized or has a parent of its own moves nothing below it', async () => {
+    // The product keeps every place in the coordinates of the scene. So neither the size of the wing nor a hall around
+    // it, turned by 30 degrees, may be multiplied into the plinth.
+    const wing = scene.objects.find((o) => o.id === 'wing')!, hall: SceneObject = { ...wing, id: 'hall', position: { x: 0, y: 1.5, z: 0 }, size: { width: 9, depth: 9, height: 3 }, rotation: { x: 0, y: 30, z: 0 } };
+    const nested: ProductScene = { ...scene, objects: [hall, ...scene.objects.map((o) => (o.id === 'wing' ? { ...o, parentId: 'hall', size: { width: 8, depth: 3.1, height: 2 } } : o))] };
+    const o = await offerFor(nested, brief);
+    assert.deepEqual([o.problem, o.offers.map((x) => [x.id, x.ops])], [offer.problem, offer.offers.map((x) => [x.id, x.ops])]);
+    assert.equal(await code(o, best, { scene: nested, brief }), 'preview');
+    assert.equal(await code(offer, best, { scene: nested, brief }), 'STALE', 'though the question is the same');
+    // A hall that sticks out of the scene is a fault of the scene, and the product says so before anything is shown.
+    const large = { ...nested, objects: nested.objects.map((x) => (x.id === 'hall' ? { ...x, size: { ...x.size, width: 18 } } : x)) };
+    assert.equal(await code(await offerFor(large, brief), best, { scene: large, brief }), 'PRODUCT_REFUSED');
+  });
+
+  test('a room of twice the size gives places of twice the distance', async () => {
+    const twice = <T>(x: T, key = ''): T => (typeof x === 'number' ? (['width', 'depth', 'height', 'x', 'y', 'z', 'maxMoveM', 'minM', 'metres', 'diameterM', 'marginM', 'heightM', 'points', 'zone'].includes(key) ? x * 2 : x) : Array.isArray(x) ? x.map((v) => twice(v, key)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'rotation' ? v : twice(v, k)])) : x) as T;
+    const large = twice(scene), rules = twice(brief), o = await offerFor(large, rules);
+    // By hand: 1.5 m become 3 m, so from x 1 · 2 to 5 or to -1, at z 4 and with the middle 1 m high.
+    assert.deepEqual(new Set(o.offers.map((x) => x.ops[0]!.position)), new Set([{ x: 5, y: 1, z: 4 }, { x: -1, y: 1, z: 4 }]));
+    for (const x of o.offers) assert.equal(await code(o, x.id, { scene: large, brief: rules }), 'preview');
+  });
+
+  test('two objects under four rules become one edit with two operations, which is applied and taken back as one', async () => {
+    // The desk stands at (2.4, 2.4) in the wing. It is free now, and slides across only. The plinth may only go towards it.
+    // Both have to be 2 m apart, and the desk at 2.4 is on the route too, which ends at 3. Along the wing they are
+    // 2.4 - 0.5 - 0.3 = 1.6 m apart, so across it they need 1.2 m.
+    // The plinth goes 1.5 m, because of the lamp, and then begins at 1. The desk has to end at -0.2 or before, so its
+    // middle at -0.5; and to leave the route free at -0.3 - 0.45 = -0.75. That is 3.15 m. Together 4.65 m.
+    const free: ProductScene = { ...scene, objects: scene.objects.map((o) => (o.id === 'desk' ? { ...o, locked: false } : o)) };
+    const slide = (object: string, [x0, z0, x1, z1]: readonly [number, number, number, number], maxMoveM: number) => ({ object, zone: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][], maxMoveM });
+    const both: Brief = {
+      ...brief, freedoms: [slide('plinth', [-0.5, -0.5, 0.5, 2.5], 3), slide('desk', [2.1, -2.7, 2.7, 2.7], 6)], budget: 5000, grid: 41,
+      limits: [...brief.limits, { id: 'apart', kind: 'separation', objects: ['plinth', 'desk'], minM: 2 }, { id: 'half', kind: 'zone', object: 'plinth', zone: slide('', [-0.5, -0.5, 0.5, 2.5], 0).zone }],
+      constraints: [...brief.constraints, { kind: 'min-clearance', between: ['plinth', 'desk'], metres: 2 }],
+    };
+    const o = await offerFor(free, both), first = [...o.offers].sort((a, b) => a.layouts[0]!.loss - b.layouts[0]!.loss)[0]!, loss = first.layouts[0]!.loss;
+    assert.equal(o.status, 'alternatives');
+    assert.ok(loss >= 4.65 - 1e-6 && loss < 4.8, `${loss}`);
+    assert.deepEqual(first.ops.map((x) => x.id).sort(), ['desk', 'plinth']);
+    // A step b across the wing is b along x in the scene.
+    const at = Object.fromEntries(first.ops.map((x) => [x.id, x.position])) as Record<string, { x: number; y: number; z: number }>;
+    assert.ok(at.plinth!.x >= 2.5 - 1e-6 && at.desk!.x <= 1 - 0.75 + 1e-6 && at.desk!.y === 0.5, JSON.stringify(at));
+    // The same rules in another order: the same edits with the same ids.
+    const mixed = await offerFor(free, { ...both, limits: [...both.limits].reverse() });
+    assert.deepEqual([mixed.offers.map((x) => [x.id, x.operationSha256]), mixed.problem === o.problem], [o.offers.map((x) => [x.id, x.operationSha256]), false]);
+    const here = { scene: free, brief: both }, done = await apply(o, first.id, here, { status: 'completed', by: 'fixture', reviewed: [] }, product, solver.confirm);
+    assert.ok(done.status === 'applied', JSON.stringify(done));
+    assert.deepEqual([done.scene.revision, done.undo.length], [8, 2]);
+    const back = undo(done, done.scene, product);
+    assert.ok(back.status === 'applied' && same(back.scene.objects, free.objects));
+    // Half of it is no edit of the offer.
+    const half: Offer = { ...o, offers: o.offers.map((x) => (x === first ? { ...x, ops: x.ops.slice(0, 1) } : x)) };
+    assert.equal(await code(half, first.id, here), 'OPERATIONS_CHANGED');
+  });
+
+  test('a width that nobody measured and a cue that waits for a person give no edit', async () => {
+    // Nobody measured the desk, and with it nobody knows whether the plinth stands in it.
+    for (const axis of ['width', 'depth'] as const) {
+      const o = await offerFor(scene, { ...brief, unmeasured: [{ target: 'desk', axis, value: null }] });
+      assert.deepEqual([o.status, o.open, o.offers.length], ['exhausted', 'unmeasured', 0], axis);
+    }
+    const waits = brief.cues.map((c) => ({ ...c, startTick: null })), window = { id: 'late', kind: 'window' as const, cue: 'lamp-up', fromTick: 0, toTick: 9 * 705_600_000 };
+    const o = await offerFor(scene, { ...brief, cues: waits, limits: [...brief.limits, window] as Brief['limits'] });
+    assert.deepEqual([o.status, o.open, o.offers.length], ['exhausted', 'unmeasured', 0]);
+  });
+
   test('the wing in other places and turns gives the same two layouts', async () => {
     const wing = frameOf(scene, 'wing'), free: Brief = { ...brief, constraints: [] };
     for (const [turn, x, z] of [[0, 0, 0], [180, -1, 0.5], [270, 0.25, -1.5], [-90, 2, 1], [37, -0.75, 0.3], [450, 1, 2]] as const) {

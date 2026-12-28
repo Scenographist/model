@@ -43,6 +43,17 @@ A preview is bound to the project, the scene, its revision and SHA-256, the comm
 | `cue` | layouts exist, and all of them stay with a person |
 | revision 8 | an offer for revision 7 is `STALE`. A new question gives a new offer |
 
+More cases, each worked out by hand in `tests/native/layout-roundtrip.test.ts`:
+
+| Case | Answer |
+|---|---|
+| the wing has another size, and stands in a hall turned by 30° | the same question, the same edits, the same ids |
+| every length twice as large | the places are twice as far |
+| the desk is free too, both have to be 2 m apart, and the plinth may only go towards it | one edit with two operations, 4.65 m in all at least. It is applied and taken back as one. Limits in another order give the same ids |
+| the width or depth of the desk is not known | `unmeasured`, no edit |
+| the cue waits for a person, and there is a limit for its time | `unmeasured`, no edit |
+| the hall sticks out of the scene | the product refuses |
+
 Three programs work the operations out: Rust gives the slides, and TypeScript with the product and `scripts/native-layout-roundtrip.py` each do the rest with their own arithmetic. Question, places, bytes, digests and ids are the same. The Python script also counts the permitted places in whole millimetres.
 
 After an undo the content is the same as before, and the revision is two higher. That is how the product counts.
@@ -73,7 +84,7 @@ SCENO_PRODUCT_PATH=<clone> SCENO_PRODUCT_MODULES=<packages> node bin/run.mjs scr
 
 The last command prints [the recorded replay](evidence/layout-roundtrip.v1.json), and the test compares the two byte for byte. `SCENO_NATIVE_PROFILE=debug` tests the debug build, and `SCENO_PRODUCT_COMMIT=<40 hex digits>` another commit of the product.
 
-On 27 December 2026 all 12 tests passed with the release and the debug build at the pin `0c37690`, and with the release build at the product's main `5fd3f6a`. The replays of both commits differ only in the name of the commit.
+On 27 December 2026 the first 12 tests passed with the release and the debug build at the pin `0c37690`, and with the release build at the product's main `5fd3f6a`. On 28 December all 16 did, in the same three ways. The replays of both commits differ only in the name of the commit.
 
 ## Times
 
