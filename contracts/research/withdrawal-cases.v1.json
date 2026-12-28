@@ -2,12 +2,26 @@
   "schema": "sceno.model.withdrawal-cases/v1",
   "synthetic": true,
   "about": "One of two files is withdrawn at each barrier, in each way. The run must refuse, everything that rests on the file must stay gone, and a new run must equal one that never saw the file.",
-  "barriers": ["projection", "vectors", "search", "result", "context", "thinking", "proposal", "receipt", "note"],
+  "barriers": ["projection", "embedding", "vectors", "search", "result", "reranking", "context", "thinking", "proposal", "routing", "receipt", "note"],
   "ways": {
     "told": "The rights change and the lineage is told. The epoch stays.",
     "silent": "Only the rights change. The news is lost.",
     "epoch": "The rights change and the epoch rises.",
     "restart": "The rights change, the withdrawal is interrupted, and every program and the lineage start again."
+  },
+  "stops": {
+    "projection": ["projection", "access-withdrawn"],
+    "embedding": ["vectors", "access-withdrawn"],
+    "vectors": ["vectors", "access-withdrawn"],
+    "search": ["search", "access-withdrawn"],
+    "result": ["reranking", "ACCESS_WITHDRAWN"],
+    "reranking": ["reranking", "ACCESS_WITHDRAWN"],
+    "context": ["proposal", "CONTEXT_WITHDRAWN"],
+    "thinking": ["proposal", "CONTEXT_WITHDRAWN"],
+    "proposal": ["proposal", "access-withdrawn"],
+    "routing": ["routing", "access-withdrawn"],
+    "receipt": ["receipt", "evidence-withdrawn"],
+    "note": ["note", "insufficient-evidence"]
   },
   "refusals": ["access-withdrawn", "ACCESS_WITHDRAWN", "CONTEXT_WITHDRAWN", "context-outdated", "evidence-withdrawn", "insufficient-evidence", "lineage-broken", "NOT_HELD"],
   "whenProgramsStop": ["native-stopped", "native-closed", "native-not-running", "tool:native-stopped", "tool:native-closed", "worker-gone"]

@@ -112,8 +112,8 @@ _FIELDS = (
 
 def read_object(value: object) -> SceneObject:
     v = _keys(value, _FIELDS, "an object")
-    need(v["kind"] in KINDS, "SCENE_REFUSED", "a kind is not known here")
-    need(v["group"] in GROUPS and v["status"] in ("blockout", "draft", "final"), "SCENE_REFUSED", "group or status")
+    need(isinstance(v["kind"], str) and v["kind"] in KINDS, "SCENE_REFUSED", "a kind is not known here")
+    need(isinstance(v["group"], str) and v["group"] in GROUPS and v["status"] in ("blockout", "draft", "final"), "SCENE_REFUSED", "group or status")
     need(isinstance(v["params"], Mapping), "SCENE_REFUSED", "params is not an object")
     need(isinstance(v["visible"], bool) and isinstance(v["locked"], bool), "SCENE_REFUSED", "visible or locked")
     optional = {k: None if v[k] is None else _text(v[k], 0, 2000, k) for k in ("parentId", "asset", "material", "notes")}
@@ -153,7 +153,7 @@ def read_scene(value: object) -> Scene:
     v = _keys(value, ("id", "revision", "discipline", "bounds", "objects"), "a scene")
     revision = v["revision"]
     need(type(revision) is int and 0 <= revision < 2**53, "SCENE_REFUSED", "revision")
-    need(v["discipline"] in DISCIPLINES, "SCENE_REFUSED", "a discipline is not known")
+    need(isinstance(v["discipline"], str) and v["discipline"] in DISCIPLINES, "SCENE_REFUSED", "a discipline is not known")
     bounds = read_vec(v["bounds"], SIZE, "bounds")
     need(all(0 < b <= MAX_LENGTH for b in bounds), "SCENE_REFUSED", "bounds are positive metres, at most 10000")
     need(isinstance(v["objects"], list) and len(v["objects"]) <= MAX_OBJECTS, "SCENE_REFUSED", "objects")
@@ -279,14 +279,26 @@ def scene_violations(scene: Scene) -> list[Witness]:
         beyond = max(-w / 2 - low[0], high[0] - w / 2, -d / 2 - low[2], high[2] - d / 2, -low[1], high[1] - h)
         if KINDS[o.kind][1] and beyond > 1e-7:
             out.append({"code": "out-of-bounds", "objects": [o.id], "metres": beyond})
-    for i, a in enumerate(scene.objects):
-        for b in scene.objects[i + 1 :]:
-            if a.group != b.group or a.parent != b.parent or not (KINDS[a.kind][0] and KINDS[b.kind][0]):
+    # Only solid things of one group and one parent can be in each other's way.
+    alike: dict[tuple[str, str | None], list[tuple[str, Vec, Vec]]] = {}
+    for o in scene.objects:
+        if KINDS[o.kind][0]:
+            alike.setdefault((o.group, o.parent), []).append((o.id, *boxes[o.id]))
+    place = dict.fromkeys(alike, 0)
+    for o in scene.objects:
+        if not KINDS[o.kind][0]:
+            continue
+        key = (o.group, o.parent)
+        place[key] += 1
+        (alx, aly, alz), (ahx, ahy, ahz) = boxes[o.id]
+        for i, (blx, bly, blz), (bhx, bhy, bhz) in alike[key][place[key] :]:
+            # Most pairs are apart along the first direction already.
+            x = (ahx if ahx < bhx else bhx) - (alx if alx > blx else blx)
+            if x <= 1e-7:
                 continue
-            (al, ah), (bl, bh) = boxes[a.id], boxes[b.id]
-            depth = min(min(ah[k], bh[k]) - max(al[k], bl[k]) for k in range(3))
+            depth = min(x, min(ahy, bhy) - max(aly, bly), min(ahz, bhz) - max(alz, blz))
             if depth > 1e-7:
-                out.append({"code": "overlap", "objects": [a.id, b.id], "metres": depth})
+                out.append({"code": "overlap", "objects": [o.id, i], "metres": depth})
     return out
 
 

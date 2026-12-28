@@ -1,0 +1,669 @@
+{
+ "schema": "scenographist.visual-correspondence.v1",
+ "evidence": "synthetic",
+ "note": "Places in two pictures of one scene. The golden answers are fractions, worked out by ml/tests/vision/correspondence/make_golden.py without the package. A view looks along -Z, is first tilted by `pitch` and then turned about +Y by `yaw`. Both are sides of a right triangle: opposite, adjacent, hypotenuse. A negative pitch looks down. Metres; pixels of a picture 320 by 240 with its middle at 160, 120.",
+ "golden": {
+  "scenes": [
+   {
+    "scene": "doorway",
+    "views": [
+     {
+      "id": "front",
+      "eye": [
+       "0.3",
+       "1.6",
+       "5.2"
+      ],
+      "yaw": [
+       0,
+       1,
+       1
+      ],
+      "pitch": [
+       -7,
+       24,
+       25
+      ],
+      "focal": 300
+     },
+     {
+      "id": "side",
+      "eye": [
+       "3",
+       "1.8",
+       "4"
+      ],
+      "yaw": [
+       3,
+       4,
+       5
+      ],
+      "pitch": [
+       -7,
+       24,
+       25
+      ],
+      "focal": 300
+     },
+     {
+      "id": "behind",
+      "eye": [
+       "0.2",
+       "1.7",
+       "-5"
+      ],
+      "yaw": [
+       0,
+       -1,
+       1
+      ],
+      "pitch": [
+       -7,
+       24,
+       25
+      ],
+      "focal": 300
+     }
+    ],
+    "pairs": [
+     [
+      "front",
+      "side"
+     ],
+     [
+      "side",
+      "front"
+     ],
+     [
+      "front",
+      "behind"
+     ]
+    ]
+   },
+   {
+    "scene": "twins",
+    "views": [
+     {
+      "id": "front",
+      "eye": [
+       "0.4",
+       "1.9",
+       "4.6"
+      ],
+      "yaw": [
+       0,
+       1,
+       1
+      ],
+      "pitch": [
+       -7,
+       24,
+       25
+      ],
+      "focal": 300
+     },
+     {
+      "id": "side",
+      "eye": [
+       "3.4",
+       "1.6",
+       "2.6"
+      ],
+      "yaw": [
+       4,
+       3,
+       5
+      ],
+      "pitch": [
+       -20,
+       99,
+       101
+      ],
+      "focal": 300
+     },
+     {
+      "id": "left",
+      "eye": [
+       "-3",
+       "2",
+       "3.2"
+      ],
+      "yaw": [
+       -3,
+       4,
+       5
+      ],
+      "pitch": [
+       -7,
+       24,
+       25
+      ],
+      "focal": 300
+     }
+    ],
+    "pairs": [
+     [
+      "front",
+      "side"
+     ],
+     [
+      "side",
+      "left"
+     ],
+     [
+      "left",
+      "front"
+     ]
+    ]
+   }
+  ],
+  "pixels": [
+   [
+    12,
+    20
+   ],
+   [
+    60,
+    20
+   ],
+   [
+    97,
+    20
+   ],
+   [
+    130,
+    20
+   ],
+   [
+    160,
+    20
+   ],
+   [
+    203,
+    20
+   ],
+   [
+    248,
+    20
+   ],
+   [
+    301,
+    20
+   ],
+   [
+    12,
+    70
+   ],
+   [
+    60,
+    70
+   ],
+   [
+    97,
+    70
+   ],
+   [
+    130,
+    70
+   ],
+   [
+    160,
+    70
+   ],
+   [
+    203,
+    70
+   ],
+   [
+    248,
+    70
+   ],
+   [
+    301,
+    70
+   ],
+   [
+    12,
+    110
+   ],
+   [
+    60,
+    110
+   ],
+   [
+    97,
+    110
+   ],
+   [
+    130,
+    110
+   ],
+   [
+    160,
+    110
+   ],
+   [
+    203,
+    110
+   ],
+   [
+    248,
+    110
+   ],
+   [
+    301,
+    110
+   ],
+   [
+    12,
+    150
+   ],
+   [
+    60,
+    150
+   ],
+   [
+    97,
+    150
+   ],
+   [
+    130,
+    150
+   ],
+   [
+    160,
+    150
+   ],
+   [
+    203,
+    150
+   ],
+   [
+    248,
+    150
+   ],
+   [
+    301,
+    150
+   ],
+   [
+    12,
+    190
+   ],
+   [
+    60,
+    190
+   ],
+   [
+    97,
+    190
+   ],
+   [
+    130,
+    190
+   ],
+   [
+    160,
+    190
+   ],
+   [
+    203,
+    190
+   ],
+   [
+    248,
+    190
+   ],
+   [
+    301,
+    190
+   ],
+   [
+    12,
+    225
+   ],
+   [
+    60,
+    225
+   ],
+   [
+    97,
+    225
+   ],
+   [
+    130,
+    225
+   ],
+   [
+    160,
+    225
+   ],
+   [
+    203,
+    225
+   ],
+   [
+    248,
+    225
+   ],
+   [
+    301,
+    225
+   ]
+  ],
+  "answers": [
+   {"scene": "doorway", "from": "front", "to": "side", "column": 12, "row": 20, "object": 2, "depth": "4500/929", "world": ["-9669/4645", "8296/4645", "1/10"], "lands": ["250014910/3440851", "114366720/3440851"], "landsDepth": "3440851/580625", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 60, "row": 20, "object": 2, "depth": "4500/929", "world": ["-6069/4645", "8296/4645", "1/10"], "lands": ["316542910/3181651", "105942720/3181651"], "landsDepth": "3181651/580625", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 97, "row": 20, "object": 2, "depth": "4500/929", "world": ["-3294/4645", "8296/4645", "1/10"], "lands": ["367824910/2981851", "99449220/2981851"], "landsDepth": "2981851/580625", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 130, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 160, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 203, "row": 20, "object": 2, "depth": "4500/929", "world": ["4656/4645", "8296/4645", "1/10"], "lands": ["514740910/2409451", "80846220/2409451"], "landsDepth": "2409451/580625", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 248, "row": 20, "object": 2, "depth": "4500/929", "world": ["8031/4645", "8296/4645", "1/10"], "lands": ["577110910/2166451", "72948720/2166451"], "landsDepth": "2166451/580625", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 301, "row": 20, "object": 2, "depth": "4500/929", "world": ["12006/4645", "8296/4645", "1/10"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 12, "row": 70, "object": 2, "depth": "8500/1677", "world": ["-55141/25155", "8248/8385", "1/10"], "lands": ["471877830/6513463", "479070360/6513463"], "landsDepth": "6513463/1048125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 60, "row": 70, "object": 2, "depth": "8500/1677", "world": ["-34741/25155", "8248/8385", "1/10"], "lands": ["597541830/6023863", "463158360/6023863"], "landsDepth": "6023863/1048125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 97, "row": 70, "object": 2, "depth": "8500/1677", "world": ["-19016/25155", "8248/8385", "1/10"], "lands": ["694407830/5646463", "450892860/5646463"], "landsDepth": "5646463/1048125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 130, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 160, "row": 70, "object": 3, "depth": "34750/5031", "world": ["94033/301860", "3824/5031", "-7/4"], "lands": ["4372825745/19670407", "1661124165/19670407"], "landsDepth": "19670407/3144375", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 203, "row": 70, "object": 2, "depth": "8500/1677", "world": ["8678/8385", "8248/8385", "1/10"], "lands": ["971915830/4565263", "415753860/4565263"], "landsDepth": "4565263/1048125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 248, "row": 70, "object": 2, "depth": "8500/1677", "world": ["15053/8385", "8248/8385", "1/10"], "lands": ["1089725830/4106263", "400836360/4106263"], "landsDepth": "4106263/1048125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 301, "row": 70, "object": 2, "depth": "8500/1677", "world": ["67684/25155", "8248/8385", "1/10"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 12, "row": 110, "object": 2, "depth": "76500/14533", "world": ["-166263/72665", "20792/72665", "1/10"], "lands": ["4244218070/58722527", "6205552440/58722527"], "landsDepth": "58722527/9083125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 60, "row": 110, "object": 2, "depth": "76500/14533", "world": ["-105063/72665", "20792/72665", "1/10"], "lands": ["5375194070/54316127", "6062344440/54316127"], "landsDepth": "54316127/9083125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 97, "row": 110, "object": 2, "depth": "76500/14533", "world": ["-57888/72665", "20792/72665", "1/10"], "lands": ["6246988070/50919527", "5951954940/50919527"], "landsDepth": "50919527/9083125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 130, "row": 110, "object": 1, "depth": "250/39", "world": ["-773/2340", "0", "-473/468"], "lands": ["26956755/152843", "18678335/152843"], "landsDepth": "152843/24375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 160, "row": 110, "object": 1, "depth": "250/39", "world": ["727/2340", "0", "-473/468"], "lands": ["4180965/20549", "18385835/143843"], "landsDepth": "143843/24375", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 203, "row": 110, "object": 2, "depth": "76500/14533", "world": ["77262/72665", "20792/72665", "1/10"], "lands": ["8744560070/41188727", "5635703940/41188727"], "landsDepth": "41188727/9083125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 248, "row": 110, "object": 2, "depth": "76500/14533", "world": ["134637/72665", "20792/72665", "1/10"], "lands": ["9804850070/37057727", "785920920/5293961"], "landsDepth": "37057727/9083125", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 301, "row": 110, "object": 2, "depth": "76500/14533", "world": ["202212/72665", "20792/72665", "1/10"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 12, "row": 150, "object": 1, "depth": "250/59", "world": ["-107/60", "0", "887/708"], "lands": ["7579155/197983", "27176635/197983"], "landsDepth": "197983/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 60, "row": 150, "object": 1, "depth": "250/59", "world": ["-3913/3540", "0", "887/708"], "lands": ["11275155/183583", "26708635/183583"], "landsDepth": "183583/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 97, "row": 150, "object": 1, "depth": "250/59", "world": ["-2063/3540", "0", "887/708"], "lands": ["14124155/172483", "26347885/172483"], "landsDepth": "172483/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 130, "row": 150, "object": 1, "depth": "250/59", "world": ["-7/60", "0", "887/708"], "lands": ["16665155/162583", "26026135/162583"], "landsDepth": "162583/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 160, "row": 150, "object": 1, "depth": "250/59", "world": ["1087/3540", "0", "887/708"], "lands": ["18975155/153583", "25733635/153583"], "landsDepth": "153583/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 203, "row": 150, "object": 1, "depth": "250/59", "world": ["1079/1180", "0", "887/708"], "lands": ["22286155/140683", "25314385/140683"], "landsDepth": "140683/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 248, "row": 150, "object": 1, "depth": "250/59", "world": ["31/20", "0", "887/708"], "lands": ["25751155/127183", "24875635/127183"], "landsDepth": "127183/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 301, "row": 150, "object": 1, "depth": "250/59", "world": ["8137/3540", "0", "887/708"], "lands": ["29832155/111283", "24358885/111283"], "landsDepth": "111283/36875", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 12, "row": 190, "object": 1, "depth": "250/79", "world": ["-5953/4740", "0", "749/316"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 60, "row": 190, "object": 1, "depth": "250/79", "world": ["-3553/4740", "0", "749/316"], "lands": ["983555/193323", "11352145/64441"], "landsDepth": "193323/49375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 97, "row": 190, "object": 1, "depth": "250/79", "world": ["-1703/4740", "0", "749/316"], "lands": ["3832555/182223", "3743965/20247"], "landsDepth": "182223/49375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 130, "row": 190, "object": 1, "depth": "250/79", "world": ["-53/4740", "0", "749/316"], "lands": ["6373555/172323", "3708215/19147"], "landsDepth": "172323/49375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 160, "row": 190, "object": 1, "depth": "250/79", "world": ["1447/4740", "0", "749/316"], "lands": ["8683555/163323", "3675715/18147"], "landsDepth": "163323/49375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 203, "row": 190, "object": 1, "depth": "250/79", "world": ["1199/1580", "0", "749/316"], "lands": ["3998185/50141", "10887395/50141"], "landsDepth": "150423/49375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 248, "row": 190, "object": 1, "depth": "250/79", "world": ["1949/1580", "0", "749/316"], "lands": ["5153185/45641", "10741145/45641"], "landsDepth": "136923/49375", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 301, "row": 190, "object": 1, "depth": "250/79", "world": ["8497/4740", "0", "749/316"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 12, "row": 225, "object": 1, "depth": "500/193", "world": ["-2819/2895", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 60, "row": 225, "object": 1, "depth": "500/193", "world": ["-1619/2895", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 97, "row": 225, "object": 1, "depth": "500/193", "world": ["-694/2895", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 130, "row": 225, "object": 1, "depth": "500/193", "world": ["131/2895", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 160, "row": 225, "object": 1, "depth": "500/193", "world": ["881/2895", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 203, "row": 225, "object": 1, "depth": "500/193", "world": ["652/965", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 248, "row": 225, "object": 1, "depth": "500/193", "world": ["1027/965", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "front", "to": "side", "column": 301, "row": 225, "object": 1, "depth": "500/193", "world": ["4406/2895", "0", "3437/1158"], "outcome": "outside"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 12, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 60, "row": 20, "object": 2, "depth": "292500/48247", "world": ["-1176471/482470", "490383/241235", "1/10"], "outcome": "outside"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 97, "row": 20, "object": 2, "depth": "292500/53797", "world": ["-721371/537970", "540333/268985", "1/10"], "lands": ["366858580/6430813", "37193610/6430813"], "landsDepth": "6430813/1344925", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 130, "row": 20, "object": 2, "depth": "22500/4519", "world": ["-24267/45190", "44991/22595", "1/10"], "lands": ["58152160/540751", "3763470/540751"], "landsDepth": "540751/112975", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 160, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 203, "row": 20, "object": 2, "depth": "292500/69697", "world": ["582429/696970", "683433/348485", "1/10"], "lands": ["1616757580/8354713", "74876610/8354713"], "landsDepth": "8354713/1742425", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 248, "row": 20, "object": 2, "depth": "292500/76447", "world": ["1135929/764470", "744183/382235", "1/10"], "lands": ["2147375080/9171463", "90874110/9171463"], "landsDepth": "1310209/273025", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 301, "row": 20, "object": 2, "depth": "292500/84397", "world": ["1787829/843970", "815733/421985", "1/10"], "lands": ["2772324580/10133413", "109715610/10133413"], "landsDepth": "10133413/2109925", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 12, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 60, "row": 70, "object": 2, "depth": "97500/15149", "world": ["-392857/151490", "77061/75745", "1/10"], "outcome": "outside"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 97, "row": 70, "object": 2, "depth": "97500/16999", "world": ["-241157/169990", "93711/84995", "1/10"], "lands": ["123263860/2139871", "135609870/2139871"], "landsDepth": "2139871/424975", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 130, "row": 70, "object": 2, "depth": "97500/18649", "world": ["-105857/186490", "108561/93245", "1/10"], "lands": ["252970360/2339521", "139520370/2339521"], "landsDepth": "2339521/466225", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 160, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 203, "row": 70, "object": 2, "depth": "32500/7433", "world": ["64481/74330", "47137/37165", "1/10"], "lands": ["59988540/309019", "16463430/309019"], "landsDepth": "927057/185825", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 248, "row": 70, "object": 2, "depth": "32500/8183", "world": ["125981/81830", "53887/40915", "1/10"], "lands": ["79641040/339269", "1003290/19957"], "landsDepth": "145401/29225", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 301, "row": 70, "object": 2, "depth": "97500/27199", "world": ["595243/271990", "185511/135995", "1/10"], "lands": ["925085860/3374071", "159783870/3374071"], "landsDepth": "3374071/679975", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 12, "row": 110, "object": 1, "depth": "375/52", "world": ["-3223/800", "0", "5593/10400"], "outcome": "outside"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 60, "row": 110, "object": 2, "depth": "292500/43207", "world": ["-1180251/432070", "23823/216035", "1/10"], "outcome": "outside"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 97, "row": 110, "object": 2, "depth": "292500/48757", "world": ["-725151/487570", "73773/243785", "1/10"], "lands": ["372137980/6410653", "702538410/6410653"], "landsDepth": "6410653/1218925", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 130, "row": 110, "object": 2, "depth": "292500/53707", "world": ["-319251/537070", "118323/268535", "1/10"], "lands": ["761257480/7009603", "714269910/7009603"], "landsDepth": "7009603/1342675", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 160, "row": 110, "object": 1, "depth": "375/52", "world": ["-12299/10400", "0", "-16607/10400"], "lands": ["43608095/453242", "47230365/453242"], "landsDepth": "226621/32500", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 203, "row": 110, "object": 2, "depth": "292500/64657", "world": ["578649/646570", "216873/323285", "1/10"], "lands": ["1622036980/8334553", "740221410/8334553"], "landsDepth": "8334553/1616425", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 248, "row": 110, "object": 2, "depth": "292500/71407", "world": ["1132149/714070", "277623/357035", "1/10"], "lands": ["2152654480/9151303", "756218910/9151303"], "landsDepth": "1307329/255025", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 301, "row": 110, "object": 2, "depth": "292500/79357", "world": ["1784049/793570", "349173/396785", "1/10"], "lands": ["2777603980/10113253", "775060410/10113253"], "landsDepth": "10113253/1983925", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 12, "row": 150, "object": 1, "depth": "1125/236", "world": ["-72657/47200", "0", "87499/47200"], "lands": ["9987085/1079806", "182593695/1079806"], "landsDepth": "539903/147500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 60, "row": 150, "object": 1, "depth": "1125/236", "world": ["-43857/47200", "0", "65899/47200"], "lands": ["84723085/1209406", "186805695/1209406"], "landsDepth": "604703/147500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 97, "row": 150, "object": 1, "depth": "1125/236", "world": ["-21657/47200", "0", "49249/47200"], "lands": ["142332085/1309306", "190052445/1309306"], "landsDepth": "654653/147500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 130, "row": 150, "object": 1, "depth": "1125/236", "world": ["-1857/47200", "0", "34399/47200"], "lands": ["193713085/1398406", "192948195/1398406"], "landsDepth": "699203/147500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 160, "row": 150, "object": 1, "depth": "1125/236", "world": ["16143/47200", "0", "20899/47200"], "lands": ["240423085/1479406", "195580695/1479406"], "landsDepth": "739703/147500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 203, "row": 150, "object": 2, "depth": "292500/62417", "world": ["576969/624170", "9513/312085", "1/10"], "lands": ["1624383380/8325593", "1035930210/8325593"], "landsDepth": "8325593/1560425", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 248, "row": 150, "object": 2, "depth": "292500/69167", "world": ["1130469/691670", "70263/345835", "1/10"], "lands": ["2155000880/9142343", "1051927710/9142343"], "landsDepth": "1306049/247025", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 301, "row": 150, "object": 2, "depth": "292500/77117", "world": ["1782369/771170", "141813/385585", "1/10"], "lands": ["2779950380/10104293", "1070769210/10104293"], "landsDepth": "10104293/1927925", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 12, "row": 190, "object": 1, "depth": "1125/316", "world": ["-19617/63200", "0", "158219/63200"], "lands": ["119585885/1199486", "236483295/1199486"], "landsDepth": "599743/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 60, "row": 190, "object": 1, "depth": "1125/316", "world": ["9183/63200", "0", "136619/63200"], "lands": ["194321885/1329086", "240695295/1329086"], "landsDepth": "664543/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 97, "row": 190, "object": 1, "depth": "1125/316", "world": ["31383/63200", "0", "119969/63200"], "lands": ["251930885/1428986", "243942045/1428986"], "landsDepth": "714493/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 130, "row": 190, "object": 1, "depth": "1125/316", "world": ["51183/63200", "0", "105119/63200"], "lands": ["303311885/1518086", "246837795/1518086"], "landsDepth": "759043/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 160, "row": 190, "object": 1, "depth": "1125/316", "world": ["69183/63200", "0", "91619/63200"], "lands": ["350021885/1599086", "249470295/1599086"], "landsDepth": "799543/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 203, "row": 190, "object": 1, "depth": "1125/316", "world": ["94983/63200", "0", "72269/63200"], "lands": ["416972885/1715186", "253243545/1715186"], "landsDepth": "857593/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 248, "row": 190, "object": 1, "depth": "1125/316", "world": ["121983/63200", "0", "52019/63200"], "lands": ["487037885/1836686", "257192295/1836686"], "landsDepth": "918343/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 301, "row": 190, "object": 1, "depth": "1125/316", "world": ["153783/63200", "0", "28169/63200"], "lands": ["569558885/1979786", "261843045/1979786"], "landsDepth": "989893/197500", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 12, "row": 225, "object": 1, "depth": "1125/386", "world": ["26793/77200", "0", "220099/77200"], "lands": ["215484835/1304206", "283636695/1304206"], "landsDepth": "652103/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 60, "row": 225, "object": 1, "depth": "1125/386", "world": ["55593/77200", "0", "198499/77200"], "lands": ["290220835/1433806", "287848695/1433806"], "landsDepth": "716903/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 97, "row": 225, "object": 1, "depth": "1125/386", "world": ["77793/77200", "0", "181849/77200"], "lands": ["347829835/1533706", "291095445/1533706"], "landsDepth": "766853/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 130, "row": 225, "object": 1, "depth": "1125/386", "world": ["97593/77200", "0", "166999/77200"], "lands": ["399210835/1622806", "293991195/1622806"], "landsDepth": "811403/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 160, "row": 225, "object": 1, "depth": "1125/386", "world": ["115593/77200", "0", "153499/77200"], "lands": ["445920835/1703806", "296623695/1703806"], "landsDepth": "851903/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 203, "row": 225, "object": 1, "depth": "1125/386", "world": ["141393/77200", "0", "134149/77200"], "lands": ["512871835/1819906", "300396945/1819906"], "landsDepth": "909953/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 248, "row": 225, "object": 1, "depth": "1125/386", "world": ["168393/77200", "0", "113899/77200"], "lands": ["582936835/1941406", "304345695/1941406"], "landsDepth": "970703/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "side", "to": "front", "column": 301, "row": 225, "object": 1, "depth": "1125/386", "world": ["200193/77200", "0", "90049/77200"], "lands": ["665457835/2084506", "308996445/2084506"], "landsDepth": "1042253/241250", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 12, "row": 20, "object": 2, "depth": "4500/929", "world": ["-9669/4645", "8296/4645", "1/10"], "lands": ["340010480/1131503", "1795980/66559"], "landsDepth": "1131503/232250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 60, "row": 20, "object": 2, "depth": "4500/929", "world": ["-6069/4645", "8296/4645", "1/10"], "lands": ["286010480/1131503", "1795980/66559"], "landsDepth": "1131503/232250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 97, "row": 20, "object": 2, "depth": "4500/929", "world": ["-3294/4645", "8296/4645", "1/10"], "lands": ["244385480/1131503", "1795980/66559"], "landsDepth": "1131503/232250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 130, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 160, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 203, "row": 20, "object": 2, "depth": "4500/929", "world": ["4656/4645", "8296/4645", "1/10"], "lands": ["125135480/1131503", "1795980/66559"], "landsDepth": "1131503/232250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 248, "row": 20, "object": 2, "depth": "4500/929", "world": ["8031/4645", "8296/4645", "1/10"], "lands": ["74510480/1131503", "1795980/66559"], "landsDepth": "1131503/232250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 301, "row": 20, "object": 2, "depth": "4500/929", "world": ["12006/4645", "8296/4645", "1/10"], "lands": ["14885480/1131503", "1795980/66559"], "landsDepth": "1131503/232250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 12, "row": 70, "object": 2, "depth": "8500/1677", "world": ["-55141/25155", "8248/8385", "1/10"], "lands": ["642738240/2136739", "163295580/2136739"], "landsDepth": "2136739/419250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 60, "row": 70, "object": 2, "depth": "8500/1677", "world": ["-34741/25155", "8248/8385", "1/10"], "lands": ["540738240/2136739", "163295580/2136739"], "landsDepth": "2136739/419250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 97, "row": 70, "object": 2, "depth": "8500/1677", "world": ["-19016/25155", "8248/8385", "1/10"], "lands": ["462113240/2136739", "163295580/2136739"], "landsDepth": "2136739/419250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 130, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 160, "row": 70, "object": 3, "depth": "34750/5031", "world": ["94033/301860", "3824/5031", "-7/4"], "lands": ["638753990/4255189", "507723330/4255189"], "landsDepth": "4255189/1257750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 203, "row": 70, "object": 2, "depth": "8500/1677", "world": ["8678/8385", "8248/8385", "1/10"], "lands": ["236863240/2136739", "163295580/2136739"], "landsDepth": "2136739/419250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 248, "row": 70, "object": 2, "depth": "8500/1677", "world": ["15053/8385", "8248/8385", "1/10"], "lands": ["12839840/194249", "163295580/2136739"], "landsDepth": "2136739/419250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 301, "row": 70, "object": 2, "depth": "8500/1677", "world": ["67684/25155", "8248/8385", "1/10"], "lands": ["28613240/2136739", "163295580/2136739"], "landsDepth": "2136739/419250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 12, "row": 110, "object": 2, "depth": "76500/14533", "world": ["-166263/72665", "20792/72665", "1/10"], "lands": ["5788216960/19226731", "2230157820/19226731"], "landsDepth": "19226731/3633250", "outcome": "hidden", "by": 4},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 60, "row": 110, "object": 2, "depth": "76500/14533", "world": ["-105063/72665", "20792/72665", "1/10"], "lands": ["4870216960/19226731", "2230157820/19226731"], "landsDepth": "19226731/3633250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 97, "row": 110, "object": 2, "depth": "76500/14533", "world": ["-57888/72665", "20792/72665", "1/10"], "lands": ["4162591960/19226731", "2230157820/19226731"], "landsDepth": "19226731/3633250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 130, "row": 110, "object": 1, "depth": "250/39", "world": ["-773/2340", "0", "-473/468"], "lands": ["8268210/41981", "6544070/41981"], "landsDepth": "41981/9750", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 160, "row": 110, "object": 1, "depth": "250/39", "world": ["727/2340", "0", "-473/468"], "lands": ["6393210/41981", "6544070/41981"], "landsDepth": "41981/9750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 203, "row": 110, "object": 2, "depth": "76500/14533", "world": ["77262/72665", "20792/72665", "1/10"], "lands": ["2135341960/19226731", "2230157820/19226731"], "landsDepth": "19226731/3633250", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 248, "row": 110, "object": 2, "depth": "76500/14533", "world": ["134637/72665", "20792/72665", "1/10"], "lands": ["1274716960/19226731", "2230157820/19226731"], "landsDepth": "19226731/3633250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 301, "row": 110, "object": 2, "depth": "76500/14533", "world": ["202212/72665", "20792/72665", "1/10"], "lands": ["261091960/19226731", "2230157820/19226731"], "landsDepth": "19226731/3633250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 12, "row": 150, "object": 1, "depth": "250/59", "world": ["-107/60", "0", "887/708"], "lands": ["24066010/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 60, "row": 150, "object": 1, "depth": "250/59", "world": ["-3913/3540", "0", "887/708"], "lands": ["21066010/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 97, "row": 150, "object": 1, "depth": "250/59", "world": ["-2063/3540", "0", "887/708"], "lands": ["18753510/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 130, "row": 150, "object": 1, "depth": "250/59", "world": ["-7/60", "0", "887/708"], "lands": ["16691010/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 160, "row": 150, "object": 1, "depth": "250/59", "world": ["1087/3540", "0", "887/708"], "lands": ["14816010/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 203, "row": 150, "object": 1, "depth": "250/59", "world": ["1079/1180", "0", "887/708"], "lands": ["12128510/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 248, "row": 150, "object": 1, "depth": "250/59", "world": ["31/20", "0", "887/708"], "lands": ["9316010/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 301, "row": 150, "object": 1, "depth": "250/59", "world": ["8137/3540", "0", "887/708"], "lands": ["6003510/95561", "10941670/95561"], "landsDepth": "95561/14750", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 12, "row": 190, "object": 1, "depth": "250/79", "world": ["-5953/4740", "0", "749/316"], "lands": ["32488810/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 60, "row": 190, "object": 1, "depth": "250/79", "world": ["-3553/4740", "0", "749/316"], "lands": ["29488810/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 97, "row": 190, "object": 1, "depth": "250/79", "world": ["-1703/4740", "0", "749/316"], "lands": ["27176310/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 130, "row": 190, "object": 1, "depth": "250/79", "world": ["-53/4740", "0", "749/316"], "lands": ["25113810/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 160, "row": 190, "object": 1, "depth": "250/79", "world": ["1447/4740", "0", "749/316"], "lands": ["23238810/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 203, "row": 190, "object": 1, "depth": "250/79", "world": ["1199/1580", "0", "749/316"], "lands": ["20551310/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 248, "row": 190, "object": 1, "depth": "250/79", "world": ["1949/1580", "0", "749/316"], "lands": ["17738810/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 301, "row": 190, "object": 1, "depth": "250/79", "world": ["8497/4740", "0", "749/316"], "lands": ["14426310/149141", "902310/8773"], "landsDepth": "149141/19750", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 12, "row": 225, "object": 1, "depth": "500/193", "world": ["-2819/2895", "0", "3437/1158"], "lands": ["79717520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "hidden", "by": 2},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 60, "row": 225, "object": 1, "depth": "500/193", "world": ["-1619/2895", "0", "3437/1158"], "lands": ["73717520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 97, "row": 225, "object": 1, "depth": "500/193", "world": ["-694/2895", "0", "3437/1158"], "lands": ["69092520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "seen"},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 130, "row": 225, "object": 1, "depth": "500/193", "world": ["131/2895", "0", "3437/1158"], "lands": ["64967520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 160, "row": 225, "object": 1, "depth": "500/193", "world": ["881/2895", "0", "3437/1158"], "lands": ["61217520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 203, "row": 225, "object": 1, "depth": "500/193", "world": ["652/965", "0", "3437/1158"], "lands": ["55842520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 248, "row": 225, "object": 1, "depth": "500/193", "world": ["1027/965", "0", "3437/1158"], "lands": ["50217520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "hidden", "by": 3},
+   {"scene": "doorway", "from": "front", "to": "behind", "column": 301, "row": 225, "object": 1, "depth": "500/193", "world": ["4406/2895", "0", "3437/1158"], "lands": ["43592520/392047", "38374340/392047"], "landsDepth": "392047/48250", "outcome": "hidden", "by": 3},
+   {"scene": "twins", "from": "front", "to": "side", "column": 12, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 60, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 97, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 130, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 160, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 203, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 248, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 301, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 12, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 60, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 97, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 130, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 160, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 203, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 248, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 301, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 12, "row": 110, "object": 1, "depth": "2375/312", "world": ["-125149/37440", "0", "-103903/37440"], "lands": ["9320174180/55242993", "489797320/4249461"], "landsDepth": "1416487/161600", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 60, "row": 110, "object": 1, "depth": "2375/312", "world": ["-79549/37440", "0", "-103903/37440"], "lands": ["9738782180/49223793", "6009861160/49223793"], "landsDepth": "16407931/2100800", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 97, "row": 110, "object": 1, "depth": "2375/312", "world": ["-44399/37440", "0", "-103903/37440"], "lands": ["10061459180/44583993", "5734285160/44583993"], "landsDepth": "14861331/2100800", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 130, "row": 110, "object": 1, "depth": "2375/312", "world": ["-13049/37440", "0", "-103903/37440"], "lands": ["10349252180/40445793", "5488501160/40445793"], "landsDepth": "13481931/2100800", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 160, "row": 110, "object": 1, "depth": "2375/312", "world": ["15451/37440", "0", "-103903/37440"], "lands": ["10610882180/36683793", "5265061160/36683793"], "landsDepth": "12227931/2100800", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 203, "row": 110, "object": 1, "depth": "2375/312", "world": ["18767/12480", "0", "-103903/37440"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 248, "row": 110, "object": 1, "depth": "2375/312", "world": ["33017/12480", "0", "-103903/37440"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 301, "row": 110, "object": 1, "depth": "2375/312", "world": ["149401/37440", "0", "-103903/37440"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 12, "row": 150, "object": 1, "depth": "2375/472", "world": ["-1991/960", "0", "-4943/56640"], "lands": ["6197236580/59015233", "8174113960/59015233"], "landsDepth": "59015233/9534400", "outcome": "hidden", "by": 2},
+   {"scene": "twins", "from": "front", "to": "side", "column": 60, "row": 150, "object": 1, "depth": "2375/472", "world": ["-71869/56640", "0", "-4943/56640"], "lands": ["6615844580/52996033", "7816609960/52996033"], "landsDepth": "52996033/9534400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 97, "row": 150, "object": 1, "depth": "2375/472", "world": ["-36719/56640", "0", "-4943/56640"], "lands": ["6938521580/48356233", "7541033960/48356233"], "landsDepth": "48356233/9534400", "outcome": "hidden", "by": 4},
+   {"scene": "twins", "from": "front", "to": "side", "column": 130, "row": 150, "object": 4, "depth": "65250/13973", "world": ["-16541/279460", "19103/139730", "1/4"], "lands": ["30241159540/206252429", "33318300480/206252429"], "landsDepth": "618757287/141127300", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 160, "row": 150, "object": 1, "depth": "2375/472", "world": ["23131/56640", "0", "-4943/56640"], "lands": ["7487944580/40456033", "7071809960/40456033"], "landsDepth": "40456033/9534400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 203, "row": 150, "object": 1, "depth": "2375/472", "world": ["21327/18880", "0", "-4943/56640"], "lands": ["7862947580/35063833", "6751545960/35063833"], "landsDepth": "35063833/9534400", "outcome": "hidden", "by": 6},
+   {"scene": "twins", "from": "front", "to": "side", "column": 248, "row": 150, "object": 6, "depth": "65250/13973", "world": ["496759/279460", "19103/139730", "1/4"], "lands": ["34953253540/138496829", "29294028480/138496829"], "landsDepth": "415490487/141127300", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 301, "row": 150, "object": 1, "depth": "2375/472", "world": ["157081/56640", "0", "-4943/56640"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 12, "row": 190, "object": 1, "depth": "2375/632", "world": ["-109789/75840", "0", "31339/25280"], "lands": ["3074298980/62787473", "9980862760/62787473"], "landsDepth": "62787473/12766400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 60, "row": 190, "object": 1, "depth": "2375/632", "world": ["-64189/75840", "0", "31339/25280"], "lands": ["3492906980/56768273", "9623358760/56768273"], "landsDepth": "56768273/12766400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 97, "row": 190, "object": 1, "depth": "2375/632", "world": ["-29039/75840", "0", "31339/25280"], "lands": ["3815583980/52128473", "9347782760/52128473"], "landsDepth": "52128473/12766400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 130, "row": 190, "object": 1, "depth": "2375/632", "world": ["2311/75840", "0", "31339/25280"], "lands": ["4103376980/47990273", "9101998760/47990273"], "landsDepth": "47990273/12766400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 160, "row": 190, "object": 1, "depth": "2375/632", "world": ["30811/75840", "0", "31339/25280"], "lands": ["4365006980/44228273", "8878558760/44228273"], "landsDepth": "44228273/12766400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 203, "row": 190, "object": 1, "depth": "2375/632", "world": ["23887/25280", "0", "31339/25280"], "lands": ["4740009980/38836073", "8558294760/38836073"], "landsDepth": "38836073/12766400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 248, "row": 190, "object": 1, "depth": "2375/632", "world": ["38137/25280", "0", "31339/25280"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 301, "row": 190, "object": 1, "depth": "2375/632", "world": ["164761/75840", "0", "31339/25280"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 12, "row": 225, "object": 1, "depth": "2375/772", "world": ["-103069/92640", "0", "180607/92640"], "lands": ["341728580/66088183", "11561767960/66088183"], "landsDepth": "66088183/15594400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 60, "row": 225, "object": 1, "depth": "2375/772", "world": ["-57469/92640", "0", "180607/92640"], "lands": ["760336580/60068983", "11204263960/60068983"], "landsDepth": "60068983/15594400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 97, "row": 225, "object": 1, "depth": "2375/772", "world": ["-22319/92640", "0", "180607/92640"], "lands": ["1083013580/55429183", "10928687960/55429183"], "landsDepth": "55429183/15594400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 130, "row": 225, "object": 1, "depth": "2375/772", "world": ["9031/92640", "0", "180607/92640"], "lands": ["1370806580/51290983", "10682903960/51290983"], "landsDepth": "51290983/15594400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 160, "row": 225, "object": 1, "depth": "2375/772", "world": ["37531/92640", "0", "180607/92640"], "lands": ["1632436580/47528983", "10459463960/47528983"], "landsDepth": "47528983/15594400", "outcome": "seen"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 203, "row": 225, "object": 1, "depth": "2375/772", "world": ["26127/30880", "0", "180607/92640"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 248, "row": 225, "object": 1, "depth": "2375/772", "world": ["40377/30880", "0", "180607/92640"], "outcome": "outside"},
+   {"scene": "twins", "from": "front", "to": "side", "column": 301, "row": 225, "object": 1, "depth": "2375/772", "world": ["171481/92640", "0", "180607/92640"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 12, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 60, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 97, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 130, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 160, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 203, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 248, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 301, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 12, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 60, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 97, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 130, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 160, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 203, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 248, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 301, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 12, "row": 110, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 60, "row": 110, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 97, "row": 110, "object": 1, "depth": "32320/3373", "world": ["-271169/50595", "0", "-74597/50595"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 130, "row": 110, "object": 1, "depth": "32320/3373", "world": ["-1195861/252975", "0", "-586297/252975"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 160, "row": 110, "object": 1, "depth": "32320/3373", "world": ["-1050421/252975", "0", "-780217/252975"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 203, "row": 110, "object": 1, "depth": "32320/3373", "world": ["-841957/252975", "0", "-352723/84325"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 248, "row": 110, "object": 1, "depth": "32320/3373", "world": ["-623797/252975", "0", "-449683/84325"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 301, "row": 110, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 12, "row": 150, "object": 1, "depth": "32320/6013", "world": ["-5963/2577", "0", "145931/90195"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 60, "row": 150, "object": 1, "depth": "32320/6013", "world": ["-810821/450975", "0", "419383/450975"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 97, "row": 150, "object": 1, "depth": "32320/6013", "world": ["-126289/90195", "0", "5149/12885"], "lands": ["866320930/6825123", "1396230560/6825123"], "landsDepth": "13650246/3758125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 130, "row": 150, "object": 1, "depth": "32320/6013", "world": ["-471461/450975", "0", "-33097/450975"], "lands": ["1036970530/7891683", "1430893760/7891683"], "landsDepth": "15783366/3758125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 160, "row": 150, "object": 4, "depth": "954450/232417", "world": ["1/4", "1755059/4648340", "266053/1162085"], "lands": ["570873278560/2677473991", "381612475020/2677473991"], "landsDepth": "2677473991/581042500", "outcome": "hidden", "by": 4},
+   {"scene": "twins", "from": "side", "to": "left", "column": 203, "row": 150, "object": 5, "depth": "143925/34948", "world": ["832107/1397920", "522967/1397920", "-1/4"], "lands": ["186967123280/904404083", "118177234260/904404083"], "landsDepth": "904404083/174740000", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 248, "row": 150, "object": 5, "depth": "712050/179089", "world": ["21/20", "1491683/3581780", "-562907/895445"], "lands": ["536147175520/2559441847", "304739555340/2559441847"], "landsDepth": "2559441847/447722500", "outcome": "hidden", "by": 5},
+   {"scene": "twins", "from": "side", "to": "left", "column": 301, "row": 150, "object": 1, "depth": "32320/6013", "world": ["357547/450975", "0", "-1138441/450975"], "lands": ["1921245730/13418403", "1610512160/13418403"], "landsDepth": "26836806/3758125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 12, "row": 190, "object": 1, "depth": "32320/8653", "world": ["-4255/8653", "0", "256571/129795"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 60, "row": 190, "object": 1, "depth": "32320/8653", "world": ["-28807/216325", "0", "972583/648975"], "lands": ["2554436930/9512723", "1999202560/9512723"], "landsDepth": "19025446/5408125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 97, "row": 190, "object": 1, "depth": "32320/8653", "world": ["6197/43265", "0", "146683/129795"], "lands": ["915257110/3569521", "2038067360/10708563"], "landsDepth": "21417126/5408125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 130, "row": 190, "object": 1, "depth": "32320/8653", "world": ["84313/216325", "0", "520103/648975"], "lands": ["324046770/1308347", "2072730560/11775123"], "landsDepth": "23550246/5408125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 160, "row": 190, "object": 1, "depth": "32320/8653", "world": ["132793/216325", "0", "326183/648975"], "lands": ["1023852310/4248241", "2104242560/12744723"], "landsDepth": "25489446/5408125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 203, "row": 190, "object": 1, "depth": "32320/8653", "world": ["202281/216325", "0", "16077/216325"], "lands": ["3293918530/14134483", "2149409760/14134483"], "landsDepth": "28268966/5408125", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 248, "row": 190, "object": 6, "depth": "118675/40208", "world": ["2762827/1608320", "539857/1608320", "1/4"], "lands": ["98719618960/365161431", "46721691820/365161431"], "landsDepth": "1095484293/201040000", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 301, "row": 190, "object": 1, "depth": "32320/8653", "world": ["360649/216325", "0", "-585241/648975"], "lands": ["422299570/1922427", "2252348960/17301843"], "landsDepth": "34603686/5408125", "outcome": "hidden", "by": 5},
+   {"scene": "twins", "from": "side", "to": "left", "column": 12, "row": 225, "object": 1, "depth": "32320/10963", "world": ["12589/32889", "0", "18599/8655"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 60, "row": 225, "object": 1, "depth": "32320/10963", "world": ["547429/822225", "0", "1456633/822225"], "outcome": "outside"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 97, "row": 225, "object": 1, "depth": "32320/10963", "world": ["145361/164445", "0", "243493/164445"], "lands": ["4390290430/14106573", "2599674560/14106573"], "landsDepth": "28213146/6851875", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 130, "row": 225, "object": 1, "depth": "32320/10963", "world": ["886789/822225", "0", "1004153/822225"], "lands": ["4560940030/15173133", "2634337760/15173133"], "landsDepth": "30346266/6851875", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 160, "row": 225, "object": 1, "depth": "32320/10963", "world": ["1032229/822225", "0", "810233/822225"], "lands": ["4716076030/16142733", "2665849760/16142733"], "landsDepth": "32285466/6851875", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 203, "row": 225, "object": 1, "depth": "32320/10963", "world": ["1240693/822225", "0", "177427/274075"], "lands": ["4938437630/17532493", "2711016960/17532493"], "landsDepth": "35064986/6851875", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 248, "row": 225, "object": 1, "depth": "32320/10963", "world": ["1458853/822225", "0", "80467/274075"], "lands": ["5171141630/18986893", "2758284960/18986893"], "landsDepth": "37973786/6851875", "outcome": "seen"},
+   {"scene": "twins", "from": "side", "to": "left", "column": 301, "row": 225, "object": 1, "depth": "32320/10963", "world": ["1715797/822225", "0", "-101191/822225"], "lands": ["5445215230/20699853", "2813956160/20699853"], "landsDepth": "41399706/6851875", "outcome": "hidden", "by": 6},
+   {"scene": "twins", "from": "left", "to": "front", "column": 12, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 60, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 97, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 130, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 160, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 203, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 248, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 301, "row": 20, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 12, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 60, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 97, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 130, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 160, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 203, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 248, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 301, "row": 70, "outcome": "NOTHING_THERE"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 12, "row": 110, "object": 1, "depth": "625/78", "world": ["-13981/9360", "0", "-10061/1872"], "lands": ["20457235/197096", "17983745/197096"], "landsDepth": "49274/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 60, "row": 110, "object": 1, "depth": "625/78", "world": ["-337/720", "0", "-8621/1872"], "lands": ["24153235/182696", "17515745/182696"], "landsDepth": "45674/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 97, "row": 110, "object": 1, "depth": "625/78", "world": ["3019/9360", "0", "-7511/1872"], "lands": ["27002235/171596", "17154995/171596"], "landsDepth": "42899/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 130, "row": 110, "object": 1, "depth": "625/78", "world": ["9619/9360", "0", "-6521/1872"], "lands": ["29543235/161696", "16833245/161696"], "landsDepth": "40424/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 160, "row": 110, "object": 1, "depth": "625/78", "world": ["15619/9360", "0", "-5621/1872"], "lands": ["31853235/152696", "16540745/152696"], "landsDepth": "38174/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 203, "row": 110, "object": 1, "depth": "625/78", "world": ["207/80", "0", "-4331/1872"], "lands": ["35164235/139796", "16121495/139796"], "landsDepth": "34949/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 248, "row": 110, "object": 1, "depth": "625/78", "world": ["3691/1040", "0", "-2981/1872"], "lands": ["38629235/126296", "15682745/126296"], "landsDepth": "31574/4875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 301, "row": 110, "object": 1, "depth": "625/78", "world": ["43819/9360", "0", "-107/144"], "outcome": "outside"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 12, "row": 150, "object": 1, "depth": "625/118", "world": ["-30061/14160", "0", "-6541/2832"], "lands": ["11492035/211376", "24385345/211376"], "landsDepth": "52844/7375", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 60, "row": 150, "object": 1, "depth": "625/118", "world": ["-20461/14160", "0", "-5101/2832"], "lands": ["15188035/196976", "23917345/196976"], "landsDepth": "49244/7375", "outcome": "hidden", "by": 3},
+   {"scene": "twins", "from": "left", "to": "front", "column": 97, "row": 150, "object": 1, "depth": "625/118", "world": ["-13061/14160", "0", "-3991/2832"], "lands": ["18037035/185876", "23556595/185876"], "landsDepth": "46469/7375", "outcome": "hidden", "by": 3},
+   {"scene": "twins", "from": "left", "to": "front", "column": 130, "row": 150, "object": 3, "depth": "258750/60317", "world": ["-1133709/1206340", "22930/60317", "-1/4"], "lands": ["6199249090/76626049", "9652245030/76626049"], "landsDepth": "76626049/15079250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 160, "row": 150, "object": 1, "depth": "625/118", "world": ["-461/14160", "0", "-2101/2832"], "lands": ["22888035/166976", "22942345/166976"], "landsDepth": "41744/7375", "outcome": "hidden", "by": 4},
+   {"scene": "twins", "from": "left", "to": "front", "column": 203, "row": 150, "object": 4, "depth": "221250/49367", "world": ["24501/987340", "15190/49367", "1/4"], "lands": ["7737534190/57041659", "7995049230/57041659"], "landsDepth": "57041659/12341750", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 248, "row": 150, "object": 1, "depth": "625/118", "world": ["5713/4720", "0", "539/2832"], "lands": ["29664035/140576", "22084345/140576"], "landsDepth": "35144/7375", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 301, "row": 150, "object": 1, "depth": "625/118", "world": ["27739/14160", "0", "2129/2832"], "lands": ["33745035/124676", "21567595/124676"], "landsDepth": "31169/7375", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 12, "row": 190, "object": 1, "depth": "625/158", "world": ["-46141/18960", "0", "-1007/1264"], "lands": ["2526835/225656", "30786945/225656"], "landsDepth": "56414/9875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 60, "row": 190, "object": 1, "depth": "625/158", "world": ["-36541/18960", "0", "-527/1264"], "lands": ["6222835/211256", "30318945/211256"], "landsDepth": "52814/9875", "outcome": "hidden", "by": 2},
+   {"scene": "twins", "from": "left", "to": "front", "column": 97, "row": 190, "object": 2, "depth": "73750/21009", "world": ["-2145019/1260540", "4730/21009", "1/4"], "lands": ["591895130/24396493", "3541878210/24396493"], "landsDepth": "24396493/5252250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 130, "row": 190, "object": 1, "depth": "625/158", "world": ["-22541/18960", "0", "173/1264"], "lands": ["11612835/190256", "29636445/190256"], "landsDepth": "47564/9875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 160, "row": 190, "object": 1, "depth": "625/158", "world": ["-16541/18960", "0", "473/1264"], "lands": ["13922835/181256", "29343945/181256"], "landsDepth": "45314/9875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 203, "row": 190, "object": 1, "depth": "625/158", "world": ["-2647/6320", "0", "903/1264"], "lands": ["17233835/168356", "28924695/168356"], "landsDepth": "42089/9875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 248, "row": 190, "object": 1, "depth": "625/158", "world": ["353/6320", "0", "1353/1264"], "lands": ["20698835/154856", "28485945/154856"], "landsDepth": "38714/9875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 301, "row": 190, "object": 1, "depth": "625/158", "world": ["11659/18960", "0", "1883/1264"], "lands": ["24779835/138956", "27969195/138956"], "landsDepth": "34739/9875", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 12, "row": 225, "object": 1, "depth": "625/193", "world": ["-60211/23160", "0", "59/4632"], "outcome": "outside"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 60, "row": 225, "object": 1, "depth": "625/193", "world": ["-50611/23160", "0", "1499/4632"], "outcome": "outside"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 97, "row": 225, "object": 1, "depth": "625/193", "world": ["-43211/23160", "0", "2609/4632"], "lands": ["1227285/212651", "35559595/212651"], "landsDepth": "212651/48250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 130, "row": 225, "object": 1, "depth": "625/193", "world": ["-36611/23160", "0", "3599/4632"], "lands": ["3768285/202751", "35237845/202751"], "landsDepth": "202751/48250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 160, "row": 225, "object": 1, "depth": "625/193", "world": ["-30611/23160", "0", "4499/4632"], "lands": ["6078285/193751", "34945345/193751"], "landsDepth": "193751/48250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 203, "row": 225, "object": 1, "depth": "625/193", "world": ["-7337/7720", "0", "5789/4632"], "lands": ["9389285/180851", "34526095/180851"], "landsDepth": "180851/48250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 248, "row": 225, "object": 1, "depth": "625/193", "world": ["-4337/7720", "0", "7139/4632"], "lands": ["12854285/167351", "34087345/167351"], "landsDepth": "167351/48250", "outcome": "seen"},
+   {"scene": "twins", "from": "left", "to": "front", "column": 301, "row": 225, "object": 1, "depth": "625/193", "world": ["-2411/23160", "0", "8729/4632"], "lands": ["16935285/151451", "33570595/151451"], "landsDepth": "151451/48250", "outcome": "seen"}
+  ],
+  "note": "Turned boxes are set straight in both scenes."
+ },
+ "realModel": {
+  "status": "not-admitted",
+  "note": "Written before any vision model was looked at. No encoder has passed the admission gates, so none was run and nothing below was measured. The numbers are what a candidate has to reach on pictures with a right to use them and answers that it has not seen.",
+  "targets": {
+   "objectAccuracy": 0.95,
+   "falseAssociationShare": 0.01,
+   "localizationIoU": 0.75,
+   "revisionAccuracy": 1.0,
+   "coverageOf95": [
+    0.93,
+    0.97
+   ],
+   "abstainsWhenItMust": 1.0
+  },
+  "budget": {
+   "pairsJudgedOnce": 400,
+   "runsPerCandidate": 1,
+   "secondsPerPair": 2.0,
+   "peakMemoryMiB": 4096,
+   "network": "none"
+  },
+  "mustBeat": "the geometry baseline where depth exists, and the colour baseline where it does not"
+ }
+}
