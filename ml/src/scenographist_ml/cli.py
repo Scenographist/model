@@ -42,6 +42,13 @@ def _dataset(root: Path, check: bool, out: Path | None) -> dict[str, object]:
     return {"files": {n: len(b) for n, b in files.items()}, "changed": [] if check else stale}
 
 
+def _in_repository(root: Path) -> Path:
+    """Nothing is made or compared in a folder that has no contracts. Asked before any work."""
+    if not (root / "contracts/ml/scene-cue").is_dir():
+        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    return root
+
+
 def _expert(root: Path, check: bool) -> dict[str, object]:
     """Compiles the made-up expert edits and keeps what it gives, or compares."""
     import tempfile  # noqa: PLC0415
@@ -50,7 +57,7 @@ def _expert(root: Path, check: bool) -> dict[str, object]:
     from .data.expert_fixture import write  # noqa: PLC0415
     from .data.expert_pairs import export  # noqa: PLC0415
 
-    where = root / "contracts/ml/expert-pairs"
+    where = _in_repository(root) / "contracts/ml/expert-pairs"
     with tempfile.TemporaryDirectory() as scratch:
         intake, rights = write(Path(scratch) / "in")
         manifest, receipt = export(Path(scratch) / "in", Path(scratch) / "out", intake, rights)
@@ -82,9 +89,7 @@ def _evaluate(root: Path, check: bool) -> dict[str, object]:
     from .evaluation.compare import baselines  # noqa: PLC0415
     from .runtime.artifacts import pretty  # noqa: PLC0415
 
-    where = root / "contracts/ml/scene-cue"
-    if not where.is_dir():
-        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    where = _in_repository(root) / "contracts/ml/scene-cue"
     results = {"baseline-results.v1.json": baselines(), "challenge-results.v1.json": report()}
     for name, out in results.items():
         if not check:
