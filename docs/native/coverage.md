@@ -6,6 +6,8 @@ python3 scripts/layout-coverage.py --offline
 
 It needs Python 3.12 or later, no packages, and the program built in `native/`. `--torch`, with the Python of `ml/`, also runs the real set ranker. It takes about half a minute and ends with an error if a limit is missed. The rooms, lists and limits are in `contracts/native-compute/fixtures/layout-coverage/manifest.v1.json`, written and committed before the first run.
 
+**Regression follow-up:** the measured coverage and timings below describe the earlier clipped-grid implementation. Re-run the frozen coverage benchmark and update its receipt before using those numbers as evidence for the revised search. The existing planner golden answers are not regenerated to conceal a loss of quality.
+
 ## The ten reported cases
 
 [PR 300](https://github.com/Scenographist/model/pull/300) names ten tasks whose label says that an answer exists, and for which the planner has none. **None of the ten has an answer to the request that the planner got.** The request lets an object move by 3 m. The label is about a list of written edits, and those that are allowed move 4.0 to 5.9 m.
@@ -37,7 +39,7 @@ The labels in the data set are not changed. They answer another question and are
 
 A best choice is one that no other place beats on every goal. It counts as kept if a layout that is given is as good on every goal. Regret is what the best layout given loses on the sum of the goals.
 
-- **A zone that is asked for** was not used to choose where to look. A zone of 1.4 m in a room of 8 m was met by luck. Now no try is spent outside the box around it. No place that is permitted is lost by that. Both implementations do it, and questions without such a zone get the same layouts as before.
+- **A zone that is asked for** was not used to choose where to look. A zone of 1.4 m in a room of 8 m was met by luck. The original grid is retained, and the random-search range is clipped to the requested zone only when neither the unchanged layout nor that grid is permitted. Both implementations use the same search budget. This avoids moving the grid and losing an existing exact candidate.
 - In narrow rooms the reference and the grid have different places, so not every choice can be kept. In wide rooms they have the same places, so a loss there has a cause: 16 choices are lost to the budget and 291 to the 24 places in the list of the planner.
 - The largest regret, 1.16 m, is a room with two movable objects: 2,000 tries do not cover its 14,884 combinations.
 

@@ -73,7 +73,7 @@ export function findAlternatives(problem: Problem): Result {
   const found = conflicts(problem, scene), unchanged = check(problem, scene, []);
   if (found.length) return { ...empty, status: 'infeasible', unchanged, conflicts: found };
 
-  const ranges = problem.freedoms.map((f) => range(scene, f, problem.limits)), tried = new Map<string, Checked>([[unchanged.id, unchanged]]), failing: Record<string, number> = {}, ok = (c: Checked) => !c.failures.length;
+  const ranges = problem.freedoms.map((f) => range(scene, f, [])), tried = new Map<string, Checked>([[unchanged.id, unchanged]]), failing: Record<string, number> = {}, ok = (c: Checked) => !c.failures.length;
   const effort = (cs: readonly Checked[]): Effort => { const f = cs.filter(ok); return { tried: cs.length, feasible: f.length, rate: cs.length ? f.length / cs.length : null, bestLoss: f.length ? Math.min(...f.map((c) => loss(problem.goals, c))) : null }; };
   // Each method pays for its own checks, though a layout both propose is computed once.
   const run = (propose: (own: readonly Checked[]) => Move[] | null) => {
@@ -90,12 +90,14 @@ export function findAlternatives(problem: Problem): Result {
     return own;
   };
   const steps = grid(ranges), baseline = run(() => { const n = steps.next(); return n.done ? null : n.value; });
+  // Do not move the original grid, or replace a search that already has a feasible baseline.
+  const searchRanges = ok(unchanged) || baseline.some(ok) ? ranges : problem.freedoms.map((f) => range(scene, f, problem.limits));
   const next = stream(problem.seed), order = (a: Checked, b: Checked) => a.failures.length - b.failures.length || (ok(a) && ok(b) ? loss(problem.goals, a) - loss(problem.goals, b) : 0) || (a.id < b.id ? -1 : 1);
   const search = run((own) => {
     if (!ranges.length) return null;
     // Half looks anywhere. Half looks near the best so far, closer and closer.
     const best = [unchanged, ...own].sort(order)[0]!, near = own.length % 2 === 1, spread = 0.5 * 0.05 ** (own.length / problem.budget);
-    return ranges.map((r): Move => {
+    return searchRanges.map((r): Move => {
       const now = best.moves.find((m) => m.object === r.object)?.by ?? [0, 0];
       return { object: r.object, by: [0, 1].map((k) => { const lo = r.lo[k]! - r.from[k]!, hi = r.hi[k]! - r.from[k]!, u = next(); return near ? Math.min(hi, Math.max(lo, now[k]! + (u * 2 - 1) * spread * (hi - lo))) : lo + u * (hi - lo); }) as unknown as P2 };
     });

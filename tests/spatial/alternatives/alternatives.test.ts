@@ -111,7 +111,15 @@ test('a budget that runs out is not a proof', () => {
   assert.deepEqual(check(p, p.scene, [{ object: 'plinth', by: [-2.0995, 1.2005] }]).failures, []);
 });
 
-test('no try is spent outside the box around a zone that is asked for', () => {
+test('a requested zone does not move the original grid', () => {
+  const p = problem({ budget: 100, limits: [{ id: 'spot', kind: 'zone', object: 'plinth', zone: rect(1.3, 0, 2.6, 4) }], goals: [MOVE] });
+  const r = findAlternatives(p);
+  assert.equal(r.status, 'alternatives');
+  // The uncut grid has x = 1.95 m and z = 2 m. The 1.05 m move is its nearest permitted point.
+  assert.ok(Math.abs(r.effort!.baseline.bestLoss! - 1.05) < 1e-9);
+});
+
+test('when the original grid misses, the search concentrates on the requested zone', () => {
   // The bay alone, 1 mm larger than the plinth. One of the first places is in it.
   const p = problem({ budget: 5, limits: [{ id: 'spot', kind: 'zone', object: 'plinth', zone: rect(0.4, 2.7, 1.401, 3.701) }] }), r = findAlternatives(p);
   assert.equal(r.status, 'alternatives');

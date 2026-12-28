@@ -144,5 +144,22 @@ fn a_narrow_zone_is_searched_and_not_the_whole_room() {
         Search { seed: 1, budget: 10, grid: 15 },
     );
     let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
-    assert_eq!((out.status, out.baseline.permitted), (Status::Alternatives, 10));
+    assert_eq!((out.status, out.baseline.permitted, out.search.permitted), (Status::Alternatives, 0, 10));
+}
+
+/// The original lattice must not move when a requested zone is added. A 2 m move is exactly on the
+/// 7 x 7 grid of a 6 m reach, but not on the grid clipped to this off-centre requested zone.
+#[test]
+fn a_requested_zone_does_not_move_the_original_grid() {
+    let (me, column) = ([3000, 2500, 4000, 3500], [0, 0, 1000, 1000]);
+    let p = question(
+        &[me, column],
+        3000,
+        vec![LimitKind::Zone { object: 0, zone: poly([4900, 2000, 7100, 4000]) }],
+        Search { seed: 1, budget: 2000, grid: 7 },
+    );
+    let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
+    assert_eq!(out.status, Status::Alternatives);
+    // The full grid spans centres 0.5..6.5 m, and at z = 3 m, x = 5.5 m is a 2 m move.
+    assert_eq!(out.baseline.best_loss, Some(2.0));
 }
