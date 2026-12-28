@@ -8,6 +8,7 @@ import { requireThat } from "../research/ports.ts";
 import { encodeProjection, type Projection } from "../research/projection.ts";
 
 const CONTRACT = JSON.parse(readFileSync(new URL("../../contracts/native-compute/capabilities/retrieval-embed.v1.json", import.meta.url), "utf8")) as { request: unknown; reply: unknown };
+export const EMBED_SCHEMAS = Object.freeze(CONTRACT);
 
 export interface EncoderIdentity {
   /** `computed` is arithmetic without a model, `fixture` a network with made-up weights. Neither says anything about a trained one. */
