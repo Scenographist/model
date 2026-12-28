@@ -1,0 +1,207 @@
+// Geometry that is sent once and asked about many times (#326). The process keeps
+// what it has checked and gives a handle for it. A handle opens nothing: before
+// and after every question this asks whether the caller may still have the
+// answer, and the process compares project, scene, revision, purpose, content and
+// epoch as well. docs/native-migration/buffer-reuse.md explains it.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Refusal } from '../core/refusal.ts';
+import type { Tensor } from './frame.ts';
+import type { Request } from './protocol.ts';
+import { type Ask, NativeWorker, type Reply, type WorkerSpec } from './worker.ts';
+
+/** What can be held, and the operations that can then ask about it with version 2. */
+export const HELD = { mesh: ['mesh.solid', 'mesh.topology'], boxes: ['boxes.ask'], scene: ['scene.ask'] } as const;
+export type HeldKind = keyof typeof HELD;
+export type HeldCapability = (typeof HELD)[HeldKind][number];
+
+export interface Scope {
+  readonly accountId: string; readonly projectId: string;
+  readonly scene: { readonly sceneId: string; readonly baseRevision: number; readonly snapshotSha256: string };
+  /** What the answers are for. Something that was sent for one purpose is not used for another one. */
+  readonly purpose: string;
+}
+export interface SessionOptions {
+  readonly spec: WorkerSpec;
+  /** SHA-256 of the program file. Another file does not start. */
+  readonly programSha256: string;
+  /**
+   * Asked before and after every question. The epoch goes up whenever rights change; null means that this caller may not have an answer.
+   * A handle from before the change is of no use afterwards, and neither is an answer that was on its way.
+   */
+  readonly authorize: (scope: Scope, capability: HeldCapability) => number | null;
+  /** Bytes of all geometry that this side keeps, so that it can be sent again to a new process. */
+  readonly maxBytes?: number;
+  /** Questions that may wait. One runs at a time. */
+  readonly maxWaiting?: number;
+  readonly budget?: Request['budget'];
+  readonly digestOf?: (path: string) => string;
+  readonly start?: (spec: WorkerSpec) => Promise<NativeWorker>;
+}
+export interface Counts { readonly sent: number; readonly sentAgain: number; readonly asked: number; readonly geometryBytes: number; readonly questionBytes: number }
+
+type Whose = Pick<Scope, 'accountId' | 'projectId'> & { readonly scene: Scope['scene'] | null };
+const NOTHING = '0'.repeat(64), BUDGET = { maxWallMs: 30_000, maxMemoryBytes: 2 ** 31, maxOutputBytes: 2 ** 28 };
+export const MAX_SOURCE_BYTES = 2 ** 28;
+const fileSha256 = (path: string): string => { try { return createHash('sha256').update(readFileSync(path)).digest('hex'); } catch { throw new Refusal('WORKER_NOT_STARTED', 'the program cannot be read'); } };
+const size = (ts: readonly Tensor[]): number => ts.reduce((n, t) => n + t.data.byteLength, 0);
+
+/** Geometry that nobody can change any more. It belongs to the session that made it. */
+export class HeldBuffer {
+  readonly scope: Scope;
+  readonly kind: HeldKind;
+  readonly capabilities: readonly HeldCapability[];
+  readonly bytes: number;
+  constructor(scope: Scope, kind: HeldKind, capabilities: readonly HeldCapability[], bytes: number) {
+    this.scope = Object.freeze({ ...scope, scene: Object.freeze({ ...scope.scene }) });
+    this.kind = kind; this.capabilities = Object.freeze([...capabilities]); this.bytes = bytes;
+    Object.freeze(this);
+  }
+}
+interface Kept { readonly tensors: readonly Tensor[]; at: { readonly worker: NativeWorker; readonly epoch: number; readonly handle: string; readonly digest: string } | null }
+
+export class BufferSession {
+  readonly #o: SessionOptions;
+  readonly #kept = new Map<HeldBuffer, Kept>();
+  readonly #running = new Set<{ readonly scope: Scope; readonly stop: AbortController }>();
+  #bytes = 0;
+  #worker: NativeWorker | null = null;
+  #last: Promise<unknown> = Promise.resolve();
+  #waiting = 0;
+  #closed = false;
+  #counts = { sent: 0, sentAgain: 0, asked: 0, geometryBytes: 0, questionBytes: 0 };
+
+  constructor(options: SessionOptions) { this.#o = options; }
+  get counts(): Counts { return { ...this.#counts }; }
+  get bytes(): number { return this.#bytes; }
+  get pid(): number | undefined { return this.#worker?.pid; }
+
+  /**
+   * Copies the geometry, so that a later change by the caller reaches no answer. With `take` the memory changes hands in place of a copy:
+   * the arrays of the caller are empty afterwards. Nothing is sent before the first question.
+   */
+  freeze(scope: Scope, kind: HeldKind, tensors: readonly Tensor[], { capabilities = HELD[kind] as readonly HeldCapability[], take = false } = {}): HeldBuffer {
+    if (this.#closed) throw new Refusal('SESSION_CLOSED', 'the session was closed');
+    const known: readonly string[] = HELD[kind], own = [...new Set(capabilities)].sort();
+    if (!own.length || own.some((c) => !known.includes(c))) throw new Refusal('CAPABILITY_MISSING', `${kind} can be asked with ${known.join(', ')}`);
+    const bytes = size(tensors);
+    if (this.#bytes + bytes > (this.#o.maxBytes ?? MAX_SOURCE_BYTES)) throw new Refusal('LIMIT_EXCEEDED', 'the session keeps no more geometry; release some first');
+    const buffer = new HeldBuffer(scope, kind, own, bytes);
+    // Memory changes hands only when a tensor has all of it for itself. Otherwise somebody else would lose theirs.
+    const whole = (t: Tensor): boolean => take && t.data.buffer instanceof ArrayBuffer && t.data.byteLength === t.data.buffer.byteLength && tensors.every((o) => o === t || o.data.buffer !== t.data.buffer);
+    const copy = tensors.map((t): Tensor => ({ name: t.name, dtype: t.dtype, shape: [...t.shape], data: whole(t) ? new Uint8Array(structuredClone(t.data.buffer as ArrayBuffer, { transfer: [t.data.buffer as ArrayBuffer] })) : new Uint8Array(t.data) }));
+    this.#kept.set(buffer, { tensors: copy, at: null });
+    this.#bytes += bytes;
+    return buffer;
+  }
+
+  /** One question. `question` has only what belongs to the question: for a mesh nothing at all. */
+  async ask(buffer: HeldBuffer, capability: HeldCapability, question: readonly Tensor[] = [], signal?: AbortSignal): Promise<Reply> {
+    signal?.throwIfAborted();
+    if (this.#waiting >= (this.#o.maxWaiting ?? 8)) throw new Refusal('BUSY', 'too many questions wait already');
+    this.#waiting += 1;
+    const stop = new AbortController(), running = { scope: buffer.scope, stop }, before = this.#last;
+    const on = (): void => stop.abort(signal?.reason);
+    signal?.addEventListener('abort', on, { once: true });
+    this.#running.add(running);
+    const answer = before.catch(() => undefined).then(() => this.#one(buffer, capability, question, stop.signal));
+    this.#last = answer.catch(() => undefined);
+    try { return await answer; } finally { this.#running.delete(running); signal?.removeEventListener('abort', on); this.#waiting -= 1; }
+  }
+
+  /** Lets one geometry go, here and in the process. */
+  async release(buffer: HeldBuffer): Promise<void> {
+    const at = this.#forget(buffer);
+    if (at) await this.#tell(buffer.scope, 'buffers.release', { handle: at.handle }, at.worker);
+  }
+  /**
+   * Ends everything of a project at once, also when its epoch did not change: what is kept here, what runs, and what the process holds.
+   * The process is told as soon as it has stopped. Until then nothing here can ask it about the project any more.
+   */
+  async withdraw(accountId: string, projectId: string, epoch: number): Promise<void> {
+    const its = (s: Scope): boolean => s.accountId === accountId && s.projectId === projectId;
+    for (const b of [...this.#kept.keys()]) if (its(b.scope)) this.#forget(b);
+    for (const r of this.#running) if (its(r.scope)) r.stop.abort(new Refusal('NOT_AUTHORIZED', 'the right to this answer was withdrawn'));
+    // Also when nothing is kept here: a question that was cancelled may have left something in the process.
+    if (this.#worker) await this.#tell({ accountId, projectId, scene: null }, 'buffers.withdraw', { epoch }, this.#worker);
+  }
+  async close(): Promise<void> {
+    this.#closed = true;
+    for (const b of [...this.#kept.keys()]) this.#forget(b);
+    for (const r of this.#running) r.stop.abort(new Refusal('SESSION_CLOSED', 'the session was closed'));
+    await this.#last;
+    await this.#worker?.close();
+  }
+
+  #forget(buffer: HeldBuffer): Kept['at'] {
+    const kept = this.#kept.get(buffer);
+    if (!kept) return null;
+    this.#kept.delete(buffer);
+    this.#bytes -= buffer.bytes;
+    return kept.at;
+  }
+  /** After whatever runs. A process that has ended holds nothing, so there is nobody to tell. */
+  async #tell(scope: Whose, name: string, input: unknown, worker: NativeWorker): Promise<void> {
+    const told = this.#last.then(async () => { if (!worker.problem) await worker.ask(this.#request(scope, { name, version: 1 }, input, [])); });
+    this.#last = told.catch(() => undefined);
+    // If it could not be told, it is ended. It must not go on with what was withdrawn.
+    await told.catch(() => worker.close());
+  }
+  #request(scope: Whose, capability: Ask['capability'], input: unknown, tensors: readonly Tensor[], signal?: AbortSignal): Ask {
+    const schemaId = `${capability.name}.v${capability.version}`;
+    return {
+      caller: { accountId: scope.accountId, projectId: scope.projectId }, scene: scope.scene, capability, profile: { id: 'kernel', revision: '1', sha256: NOTHING }, budget: this.#o.budget ?? BUDGET,
+      input: { schemaId, schemaSha256: NOTHING, text: JSON.stringify(input) }, output: { schemaId, schemaSha256: NOTHING }, tensors, ...(signal ? { signal } : {}),
+    };
+  }
+  #epoch(buffer: HeldBuffer, capability: HeldCapability): number {
+    const epoch = this.#kept.has(buffer) ? this.#o.authorize(buffer.scope, capability) : null;
+    // The same words for something that was let go, that belongs to another session, and that is not allowed.
+    if (epoch === null) throw new Refusal('NOT_AUTHORIZED', 'this caller may not have an answer about this');
+    if (!Number.isSafeInteger(epoch) || epoch < 0) throw new Refusal('NOT_AUTHORIZED', 'an epoch is a whole number');
+    return epoch;
+  }
+  async #process(): Promise<NativeWorker> {
+    if (this.#worker && !this.#worker.problem) return this.#worker;
+    await this.#worker?.close();
+    this.#worker = null;
+    if (this.#closed) throw new Refusal('SESSION_CLOSED', 'the session was closed');
+    const { spec, programSha256, digestOf = fileSha256, start = NativeWorker.start } = this.#o;
+    if (digestOf(spec.command) !== programSha256) throw new Refusal('PROGRAM_CHANGED', 'the file is not the program that was named');
+    const need = ['buffers.hold', 'buffers.release', 'buffers.withdraw'].map((name) => ({ name, version: 1 }));
+    return (this.#worker = await start({ ...spec, capabilities: [...need, ...Object.values(HELD).flat().map((name) => ({ name, version: 2 }))] }));
+  }
+  async #one(buffer: HeldBuffer, capability: HeldCapability, question: readonly Tensor[], signal: AbortSignal): Promise<Reply> {
+    if (!buffer.capabilities.includes(capability)) throw new Refusal('CAPABILITY_MISSING', `this was not sent for ${capability}`);
+    signal.throwIfAborted();
+    const epoch = this.#epoch(buffer, capability), worker = await this.#process();
+    // The process may have thrown it out for something else. Then it is sent once more, and no third time.
+    for (const last of [false, true]) {
+      const at = await this.#hold(buffer, epoch, worker, signal);
+      const input = { digest: at.digest, epoch, handle: at.handle, purpose: buffer.scope.purpose, steps: 0 };
+      this.#counts.asked += 1;
+      this.#counts.questionBytes += size(question);
+      const reply = await worker.ask(this.#request(buffer.scope, { name: capability, version: 2 }, input, question, signal));
+      signal.throwIfAborted();
+      // The rights may have changed while the process worked. Then nobody sees the answer.
+      if (this.#epoch(buffer, capability) !== epoch) throw new Refusal('NOT_AUTHORIZED', 'the rights changed before the answer was there');
+      if (reply.response.error?.code !== 'BUFFER_NOT_HELD' || last) return reply;
+      const kept = this.#kept.get(buffer);
+      if (kept) kept.at = null;
+    }
+    throw new Refusal('BUFFER_NOT_HELD', 'the process does not keep it');
+  }
+  async #hold(buffer: HeldBuffer, epoch: number, worker: NativeWorker, signal: AbortSignal): Promise<NonNullable<Kept['at']>> {
+    const kept = this.#kept.get(buffer) as Kept, { scope, kind, capabilities, bytes } = buffer;
+    if (kept.at?.worker === worker && kept.at.epoch === epoch) return kept.at;
+    this.#counts[kept.at ? 'sentAgain' : 'sent'] += 1;
+    this.#counts.geometryBytes += bytes;
+    const { response: r } = await worker.ask(this.#request(scope, { name: 'buffers.hold', version: 1 }, { capabilities, epoch, kind, purpose: scope.purpose, steps: 0 }, kept.tensors, signal));
+    signal.throwIfAborted();
+    if (r.status !== 'completed' || !r.output) throw new Refusal(r.error?.code ?? 'FAILED', r.error?.message ?? 'the process did not keep it');
+    const said = JSON.parse(r.output.text) as { digest?: unknown; handle?: unknown };
+    if (typeof said.digest !== 'string' || typeof said.handle !== 'string') throw new Refusal('WORKER_PROTOCOL', 'the process gave no handle');
+    kept.at = { worker, epoch, handle: said.handle, digest: said.digest };
+    return kept.at;
+  }
+}
