@@ -1,369 +1,256 @@
-# ruff: noqa: E501 - long lists of words, not code
-"""The words that this package knows, for three locales. A word that is not here ends the request.
+"""The words that the reader of briefs knows, for English and French, each as one sign that the grammar uses.
 
-These are fixtures by the author. No native speaker has reviewed the French or the German. Accents and capitals
-are folded before a look-up, so nothing here has either.
+A word that is not here is never skipped: the grammar finds it left over and asks. An empty sign marks a word that adds
+nothing, such as "please". Texts are compared in small letters and without accents, because people leave accents out.
 """
 
-import re
 import unicodedata
 from collections.abc import Mapping
-from dataclasses import dataclass
-from functools import cache
-from typing import Final
+from typing import Literal, get_args
 
-LOCALES: Final = ("en", "fr", "de")
-REVIEWED: Final[Mapping[str, str]] = dict.fromkeys(LOCALES, "not reviewed by a native speaker")
+from ..errors import need
 
-#: Kind and value to phrases.
-_EN = {
-    ("verb", "move"): "move|moves|moved|moving|shift|shifts|shifted|shifting|put|place|placed|bring|push|pushed|pushing|pull|pulled|pulling|slide|slides|sliding|nudge|nudged|go|goes|touch|touching|disturb",
-    ("verb", "raise"): "raise|raised|lift|lifted",
-    ("verb", "lower"): "lower|lowered",
-    ("verb", "turn"): "turn|turns|turned|turning|rotate|rotated|rotating|swivel|spin|pivot",
-    ("verb", "face"): "face|faces|facing|look at|looks at|orient|oriented|point|points|pointing|aim|aimed",
-    ("verb", "keep"): "keep|keeps|keeping|leave|leaves|maintain|allow",
-    ("verb", "frame"): "frame|framed|framing|centre|center|centred|centered|in frame|in shot|in the shot|in the frame|in the middle of the shot|in the picture",
-    ("verb", "start"): "start|starts|started|starting|fire|fires|trigger|run|begin|begins|come in|comes in|bring in|call",
-    ("verb", "later"): "delay|delayed|delaying|postpone|push back|hold back",
-    ("verb", "earlier"): "advance|bring forward",
-    ("no", "delete"): "delete|remove|erase|get rid of|strike|take out|clear out|throw out",
-    ("no", "add"): "add|create|insert|build|duplicate|copy|clone|import",
-    ("no", "resize"): "resize|scale|enlarge|shrink|stretch|widen|bigger|smaller|taller|shorter|wider|narrower",
-    ("no", "change the look"): "paint|recolour|recolor|colour|color|texture|material",
-    ("no", "lock or unlock"): "lock|unlock|locking|unlocking",
-    ("no", "show or hide"): "hide|show|reveal",
-    ("no", "rename"): "rename|call it|label",
-    ("no", "change the light"): "dim|dims|brighten|fade|fades|fading|brightness|intensity|switch on|switch off|turn on|turn off|turn up|turn down|crossfade",
-    ("no", "swap or arrange"): "swap|exchange|align|distribute|group|ungroup|stack|arrange|tidy|rearrange|attach|detach|mirror|flip",
-    ("no", "tilt"): "tilt|tilted|pan|zoom|dolly|roll|close-up|close up|wide shot|focus",
-    ("no", "publish or approve"): "publish|approve|export|send|save|undo|redo|merge|render|print|play|stop|pause|execute",
-    ("rel", "away-from"): "away from|further from|farther from|further away from|off",
-    ("rel", "away"): "away|further",
-    ("rel", "toward-to"): "towards|toward|closer to|nearer to",
-    ("rel", "toward"): "nearer|closer",
-    ("rel", "from"): "from",
-    ("rel", "to"): "to",
-    ("rel", "between"): "between",
-    ("rel", "after"): "after",
-    ("rel", "before"): "before",
-    ("rel", "with"): "at the same time as|together with|simultaneously with|along with",
-    ("rel", "using"): "with|in|on|using",
-    ("rel", "at"): "at",
-    ("rel", "beside"): "next to|beside|in front of|behind|above|below|under|on top of|to the left of|to the right of|left of|right of|inside|into",
-    ("when", "later"): "later",
-    ("when", "earlier"): "earlier|sooner",
-    ("dir", "stage-left"): "stage left|stage-left",
-    ("dir", "stage-right"): "stage right|stage-right",
-    ("dir", "house-left"): "house left|house-left|audience left|audience's left",
-    ("dir", "house-right"): "house right|house-right|audience right|audience's right",
-    ("dir", "upstage"): "upstage",
-    ("dir", "downstage"): "downstage",
-    ("dir", "audience"): "towards the audience|the audience|to the audience",
-    ("dir", "left"): "to the left|to its left|leftwards|left",
-    ("dir", "right"): "to the right|to its right|rightwards|right",
-    ("dir", "camera-left"): "camera left|camera-left",
-    ("dir", "camera-right"): "camera right|camera-right",
-    ("dir", "my-left"): "to my left|my left",
-    ("dir", "my-right"): "to my right|my right",
-    ("dir", "own-left"): "to its own left|its own left",
-    ("dir", "own-right"): "to its own right|its own right",
-    ("dir", "own-front"): "forward along its own front|to its own front",
-    ("dir", "forward"): "forward|forwards|to the front",
-    ("dir", "backward"): "backward|backwards|back|to the back",
-    ("dir", "up"): "up|upwards|higher",
-    ("dir", "down"): "down|downwards",
-    ("frame", "house"): "as the audience sees it|as seen by the audience|seen from the audience|from the audience|from the audience's side|from the audience's point of view|from the house",
-    ("frame", "stage"): "as the performer sees it|from the performer's side|from the performer's point of view|from the stage",
-    ("frame", "viewer"): "as i see it|from my side|from my point of view|from where i stand|from where i am standing|from here|as seen from here",
-    ("frame", "seen"): "sees it|sees|as seen from|as seen by|seen from|seen by|viewed from|'s point of view|'s view|as seen through|point of view of|in the view of",
-    ("frame", "world"): "world|in the world|in world coordinates|in world space|world space",
-    ("frame", "local"): "own|local|in its own frame|in local space",
-    ("result", "so"): "so that|so|such that|until|till|leaving|which leaves|to leave|to give|making",
-    ("gap", "gap"): "gap|clear gap|clearance|clear space|space|room|apart",
-    ("gap", "distance"): "distance",
-    ("measure", "gap"): "edge to edge|edge-to-edge|between the edges",
-    ("measure", "centres"): "centre to centre|center to center|centre-to-centre|between the centres|between centres",
-    ("least", ""): "at least|no less than|a minimum of|minimum|not less than|or more",
-    ("clear", ""): "clear|free|open",
-    ("about", ""): "about|roughly|approximately|around|approx|approx.|ish|or so|nearly|almost",
-    ("little", ""): "a bit|a little|slightly|a touch|a tad|a hair|some|a few centimetres|somewhat",
-    ("lock", "locked"): "locked|fixed",
-    ("lock", "unlocked"): "unlocked",
-    ("it", ""): "it|its|that one|this one|this|that",
-    ("them", ""): "them|the two|the two of them|both",
-    ("not", ""): "not|don't|dont|do not|doesn't|never|no|without|cannot|can't",
-    ("still", ""): "where it is|as it is|alone|where it stands|in place|untouched",
-    ("cue", ""): "cue|the cue",
-    ("and", ""): "and|then|and then|but|after that|afterwards|also",
-    ("polite", ""): "could you|can you|would you|will you|would you mind|could|please",
-    ("the", ""): "the|a|an",
-    ("is", ""): "is|are|was|were",
-    ("fill", ""): "of|by|be|becomes|along|along the|direction|in the|on the|for me|kindly|now|just|exactly|i want|i need|we need|i would like|i'd like|we want|need|needs|needs to|to be|has to|have to|have|should|must|than it does now|than now|there is|there are|thanks|thank you|i.e.|to a|with a|a further|remains|stays|of it|'s|s'|make sure|please make sure|by a|axis|as|there",
-}  # fmt: skip
-_FR = {
-    ("verb", "move"): "mets|mettre|mettez|deplace|deplacer|deplacez|deplacee|deplaces|bouge|bouger|decale|decaler|decalez|pousse|pousser|poussez|glisse|glisser|avance|avancer|recule|reculer|tire|tirer|touche|toucher",
-    ("verb", "raise"): "monte|monter|souleve|soulever|releve",
-    ("verb", "lower"): "baisse|baisser|descends|descendre|abaisse",
-    ("verb", "turn"): "tourne|tourner|tournez|pivote|pivoter|fais pivoter|faire pivoter",
-    ("verb", "face"): "oriente|orienter|orientez|fait face|fasse face|face a|dirige|diriger|pointe|pointer|regarde|braque",
-    ("verb", "keep"): "garde|garder|gardez|laisse|laisser|laissez|maintiens|maintenir|conserver",
-    ("verb", "frame"): "cadre|cadrer|cadrez|centre|centrer|dans le cadre|dans le champ",
-    ("verb", "start"): "lance|lancer|lancez|demarre|demarrer|declenche|declencher|commence|commencer",
-    ("verb", "later"): "retarde|retarder|retardez|repousse",
-    ("verb", "earlier"): "avance l'effet|avancer l'effet|anticipe",
-    ("no", "delete"): "supprime|supprimer|supprimez|enleve|enlever|efface|retire|retirer",
-    ("no", "add"): "ajoute|ajouter|cree|creer|duplique|dupliquer|copie|copier",
-    ("no", "resize"): "agrandis|agrandir|reduis|reduire|elargis|elargir|redimensionne|plus grand|plus grande|plus petit|plus petite|plus haut|plus large",
-    ("no", "change the look"): "peins|peindre|colorie|repeins",
-    ("no", "lock or unlock"): "verrouille|verrouiller|deverrouille|deverrouiller",
-    ("no", "show or hide"): "cache|cacher|montre|montrer|masque|affiche",
-    ("no", "rename"): "renomme|renommer",
-    ("no", "change the light"): "allume|allumer|eteins|eteindre|tamise|fondu|intensite",
-    ("no", "swap or arrange"): "echange|echanger|aligne|aligner|empile|range|groupe",
-    ("no", "tilt"): "incline|incliner|zoome|zoomer|gros plan|plan large|mise au point",
-    ("no", "publish or approve"): "publie|publier|approuve|approuver|exporte|envoie|annule|joue|arrete",
-    ("rel", "away"): "eloigne|eloigner|eloignez|ecarte|ecarter|ecartez|loin",
-    ("rel", "away-from"): "loin de|loin du|a l'ecart de|a l'ecart du",
-    ("rel", "toward-to"): "vers|en direction de|en direction du|plus pres de|plus pres du",
-    ("rel", "toward"): "rapproche|rapprocher|rapprochez|plus pres",
-    ("rel", "from"): "de|du|d'|de la|de l'|des",
-    ("rel", "to"): "a|au|aux|a la|a l'",
-    ("rel", "between"): "entre",
-    ("rel", "after"): "apres",
-    ("rel", "before"): "avant",
-    ("rel", "with"): "en meme temps que",
-    ("rel", "using"): "avec|dans|sur|par",
-    ("rel", "beside"): "a cote de|a cote du|devant|derriere|a gauche de|a gauche du|a droite de|a droite du|au-dessus|au-dessous|sous",
-    ("when", "later"): "plus tard",
-    ("when", "earlier"): "plus tot",
-    ("dir", "stage-left"): "cote cour|a cour|vers cour",
-    ("dir", "stage-right"): "cote jardin|a jardin|vers jardin",
-    ("dir", "upstage"): "vers le lointain|au lointain",
-    ("dir", "downstage"): "vers la face|a la face",
-    ("dir", "audience"): "vers le public|le public|au public",
-    ("dir", "left"): "a gauche|vers la gauche|sur la gauche",
-    ("dir", "right"): "a droite|vers la droite|sur la droite",
-    ("dir", "my-left"): "a ma gauche|vers ma gauche|sur ma gauche",
-    ("dir", "my-right"): "a ma droite|vers ma droite|sur ma droite",
-    ("dir", "own-left"): "vers sa propre gauche|sur sa propre gauche",
-    ("dir", "own-right"): "vers sa propre droite|sur sa propre droite",
-    ("dir", "forward"): "vers l'avant|en avant",
-    ("dir", "backward"): "vers l'arriere|en arriere",
-    ("dir", "up"): "vers le haut",
-    ("dir", "down"): "vers le bas",
-    ("frame", "house"): "vu du public|vue du public|vu de la salle|du point de vue du public",
-    ("frame", "stage"): "vu de l'interprete|du point de vue de l'interprete|vu du plateau",
-    ("frame", "viewer"): "de mon point de vue|vu d'ici|de mon cote",
-    ("frame", "seen"): "vu de|vue de|vu de la|vue de la|vu par|vu par la|du point de vue de|du point de vue de la|dans la vue de|dans la vue de la",
-    ("frame", "world"): "du monde|monde|de la scene entiere",
-    ("frame", "local"): "propre|local|locale|du repere local",
-    ("result", "so"): "pour que|afin que|de sorte que|de facon que|jusqu'a|jusqu'a ce que|en laissant|pour laisser",
-    ("gap", "gap"): "ecart|espace|passage|degagement|de libre|libre|de place",
-    ("gap", "distance"): "distance",
-    ("measure", "gap"): "bord a bord|de bord a bord",
-    ("measure", "centres"): "centre a centre|de centre a centre|entre les centres",
-    ("least", ""): "au moins|au minimum|minimum",
-    ("about", ""): "environ|a peu pres|presque",
-    ("little", ""): "un peu|legerement|un poil",
-    ("lock", "locked"): "verrouille|verrouillee|verrouilles",
-    ("lock", "unlocked"): "deverrouille|deverrouillee",
-    ("it", ""): "-le|-la|celui-ci|celle-ci",
-    ("them", ""): "les deux|eux|elles",
-    ("not", ""): "ne|n'|pas|jamais|sans|aucun|non",
-    ("still", ""): "ou il est|ou elle est|en place|comme il est|comme elle est|tranquille",
-    ("cue", ""): "effet|l'effet|top|le top",
-    ("and", ""): "et|puis|et puis|ensuite|mais",
-    ("polite", ""): "peux-tu|pouvez-vous|pourriez-vous|pourrais-tu|s'il te plait|s'il vous plait|svp|merci|merci de|veuillez",
-    ("the", ""): "le|la|les|l'|un|une|cette|ce",
-    ("is", ""): "est|sont|etait",
-    ("fill", ""): "il faut|il faudrait|soit|soient|fait|fasse|mesure|le long|le long de|selon|suivant|dans le sens|sens|exactement|je veux|je voudrais|il y ait|reste|maintenant|axe|l'axe|direction",
-}  # fmt: skip
-_DE = {
-    ("verb", "move"): "bewege|bewegen|beweg|verschiebe|verschieben|verschieb|schiebe|schieben|schieb|rucke|rucken|ruck|versetze|versetzen|ziehe|zieh|ziehen|stelle|stellen|stell|beruhre|beruhren",
-    ("verb", "raise"): "hebe|heben|heb|anheben",
-    ("verb", "lower"): "senke|senken|absenken",
-    ("verb", "turn"): "drehe|drehen|dreh|rotiere",
-    ("verb", "face"): "richte|richten|schaut|schauen|zeigt|blickt|blicken|zugewandt",
-    ("verb", "keep"): "halte|halten|halt|lasse|lassen|lass|freihalten|freilassen",
-    ("verb", "frame"): "ins bild|im bild|zentriere|zentrieren|einrahmen|kadriere",
-    ("verb", "start"): "starte|starten|start|beginne|beginnt|beginnen|lose|fahre|abfahren",
-    ("verb", "later"): "verzogere|verzogern|verzoger",
-    ("verb", "earlier"): "ziehe vor|vorziehen",
-    ("no", "delete"): "losche|loschen|losch|entferne|entfernen|entfern",
-    ("no", "add"): "erstelle|erstellen|fuge|hinzufugen|kopiere|kopieren|dupliziere|baue",
-    ("no", "resize"): "vergrossere|verkleinere|vergroßere|vergroßern|verkleinern|skaliere|skalieren|großer|kleiner|hoher|breiter|schmaler",
-    ("no", "change the look"): "streiche|farbe|farben|bemale|lackiere",
-    ("no", "lock or unlock"): "sperre|sperren|entsperre|entsperren",
-    ("no", "show or hide"): "verstecke|verstecken|zeige|ausblenden|einblenden",
-    ("no", "rename"): "benenne|umbenennen",
-    ("no", "change the light"): "dimme|dimmen|einschalten|ausschalten|heller|dunkler|blende",
-    ("no", "swap or arrange"): "tausche|vertausche|tauschen|staple|stapeln|gruppiere|ordne",
-    ("no", "tilt"): "kippe|kippen|neige|neigen|zoome|nahaufnahme|totale",
-    ("no", "publish or approve"): "veroffentliche|genehmige|exportiere|speichere|sende|spiele|stoppe",
-    ("rel", "away"): "weg|entfernt|fort|weiter weg|weiter",
-    ("rel", "toward-to"): "naher an|naher zu|in richtung|richtung|hin zu",
-    ("rel", "toward"): "naher",
-    ("rel", "from"): "von|vom|von der|von dem",
-    ("rel", "to"): "zu|zum|zur|auf|nach",
-    ("rel", "between"): "zwischen",
-    ("rel", "after"): "nach",
-    ("rel", "before"): "vor",
-    ("rel", "with"): "gleichzeitig mit|zusammen mit|zeitgleich mit",
-    ("rel", "using"): "mit|in|im",
-    ("rel", "at"): "bei|ab",
-    ("rel", "beside"): "neben|hinter|links von|rechts von|links neben|rechts neben|uber|unter",
-    ("when", "later"): "spater",
-    ("when", "earlier"): "fruher",
-    ("dir", "upstage"): "richtung hinterbuhne|zur hinterbuhne|in richtung hinterbuhne",
-    ("dir", "downstage"): "richtung rampe|zur rampe|in richtung rampe|richtung vorderbuhne",
-    ("dir", "audience"): "richtung publikum|zum publikum|in richtung publikum",
-    ("dir", "left"): "nach links|links|nach buhnenlinks|buhnenlinks",
-    ("dir", "right"): "nach rechts|rechts|nach buhnenrechts|buhnenrechts",
-    ("dir", "own-left"): "zu seiner eigenen linken|zu ihrer eigenen linken",
-    ("dir", "own-right"): "zu seiner eigenen rechten|zu ihrer eigenen rechten",
-    ("dir", "forward"): "nach vorne|nach vorn",
-    ("dir", "backward"): "nach hinten",
-    ("dir", "up"): "nach oben",
-    ("dir", "down"): "nach unten",
-    ("frame", "house"): "vom publikum aus|vom publikum aus gesehen|aus publikumssicht|aus sicht des publikums",
-    ("frame", "stage"): "aus sicht der darsteller|aus sicht der darstellerin|aus darstellersicht|von der buhne aus|von der buhne aus gesehen",
-    ("frame", "viewer"): "von mir aus|von mir aus gesehen|aus meiner sicht|von hier aus",
-    ("frame", "seen"): "aus gesehen|gesehen|aus sicht von|aus sicht der|aus der sicht von|aus der sicht der|im blick von",
-    ("frame", "world"): "der welt|welt|in weltkoordinaten|globalen|globale",
-    ("frame", "local"): "lokalen|lokale|lokaler|eigenen|eigene",
-    ("result", "so"): "sodass|so dass|so, dass|damit|bis",
-    ("gap", "gap"): "abstand|lucke|platz|luft|zwischenraum",
-    ("gap", "distance"): "entfernung",
-    ("measure", "gap"): "kante zu kante|von kante zu kante",
-    ("measure", "centres"): "mitte zu mitte|von mitte zu mitte",
-    ("least", ""): "mindestens|wenigstens|minimum",
-    ("clear", ""): "frei",
-    ("about", ""): "ungefahr|etwa|circa|ca.|ca|rund|fast",
-    ("little", ""): "ein bisschen|etwas|ein wenig|ein stuck|leicht",
-    ("lock", "locked"): "gesperrte|gesperrten|gesperrter|gesperrtes|fixierte|fixierten",
-    ("lock", "unlocked"): "entsperrte|entsperrten",
-    ("it", ""): "es|sie|ihn|ihm|er|ihr",
-    ("them", ""): "ihnen|beiden|den beiden",
-    ("not", ""): "nicht|kein|keine|keinen|nie|niemals|ohne",
-    ("still", ""): "wo sie ist|wo er ist|wo es ist|wie sie ist|wo sie steht|wo er steht|stehen|in ruhe",
-    ("cue", ""): "cue|den cue|stichwort",
-    ("and", ""): "und|dann|und dann|danach|aber|anschließend",
-    ("polite", ""): "bitte|konntest du|konnten sie|kannst du|konnen sie|wurdest du|wurden sie|danke",
-    ("the", ""): "der|die|das|den|dem|des|ein|eine|einen|einem|einer",
-    ("is", ""): "ist|sind|war|waren",
-    ("fill", ""): "um|entlang|entlang der|entlang von|langs|langs der|betragt|wird|werden|soll|sollte|sollen|muss|mussen|jetzt|genau|ich mochte|wir brauchen|bleibt|bleiben|an|dass|achse|der achse",
-}  # fmt: skip
-_ALL: Final = {"en": _EN, "fr": _FR, "de": _DE}
-
-#: What a thing is, to the words for it in each locale. `+` marks a plural. These are fixtures and not a full dictionary.
-NOUNS: Final[Mapping[str, Mapping[str, str]]] = {
-    "case": {"en": "case|display case|showcase|+cases|+display cases", "fr": "vitrine|+vitrines", "de": "vitrine|schaukasten|+vitrinen"},
-    "pillar": {"en": "pillar|column|+pillars|+columns", "fr": "pilier|colonne|poteau|+piliers|+colonnes", "de": "saule|pfeiler|+saulen"},
-    "bench": {"en": "bench|+benches", "fr": "banc|+bancs", "de": "bank|sitzbank|+banke"},
-    "plinth": {"en": "plinth|pedestal|+plinths|+pedestals", "fr": "socle|+socles", "de": "sockel"},
-    "screen": {"en": "screen|+screens", "fr": "ecran|paravent|+ecrans", "de": "bildschirm|leinwand|stellwand"},
-    "door": {"en": "door|entrance|doorway|+doors", "fr": "porte|entree|+portes", "de": "tur|eingang|eingangstur|+turen"},
-    "sculpture": {"en": "sculpture|statue|+sculptures", "fr": "sculpture|statue|+sculptures", "de": "skulptur|statue|+skulpturen"},
-    "camera": {"en": "camera|+cameras", "fr": "camera|+cameras", "de": "kamera|+kameras"},
-    "platform": {"en": "platform|riser|rostrum|+platforms", "fr": "praticable|estrade|plateforme", "de": "podest|podests|podium|plattform"},
-    "table": {"en": "table|+tables", "fr": "table|+tables", "de": "tisch|tischs|+tische"},
-    "chair": {"en": "chair|+chairs", "fr": "chaise|+chaises", "de": "stuhl|+stuhle|+stuhlen"},
-    "piano": {"en": "piano", "fr": "piano", "de": "klavier|flugel"},
-    "person": {"en": "person|performer|dancer|actor|figure", "fr": "danseur|danseuse|interprete|acteur|actrice|personne", "de": "tanzer|tanzerin|darsteller|person"},
-    "wall": {"en": "wall|+walls", "fr": "mur|+murs", "de": "wand|ruckwand|+wande"},
-    "lamp": {"en": "lamp|spotlight|spot|light|lights|+lamps", "fr": "lampe|projecteur|lumiere|+lampes", "de": "lampe|scheinwerfer|licht|+lampen"},
-    "bar": {"en": "bar|lighting bar", "fr": "perche", "de": "zugstange"},
-    "tree": {"en": "tree|oak|+trees|+oaks", "fr": "arbre|chene|+arbres", "de": "baum|eiche|+baume"},
-    "rock": {"en": "boulder|rock|+boulders", "fr": "rocher", "de": "felsen|felsblock"},
-    "stone": {"en": "stone|+stones", "fr": "pierre|+pierres", "de": "stein|+steine"},
-    "chest": {"en": "chest|treasure chest", "fr": "coffre", "de": "truhe|schatztruhe"},
-    "hedge": {"en": "hedge|+hedges", "fr": "haie|+haies", "de": "hecke|+hecken"},
-    "sign": {"en": "sign|panel", "fr": "panneau", "de": "schild"},
-    "sofa": {"en": "sofa|couch", "fr": "canape|sofa", "de": "sofa|couch"},
-    "clock": {"en": "clock", "fr": "horloge", "de": "uhr"},
-    "vase": {"en": "vase", "fr": "vase", "de": "vase"},
-    "lift": {"en": "elevator|ladder|staircase|stairs|ramp|curtain|carpet|mirror|fountain|bed|desk|shelf", "fr": "echelle|escalier|rideau|tapis|miroir|fontaine|lit|bureau|etagere",
-             "de": "leiter|treppe|vorhang|teppich|spiegel|brunnen|bett|schreibtisch|regal"},
-    "dawn": {"en": "dawn|sunrise", "fr": "aube", "de": "morgendammerung|morgengrauen"},
-    "dusk": {"en": "dusk|sunset", "fr": "crepuscule", "de": "abenddammerung|dammerung"},
-    "storm": {"en": "storm", "fr": "orage|tempete", "de": "sturm|gewitter"},
-    "blackout": {"en": "blackout", "fr": "noir|noir final", "de": "blackout|dunkel"},
-}  # fmt: skip
-#: Words that tell two things of one kind apart.
-TRAITS: Final[Mapping[str, Mapping[str, str]]] = {
-    "white": {"en": "white", "fr": "blanc|blanche", "de": "weiß|weiße|weißen|weißer|weißes"},
-    "black": {"en": "black", "fr": "noir|noire", "de": "schwarz|schwarze|schwarzen|schwarzer"},
-    "red": {"en": "red", "fr": "rouge", "de": "rot|rote|roten|roter|rotes"},
-    "green": {"en": "green", "fr": "vert|verte", "de": "grun|grune|grunen|gruner"},
-    "blue": {"en": "blue", "fr": "bleu|bleue", "de": "blau|blaue|blauen|blauer"},
-    "bronze": {"en": "bronze", "fr": "bronze|en bronze|de bronze", "de": "bronze|bronzene|bronzenen|aus bronze"},
-    "oak": {"en": "oak|oaken", "fr": "en chene|de chene", "de": "eichen|eichene|aus eiche"},
-    "house": {"en": "house|auditorium", "fr": "de la salle", "de": "saal"},
-    "back": {"en": "back|rear", "fr": "du fond", "de": "hintere|hinteren"},
-}  # fmt: skip
-#: Stands in the text where a name or an amount was found.
-TAKEN: Final = "\u25a1"
-#: In the name of a thing, what follows one of these only says where it is.
-WHERE: Final = frozenset(
-    "on at in between before behind near under over by of with im am an auf zwischen vor hinter bei von sur a au dans entre devant de du".split()
-)
+type Locale = Literal["en", "fr"]
+LOCALES: tuple[Locale, ...] = get_args(Locale.__value__)
 
 
 def fold(text: str) -> str:
-    """Small letters without accents, one for one, so that a place in the result is the same place in the text."""
-    out = []
-    for char in text:
-        plain = unicodedata.normalize("NFD", char)[0].lower()
-        plain = {"\u2019": "'", "\u2018": "'", "\u2212": "-", "\u2013": "-", "\u00a0": " ", "\u202f": " ", "\u2009": " "}.get(plain, plain)
-        out.append(plain if len(plain) == 1 else char)
-    return "".join(out)
+    """Small letters without accents. Every character stays one character, so places in the text stay the same."""
+    plain = {
+        "\u2019": "'", "\u2018": "'", "\u2032": "'", "\u2033": '"', "\u201d": '"', "\u201c": '"',
+        "\u00a0": " ", "\u202f": " ", "\u2009": " ", "\u2212": "-",
+    }  # fmt: skip
+    return "".join(plain.get(c) or unicodedata.normalize("NFKD", c)[0].lower()[0] for c in text)
 
 
-@dataclass(frozen=True, slots=True)
-class Lexicon:
-    #: Longest first, so that "so that" wins over "so".
-    pattern: re.Pattern[str]
-    meaning: Mapping[str, tuple[tuple[str, str], ...]]
-    #: Word to what it can stand for, and whether it is a plural.
-    nouns: Mapping[str, tuple[tuple[str, bool], ...]]
-    traits: Mapping[str, str]
-    verbs: frozenset[str]
+def _table(rows: Mapping[str, str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for sign, phrases in rows.items():
+        for phrase in phrases.split("|"):
+            need(out.setdefault(phrase, sign) == sign, "WORDS_REFUSED", f"{phrase!r} has two signs")
+    return out
 
 
-def _any(phrases: list[str]) -> str:
-    return "|".join(sorted((re.escape(p) for p in phrases), key=len, reverse=True))
-
-
-@cache
-def lexicon(locale: str) -> Lexicon:
-    meaning: dict[str, tuple[tuple[str, str], ...]] = {}
-    for key, phrases in _ALL[locale].items():
-        for p in phrases.split("|"):
-            meaning[p] = (*meaning.get(p, ()), key)
-    nouns: dict[str, tuple[tuple[str, bool], ...]] = {}
-    for noun, by in NOUNS.items():
-        for p in by[locale].split("|"):
-            word = p.removeprefix("+")
-            nouns[word] = (*nouns.get(word, ()), (noun, word != p))
-    traits = {p: t for t, by in TRAITS.items() for p in by[locale].split("|")}
-    # An apostrophe ends "l'" by itself, and "'s" and "-le" hang on the word before. Other phrases stand between other signs.
-    hanging, open_end = [p for p in meaning if p[0] in "'-"], [p for p in meaning if p[-1] == "'"]
-    whole = [p for p in meaning if p not in hanging and p not in open_end]
-    ways = [(whole, r"(?<!\w)", r"(?!\w)"), (open_end, r"(?<!\w)", ""), (hanging, rf"(?<=[\w{TAKEN}])", r"(?!\w)")]
-    pattern = re.compile("|".join(f"{before}(?:{_any(ps)}){after}" for ps, before, after in ways if ps))
-    verbs = frozenset(p.split()[0] for p, keys in meaning.items() if any(k in ("verb", "no") for k, _ in keys))
-    return Lexicon(pattern, meaning, nouns, traits, verbs)
-
-
-@cache
-def concepts() -> tuple[Mapping[str, frozenset[str]], Mapping[str, frozenset[str]]]:
-    """Every noun and every trait of every locale, for the names in a scene. Nobody says which language a name is in."""
-    nouns: dict[str, frozenset[str]] = {}
-    traits: dict[str, frozenset[str]] = {}
-    for table, out in ((NOUNS, nouns), (TRAITS, traits)):
-        for what, by in table.items():
-            for p in "|".join(by.values()).split("|"):
-                word = p.removeprefix("+")
-                out[word] = out.get(word, frozenset()) | {what}
-    return nouns, traits
+_EN = _table({
+    "":
+        "can we get|could we get|get|could|can|further|directly|goes on|measured|the start of|please|the|a|an|could you|can you|i want|"
+        "i would like|i'd like|we need|we want|want|let's|let us|just|that|by|"
+        "to|on|its position|is|are|be|has|have|must|should|needs|need|will|would like|you|us|me|make sure|make|now|exactly|on the floor|"
+        "of floor|there|this|show|light|cue|sound cue|at all times|always|both|also|too|thanks|thank you|in|time|please make",
+    "SOTHAT": "so that|so|while|making sure|whilst|until|till",
+    "NEAR": "next to|beside|near|close to|alongside",
+    "MOVE UP": "raise|lift|raises",
+    "MOVE DOWN": "lower|lowers",
+    "PERFORMER": "performer's|the performer's|actor's|the performer's own|from the performer's point of view|as the performer sees it",
+    "MOVE":
+        "move|moves|moved|shift|shifts|slide|slides|push|pull|bring|nudge|put|place|set|position|go|goes|stand|stands|relocate|carry|drag|hang|"
+        "sit|sits|take",
+    "TURN": "turn|turns|turned|rotate|rotates|rotated|spin|pivot|swivel",
+    "FACE": "face|faces|facing|point|points|look at|looks at|look|looks|turn to face|aim",
+    "KEEP":
+        "keep|keeping|leaving|leave|maintain|the gap|the distance|"
+        "the clearance|allow|hold|guarantee|ensure|keep a gap|keep a gap of|leave a gap of|a gap of|gap of|gap|"
+        "clearance of|clearance|distance of|space",
+    "START": "start|starts|fire|fires|trigger|triggers|run|play|begin|begins|comes|come|happens|happen|call|launch|hit|hits",
+    "DELAY": "delay|delays|postpone|push back|hold back",
+    "HASTEN": "bring forward|advance|move up",
+    "HIDE":
+        "hide|hides|hidden|out of sight|out of view|conceal|out of frame|invisible|cannot see|can't see|must not see|should not see|not see|"
+        "not be able to see|not visible|not be visible|not in view",
+    "SEE": "see|sees|seen|visible|in view|in sight|in frame|in shot|in the shot|frame|frames|show in frame|able to see|clear view|view",
+    "TOUCH": "touches|touch|touching|change|changing|alter|disturb|disturbing",
+    "MOVING": "moving|shifting",
+    "TURNING": "turning|rotating",
+    "NOT": "nobody|no one|do not|don't|dont|not|never|nothing",
+    "WITHOUT": "without",
+    "ELSE": "anything else|else|everything else|other",
+    "INPLACE":
+        "exactly where it is|right where it is|exactly where they are|stays exactly where it is|where it is|where they are|in place|"
+        "as it is|as they are|still|fixed|unchanged|stays|stay|remains|remain|stays put|stay put|alone|"
+        "stays where it is|stay where they are|stay where it is|as is",
+    "LEFT": "left|the left|to the left|leftwards|leftward",
+    "RIGHT": "right|the right|to the right|rightwards|rightward",
+    "STAGELEFT": "stage left|stage-left|towards stage left|toward stage left",
+    "STAGERIGHT": "stage right|stage-right|towards stage right|toward stage right",
+    "HOUSELEFT": "house left|audience left",
+    "HOUSERIGHT": "house right|audience right",
+    "UPSTAGE": "upstage|towards the back of the stage",
+    "DOWNSTAGE": "downstage",
+    "UP": "up|upwards|higher|above",
+    "DOWN": "down|downwards|below",
+    "FRONT": "in front|forward|forwards|in front of",
+    "BACK": "behind|backward|backwards|back",
+    "TOWARD": "toward|towards|closer to|nearer to|nearer|closer",
+    "AWAY": "away from|further from|farther from|away|further away from",
+    "FROM": "from|to within",
+    "OF": "of",
+    "BETWEEN": "between",
+    "AND": "and|&|plus",
+    "THEN": "then|after that|afterwards|next|and then|once that is done",
+    "BUT": "but|however",
+    "WHEN": "when|as soon as",
+    "IF": "depending on|if|unless|in case|provided",
+    "ATLEAST": "at least|a minimum of|minimum|no less than|not less than|or more|no closer than",
+    "ATMOST": "at most|no more than|less than|maximum|within",
+    "SEEN":
+        "as seen from|seen from|as viewed from|viewed from|from the point of view of|as you see it from|looking from|when seen from|"
+        "from the side of|from the perspective of|as seen by|as the",
+    "SEESIT": "sees it|sees them|see it",
+    "AS": "as",
+    "ALONG": "along|on the|along the|axis",
+    "WORLD": "world|the world|world's|of the world|in world space",
+    "LOCKED": "locked",
+    "OWN": "its|its own|their own|his|her|his own|her own|the object's own",
+    "PARENT": "in its parent's frame|in the parent's frame|in the frame of its parent|relative to its parent|in its parent frame",
+    "FROMABOVE": "from above|seen from above|viewed from above|looking down from above|looking down",
+    "CLOCKWISE": "clockwise",
+    "COUNTER": "counterclockwise|counter-clockwise|anticlockwise|anti-clockwise",
+    "CLEAR":
+        "of clear floor|clear floor|clear|of clear space|clear space|clear gap|edge to edge|between their edges|between the edges|"
+        "clear space between them|of space|free|"
+        "of clearance",
+    "MIDDLES":
+        "between centres|between centers|between middles|centre to centre|center to center|middle to middle|between their centres|"
+        "between their middles|between their centers|measured between middles",
+    "AT": "at|at time|at the time",
+    "LATER": "later|late",
+    "EARLIER": "earlier|sooner|early",
+    "AFTER": "after|following",
+    "BEFORE": "before|ahead of",
+    "WITH": "with|together with|at the same time as|at the same moment as|along with|on the same tick as|exactly with|exactly when",
+    "TOGETHER": "together|simultaneously|at the same time|at the same moment",
+    "IT": "it|them|that one",
+    "FEW": "a bit|a little|slightly|a touch|a few|some|a little bit|a bit more|a hair",
+    "APART": "apart",
+    "SAMEAMOUNT": "the same amount|the same distance|as much|same",
+    "AXISX+": "along +x|along the +x axis|along the +x direction|in the +x direction|on the +x axis|in +x|towards +x|+x",
+    "AXISX-": "along -x|along the -x axis|along the -x direction|in the -x direction|on the -x axis|in -x|towards -x|-x",
+    "AXISY+": "along +y|along the +y axis|along the +y direction|in the +y direction|on the +y axis|in +y|towards +y|+y",
+    "AXISY-": "along -y|along the -y axis|along the -y direction|in the -y direction|on the -y axis|in -y|towards -y|-y",
+    "AXISZ+": "along +z|along the +z axis|along the +z direction|in the +z direction|on the +z axis|in +z|towards +z|+z",
+    "AXISZ-": "along -z|along the -z axis|along the -z direction|in the -z direction|on the -z axis|in -z|towards -z|-z",
+    "AXISX": "along x|along the x axis|on the x axis|in x|x axis",
+    "AXISY": "along y|along the y axis|on the y axis|in y|y axis",
+    "AXISZ": "along z|along the z axis|on the z axis|in z|z axis",
+    "BAD":
+        "strike|get rid of|scrap|print out|delete|remove|erase|buy|order|rent|render|paint|repaint|recolour|recolor|colour|color|resize|scale|"
+        "enlarge|shrink|bigger|smaller|larger|taller|wider|narrower|double|duplicate|copy|clone|add|create|build|send|email|share|publish|"
+        "print|export|rename|dim|brighten|fade|mute|unmute|unlock|lock|generate|swap|replace|cut|stop|louder|quieter|book|hire|animate|film|"
+        "record|photograph|download|upload|cancel|design|darker|brighter|shorter|open|close",
+})  # fmt: skip
+_FR = _table({
+    "":
+        "surtout|tu|me|lui|plus a|plus au|plus vers|mesure|mesures|mesuree|mesurees|fais|faites|faire|le debut de|le debut du|debut de|"
+        "debut du|s'il te plait|s'il vous plait|svp|stp|"
+        "merci|le|la|les|l'|un|une|je veux|je voudrais|j'aimerais|il faut|il faudrait|on doit|on peut|peux-tu|pouvez-vous|tu peux|vous pouvez|"
+        "peux tu|pouvez vous|faut|veux|que|qu'|doit|doivent|devrait|soit|soient|est|sont|a la|il|on|toujours|bien|exactement|au sol|effet|"
+        "l'effet|la conduite|conduite|pour|aussi|egalement|les deux|en tout temps|pouvoir|etre|y|avoir|ait|ce|cette|son emplacement|te|vous|"
+        "pourrais-tu|pourriez-vous|maintenant",
+    "SOTHAT":
+        "jusqu'a ce que|pour que|afin que|afin qu'|pour qu'|de sorte que|de sorte qu'|tout en|en veillant a ce que|de facon a ce que|de facon a",
+    "NEAR": "a cote de|a cote du|pres de|pres du|proche de",
+    "MOVE UP": "monte|montez|monter|leve|levez|sureleve|surelevez",
+    "MOVE DOWN": "descends|descendez|descendre|abaisse|abaissez",
+    "MOVE TOWARD": "approche|approchez|approcher|rapproche|rapprochez|rapprocher",
+    "MOVE AWAY": "eloigne|eloignez|eloigner|ecarte|ecartez",
+    "MOVE":
+        "passe|passez|passer|ramener|remonter|deplacee|deplacees|deplace|deplacez|deplacer|bouge|bougez|bouger|decale|decalez|decaler|"
+        "pousse|poussez|pousser|tire|"
+        "tirez|glisse|glissez|glisser|mets|mettez|mettre|place|placez|placer|pose|posez|poser|amene|amenez|va|positionne|positionnez|translate|"
+        "deporte|deportez|installe|installez|remonte|remontez|recule|reculez|reculer|ramene|ramenez",
+    "TURN": "tourne|tournez|tourner|pivote|pivotez|pivoter|fais pivoter|faites pivoter|faire pivoter|fais tourner|faites tourner",
+    "FACE": "oriente|orientez|orienter|regarde|regarder|face a|fait face a|fasse face a|faire face a|dirige|dirigez|face au|regarde vers",
+    "KEEP":
+        "l'ecart|l'espace|"
+        "garde|gardant|laissant|en gardant|en laissant|gardez|garder|laisse|laissez|laisser|maintiens|maintenez|maintenir|conserve|conservez|"
+        "conserver|prevois|prevoyez|un passage de|passage de|passage|un espace de|espace de|un ecart de|ecart de|une distance de|distance de|"
+        "respecte|respectez",
+    "START":
+        "top|topez|debuter|lance|lancez|lancer|demarre|demarrez|demarrer|declenche|declenchez|declencher|commence|commencez|commencer|envoie|"
+        "envoyez|envoyer|arrive|arrivent|part|partent|partir|demarrent|commencent|tombe|debute|envoi",
+    "DELAY": "retarde|retardez|retarder|repousse|repoussez",
+    "HASTEN": "avance|avancez|avancer|anticipe|anticipez",
+    "HIDE":
+        "cache|cachez|cacher|cachee|caches|cachees|dissimule|dissimulez|masque|masquez|masquer|hors champ|hors cadre|hors de vue|invisible|"
+        "hors de la vue|ne voie pas|ne voit pas|ne doit pas voir|ne doive pas voir|pas visible|ne soit pas visible|ne doit pas etre visible|"
+        "ne soit pas vu|ne soit pas vue|ne puisse pas voir|ne doit pas etre vue|ne doit pas etre vu",
+    "SEE": "apercevoir|apercoit|apercoive|vois|voie|voit|voir|visible|visibles|dans le champ|dans le cadre|cadre|cadrez|cadrer|a l'image|"
+        "en vue|dans la vue|filme",
+    "TOUCH": "toucher a|touche|touchez|toucher|change|changez|changer|modifie|modifiez|modifier",
+    "NOT": "ne|n'|pas|rien|jamais|surtout pas",
+    "WITHOUT": "sans",
+    "ELSE": "d'autre|autre|le reste|reste du decor|tout le reste",
+    "INPLACE":
+        "ou il est|ou elle est|ou ils sont|ou elles sont|en place|a sa place|telle quelle|tel quel|ne change pas|fixe|reste|restent|"
+        "reste en place|reste ou elle est|reste ou il est|immobile|en l'etat",
+    "LEFT": "gauche|a gauche|vers la gauche|sur la gauche|la gauche",
+    "RIGHT": "droite|a droite|vers la droite|sur la droite|la droite",
+    "HOUSERIGHT": "cote cour|a cour|vers cour|cour|vers la cour|au cour|du cote cour|vers le cote cour",
+    "HOUSELEFT": "cote jardin|a jardin|vers jardin|jardin|vers le jardin|au jardin|du cote jardin|vers le cote jardin",
+    "UPSTAGE": "cote lointain|du cote du lointain|vers le lointain|au lointain|lointain|vers le fond|vers le fond de scene",
+    "DOWNSTAGE": "cote face|du cote de la face|vers la face|a la face|la face|face|vers l'avant-scene|a l'avant-scene|vers l'avant scene",
+    "UP": "vers le haut|en haut|plus haut",
+    "DOWN": "vers le bas|en bas|plus bas",
+    "FRONT": "devant|en avant|vers l'avant",
+    "BACK": "derriere|en arriere|vers l'arriere",
+    "TOWARD": "vers|en direction de|plus pres de|plus proche de",
+    "AWAY": "loin de|plus loin de|loin du|plus loin du|loin des|plus loin des",
+    "FROM": "depuis",
+    "OF": "de|du|des|d'",
+    "BETWEEN": "entre",
+    "AND": "ni|et|ainsi que|plus",
+    "THEN": "puis|ensuite|apres cela|et puis|apres quoi",
+    "BUT": "mais|cependant",
+    "WHEN": "quand|lorsque|des que",
+    "IF": "selon|si|s'|a condition|sauf si|au cas ou",
+    "ATLEAST": "au moins|au minimum|minimum|d'au moins|pas moins de|mini",
+    "ATMOST": "au plus|maximum|au maximum|moins de|inferieur a|inferieure a",
+    "SEEN":
+        "vu de|vue de|vu depuis|vue depuis|vus de|vues de|vu par|vue par|vu du|vue du|vu de la|vue de la|du point de vue de|du point de vue du|"
+        "en regardant depuis|quand on regarde depuis|vu des|dans le sens de|vu cote|pour qui regarde depuis",
+    "PERFORMER":
+        "du point de vue de l'interprete|du point de vue du comedien|de l'interprete|du comedien|de la comedienne|vu de l'interprete|"
+        "vu par l'interprete|vue par l'interprete",
+    "OWN": "sa|son|sa propre|son propre|leur|leur propre",
+    "ALONG": "le long de",
+    "WORLD": "du monde",
+    "PARENT": "dans le repere de son parent|dans le repere du parent|par rapport a son parent|dans son repere parent|dans le repere parent",
+    "FROMABOVE": "vu de dessus|vue de dessus|vu du dessus|vue du dessus|vus de dessus|vues de dessus",
+    "CLOCKWISE": "dans le sens horaire|sens horaire|dans le sens des aiguilles d'une montre|dans le sens des aiguilles",
+    "COUNTER":
+        "dans le sens antihoraire|sens antihoraire|dans le sens inverse des aiguilles d'une montre|dans le sens anti-horaire|sens anti-horaire|"
+        "dans le sens trigonometrique|dans le sens contraire des aiguilles d'une montre",
+    "CLEAR": "de degagement|degagement|bord a bord|libre|libres|d'espace libre|de vide|entre les bords|de passage libre|d'ecart libre|"
+        "d'espace|de passage|degage|degages",
+    "MIDDLES":
+        "d'axe en axe|entre axes|entre les centres|de centre a centre|centre a centre|entre les milieux|de milieu a milieu|"
+        "mesure entre les centres|d'axe a axe",
+    "AT": "a|au|aux",
+    "LATER": "plus tard|de retard|tard",
+    "EARLIER": "plus tot|d'avance|tot",
+    "AFTER": "apres",
+    "BEFORE": "avant",
+    "WITH": "avec|en meme temps que|au meme moment que|au meme instant que|pile avec",
+    "TOGETHER": "ensemble|en meme temps|simultanement|au meme moment|au meme instant",
+    "IT": "elle|elles|ils|-la|-le|-les|celui-ci|celle-ci|ca",
+    "FEW": "un peu|un peu plus|legerement|quelques|un poil|un petit peu|un chouia",
+    "APART": "l'un de l'autre|l'une de l'autre",
+    "SAMEAMOUNT": "autant|de meme|d'autant|la meme distance",
+    "AXISX+": "le long de +x|le long de l'axe +x|selon +x|selon l'axe +x|sur l'axe +x|vers +x|en +x|+x",
+    "AXISX-": "le long de -x|le long de l'axe -x|selon -x|selon l'axe -x|sur l'axe -x|vers -x|en -x|-x",
+    "AXISY+": "le long de +y|le long de l'axe +y|selon +y|selon l'axe +y|sur l'axe +y|vers +y|en +y|+y",
+    "AXISY-": "le long de -y|le long de l'axe -y|selon -y|selon l'axe -y|sur l'axe -y|vers -y|en -y|-y",
+    "AXISZ+": "le long de +z|le long de l'axe +z|selon +z|selon l'axe +z|sur l'axe +z|vers +z|en +z|+z",
+    "AXISZ-": "le long de -z|le long de l'axe -z|selon -z|selon l'axe -z|sur l'axe -z|vers -z|en -z|-z",
+    "AXISX": "sur l'axe x|selon l'axe x|selon x|le long de x|le long de l'axe x|en x",
+    "AXISY": "sur l'axe y|selon l'axe y|selon y|le long de y|le long de l'axe y|en y",
+    "AXISZ": "sur l'axe z|selon l'axe z|selon z|le long de z|le long de l'axe z|en z",
+    "BAD":
+        "passe en|passez en|peindre|supprime|supprimez|supprimer|efface|effacez|enleve|enlevez|enlever|retire|retirez|retirer|achete|achetez|"
+        "acheter|commande|commandez|loue|louez|peins|peignez|peindre|repeins|repeignez|colore|agrandis|agrandissez|agrandir|retrecis|reduis|"
+        "reduisez|reduire|plus grand|plus grande|plus petit|plus petite|duplique|dupliquez|copie|copiez|ajoute|ajoutez|ajouter|cree|creez|"
+        "construis|construisez|envoie un mail|partage|partagez|publie|publiez|imprime|imprimez|exporte|exportez|renomme|renommez|eteins|"
+        "eteignez|allume|allumez|tamise|mute|deverrouille|verrouille|genere|generez|remplace|remplacez|coupe|coupez|arrete|arretez|double|"
+        "doublez|rends|rendu|calcule|fabrique|reserve|filme-la|enregistre|telecharge|annule|baisse|augmente|plus fort|plus sombre|ouvre|ferme",
+})  # fmt: skip
+WORDS: Mapping[Locale, Mapping[str, str]] = {"en": _EN, "fr": _FR}
