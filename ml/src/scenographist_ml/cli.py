@@ -101,6 +101,35 @@ def _curriculum(root: Path, check: bool) -> dict[str, object]:
     return {done: sorted(files), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
 
 
+def _relational(root: Path) -> dict[str, object]:
+    """Lists for learning of the curriculum, and for the cost the frozen validation split and rooms full of things."""
+    from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+
+    import torch  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .curriculum import build, domains, twins  # noqa: PLC0415
+    from .data.files import frozen  # noqa: PLC0415
+    from .relational import study  # noqa: PLC0415
+
+    _in_repository(root)
+    torch.set_num_threads(1)
+    rooms = [(d, w) for d in domains.DOMAINS for w in range(build.WORLDS) if build.split(d, w) == "train"]
+    with ProcessPoolExecutor(4) as pool:
+        found = [c for cs in pool.map(twins.cases, *zip(*rooms, strict=True)) for c in cs]
+    lists = [
+        (c.sample.task, {i: int(i in c.decision.best) for i in c.by_rules})
+        for c in found if c.change not in build.NOT_IN_THE_RULES and c.decision.expected == "rank"
+    ]  # fmt: skip
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    chosen = {e["id"] for e in entries if e["split"] == "validation"}
+    small = [s.task for s in samples if s.id in chosen and labels[s.id].expected == "rank"]
+    large = [c.sample.task for c in found if c.scale == "large"]
+    limits = parse_json((root / "contracts/ml/relational/gate.v1.json").read_bytes())
+    return dict(study.study(lists, {"small": small, "large": large}, limits))
+
+
 def _optimize(root: Path, against: Path | None, turns: int) -> dict[str, object]:
     """The network in other arithmetic, one gradient through another process, and with `against` old code and new."""
     import torch  # noqa: PLC0415
@@ -253,6 +282,8 @@ def main(argv: list[str] | None = None) -> int:
     rooms = sub.add_parser("curriculum", help="make the rooms of six fields of work and their twins, or check the committed manifest")
     rooms.add_argument("--root", type=Path, default=Path(), help="the repository")
     rooms.add_argument("--check", action="store_true")
+    related = sub.add_parser("relational", help="cost and limits of the relational prototype with random weights. Nothing is trained")
+    related.add_argument("--root", type=Path, default=Path(), help="the repository")
     faster = sub.add_parser("optimize", help="measure faster ways against the fixed gate. Random weights: nothing is trained")
     faster.add_argument("--root", type=Path, default=Path(), help="the repository")
     faster.add_argument("--against", type=Path, help="the `ml/src` folder of an older checkout")
@@ -279,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _expert(args.root, args.check)
             case "curriculum":
                 out = _curriculum(args.root, args.check)
+            case "relational":
+                out = _relational(args.root)
             case "optimize":
                 out = _optimize(args.root, args.against, args.turns)
             case "times":
