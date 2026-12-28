@@ -68,9 +68,22 @@ The limits were written down before the first picture was drawn. They are for a 
 | Drawn by | Scenes | Geometry | Least overlap | Largest depth error |
 | --- | --- | --- | --- | --- |
 | Blender Cycles 5.3.1 | 4, at two sizes | `same` | 0.9985 | 0.22 mm |
-| The product's own geometry passes, from its unmerged pull request 1490 | 3, at two sizes | `same` | 1 | 0.001 mm |
+| The product's own geometry passes, at its main `5cdf6cce` | 3, at two sizes | `same` | 1 | 0.001 mm |
+| The same, with `tilted` moved in front of a level camera | 1, at two sizes | `same` | 1 | under 0.001 mm |
 
-The product's renderer cannot draw `tilted`: it has no roll and no shifted lens. So it is refused there and not counted.
+The supported pin `0c376906` has no geometry passes. They came with pull request 1490 of the product, and its merged version draws the first three scenes with the same bytes as before.
+
+**The tilted scene: the camera is the limit, not the geometry.** The product's camera has no roll and no shifted lens, so `tilted` is refused as it is given. With `move-scene` the scene is turned and sheared in front of a level camera, which gives the same picture, and then everything agrees. The product still can't take such a camera.
+
+## Is it the camera or the scene?
+
+If geometry differs, the command also looks for a camera that explains it. The same scene, seen by that camera, has to pass **every** check. Only then does `why` name the camera, with how far it has moved and turned and by how much the lens is off. Otherwise the cause is `open`.
+
+| What was wrong | `why` |
+| --- | --- |
+| The product drew `tilted` with its roll and lens shift left out | camera and lens: 0 m, 12.0°, middle off by 11.5 and −11.25 pixels |
+| The camera moved by 2, 20 and 50 cm or rolled by 1° to 15°, 32 cases | camera, with the right numbers, in 31. One cube scene at 50 cm stays `open`. |
+| Another wall, object, number, unit, axis or normal, 9 faults | `open`, and no camera is blamed |
 
 With two threads of a cloud processor (named in the record), Cycles took 1.0 to 1.3 s for the colours at 320 pixels and 3.2 to 5.9 s at 640, and under 0.1 s for each other pass. It used up to 358 MB.
 
@@ -104,7 +117,7 @@ To draw one scene and judge it:
 cd ml && uv run --locked python -m scenographist_ml.evaluation.registered_scene ../contracts/vision/registered-scene.v1.json ../.scratch/doorway
 ```
 
-It ends with 0 if every geometry is the same, 1 if not, and 2 if something was refused. `gpu/render/registered-product.mjs` draws with the product's passes.
+It ends with 0 if every geometry is the same, 1 if not, and 2 if something was refused. `gpu/render/registered-product.mjs` draws with the product's passes; `move-scene` after the folder draws `tilted`.
 
 Pictures belong in `.scratch/`, which Git ignores. Delete the folder to throw them away. The record keeps their digests.
 
