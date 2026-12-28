@@ -6,7 +6,7 @@ What the foundation issues ask for and where it is. Checked on 26 December 2026 
 - **Part**: the gap is named.
 - **Owner**: a person has to decide or act.
 
-No review of these issues by a person is on record, and each one asks for it. So none is closed.
+The owner confirmed on 26 December 2026 that a person reviewed the merged pull requests. What still needs the owner is marked.
 
 ## Workspace, product and admission
 
@@ -40,7 +40,7 @@ No review of these issues by a person is on record, and each one asks for it. So
 | #72 | Where the broker runs | `docs/cloudflare/architecture/host-decision.md` compares machines and stores | none | **Owner** |
 | #75 | Expired, revoked and unverified grants are refused, with no other profile in their place | `identity/profile/authority.ts` | `identity/profile/authority.test.ts` | Done |
 | #75 | The same alias in two projects never crosses, and a rotated token ends old cursors | `authority.ts` | `authority.test.ts` | Done |
-| #75 | `identity.inspect` is an operation | `identity/profile/operations.ts` | `identity/profile/authority.test.ts` | Part. It works, and is not registered. The expectations of another author exist, and a person has to review them |
+| #75 | `identity.inspect` is an operation | `identity/profile/fragment.ts` | `verification/conformance/inspections.test.ts` | Done. Registered, with expectations by another author. The broker for reads does not serve local operations |
 | #82 | Ten pages, two retries, one deadline, and a short list says so | `architecture/transport/` | `transport.test.ts`, `hostile.test.ts` | Done |
 | #82 | A lost answer never causes a second write | `transport.ts` | `transport.test.ts` | Done |
 | #83 | Sensitive writes need a person, also under another name | `identity/policy/rules.ts` | `identity/policy/policy.test.ts` | Done |
@@ -55,6 +55,20 @@ No review of these issues by a person is on record, and each one asks for it. So
 | #106 | Two projects share a version and nothing else | `architecture/broker-release/` | `integration.test.ts`, `limits.test.ts` | Done |
 | #106 | The planner runs on the real policy, ledger and store | `broker-release/host/` | `planned.test.ts` | Done, on a simulated provider |
 | #106 | A real client package with evidence of its integrity | none | none | **Owner**. No provider package is installed |
+
+## Whether the tests notice a broken rule
+
+On 28 December 2026 the code of the profile, policy, ledger, transport, server and broker host was damaged in 240 places, picked at random out of 2,611. Each time one comparison was turned around, or one check was left out.
+
+| | Places |
+| --- | --- |
+| Noticed by the tests of that day | 194 |
+| Noticed since by the tests named `guards.test.ts` and two tests next to them | 29 |
+| Not noticed | 17 |
+
+No damage means a fault in the code: the code was right, and nobody would have seen it break. The gaps that mattered most were that a sensitive answer is never kept for a second caller, that recovery evidence must still hold before anybody is asked to approve a destructive plan, that records and plans must both be on disk, and that two names for one resource are refused.
+
+The 17 are a second check behind another one, the two command lines that write contracts, and the wording or class of an internal error. By reading, none lets a request through that is refused today. That is not proven for each. The other 2,371 places were not tried.
 
 ## Decisions that were checked
 

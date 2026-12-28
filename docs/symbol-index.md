@@ -71,6 +71,38 @@ Not measured or not read at `c6376331`:
 - 13 SQL files outside `migrations/`, and 64 files outside the roots of the product graph (63 at the pin).
 - 1,027 of 2,882 files have no declarations: configuration, workflows, documents, images, and also 3 Rust, 3 GDScript and 17 shell files. They are listed with path and digest, without symbols, so code search cannot find them.
 
+### On 28 December 2026
+
+Product main `f8e349a0097ef0b040d1be85a26746d940ea5aac` with its own builder. Both lists were made again for it:
+
+| | First list | Second list |
+| --- | ---: | ---: |
+| TypeScript | 12,340 of 12,340 | 12,735 of 12,766 |
+| TSX | 2,217 of 2,217 | 2,292 of 2,292 |
+| JavaScript | 3,458 of 3,458 | 3,475 of 3,475 |
+| Python | 1,381 of 1,381 | 1,570 of 1,571, one on another line |
+| SQL without columns | 206 of 206 | all |
+| SQL with columns | not counted | 261 of 879 |
+
+- All 21,443 locators read back from Git. What the second list has and the index doesn't: 618 table columns and 31 names in `.d.ts` files.
+- 8,314 import links (5,621 at the pin), and none points to a file that isn't there. 15 imports are computed (6 at the pin) and stay listed as unknown.
+- The pin is unchanged, and so is its result: Python and SQL are below 90% there.
+
+## Files without declarations
+
+`src/index/documents.ts` cuts documents at headings, workflows at jobs, and settings at tables and keys. Each section has the same locator as a declaration. Nothing in such a file is between two sections, so nothing is passed over in silence.
+
+| | Pin `0c376906` | `f8e349a0` |
+| --- | ---: | ---: |
+| Files without a declaration | 1,113 of 2,681 | 1,300 of 3,520 |
+| Of these, readable by section | 388 | 525 |
+| Left: images, fixtures, tests | 634 | 672 |
+| Left: other | 91 | 103 |
+
+The other files are HTML, CSS, CSV, licence texts and lock files, a few type declarations, and Rust and shaders ([256](https://github.com/Scenographist/model/pull/256) reads those two). Sections over 32 KiB are left out and named, 14 at the pin, all of them stored measurements, inventories or registers.
+
+`missingReferences` lists what a document names and the commit doesn't hold: files, `path#name`, line numbers and npm scripts. It leaves out what the root `.gitignore` excludes. Of 1,254 names at the pin (1,636 at `f8e349a0`) **one is missing at both**: `docs/dashboard-and-queue.md` names `worker/test/fixtures/review-tables.ts`, a file that neither commit holds. That is a reason to look, not a verdict: a person has to say whether the document is wrong before [memory](engineering-memory.md) may hold it as such. The check sees names in backticks only, and never whether a sentence is true.
+
 ## A second list, by a separate author
 
 `tests/index/second-reference/enumerate.py` lists declarations with `@babel/parser`, Python's `ast` and SQLite. A separate agent wrote it, and didn't read the index, the first list or the product's graph builder. It covers every tracked script (1,692 at the pin, 1,845 at the candidate), and no file failed to parse. It has a wider idea of a declaration: columns inside `CREATE TABLE`, and `.d.ts` files.
@@ -108,7 +140,7 @@ Neither is in the pin.
 
 ## Limits
 
-- References are resolved for TypeScript and JavaScript only. Python and SQL say `unsupported-language`.
+- References are resolved for TypeScript and JavaScript only. Python and SQL say `unsupported-language`. The [native index](native/index.md) (#228) lists both in full and resolves what their syntax names.
 - No library types are loaded, so a member call on an untyped receiver is listed as unresolved.
 - Six computed imports in the product could reach any module, so an exported symbol's callers are never reported as complete.
 - Building the index takes about 9 seconds and 800 MB. Nothing is cached between runs.

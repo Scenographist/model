@@ -61,13 +61,15 @@ All are in `src/cloudflare/mcp/server/contract.ts`.
 
 | Port | Owner | Now |
 | --- | --- | --- |
-| `BrokerPort.call(envelope, session, signal)` | #72 | Fixture. Same call and result as `cf/boundary` at `662b60d` |
-| `Operation` list | #73 | Fixture, five tools. `fromCatalog` reads a catalogue of `cf/catalog` at `06ca14b` |
-| `SessionPort` and the profile | #75 | Two fixed fixture profiles |
-| `PolicyPort.authorize(session, action)` | #83 | Fixture. `action.refs` lists every handle in the input besides the target. Policy must refuse one of another project |
-| `AuditPort.decide` and `finish` | #84 | Fixture, in memory |
-| `BudgetPort.take` and `hold` | #75 | Not connected. The host counts what the profile allows |
-| `EffectPort.submit` | #100 | Not connected |
+| `Operation` list | #73 | `launch.ts` starts five fixture tools. `fromCatalog` reads the real catalogue |
+| `SessionPort` and the profile | #75 | Two fixed profiles in `launch.ts`. The real sessions of #83 through `server/host.ts` |
+| `BrokerPort.call(envelope, session, signal)` | #72 | Real broker, policy and ledger through `server/host.ts` ([host](host.md)) |
+| `PolicyPort.authorize(session, action)` | #83 | As above. `action.refs` lists every handle in the input besides the target. Policy must refuse one of another project |
+| `AuditPort.decide` and `finish` | #84 | As above |
+| `EffectPort.submit` | #100 | The job manager. All four executors run as jobs ([hosted](../changes/hosted.md)). Without it a change is `unavailable` |
+| `BudgetPort.take` and `hold` | #75 | `profileBudget` in `server/host.ts`. It counts over all sessions of one process |
+
+The real parts run offline on a simulated provider. The program that a client starts, `launch.ts`, still serves the fixture.
 
 Each error code belongs to one status, as in #73: `INVALID`, `DENIED` and `STALE` are `denied`; `UNAVAILABLE`, `THROTTLED` and `TIMEOUT` are `unavailable`; `PROVIDER` is `failed`; `UNKNOWN` is `unknown`. Warnings on a refused input name the rule and the field, such as `input-range-page-limit`.
 
@@ -88,3 +90,7 @@ The broker decides again and keeps its own record. Its audit reference is in `ev
 ## Rollback
 
 Nothing starts this server by itself. Revert the commit, or delete the four `mcp/server` folders and this file.
+
+## Separate clients
+
+Each client starts a process of its own, which serves one profile. `tests/cloudflare/mcp/server/sessions.test.ts` runs two at once with their own clients: each sees its own tools and project, a reference or page cursor of the other gives nothing, and one that ends does not touch the other. The same file checks that the connector and the model runtime import nothing of each other's permissions: a grant for a model says nothing about Cloudflare, and the other way round.

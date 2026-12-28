@@ -100,7 +100,8 @@ export function hypothesize(e: Omit<Evidence, 'leftOut'>): Hypothesis[] {
   return [...out, { cause: 'unknown-cause', confidence: 'low', supporting: [], contrary: out.flatMap((h) => (h.confidence === 'high' ? h.supporting : [])).slice(0, 5), changeRef: null }];
 }
 
-export function describeIncident(e: Evidence, previous: Incident | null): Incident {
+/** `before`: how often it had come back when its records were dropped, or null when nobody knew it. */
+export function describeIncident(e: Evidence, previous: Incident | null, before: number | null = null): Incident {
   const { alert } = e, id = incidentId(alert), { above, below } = neighbours(alert.resourceRef, e.services), near = (r: string) => r === alert.resourceRef || below.has(r) || above.has(r), hypotheses = hypothesize(e), logCodes: Record<string, number> = {};
   for (const l of e.logCodes) logCodes[l.code] = (logCodes[l.code] ?? 0) + 1;
   const deltas: Record<string, { value: number; baseline: number; ref: string }> = {}, bad = e.observations.filter((o) => o.metric === alert.symptom && o.resourceRef === alert.resourceRef && o.value > alert.threshold);
@@ -112,7 +113,7 @@ export function describeIncident(e: Evidence, previous: Incident | null): Incide
   const state: State = previous && !reopened ? previous.state : falseAlarm ? 'false-alarm' : 'open';
   return {
     id, environment: alert.environment, releaseRef: alert.releaseRef, symptom: alert.symptom, resourceRef: alert.resourceRef, state, startedAt: previous && !reopened ? previous.startedAt : alert.at,
-    alertRefs: [...new Set([...(previous?.alertRefs ?? []), alert.ref])].sort(), recurrences: (previous?.recurrences ?? 0) + (reopened ? 1 : 0), timeline, logCodes, impacted: [alert.resourceRef, ...[...above].sort()], sustained: bad.length >= 3, deltas, hypotheses,
+    alertRefs: [...new Set([...(previous?.alertRefs ?? []), alert.ref])].sort(), recurrences: previous ? previous.recurrences + (reopened ? 1 : 0) : before === null ? 0 : before + 1, timeline, logCodes, impacted: [alert.resourceRef, ...[...above].sort()], sustained: bad.length >= 3, deltas, hypotheses,
     missing: e.unavailable, risk: alert.environment === 'production' ? 'high' : 'low', owner: null, leftOut: e.leftOut, evidenceDigest: digestJson(e),
   };
 }
