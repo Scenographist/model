@@ -386,7 +386,8 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
     state.not_allowed = [c.id for c in q.task.candidates if c.id not in offered]
     times: Mapping[str, int] = {}
     by_solver: dict[str, Alternative] = {}
-    if q.slides or q.shifts:
+    # A cue on its own is no answer to somebody who offered a whole edit: it is cheaper and leaves the room out.
+    if q.slides or (q.shifts and not q.task.candidates):
         for i in q.slides:
             need("position" in q.may_change.get(i, frozenset()), "NOT_PERMITTED", "the solver may not move this object")
         if times := wished(q.task, q.shifts):
