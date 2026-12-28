@@ -4,10 +4,10 @@
 //! that can be edited; `src/scene/graph` reads it, and its view for one reader
 //! is what comes in here. Nothing here writes, and a [`Scene`] never changes.
 
-mod cache;
 mod query;
 mod scene;
 
-pub use cache::SceneCache;
+/// Scenes by project, revision, digest and view.
+pub type SceneCache = sceno_types::Cache<Scene>;
 pub use query::{Aim, Answer, Fact, Query};
 pub use scene::{Camera, Cue, Light, Link, Object, Scene, SceneInput, Space, Trigger};

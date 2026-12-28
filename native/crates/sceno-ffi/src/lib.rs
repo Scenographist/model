@@ -2,6 +2,7 @@
 //! a caller starts `sceno-native`, writes requests to its input and reads one
 //! answer for each. To cancel, the caller ends the process.
 
+mod boxes;
 pub mod frame;
 pub mod ops;
 mod scene;

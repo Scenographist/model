@@ -118,6 +118,17 @@ fn positive(x: f64, what: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
+impl sceno_types::Keyed for Scene {
+    fn key(&self) -> &SceneKey {
+        &self.input.key
+    }
+    fn view(&self) -> &Digest {
+        &self.input.view
+    }
+    fn items(&self) -> usize {
+        self.len()
+    }
+}
 /// A box of this size around 0.
 fn around(size: &P3) -> Aabb {
     Aabb { min: size.map(|x| -x / 2.0), max: size.map(|x| x / 2.0) }
