@@ -71,11 +71,12 @@ export function symbolChunks(records: readonly SymbolRecord[], { context = false
 }
 
 /** What the index supplies for one section of a file that declares nothing (`sectionRecords`, #9). */
-export interface SectionRecord { title: string; path: string; startLine: number; endLine: number; blob: string; commit: string; text: string }
+export interface SectionRecord { title: string; path: string; startLine: number; endLine: number; blob: string; commit: string; text: string; header?: string }
+/** The first lines of its file go along as context: a section seldom repeats what its file is about. */
 export function sectionChunks(records: readonly SectionRecord[], scope: { project: string; license: string | null; classification: readonly Classification[] }): Chunk[] {
   return records.map((r) => chunk({
     ...scope, kind: "section", domain: r.path.includes("/") ? r.path.split("/")[0] as string : "root", keys: [...new Set([r.title || r.path, r.path, `${r.path}#${r.title}`])], text: r.text,
-    locator: { source: r.path, startLine: r.startLine, endLine: r.endLine, revision: r.blob }, version: r.commit, commit: r.commit, conflictGroup: null,
+    locator: { source: r.path, startLine: r.startLine, endLine: r.endLine, revision: r.blob }, version: r.commit, commit: r.commit, conflictGroup: null, context: { kind: "section", note: "", header: r.header ?? "" },
   }));
 }
 

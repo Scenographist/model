@@ -82,7 +82,10 @@ export function sectionsOf(format: SectionFormat, lines: readonly string[]): Sec
   });
 }
 
-export interface SectionRecord extends Section { readonly path: string; readonly format: SectionFormat; readonly blob: string; readonly commit: string; readonly text: string }
+export interface SectionRecord extends Section { readonly path: string; readonly format: SectionFormat; readonly blob: string; readonly commit: string; readonly text: string;
+  /** The first lines of the file, where it says what it is about. They help to find a section and aren't on its lines. */
+  readonly header: string }
+const HEADER_LINES = 8, HEADER_LENGTH = 800;
 /** Made by a program or made up for a test. Neither says anything about the product. */
 const GENERATED = /(?:^|\/)(?:package-lock|npm-shrinkwrap)\.json$|\.lock$/;
 const OTHER_ROLES = new Set(["asset", "fixture", "test"]);
@@ -97,10 +100,11 @@ export function sectionRecords(index: SymbolIndex, include: (path: string) => bo
     if (f.mode !== "100644" && f.mode !== "100755") { omit("not a regular file"); continue; }
     let lines: readonly string[];
     try { lines = index.linesOf(f.path); } catch (error) { if (!(error instanceof Refusal)) throw error; omit(error.code); continue; }
+    const header = lines.slice(0, HEADER_LINES).join("\n").slice(0, HEADER_LENGTH);
     for (const s of sectionsOf(format, lines)) {
       const text = lines.slice(s.startLine - 1, s.endLine).join("\n");
       if (text.length > MAX_RECORD_TEXT) omit(`longer than ${MAX_RECORD_TEXT} characters`, s.startLine);
-      else records.push({ ...s, path: f.path, format, blob: f.blob, commit: index.commit, text });
+      else records.push({ ...s, path: f.path, format, blob: f.blob, commit: index.commit, text, header });
     }
   }
   return { records, omitted };

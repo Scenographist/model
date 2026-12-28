@@ -46,3 +46,10 @@ test("a withdrawn section is gone at once, also from the cache", () => {
   admission.revoke(subjectOf(CHUNKS[0]!));
   assert.ok(!ask().includes("docs/billing.md"));
 });
+
+test("the top of a file finds its sections and is never returned", () => {
+  const deep = sectionChunks([{ ...section("docs/a.md", "Limits", "Two hours at most.", 40), header: "# Volcano tours" }, section("docs/b.md", "Limits", "Three hours at most.", 40)], scope);
+  const { hits } = new RetrievalEngine({ chunks: deep, arms: ["exact", "code"], policy: allow, admission: new FakeAdmission(deep), now: () => 0, minimumSupport: 0 }).query({ ...query, text: "How many hours does a volcano tour take at most?", filter: { kind: "section" } });
+  assert.equal(hits[0]?.locator.source, "docs/a.md");
+  assert.ok(!JSON.stringify(hits).includes("Volcano"));
+});
