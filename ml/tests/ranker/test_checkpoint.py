@@ -16,6 +16,7 @@ from scenographist_ml.data.generate import generate, sample_of
 from scenographist_ml.data.labels import label
 from scenographist_ml.data.schema import judge
 from scenographist_ml.data.splits import build_manifest
+from scenographist_ml.data.stream import rows
 from scenographist_ml.errors import Refusal
 from scenographist_ml.evaluation.compare import compare, run
 from scenographist_ml.planner.baseline import plan, revision_of
@@ -167,7 +168,7 @@ def test_training_is_refused_before_a_label_is_read(data: Path, tmp_path: Path, 
     def never(*_: object) -> Any:
         raise AssertionError("data was read")
 
-    monkeypatch.setattr(training, "open_split", never)
+    monkeypatch.setattr(training, "rows", never)
     with refused("TRAINING_NOT_AUTHORIZED"):
         training.train(data, tmp_path / "out", recipe(), CODE)
     assert not (tmp_path / "out").exists()
@@ -197,8 +198,8 @@ def test_a_rehearsal_runs_everything_and_learns_nothing(name: str, data: Path) -
 def test_training_data_never_holds_a_test_family(data: Path) -> None:
     entries: Any = read_manifest(data)["entries"]
     test = {e["family"] for e in entries if e["split"] == "test"}
-    held = training._Data.read(data, recipe())
-    assert test and not test & {s.family for s, _ in held.training}
+    held = {s.family for purpose in ("training", "selection") for s, _ in rows(data, purpose, read_manifest(data))}
+    assert test and held and not test & held
     # Without the sealed labels everything still works: nothing reaches for them.
     shutil.copytree(data, data.parent / "open")
     shutil.rmtree(data.parent / "open" / "sealed")
@@ -279,6 +280,25 @@ def grants(times: int) -> Any:
     return verify
 
 
+@pytest.fixture(scope="module")
+def reading(data: Path, tmp_path_factory: pytest.TempPathFactory) -> int:
+    """How often a run asks until its data is read and measured."""
+    asked: list[Request] = []
+
+    def yes(request: Request) -> Grant:
+        asked.append(request)
+        return Grant("made-up-for-a-test", request)
+
+    def begun(*_: object, **__: object) -> Any:
+        raise Refusal("BEGUN", "far enough")
+
+    with pytest.MonkeyPatch.context() as patch, refused("BEGUN"):
+        patch.setattr(training, "fit", begun)
+        training.train(data, tmp_path_factory.mktemp("count") / "out", recipe(), CODE, verifier=yes)
+    # The last one was asked when the run wrote down its end.
+    return len(asked) - 1
+
+
 def pretend(epochs: int, shift: float = 1.0, stop: Any = "epochs") -> Any:
     """Stands in for the loop. It takes no step and only adds a number, so no weight in these tests learns from the data."""
 
@@ -312,54 +332,38 @@ def test_a_run_without_a_finished_epoch_leaves_no_model(data: Path, tmp_path: Pa
         save(tmp_path / "x", "trained", build(r.architecture, 1).state_dict(), r, code_revision=CODE, manifest_sha256=DATA, grant="g")
 
 
-def withdrawn_after(epochs: int, stop: Any = "epochs") -> tuple[Any, Any]:
-    """A permission that goes when so many epochs are written, and the loop that goes with it."""
-    gone: list[bool] = []
-
-    def verify(request: Request) -> Any:
-        return grants(0 if gone else 1)(request)
-
-    def fit(*args: Any, after_epoch: Any, **more: Any) -> Any:
-        def keep(*state: Any) -> None:
-            after_epoch(*state)
-            gone.append(True)
-
-        gone.extend([True] * (epochs == 0))
-        return pretend(1, stop=stop)(*args, after_epoch=keep, **more)
-
-    return verify, fit
-
-
-@pytest.mark.parametrize("epochs", [0, 1])
-def test_a_withdrawn_permission_takes_the_weights_with_it(epochs: int, data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("times", [1, 2])
+def test_a_withdrawn_permission_takes_the_weights_with_it(
+    times: int, reading: int, data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Once before the first epoch is written, and once after it."""
-    verify, fit = withdrawn_after(epochs)
-    monkeypatch.setattr(training, "fit", fit)
+    monkeypatch.setattr(training, "fit", pretend(1))
     with refused("TRAINING_NOT_AUTHORIZED"):
-        training.train(data, tmp_path / "out", recipe(), CODE, verifier=verify)
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(reading + times - 1))
     assert not folders(tmp_path / "out") and ends(tmp_path / "out")[-1] == "revoked"
 
 
-def test_a_cancelled_run_gives_no_ranker(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_cancelled_run_gives_no_ranker(reading: int, data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(training, "fit", pretend(1, stop="cancelled"))
     out = training.train(data, tmp_path / "a", recipe(), CODE, verifier=grants(999))
     # It can go on from its last epoch. Nothing that could score exists, also not in the answer.
     assert (out.stop, out.state, folders(tmp_path / "a")) == ("cancelled", {}, ["epoch-0001"])
     # The same when it is cancelled after the last step, while the result is being written.
-    late: list[bool] = []
+    done: list[bool] = []
 
-    def fit(*args: Any, **more: Any) -> Any:
-        late.append(True)
-        return pretend(1)(*args, **more)
+    def then_stopped(*given: Any, **more: Any) -> Outcome:
+        out: Outcome = pretend(1)(*given, **more)
+        done.append(True)
+        return out
 
-    monkeypatch.setattr(training, "fit", fit)
-    out = training.train(data, tmp_path / "b", recipe(), CODE, verifier=grants(999), signals=training.Signals(cancelled=lambda: bool(late)))
+    monkeypatch.setattr(training, "fit", then_stopped)
+    late = training.Signals(cancelled=lambda: bool(done))
+    out = training.train(data, tmp_path / "b", recipe(), CODE, verifier=grants(999), signals=late)
     assert (out.stop, out.state, folders(tmp_path / "b")) == ("cancelled", {}, ["epoch-0001"])
     # A withdrawal comes first: then the epochs go too.
-    verify, fit = withdrawn_after(1, "cancelled")
-    monkeypatch.setattr(training, "fit", fit)
+    monkeypatch.setattr(training, "fit", pretend(1, stop="cancelled"))
     with refused("TRAINING_NOT_AUTHORIZED"):
-        training.train(data, tmp_path / "c", recipe(), CODE, verifier=verify)
+        training.train(data, tmp_path / "c", recipe(), CODE, verifier=grants(reading + 1))
     assert not folders(tmp_path / "c")
 
 
@@ -476,10 +480,11 @@ def test_a_ranker_stopped_and_opened_from_disk_goes_on_as_if_it_never_stopped(na
 
 
 def test_the_scale_knows_the_training_split_only(data: Path) -> None:
-    held = training._Data.read(data, recipe())
-    model, again = held.model(), held.model()
-    rows = torch.cat([b.candidates[b.mask] for b in held.batches(held.training)]).to(torch.float64)
-    assert torch.allclose(model.get_buffer("candidate_mean").to(torch.float64), rows.mean(0), atol=1e-5)
+    with training._Data.read(data, recipe()) as held:
+        model, again = held.model(), held.model()
+        batches = list(held._batches(held.training, range(len(held.training))))
+    seen = torch.cat([b.candidates[b.mask] for b in batches]).to(torch.float64)
+    assert torch.allclose(model.get_buffer("candidate_mean").to(torch.float64), seen.mean(0), atol=1e-5)
     assert state_digest(model.state_dict()) == state_digest(again.state_dict())
 
 

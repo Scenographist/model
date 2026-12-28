@@ -1,7 +1,7 @@
 {
- "schema": "scenographist-model.streaming-bench/v1",
- "data": "synthetic",
+ "kind": "arithmetic-only",
  "trained": false,
+ "recipeSha256": "6507177c35045c8eeeb3b172416e513e7c6631f5aca89f74654bea45a411acd6",
  "environment": {
   "python": "3.13.18",
   "torch": "2.16.0+cpu",
@@ -9,405 +9,318 @@
   "system": "Linux",
   "threads": 4
  },
- "listsAtScale1": 100,
- "ceilingMb": 32,
- "scales": {
-  "1": {
-   "before": {
-    "start": {
-     "peakMb": 255.1
-    },
-    "read": {
-     "seconds": 0.333,
-     "cpuSeconds": 0.333,
-     "peakMb": 265.5
-    },
-    "scale": {
-     "seconds": 0.163,
-     "cpuSeconds": 0.163,
-     "peakMb": 269.5
-    },
-    "epoch": {
-     "seconds": 0.176,
-     "cpuSeconds": 0.228,
-     "peakMb": 288.6
-    },
-    "validation": {
-     "seconds": 0.001,
-     "cpuSeconds": 0.001,
-     "peakMb": 288.7
-    },
-    "checkpoint": {
-     "seconds": 0.714,
-     "cpuSeconds": 0.718,
-     "peakMb": 364.6
-    },
-    "way": "before",
-    "steps": 4,
-    "validationLoss": 0.6851477026939392,
-    "gradientNorms": "ab75bfd87b68ce3e5e34c67aa355bbe18aeba572247415cada5a1352c875cfed",
-    "scaleSha256": "c3a6623cec43fc8238279397e8c0a691b1180fc32a55d3bcb4503ecf4c045e07"
-   },
-   "read-ahead": {
-    "start": {
-     "peakMb": 255.1
-    },
-    "read": {
-     "seconds": 0.288,
-     "cpuSeconds": 0.287,
-     "peakMb": 255.7
-    },
-    "scale": {
-     "seconds": 0.254,
-     "cpuSeconds": 0.323,
-     "peakMb": 272.2
-    },
-    "epoch": {
-     "seconds": 0.3,
-     "cpuSeconds": 0.66,
-     "peakMb": 290.4
-    },
-    "validation": {
-     "seconds": 0.074,
-     "cpuSeconds": 0.133,
-     "peakMb": 290.4
-    },
-    "checkpoint": {
-     "seconds": 0.762,
-     "cpuSeconds": 0.762,
-     "peakMb": 366.1
-    },
-    "way": "read-ahead",
-    "steps": 4,
-    "validationLoss": 0.6851477026939392,
-    "gradientNorms": "ab75bfd87b68ce3e5e34c67aa355bbe18aeba572247415cada5a1352c875cfed",
-    "scaleSha256": "c3a6623cec43fc8238279397e8c0a691b1180fc32a55d3bcb4503ecf4c045e07",
-    "indexBytes": 12600
-   },
-   "streamed": {
-    "start": {
-     "peakMb": 255.1
-    },
-    "read": {
-     "seconds": 0.283,
-     "cpuSeconds": 0.271,
-     "peakMb": 255.7
-    },
-    "scale": {
-     "seconds": 0.311,
-     "cpuSeconds": 0.353,
-     "peakMb": 271.8
-    },
-    "epoch": {
-     "seconds": 0.281,
-     "cpuSeconds": 0.356,
-     "peakMb": 289.6
-    },
-    "validation": {
-     "seconds": 0.055,
-     "cpuSeconds": 0.076,
-     "peakMb": 289.8
-    },
-    "checkpoint": {
-     "seconds": 0.735,
-     "cpuSeconds": 0.748,
-     "peakMb": 365.3
-    },
-    "way": "streamed",
-    "steps": 4,
-    "validationLoss": 0.6851477026939392,
-    "gradientNorms": "ab75bfd87b68ce3e5e34c67aa355bbe18aeba572247415cada5a1352c875cfed",
-    "scaleSha256": "c3a6623cec43fc8238279397e8c0a691b1180fc32a55d3bcb4503ecf4c045e07",
-    "indexBytes": 12600
-   },
-   "order": {
-    "consumed": 100,
-    "once": true,
-    "sha256": "a3e9a8fc0513877f4e8f399770ed03cc5565f2328445ff89080e5e24e7a31b6b"
-   }
-  },
-  "10": {
-   "before": {
-    "start": {
-     "peakMb": 257.4
-    },
-    "read": {
-     "seconds": 5.919,
-     "cpuSeconds": 5.914,
-     "peakMb": 283.7
-    },
-    "scale": {
-     "seconds": 2.716,
-     "cpuSeconds": 2.72,
-     "peakMb": 290.7
-    },
-    "epoch": {
-     "seconds": 1.757,
-     "cpuSeconds": 1.949,
-     "peakMb": 307.2
-    },
-    "validation": {
-     "seconds": 0.005,
-     "cpuSeconds": 0.029,
-     "peakMb": 307.2
-    },
-    "checkpoint": {
-     "seconds": 0.887,
-     "cpuSeconds": 0.898,
-     "peakMb": 381.6
-    },
-    "way": "before",
-    "steps": 32,
-    "validationLoss": 0.6997023105621338,
-    "gradientNorms": "add2dec95418656e37ccfa3d1045fd9087a5dae1b65bfd8a35358f0c93e8077e",
-    "scaleSha256": "c2f2a15a76e5ab59e46046f525878f73b916c9b6b0ad532cb623267f786c9daf"
-   },
-   "read-ahead": {
-    "start": {
-     "peakMb": 257.4
-    },
-    "read": {
-     "seconds": 2.426,
-     "cpuSeconds": 2.425,
-     "peakMb": 257.7
-    },
-    "scale": {
-     "seconds": 2.655,
-     "cpuSeconds": 3.46,
-     "peakMb": 273.4
-    },
-    "epoch": {
-     "seconds": 2.769,
-     "cpuSeconds": 5.533,
-     "peakMb": 291.3
-    },
-    "validation": {
-     "seconds": 0.534,
-     "cpuSeconds": 0.912,
-     "peakMb": 291.3
-    },
-    "checkpoint": {
-     "seconds": 0.861,
-     "cpuSeconds": 0.866,
-     "peakMb": 366.0
-    },
-    "way": "read-ahead",
-    "steps": 32,
-    "validationLoss": 0.6997023105621338,
-    "gradientNorms": "add2dec95418656e37ccfa3d1045fd9087a5dae1b65bfd8a35358f0c93e8077e",
-    "scaleSha256": "c2f2a15a76e5ab59e46046f525878f73b916c9b6b0ad532cb623267f786c9daf",
-    "indexBytes": 126000
-   },
-   "streamed": {
-    "start": {
-     "peakMb": 257.4
-    },
-    "read": {
-     "seconds": 2.392,
-     "cpuSeconds": 2.39,
-     "peakMb": 257.6
-    },
-    "scale": {
-     "seconds": 2.497,
-     "cpuSeconds": 2.909,
-     "peakMb": 272.9
-    },
-    "epoch": {
-     "seconds": 2.78,
-     "cpuSeconds": 3.703,
-     "peakMb": 290.6
-    },
-    "validation": {
-     "seconds": 0.484,
-     "cpuSeconds": 0.592,
-     "peakMb": 290.6
-    },
-    "checkpoint": {
-     "seconds": 0.905,
-     "cpuSeconds": 0.913,
-     "peakMb": 365.4
-    },
-    "way": "streamed",
-    "steps": 32,
-    "validationLoss": 0.6997023105621338,
-    "gradientNorms": "add2dec95418656e37ccfa3d1045fd9087a5dae1b65bfd8a35358f0c93e8077e",
-    "scaleSha256": "c2f2a15a76e5ab59e46046f525878f73b916c9b6b0ad532cb623267f786c9daf",
-    "indexBytes": 126000
-   },
-   "order": {
-    "consumed": 1000,
-    "once": true,
-    "sha256": "b43fc84961838c13d32475f426c8b49b897987b5d2868c4469d8adc8043ee0ec"
-   }
-  },
-  "100": {
-   "before": {
-    "start": {
-     "peakMb": 274.8
-    },
-    "read": {
-     "seconds": 35.227,
-     "cpuSeconds": 35.212,
-     "peakMb": 450.9
-    },
-    "scale": {
-     "seconds": 15.952,
-     "cpuSeconds": 16.004,
-     "peakMb": 490.9
-    },
-    "epoch": {
-     "seconds": 17.128,
-     "cpuSeconds": 18.833,
-     "peakMb": 492.9
-    },
-    "validation": {
-     "seconds": 0.035,
-     "cpuSeconds": 0.131,
-     "peakMb": 492.9
-    },
-    "checkpoint": {
-     "seconds": 1.263,
-     "cpuSeconds": 1.271,
-     "peakMb": 551.3
-    },
-    "way": "before",
-    "steps": 313,
-    "validationLoss": 0.6987920274734497,
-    "gradientNorms": "f867064d28e7f6610aea36ef61597f7129fce802476f895aca3c185f519eff3c",
-    "scaleSha256": "bd8c1a6fbb337d46e27617f6b9d1b86a7b3dd2f980fe770b3c98422c05eafac7"
-   },
-   "read-ahead": {
-    "start": {
-     "peakMb": 274.8
-    },
-    "read": {
-     "seconds": 23.455,
-     "cpuSeconds": 23.451,
-     "peakMb": 279.4
-    },
-    "scale": {
-     "seconds": 26.194,
-     "cpuSeconds": 34.366,
-     "peakMb": 280.6
-    },
-    "epoch": {
-     "seconds": 28.204,
-     "cpuSeconds": 61.678,
-     "peakMb": 298.2
-    },
-    "validation": {
-     "seconds": 5.238,
-     "cpuSeconds": 9.91,
-     "peakMb": 298.2
-    },
-    "checkpoint": {
-     "seconds": 0.825,
-     "cpuSeconds": 0.831,
-     "peakMb": 367.1
-    },
-    "way": "read-ahead",
-    "steps": 313,
-    "validationLoss": 0.6987920274734497,
-    "gradientNorms": "f867064d28e7f6610aea36ef61597f7129fce802476f895aca3c185f519eff3c",
-    "scaleSha256": "bd8c1a6fbb337d46e27617f6b9d1b86a7b3dd2f980fe770b3c98422c05eafac7",
-    "indexBytes": 1260000
-   },
-   "streamed": {
-    "start": {
-     "peakMb": 274.8
-    },
-    "read": {
-     "seconds": 23.411,
-     "cpuSeconds": 23.409,
-     "peakMb": 279.6
-    },
-    "scale": {
-     "seconds": 24.272,
-     "cpuSeconds": 28.473,
-     "peakMb": 281.4
-    },
-    "epoch": {
-     "seconds": 24.547,
-     "cpuSeconds": 30.51,
-     "peakMb": 299.0
-    },
-    "validation": {
-     "seconds": 4.977,
-     "cpuSeconds": 5.98,
-     "peakMb": 299.0
-    },
-    "checkpoint": {
-     "seconds": 0.787,
-     "cpuSeconds": 0.793,
-     "peakMb": 366.7
-    },
-    "way": "streamed",
-    "steps": 313,
-    "validationLoss": 0.6987920274734497,
-    "gradientNorms": "f867064d28e7f6610aea36ef61597f7129fce802476f895aca3c185f519eff3c",
-    "scaleSha256": "bd8c1a6fbb337d46e27617f6b9d1b86a7b3dd2f980fe770b3c98422c05eafac7",
-    "indexBytes": 1260000
-   },
-   "order": {
-    "consumed": 10000,
-    "once": true,
-    "sha256": "bb12a28945c5898e5c7e4403933395ddacb4441ff9f973c47366f77e0b964cc0"
-   }
-  }
- },
- "loss": [
+ "steps": 24,
+ "batch": 32,
+ "hostBytes": 6442450944,
+ "runs": [
   {
-   "places": 64,
-   "inParts": false,
-   "tableMb": 2.5,
-   "seconds": 0.004,
-   "addedMb": 0.0,
-   "loss": 0.908404529094696
+   "scale": 1,
+   "manifestSha256": "d6816bed6fe3b96c93cdc4d96d040fc144fc571664912d137e545f712821f6f1",
+   "bytesOnDisk": 3479753,
+   "mode": "eager",
+   "lists": 400,
+   "atStartBytes": 314085376,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 1.5764,
+     "cpuSeconds": 1.5755,
+     "peakBytes": 337436672,
+     "bytesAfter": 337436672
+    },
+    "scale": {
+     "seconds": 0.8004,
+     "cpuSeconds": 1.0387,
+     "peakBytes": 340799488,
+     "bytesAfter": 340799488
+    },
+    "passes": {
+     "seconds": 3.1601,
+     "cpuSeconds": 8.0675,
+     "peakBytes": 350728192,
+     "bytesAfter": 350728192
+    },
+    "validation": {
+     "seconds": 0.2094,
+     "cpuSeconds": 0.6221,
+     "peakBytes": 350740480,
+     "bytesAfter": 350740480
+    },
+    "checkpoint": {
+     "seconds": 0.0177,
+     "cpuSeconds": 0.0265,
+     "peakBytes": 351006720,
+     "bytesAfter": 351006720
+    }
+   },
+   "samplesReadSha256": "550dcc9446d8e07e5a0c4fa22c12108f5e5b0a91c4762473fbd14380fffccd53",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 19.3671,
+   "validationSum": 4.2791
   },
   {
-   "places": 64,
-   "inParts": true,
-   "tableMb": 2.5,
-   "seconds": 0.023,
-   "addedMb": 0.0,
-   "loss": 0.908404529094696
+   "scale": 1,
+   "manifestSha256": "d6816bed6fe3b96c93cdc4d96d040fc144fc571664912d137e545f712821f6f1",
+   "bytesOnDisk": 3479753,
+   "mode": "streamed",
+   "lists": 400,
+   "atStartBytes": 314105856,
+   "indexBytes": 4776,
+   "spoolBytes": 531608,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 3.066,
+     "cpuSeconds": 3.0624,
+     "peakBytes": 321028096,
+     "bytesAfter": 321028096
+    },
+    "scale": {
+     "seconds": 0.0912,
+     "cpuSeconds": 0.255,
+     "peakBytes": 325693440,
+     "bytesAfter": 325693440
+    },
+    "passes": {
+     "seconds": 2.4151,
+     "cpuSeconds": 7.1827,
+     "peakBytes": 334958592,
+     "bytesAfter": 334958592
+    },
+    "validation": {
+     "seconds": 0.2194,
+     "cpuSeconds": 0.6552,
+     "peakBytes": 334970880,
+     "bytesAfter": 334970880
+    },
+    "checkpoint": {
+     "seconds": 0.0109,
+     "cpuSeconds": 0.0095,
+     "peakBytes": 335220736,
+     "bytesAfter": 335220736
+    }
+   },
+   "samplesReadSha256": "550dcc9446d8e07e5a0c4fa22c12108f5e5b0a91c4762473fbd14380fffccd53",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 19.3671,
+   "validationSum": 4.2791
   },
   {
-   "places": 512,
-   "inParts": false,
-   "tableMb": 160.0,
-   "seconds": 0.09,
-   "addedMb": 128.2,
-   "loss": 0.9048320055007935
+   "scale": 10,
+   "manifestSha256": "15e34c6d28128545ffc4f6c539500e5c2f1cf63d330e5a8774b57df1ddc2f472",
+   "bytesOnDisk": 34796001,
+   "mode": "eager",
+   "lists": 4000,
+   "atStartBytes": 314040320,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 17.1357,
+     "cpuSeconds": 17.1045,
+     "peakBytes": 498892800,
+     "bytesAfter": 498892800
+    },
+    "scale": {
+     "seconds": 7.9312,
+     "cpuSeconds": 9.8482,
+     "peakBytes": 512151552,
+     "bytesAfter": 506224640
+    },
+    "passes": {
+     "seconds": 5.7075,
+     "cpuSeconds": 14.2849,
+     "peakBytes": 515727360,
+     "bytesAfter": 515727360
+    },
+    "validation": {
+     "seconds": 0.0175,
+     "cpuSeconds": 0.0596,
+     "peakBytes": 516141056,
+     "bytesAfter": 516141056
+    },
+    "checkpoint": {
+     "seconds": 0.0097,
+     "cpuSeconds": 0.0273,
+     "peakBytes": 516411392,
+     "bytesAfter": 516411392
+    }
+   },
+   "samplesReadSha256": "f831b29844d96ba827900bc9071323f0000c46712af4f5804d7a040f9290e674",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 36.1757,
+   "validationSum": 34.7856
   },
   {
-   "places": 512,
-   "inParts": true,
-   "tableMb": 160.0,
-   "seconds": 0.048,
-   "addedMb": 70.4,
-   "loss": 0.9048320651054382
+   "scale": 10,
+   "manifestSha256": "15e34c6d28128545ffc4f6c539500e5c2f1cf63d330e5a8774b57df1ddc2f472",
+   "bytesOnDisk": 34796001,
+   "mode": "streamed",
+   "lists": 4000,
+   "atStartBytes": 314036224,
+   "indexBytes": 47616,
+   "spoolBytes": 5316080,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 23.0394,
+     "cpuSeconds": 23.0209,
+     "peakBytes": 327831552,
+     "bytesAfter": 326975488
+    },
+    "scale": {
+     "seconds": 0.1132,
+     "cpuSeconds": 0.4076,
+     "peakBytes": 331603968,
+     "bytesAfter": 331603968
+    },
+    "passes": {
+     "seconds": 0.2117,
+     "cpuSeconds": 0.7267,
+     "peakBytes": 340434944,
+     "bytesAfter": 340434944
+    },
+    "validation": {
+     "seconds": 0.0605,
+     "cpuSeconds": 0.206,
+     "peakBytes": 340889600,
+     "bytesAfter": 340889600
+    },
+    "checkpoint": {
+     "seconds": 0.0112,
+     "cpuSeconds": 0.0088,
+     "peakBytes": 341401600,
+     "bytesAfter": 341401600
+    }
+   },
+   "samplesReadSha256": "f831b29844d96ba827900bc9071323f0000c46712af4f5804d7a040f9290e674",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 36.1757,
+   "validationSum": 34.7856
   },
   {
-   "places": 2048,
-   "inParts": false,
-   "tableMb": 2560.0,
-   "seconds": 1.32,
-   "addedMb": 2169.2,
-   "loss": 0.9041222929954529
+   "scale": 100,
+   "manifestSha256": "4dbfe9ba25df45050075e2609814f7ba373adbea5c410e32c932739f537ea2cb",
+   "bytesOnDisk": 348278872,
+   "mode": "eager",
+   "lists": 40000,
+   "atStartBytes": 314036224,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 162.8204,
+     "cpuSeconds": 162.7201,
+     "peakBytes": 2110238720,
+     "bytesAfter": 2067050496
+    },
+    "scale": {
+     "seconds": 87.7985,
+     "cpuSeconds": 87.9112,
+     "peakBytes": 2214252544,
+     "bytesAfter": 2151878656
+    },
+    "passes": {
+     "seconds": 1.3037,
+     "cpuSeconds": 1.4667,
+     "peakBytes": 2161381376,
+     "bytesAfter": 2161381376
+    },
+    "validation": {
+     "seconds": 0.0177,
+     "cpuSeconds": 0.0589,
+     "peakBytes": 2161389568,
+     "bytesAfter": 2161389568
+    },
+    "checkpoint": {
+     "seconds": 0.0117,
+     "cpuSeconds": 0.0325,
+     "peakBytes": 2161655808,
+     "bytesAfter": 2161655808
+    }
+   },
+   "samplesReadSha256": "3774b60c9b41c07b7b41e5848a1ad1240c8bb27c3da93c6ccca98651d22d2145",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 35.9405,
+   "validationSum": 34.7025
   },
   {
-   "places": 2048,
-   "inParts": true,
-   "tableMb": 2560.0,
-   "seconds": 0.519,
-   "addedMb": 84.1,
-   "loss": 0.9041222929954529
+   "scale": 100,
+   "manifestSha256": "4dbfe9ba25df45050075e2609814f7ba373adbea5c410e32c932739f537ea2cb",
+   "bytesOnDisk": 348278872,
+   "mode": "streamed",
+   "lists": 40000,
+   "atStartBytes": 313880576,
+   "indexBytes": 476016,
+   "spoolBytes": 53160800,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 245.6761,
+     "cpuSeconds": 245.4224,
+     "peakBytes": 408125440,
+     "bytesAfter": 345567232
+    },
+    "scale": {
+     "seconds": 8.977,
+     "cpuSeconds": 26.5202,
+     "peakBytes": 350371840,
+     "bytesAfter": 350371840
+    },
+    "passes": {
+     "seconds": 4.4311,
+     "cpuSeconds": 13.1438,
+     "peakBytes": 359198720,
+     "bytesAfter": 359198720
+    },
+    "validation": {
+     "seconds": 1.8345,
+     "cpuSeconds": 5.4654,
+     "peakBytes": 359206912,
+     "bytesAfter": 359206912
+    },
+    "checkpoint": {
+     "seconds": 0.0122,
+     "cpuSeconds": 0.0097,
+     "peakBytes": 373952512,
+     "bytesAfter": 373952512
+    }
+   },
+   "samplesReadSha256": "3774b60c9b41c07b7b41e5848a1ad1240c8bb27c3da93c6ccca98651d22d2145",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 35.9405,
+   "validationSum": 34.7025
   }
  ],
- "addedByTenfoldMb": [
-  0.1,
-  1.3
+ "pairs": [
+  {
+   "lists": 32,
+   "places": 16,
+   "budgetBytes": 2097152,
+   "denseMs": 0.8372,
+   "tiledMs": 0.1595,
+   "largestSlopeDifference": 0.0
+  },
+  {
+   "lists": 32,
+   "places": 64,
+   "budgetBytes": 2097152,
+   "denseMs": 0.7359,
+   "tiledMs": 1.7431,
+   "largestSlopeDifference": 2.3283064365386963e-10
+  },
+  {
+   "lists": 32,
+   "places": 256,
+   "budgetBytes": 2097152,
+   "denseMs": 12.4117,
+   "tiledMs": 10.9712,
+   "largestSlopeDifference": 5.820766091346741e-11
+  }
  ],
- "withinCeiling": true
+ "about": "sceno-ml bench-data on 4 shared processors, other work ran beside it, so times are rough. Larger sets are copies of the frozen rows. No optimizer: nothing is trained. `pairs` is from the first of two calls."
 }
