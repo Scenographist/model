@@ -9,6 +9,7 @@ use sceno_protocol::{
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+type Change = fn(&mut Bond);
 fn owner(account: &str, project: &str) -> Owner {
     Owner { account: account.into(), project: project.into() }
 }
@@ -33,7 +34,7 @@ fn a_use_that_differs_in_anything_finds_nothing() {
     let mut s = Store::new(100, 10);
     let h = keep(&mut s, &bond(), "c", 1, 7);
     assert_eq!(s.get(&h, "c", &bond(), "see").as_deref(), Ok(&7));
-    let changes: [(&str, fn(&mut Bond)); 8] = [
+    let changes: [(&str, Change); 8] = [
         ("account", |b| b.owner.account = "bob".into()),
         ("project", |b| b.owner.project = "other".into()),
         ("scene", |b| b.scene.0 = "scene2".into()),
