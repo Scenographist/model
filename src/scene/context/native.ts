@@ -24,7 +24,7 @@ const SAYS: Readonly<Record<SceneQuestion["ask"], string>> = {
   ancestors: "what it belongs to", children: "what belongs to it", "centre-distance": "metres between the middles", "clear-gap": "metres between the boxes around the objects, not between their shapes",
   relation: "how the boxes along the axes stand to each other", "lit-by": "lights whose beam holds its middle; nothing in the way is looked for", cues: "cues that change it, with their tick",
   "in-frame": "how much of the box around it a camera frames; nothing in the way is looked for", "on-line": "boxes that the line between the two middles meets, with the metres to them",
-  rule: "whether a rule of the author holds, with metres needed and found", rules: "the rules of the author that name it, and whether each holds, in metres",
+  rule: "a rule that an author wrote down, with what it needs and what is there, metres", rules: "rules that an author wrote down about it, with what each needs and what is there, metres",
 };
 const PAIRS: ReadonlySet<string> = new Set(["relative", "centre-distance", "clear-gap", "relation", "in-frame", "on-line"]);
 const idsOf = (f: NativeFact): readonly string[] => (f.is === "objects" ? f.ids : f.is === "lights" ? f.lights.map((l) => l.id) : f.is === "cues" ? f.cues.map((c) => c.id) : f.is === "line" ? f.boxes.map((b) => b.id) : f.is === "rules" ? f.rules.map((r) => r.id) : []);
@@ -40,11 +40,12 @@ export async function aboutNative(port: NativePort | undefined, questions: reado
   requireThat(answers.length === questions.length, "native-answer");
   const facts: Fact[] = [], missing: (readonly [string, string])[] = [];
   answers.forEach(({ fact, witnesses, complete }, i) => {
-    const q = questions[i]!, subject = `spatial.${i}:${q.ask}`, about = [q.of, ...(q.to === undefined ? [] : [q.to])];
+    const q = questions[i]!, subject = `spatial.${i}:${q.ask}`, about = q.ask === "rule" ? witnesses : [q.of, ...(q.to === undefined ? [] : [q.to])];
     if (fact.is === "refused") return void missing.push([`native-${fact.code.toLowerCase().replace(/[^a-z]+/g, "-")}`, subject]);
     // A number without the records it rests on is no evidence.
-    // A rule is no object: it rests on the objects that it names, and without one of them it holds for nobody.
-    if (q.ask === "rule" ? !(fact.is === "rules" && fact.rules.length === 1 && fact.rules[0]!.id === q.of && (witnesses.length > 0 || fact.rules[0]!.kept === "unknown")) : !about.every((id) => witnesses.includes(id))) return void missing.push(["witness-missing", subject]);
+    // A rule is no object: it rests on the objects that it names, and the answer has to be about that rule alone.
+    const right = q.ask !== "rule" || (fact.is === "rules" && fact.rules.length === 1 && fact.rules[0]!.id === q.of);
+    if (!right || !about.length || !about.every((id) => witnesses.includes(id))) return void missing.push(["witness-missing", subject]);
     if (!numbers(fact)) return void missing.push(["native-answer-not-finite", subject]);
     // A list may be short because something was left out for this reader. A distance between two seen things may not.
     if (!complete && ["objects", "lights", "cues", "line", "rules"].includes(fact.is)) missing.push(["partial-view", subject]);
