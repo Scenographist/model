@@ -13,7 +13,7 @@ Inputs and limits are in contracts/native-compute/fixtures/layout-coverage/manif
   python3 scripts/layout-coverage.py --write-cases     takes the ten cases from the frozen data set again
   ml/.venv/bin/python scripts/layout-coverage.py --offline --torch     also runs the real CompactRanker
 """
-import argparse, hashlib, itertools, json, math, pathlib, platform, random, sys, time, tracemalloc
+import argparse, concurrent.futures, hashlib, itertools, json, math, pathlib, platform, random, sys, time, tracemalloc
 from dataclasses import replace
 from fractions import Fraction
 
@@ -236,6 +236,13 @@ def by_trying(w, step):
     return len(good), [v for v, _ in front]
 
 
+def at_once(program, texts, ways=4):
+    """The answers in the order of the questions, from a few programs side by side."""
+    with concurrent.futures.ThreadPoolExecutor(ways) as pool:
+        parts = list(pool.map(lambda i: ask(program, [(SOLVE, [t]) for t in texts[i::ways]]), range(ways)))
+    return [parts[i % ways][i // ways] for i in range(len(texts))]
+
+
 def compare(name, program):
     spec, r = MANIFEST['rooms'][name], random.Random(MANIFEST['seed'] + len(name))
     narrow = name == 'narrow'
@@ -246,7 +253,7 @@ def compare(name, program):
     many = [{**w['question'], 'keep': 5000} for w in rooms]
     kinds = {'planner': [w['question'] for w in rooms], 'plannerAll': many, 'wholeGrid': full}
     texts = {k: [json.dumps(q).encode() for q in v] for k, v in kinds.items()}
-    answers = {k: ask(program, [(SOLVE, [t]) for t in v]) for k, v in texts.items()}
+    answers = {k: at_once(program, v) for k, v in texts.items()}
     # Each answer goes back once in reverse order, so that the solver checks its own layouts again.
     given = [(t, a) for t, a in zip(texts['planner'], answers['planner'], strict=True) if a['status'] == 'alternatives']
     again = ask(program, [(CONFIRM, [t, json.dumps({'problem': a['problem'], 'order': [{'id': x['id'], 'moves': x['moves']} for x in reversed(a['alternatives'])]}).encode()]) for t, a in given])
@@ -595,22 +602,29 @@ def main():
     parser.add_argument('--program', default=str(HERE.parent / 'native/target/release/sceno-native'))
     parser.add_argument('--receipt', type=pathlib.Path)
     parser.add_argument('--torch', action='store_true')
+    parser.add_argument('--parts', default='cases,rooms,lists', help='only some of the parts, so that they can run side by side')
     parser.add_argument('--write-cases', action='store_true')
     a = parser.parse_args()
     if a.write_cases:
         CASES.write_text(json.dumps(write_cases(), indent=1) + '\n')
         return
     limits = {k: v['value'] for k, v in MANIFEST['limits'].items()}
-    ten = reported(a.program)
-    rooms = {k: compare(k, a.program) for k in MANIFEST['rooms']}
-    long, edges = lists()
-    aligned = rooms['aligned']
-    held = {
-        'brokenLayouts': sum(r['broken'] for r in rooms.values()) <= limits['brokenLayouts'],
-        'deniedPlaces': sum(r['denied'] for r in rooms.values()) <= limits['deniedPlaces'],
-        'alignedRecallFullBudget': aligned['kept']['wholeGrid'] / aligned['bestChoices'] >= limits['alignedRecallFullBudget'],
-        'twoPassDifferentScores': sum(x['differentScores'] for x in long) <= limits['twoPassDifferentScores'],
-    }
+    parts = set(a.parts.split(','))
+    assert parts and parts <= {'cases', 'rooms', 'lists'}, a.parts
+    assert not a.receipt or len(parts) == 3, 'a receipt has all parts'
+    ten = reported(a.program) if 'cases' in parts else 'not run'
+    rooms = {k: compare(k, a.program) for k in MANIFEST['rooms']} if 'rooms' in parts else {}
+    long, edges = lists() if 'lists' in parts else ([], 'not run')
+    held = {}
+    if rooms:
+        aligned = rooms['aligned']
+        held |= {
+            'brokenLayouts': sum(r['broken'] for r in rooms.values()) <= limits['brokenLayouts'],
+            'deniedPlaces': sum(r['denied'] for r in rooms.values()) <= limits['deniedPlaces'],
+            'alignedRecallFullBudget': aligned['kept']['wholeGrid'] / aligned['bestChoices'] >= limits['alignedRecallFullBudget'],
+        }
+    if long:
+        held['twoPassDifferentScores'] = sum(x['differentScores'] for x in long) <= limits['twoPassDifferentScores']
     said = {
         'schema': 'sceno.model.layout-coverage-receipt/v1', 'manifestSha256': hashlib.sha256((FOLDER / 'manifest.v1.json').read_bytes()).hexdigest(), 'programSha256': hashlib.sha256(pathlib.Path(a.program).read_bytes()).hexdigest(),
         'python': platform.python_version(), 'machine': platform.machine(), 'reported': ten, 'rooms': rooms, 'lists': long, 'edges': edges, 'limitsHeld': held, 'withTorch': with_torch() if a.torch else 'not run',

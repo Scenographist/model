@@ -35,6 +35,7 @@ Layouts that another one matches or beats on every goal are dropped. The rest ar
 - An object stays inside its zone, and the distance to a convex obstacle is largest at a corner of the zone. If that is too little, no place is far enough.
 - A distance grows by no more than the way that is moved, by one object or by both together. If two convex objects overlap, the shortest way out is spent first. So a longest move that is too short is proved.
 - A convex object that may move by less than half its width covers its middle at every place it can reach. If that middle alone blocks a way, a route or a line of sight, no place helps.
+- A zone that is asked for and is further away than the longest move is out of reach. The way to the box around it is what counts.
 - A locked object that is also listed as movable, fixed objects that are too close, and an object larger than the zone a limit asks for are direct contradictions.
 - An object larger than the zone it may move in stays where it is. That alone is no contradiction, and the proofs count it as fixed.
 
@@ -43,7 +44,7 @@ Anything else is `exhausted`, not `infeasible`. The proofs cover two movable obj
 ## Method
 
 Three candidates are compared: the unchanged layout, a deterministic 7 × 7 grid per object with the smallest moves first, and a seeded search.
-The last two get the same number of tries. Half of the search looks anywhere in the zone; half looks ever closer to the best layout so far.
+The last two get the same number of tries. Neither looks outside the box around a zone that is asked for. Half of the search looks anywhere in the zone; half looks ever closer to the best layout so far.
 `check.ts` judges every layout from its geometry and is not told where it came from. The limit is a count and not a time, so that results repeat on any machine.
 
 ## Measured

@@ -27,8 +27,9 @@ test('each of the ten reported cases has one correction, and its label is not ch
 
 test('no layout breaks a rule, no proof denies a place, and two passes give the scores of one', { skip }, async () => {
   // It ends with an error if a limit of the manifest is missed.
-  const said = JSON.parse((await promisify(execFile)(python!, ['-B', `${root}scripts/layout-coverage.py`, '--offline', '--program', program!], { cwd: root, maxBuffer: 1 << 24 })).stdout) as Said;
-  assert.deepEqual(new Set(Object.values(said.limitsHeld)), new Set([true]));
+  const run = async (parts: string) => JSON.parse((await promisify(execFile)(python!, ['-B', `${root}scripts/layout-coverage.py`, '--offline', '--program', program!, '--parts', parts], { cwd: root, maxBuffer: 1 << 24 })).stdout) as Said;
+  const [a, b] = await Promise.all([run('rooms'), run('cases,lists')]), said: Said = { ...b, rooms: a.rooms, limitsHeld: { ...a.limitsHeld, ...b.limitsHeld } };
+  assert.deepEqual(said.limitsHeld, { brokenLayouts: true, deniedPlaces: true, alignedRecallFullBudget: true, twoPassDifferentScores: true });
   assert.deepEqual(said.reported.map((r) => r.solverNow).sort(), [...Array<string>(2).fill('alternatives'), ...Array<string>(8).fill('infeasible')]);
   for (const [name, r] of Object.entries(said.rooms)) assert.deepEqual([r.answered.planner, r.confirmed], [r.withAnAnswer, r.asked], name);
   assert.deepEqual(said.lists.map((l) => [l.size, l.v1]), [1, 16, 63, 64, 65, 128, 1024].map((n) => [n, n > 64 ? 'LIMIT_REFUSED' : 'answers']));

@@ -52,7 +52,7 @@ Not covered: a caller that means harm and has the right to start the program. Th
 
 How the crates of all branches come together: [workspace.md](workspace.md).
 
-From a layout of the solver to an edit of the product: [roundtrip.md](roundtrip.md).
+From a layout of the solver to an edit of the product: [roundtrip.md](roundtrip.md). What the solver misses, and lists longer than 64: [coverage.md](coverage.md).
 
 What is met and what is open for each issue: [closure.md](closure.md).
 
