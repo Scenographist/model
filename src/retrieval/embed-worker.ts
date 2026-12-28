@@ -48,6 +48,7 @@ export class EmbedProcess {
   #age = 0;
   #end: NodeJS.Timeout | null = null;
   #until = Infinity;
+  #ending: Promise<unknown> = Promise.resolve();
 
   constructor(options: EmbedProcessOptions) { this.#o = options; }
 
@@ -119,7 +120,9 @@ export class EmbedProcess {
     const worker = this.#worker;
     this.#worker = null;
     this.#until = Infinity;
-    await (await worker?.catch(() => null))?.close();
+    // Whoever asks while an earlier end is under way waits for that one too.
+    this.#ending = Promise.all([this.#ending, worker?.then((w) => w.close(), () => {})]);
+    await this.#ending;
   }
 
   /** A right was taken back. Nothing that began before is given out, from now on. Resolves when the process is gone. */
