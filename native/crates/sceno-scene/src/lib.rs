@@ -9,5 +9,5 @@ mod scene;
 
 /// Scenes by project, revision, digest and view.
 pub type SceneCache = sceno_types::Cache<Scene>;
-pub use query::{Aim, Answer, Fact, Query};
+pub use query::{Aim, Answer, Crossing, Fact, Framed, Query};
 pub use scene::{Camera, Cue, Light, Link, Object, Scene, SceneInput, Space, Trigger};

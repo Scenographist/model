@@ -167,7 +167,7 @@ fn a_door_narrower_than_the_body_is_proved_impossible() {
     assert_eq!(why(&out.unchanged), [(Of::Limit(0), Why::NoWay)]);
     // Exactly as wide as the body: neither.
     let out = answer(&problem(rooms(0.9), all(), vec![WAY]));
-    assert_eq!(out.status, Status::Exhausted);
+    assert_eq!((out.status, out.open), (Status::Exhausted, Some(Open::Unmeasured)));
     // Without a door the rooms are not joined.
     let mut shut = rooms(1.2);
     shut.portals.clear();
@@ -230,7 +230,7 @@ fn an_unknown_size_height_or_door_is_never_a_yes_or_a_proof() {
     let codes = |i: PlanInput, l: LimitKind| {
         let p = problem(i, vec![], vec![l]);
         let out = answer(&p);
-        assert_eq!((out.status, out.conflicts.len()), (Status::Exhausted, 0));
+        assert_eq!((out.status, out.open, out.conflicts.len()), (Status::Exhausted, Some(Open::Unmeasured), 0));
         let f = &out.unchanged.failures[0];
         assert_eq!((f.why, f.answer()), (Why::Unknown, Answer::Unknown));
         f.unknowns.iter().map(|u| u.code).collect::<Vec<_>>()
@@ -265,6 +265,49 @@ fn an_unknown_size_height_or_door_is_never_a_yes_or_a_proof() {
     assert!(Plan::build(unscaled, &Limits::MAX).unwrap().is_none());
 }
 
+/// The door can be anywhere on the straight wall that both rooms share. What blocks the way wherever that is, is a proof.
+#[test]
+fn a_door_of_unknown_width_does_not_hide_a_sure_no() {
+    let route = LimitKind::Route { route: 0, body: BODY };
+    let ask = |thing: Solid, far: P2, more: Vec<P2>| {
+        let mut i = rooms(1.2);
+        i.portals[0].measured = false;
+        // Walls that are drawn beside it may give way to it.
+        i.solids[2] = thing;
+        // Corners in the middle of the shared wall, from high to low as the first room goes round.
+        i.rooms[1].outline = rect(4.0, 0.0, 8.0, 4.0);
+        i.rooms[1].outline.extend(more);
+        i.routes = vec![Route { id: "r".into(), points: vec![[1.0, 2.0], far] }];
+        let way = LimitKind::Passage { from: [1.0, 2.0], to: far, body: BODY };
+        let c = check(&problem(i, vec![], vec![way, route.clone()]), &[]);
+        [0, 1].map(|k| c.failures.iter().find(|f| f.of == Of::Limit(k)).map_or(Answer::Yes, |f| f.answer()))
+    };
+    let far = [7.0, 2.0];
+    let case = |x: f64, a: f64, b: f64| solid("case", rect(x, a, x + 0.2, b));
+    // From wall to wall. The outer walls stay, so there is no way round outside.
+    assert_eq!(ask(case(5.0, 0.0, 4.0), far, vec![]), [Answer::No, Answer::No]);
+    // 0.8 m are too little and 1 m is enough.
+    assert_eq!(ask(case(5.0, 0.0, 3.2), far, vec![]), [Answer::No, Answer::No]);
+    assert_eq!(ask(case(5.0, 0.0, 3.0), far, vec![]), [Answer::Unknown, Answer::No]);
+    // A wall is not trusted to stay.
+    assert_eq!(ask(wall("case", rect(5.0, 0.0, 5.2, 4.0)), far, vec![]), [Answer::Unknown, Answer::Unknown]);
+    // Something in front of the drawn place. The door can be above it or below it, also past corners in a straight wall.
+    for (a, b) in [(0.0, 2.8), (1.2, 4.0)] {
+        for corners in [vec![], vec![[4.0, 2.7], [4.0, 1.3]]] {
+            let mut thing = case(4.0, a, b);
+            thing.outline = rect(4.0, a, 4.3, b);
+            assert_eq!(ask(thing, far, corners), [Answer::Unknown, Answer::No], "{a} to {b}");
+        }
+    }
+    // Two things that nobody knows, the door and how high a small thing hangs, and a pillar in the straight line.
+    let mut i = rooms(1.2);
+    i.portals[0].measured = false;
+    i.solids[0] = Solid { base: None, ..solid("hangs", rect(2.0, 0.0, 2.2, 0.5)) };
+    i.solids[2] = solid("pillar", rect(5.0, 1.8, 5.2, 2.2));
+    let c = check(&problem(i, vec![], vec![WAY]), &[]);
+    assert_eq!(c.failures[0].answer(), Answer::Unknown);
+}
+
 #[test]
 fn sight_goes_over_beside_and_not_through() {
     // From 1.6 m high at x = 1 to 0.5 m high at x = 3.9. At the plinth, x = 2.5 to 3.5, the line falls from 1.031 to 0.652 m.
@@ -291,19 +334,12 @@ fn sight_goes_over_beside_and_not_through() {
     // Some points of a target are not all of them.
     let mut i = rooms(1.2);
     i.solids[2] = solid("plinth", rect(2.5, 2.8, 3.5, 3.5));
-    let c = check(
-        &problem(
-            i,
-            vec![],
-            vec![LimitKind::Visible {
-                eye: [1.0, 1.6, 3.0],
-                target: 1,
-                points: vec![[3.9, 1.0, 3.0], [3.9, 1.0, 2.6]],
-            }],
-        ),
-        &[],
-    );
-    assert_eq!(why(&c), [(Of::Limit(0), Why::HiddenInPart)]);
+    let points = vec![[3.9, 1.0, 3.0], [3.9, 1.0, 2.6]];
+    // Nothing may change, so a point that is hidden proves it.
+    let out = answer(&problem(i, vec![], vec![LimitKind::Visible { eye: [1.0, 1.6, 3.0], target: 1, points }]));
+    let c = &out.unchanged;
+    assert_eq!((out.status, out.open), (Status::Infeasible, None));
+    assert_eq!(why(c), [(Of::Limit(0), Why::HiddenInPart)]);
 }
 
 #[test]
@@ -355,6 +391,23 @@ fn what_no_place_can_give_is_infeasible() {
     let out = far(4.6);
     assert_eq!((out.status, out.conflicts.len()), (Status::Exhausted, 0));
     assert_eq!(out.failing[&Of::Limit(0)], 1 + out.baseline.tried + out.search.tried);
+    // All 49 places of the grid are too near for sure. With 48 tries nobody knows that.
+    assert_eq!((out.baseline.complete, out.open), (true, Some(Open::GridTried)));
+    let mut few = problem(
+        rooms(1.2),
+        vec![slide(rect(0.0, 0.0, 3.9, 4.0))],
+        vec![LimitKind::Separation { objects: [0, 2], min: 4.6 }],
+    );
+    // Something unknown beside it opens nothing, because each layout surely breaks the first limit.
+    let mut i = rooms(1.2);
+    i.solids.push(Solid { measured: false, ..solid("sketch", rect(7.0, 0.0, 7.5, 0.5)) });
+    let gap = |b, min| LimitKind::Separation { objects: [0, b], min };
+    let out = answer(&problem(i, vec![slide(rect(0.0, 0.0, 3.9, 4.0))], vec![gap(2, 4.6), gap(3, 0.1)]));
+    // The third rule is that a moved object overlaps nothing, which is not known beside the sketch either.
+    assert_eq!((out.failing.len(), out.open), (3, Some(Open::GridTried)));
+    few.search.budget = 48;
+    let out = answer(&few);
+    assert_eq!((out.status, out.baseline.complete, out.open), (Status::Exhausted, false, Some(Open::Budget)));
     let nook = answer(&problem(
         rooms(1.2),
         vec![slide(rect(0.0, 0.0, 3.9, 4.0))],
@@ -389,7 +442,7 @@ fn cues_that_change_one_track_do_not_overlap() {
     assert!(out.baseline.complete);
     // Between 60 and 200 every start clashes with dawn or wind, though neither alone rules out all of them.
     p.freedoms = shift(60, 200);
-    assert_eq!(answer(&p).status, Status::Exhausted);
+    assert_eq!((answer(&p).status, answer(&p).open), (Status::Exhausted, Some(Open::GridTried)));
     // With dawn alone between 60 and 140, it is proved.
     p.freedoms = shift(60, 140);
     let out = answer(&p);
@@ -599,7 +652,8 @@ fn what_a_review_found_stays_repaired() {
         (1.95, 2.05, 1.2, Status::Infeasible),
         (1.95, 2.05, 0.9, Status::Alternatives),
     ] {
-        assert_eq!(answer(&problem(two(a, b, true), vec![], vec![wide(d)])).status, want, "{a} {b} {d}");
+        let out = answer(&problem(two(a, b, true), vec![], vec![wide(d)]));
+        assert_eq!((out.status, out.open), (want, None), "{a} {b} {d}");
     }
     // The other one was never measured: no yes, and no proof.
     for (a, b) in [(2.0, 2.0), (1.95, 2.05)] {

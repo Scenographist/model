@@ -176,6 +176,8 @@ fn questions<'a>(f: &Frame, t: &Texts<'a>) -> Result<Vec<Query<'a>>> {
             9 => Query::Relation(id, t.get(b)?),
             10 => Query::LitBy(id),
             11 => Query::Cues(id),
+            12 => Query::InFrame(id, t.get(b)?),
+            13 => Query::OnLine(id, t.get(b)?),
             n => return Err(Error::new(Code::Unsupported, format!("there is no question {n}"))),
         })
     };
@@ -257,6 +259,23 @@ impl Out {
                             });
                         }
                         8
+                    }
+                    Fact::Frame { state, depth } => {
+                        self.numbers.push(match state {
+                            Framed::Outside => 0.0,
+                            Framed::Partly => 1.0,
+                            Framed::Whole => 2.0,
+                            Framed::Undecided => 3.0,
+                        });
+                        self.numbers.push(*depth);
+                        9
+                    }
+                    Fact::Line(boxes) => {
+                        for (id, sure, metres) in boxes {
+                            self.name(id);
+                            self.numbers.extend([f64::from(u8::from(*sure == Crossing::Sure)), *metres]);
+                        }
+                        10
                     }
                 }
             }

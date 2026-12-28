@@ -496,7 +496,9 @@
     "distances, gaps, hierarchy, light and frames are those of the scene query",
     "every golden scene goes through, and its boxes contain the corners the product gives",
     "nothing that is sent out names a hidden thing",
-    "what a reader may not see is refused or marked, and cannot be told apart from what is not there"
+    "what a camera frames is what the scene query says, for every place and shape of its frame",
+    "what a reader may not see is refused or marked, and cannot be told apart from what is not there",
+    "what stands on the line from a camera is listed, and what is hidden from the reader is not"
    ],
    "groups": [],
    "reasons": [
