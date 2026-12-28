@@ -49,6 +49,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met in simulation only: Reruns are idempotent. tests/research/reconcile.test.ts:149 'the same input gives the same bytes in any manifest order', invented rows only.
 - met in simulation only: Every row has one disposition and locator. tests/research/reconcile.test.ts:44, invented rows only.
 - met: No unreviewed content enters index, evaluation, prompt or training. tests/research/reconcile.test.ts:44 (no purpose granted), tests/retrieval/retrieval.test.ts:203 'chunks that nothing can read until each is admitted'.
+- not on `main` yet: a list of every known source with its seven rights, each `unknown` until a person answers. tests/research/sources.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -57,7 +58,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/research/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #5 Quarantine and zero-egress policy
@@ -193,7 +194,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: All positive fixtures resolve to the expected source and quoted symbol.
 - met: The deployment question abstains.
 - met: Repeated fixture runs give the same citations and zero writes.
-- in part: The tests pass. `tests/assistant/integration.test.ts` fails on `main` with the product: a prompt over the context gives `inference-failed` and not `budget-exhausted`. CI has no product and skips it.
+- repaired, not on `main` yet: `tests/assistant/integration.test.ts` failed with the product, because a prompt over the context gave `inference-failed` and not `budget-exhausted`. It passes here at the pinned product (10 questions, 9 of 9 citations right). CI has no product and skips it.
 - waits for a person: independent review before closure.
 
 | | |
@@ -212,6 +213,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: Only currently authorized repairs enter answers. tests/memory/memory.test.ts:78, :101; product.test.ts:62 run against the pin.
 - met: Revocation removes access on the next query, including after rollback. tests/memory/memory.test.ts:132, :144, :156, :219.
 - met: No model output alone becomes knowledge. tests/memory/memory.test.ts 'stays a note: ...' with the case 'model output alone'; new kinds: tests/memory/kinds.test.ts:45, :144.
+- not on `main` yet: a note falls with any source behind it, also after a restart, and the same bytes under a new permission bring no old note back. docs/withdrawal.md, tests/integration/withdrawal/.
 - waits for a person: independent review before closure.
 
 | | |
@@ -220,7 +222,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `84933b5` |
 | Tests | `node bin/run-tests.mjs tests/memory/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #16 Routing and fenced worktrees
@@ -231,6 +233,8 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: Parallel roles only read independent projections. tests/orchestration/supervisor.test.ts:257, qualify.test.ts:167 (skipped in CI; passed here).
 - met: Unknown ownership routes to a human. tests/orchestration/qualify.test.ts:158, specialists.test.ts:34, :43.
 - met: Unset intervention limits block L3 qualification. tests/orchestration/qualify.test.ts:102 (asserts intervention-limit-unset at :119) (skipped in CI; passed here).
+- measured, and no proof of skill: on a sealed set of 160, opened once, 11 of 80 orders for a person still went to a specialist (20 before), who only gets reading tools. On two older sealed sets the router was right in 101 of 150 and 81 of 130 cases. docs/roles.md.
+- not on `main` yet: a run without a patch records its cause and whose turn it is. tests/orchestration/causes.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -239,7 +243,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `67fbffb` |
 | Tests | `node bin/run-tests.mjs tests/orchestration/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [202](https://github.com/Scenographist/model/pull/202) |
+| Continues in | [202](https://github.com/Scenographist/model/pull/202), [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #17 Isolated code changes
@@ -625,6 +629,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: Repeated failures generate one traceable request.
 - met: An unverified response cannot enter memory.
 - met: Regression or withdrawal reverts the active suggestion without restoring revoked content.
+- not on `main` yet: a failed run becomes a finding only when somebody other than the agent confirms it. tests/orchestration/causes.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -633,7 +638,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/research/gaps/gaps.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #40 Adaptation decision
@@ -706,7 +711,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `42bf2e5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/posture/controls/*.test.ts tests/cloudflare/posture/findings/*.test.ts` |
 | Agent review | See #95 for the two repairs of the audit. |
-| Continues in | branch `claude/eager-dijkstra-d74moj-incident`, not on `main` |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |
 
 ### #71 From response to bounded autonomy (epic of #107 and #108)
@@ -725,7 +730,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | On main in | `42bf2e5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/response/*.test.ts tests/cloudflare/governance/supervised/*.test.ts tests/cloudflare/governance/shadow/*.test.ts` |
 | Agent review | See #107 and #108 for the repairs of the audit. |
-| Continues in | branch `claude/eager-dijkstra-d74moj-incident`, not on `main` |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |
 
 ### #72 Freeze the broker boundary and integration decision
@@ -1208,7 +1213,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 
 ### #107 Connect incident investigation to a human-reviewed repair packet
 
-**READY FOR AUTHORIZED MERGE.** Merge the repairs of the audit first (branch `claude/eager-dijkstra-d74moj-incident`, not on `main`). Then the review by a person. GitHub is a fake in all runs.
+**READY FOR INDEPENDENT REVIEW.** The repairs of the audit are on `main`. Only the review by a person. GitHub is a fake in all runs.
 
 - met: A repeated alert reuses the incident; two release failures are not collapsed by symptom. tests/cloudflare/governance/response/response.test.ts:52.
 - met with the repairs: Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:63, :31; governance/supervised/repair.test.ts:129.
@@ -1223,8 +1228,8 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | Source | src/cloudflare/governance/response, src/cloudflare/governance/supervised |
 | On main in | `e05c5d1` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/response/*.test.ts tests/cloudflare/governance/supervised/*.test.ts` |
-| Agent review | An audit found six defects on `main`. They are repaired in the branch, and nobody but its author has looked at that. |
-| Continues in | branch `claude/eager-dijkstra-d74moj-incident`, not on `main` |
+| Agent review | An audit found six defects on `main`. They are repaired on `main`, and nobody but its author has looked at that. |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |
 
 ### #108 Evaluate monitoring agents in shadow mode
@@ -1242,6 +1247,6 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 | Source | src/cloudflare/governance/shadow |
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/shadow/*.test.ts tests/cloudflare/verification/scorecard/scorecard.test.ts` |
-| Agent review | An audit found two weak points on `main`. They are repaired in the branch, and nobody but its author has looked at that. |
-| Continues in | branch `claude/eager-dijkstra-d74moj-incident`, not on `main` |
+| Agent review | An audit found two weak points on `main`. They are repaired on `main`, and nobody but its author has looked at that. |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |

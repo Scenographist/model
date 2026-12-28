@@ -35,12 +35,17 @@ export const BACKEND_FAILURES = Object.freeze({
   OUT_OF_MEMORY: 'the backend ran out of memory',
   RUNTIME_UNREACHABLE: 'the runtime could not be reached',
   RUNTIME_UNAVAILABLE: 'the runtime is not ready',
+  START_TIMEOUT: 'the runtime was not ready in time',
   REDIRECT_REFUSED: 'the runtime answered with a redirect',
   RESPONSE_TOO_LARGE: 'the runtime sent too much data',
   REQUEST_TOO_LARGE: 'the request is too large for the runtime',
   PROTOCOL_ERROR: 'the runtime broke its protocol',
   IDENTITY_UNVERIFIED: 'the runtime could not prove which model it serves',
   IDENTITY_MISMATCH: 'the runtime serves something other than the profile names',
+  NOT_AUTHORIZED: 'the authority for this model is missing or was taken back',
+  ARTIFACT_REFUSED: 'a file of the model or the runtime is not the approved one',
+  ISOLATION_UNAVAILABLE: 'this machine has no sandbox that was proven to hold',
+  HARDWARE_UNSUPPORTED: 'this machine cannot run the approved runtime',
 });
 export type BackendFailure = keyof typeof BACKEND_FAILURES;
 
@@ -61,3 +66,12 @@ export function registerSyntheticBackend<T extends Backend>(backend: T): T {
   return backend;
 }
 export const isSyntheticBackend = (backend: Backend): boolean => synthetic.has(backend);
+
+const native = new WeakSet<Backend>();
+
+/** Marks a backend whose process this program started, confined and owns. Only adapters over the supervisor call it. It permits nothing by itself. */
+export function registerNativeBackend<T extends Backend>(backend: T): T {
+  native.add(backend);
+  return backend;
+}
+export const isNativeBackend = (backend: Backend): boolean => native.has(backend);

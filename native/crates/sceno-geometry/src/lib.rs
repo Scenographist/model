@@ -7,8 +7,10 @@
 mod big;
 pub mod bounds;
 pub mod mesh;
+pub mod obb;
 pub mod predicates;
 pub mod solid;
+pub mod sweep;
 pub mod topology;
 pub mod transform;
 pub mod tree;
@@ -16,8 +18,10 @@ pub mod volume;
 
 pub use bounds::Aabb;
 pub use mesh::Mesh;
+pub use obb::Obb;
 pub use predicates::{Sign, orient2d, orient3d};
 pub use solid::{Defect, Place, Solid};
+pub use sweep::{Contact, Sweep};
 pub use topology::{Topology, topology};
 pub use transform::{Affine, Placement};
 pub use tree::Tree;
