@@ -16,7 +16,10 @@ LOCALES: tuple[Locale, ...] = get_args(Locale.__value__)
 
 def fold(text: str) -> str:
     """Small letters without accents. Every character stays one character, so places in the text stay the same."""
-    plain = {"’": "'", "‘": "'", "\u00a0": " ", "\u202f": " ", "\u2009": " ", "\u2212": "-", "″": '"', "′": "'", "”": '"', "“": '"'}
+    plain = {
+        "\u2019": "'", "\u2018": "'", "\u2032": "'", "\u2033": '"', "\u201d": '"', "\u201c": '"',
+        "\u00a0": " ", "\u202f": " ", "\u2009": " ", "\u2212": "-",
+    }  # fmt: skip
     return "".join(plain.get(c) or unicodedata.normalize("NFKD", c)[0].lower()[0] for c in text)
 
 
@@ -30,7 +33,8 @@ def _table(rows: Mapping[str, str]) -> dict[str, str]:
 
 _EN = _table({
     "":
-        "measured|the start of|please|the|a|an|could you|can you|i want|i would like|i'd like|we need|we want|want|let's|let us|just|that|by|"
+        "can we get|could we get|get|could|can|further|directly|goes on|measured|the start of|please|the|a|an|could you|can you|i want|"
+        "i would like|i'd like|we need|we want|want|let's|let us|just|that|by|"
         "to|on|its position|is|are|be|has|have|must|should|needs|need|will|would like|you|us|me|make sure|make|now|exactly|on the floor|"
         "of floor|there|this|show|light|cue|sound cue|at all times|always|both|also|too|thanks|thank you|in|time|please make",
     "SOTHAT": "so that|so|while|making sure|whilst",
@@ -53,14 +57,15 @@ _EN = _table({
         "hide|hides|hidden|out of sight|out of view|conceal|out of frame|invisible|cannot see|can't see|must not see|should not see|not see|"
         "not be able to see|not visible|not be visible|not in view",
     "SEE": "see|sees|seen|visible|in view|in sight|in frame|in shot|in the shot|frame|frames|show in frame|able to see|clear view|view",
-    "TOUCH": "touch|touching|change|changing|alter|disturb|disturbing",
+    "TOUCH": "touches|touch|touching|change|changing|alter|disturb|disturbing",
     "MOVING": "moving|shifting",
     "TURNING": "turning|rotating",
-    "NOT": "do not|don't|dont|not|never|nothing",
+    "NOT": "nobody|no one|do not|don't|dont|not|never|nothing",
     "WITHOUT": "without",
     "ELSE": "anything else|else|everything else|other",
     "INPLACE":
-        "where it is|where they are|in place|as it is|as they are|still|fixed|unchanged|stays|stay|remains|remain|stays put|stay put|alone|"
+        "exactly where it is|right where it is|exactly where they are|stays exactly where it is|where it is|where they are|in place|"
+        "as it is|as they are|still|fixed|unchanged|stays|stay|remains|remain|stays put|stay put|alone|"
         "stays where it is|stay where they are|stay where it is|as is",
     "LEFT": "left|the left|to the left|leftwards|leftward",
     "RIGHT": "right|the right|to the right|rightwards|rightward",
@@ -96,7 +101,8 @@ _EN = _table({
     "CLOCKWISE": "clockwise",
     "COUNTER": "counterclockwise|counter-clockwise|anticlockwise|anti-clockwise",
     "CLEAR":
-        "clear|of clear space|clear space|clear gap|edge to edge|between their edges|between the edges|clear space between them|of space|free|"
+        "of clear floor|clear floor|clear|of clear space|clear space|clear gap|edge to edge|between their edges|between the edges|"
+        "clear space between them|of space|free|"
         "of clearance",
     "MIDDLES":
         "between centres|between centers|between middles|centre to centre|center to center|middle to middle|between their centres|"
@@ -123,7 +129,8 @@ _EN = _table({
 })  # fmt: skip
 _FR = _table({
     "":
-        "mesure|mesures|mesuree|mesurees|fais|faites|faire|le debut de|le debut du|debut de|debut du|s'il te plait|s'il vous plait|svp|stp|"
+        "surtout|tu|me|lui|plus a|plus au|plus vers|mesure|mesures|mesuree|mesurees|fais|faites|faire|le debut de|le debut du|debut de|"
+        "debut du|s'il te plait|s'il vous plait|svp|stp|"
         "merci|le|la|les|l'|un|une|je veux|je voudrais|j'aimerais|il faut|il faudrait|on doit|on peut|peux-tu|pouvez-vous|tu peux|vous pouvez|"
         "peux tu|pouvez vous|faut|veux|que|qu'|doit|doivent|devrait|soit|soient|est|sont|a la|il|on|toujours|bien|exactement|au sol|effet|"
         "l'effet|la conduite|conduite|pour|aussi|egalement|les deux|en tout temps|pouvoir|etre|y|avoir|ait|ce|cette|son emplacement|te|vous|"
@@ -135,7 +142,8 @@ _FR = _table({
     "MOVE TOWARD": "approche|approchez|approcher|rapproche|rapprochez|rapprocher",
     "MOVE AWAY": "eloigne|eloignez|eloigner|ecarte|ecartez",
     "MOVE":
-        "ramener|remonter|deplacee|deplacees|deplace|deplacez|deplacer|bouge|bougez|bouger|decale|decalez|decaler|pousse|poussez|pousser|tire|"
+        "passe|passez|passer|ramener|remonter|deplacee|deplacees|deplace|deplacez|deplacer|bouge|bougez|bouger|decale|decalez|decaler|"
+        "pousse|poussez|pousser|tire|"
         "tirez|glisse|glissez|glisser|mets|mettez|mettre|place|placez|placer|pose|posez|poser|amene|amenez|va|positionne|positionnez|translate|"
         "deporte|deportez|installe|installez|remonte|remontez|recule|reculez|reculer|ramene|ramenez",
     "TURN": "tourne|tournez|tourner|pivote|pivotez|pivoter|fais pivoter|faites pivoter|faire pivoter|fais tourner|faites tourner",
@@ -153,9 +161,10 @@ _FR = _table({
         "cache|cachez|cacher|cachee|caches|cachees|dissimule|dissimulez|masque|masquez|masquer|hors champ|hors cadre|hors de vue|invisible|"
         "hors de la vue|ne voie pas|ne voit pas|ne doit pas voir|ne doive pas voir|pas visible|ne soit pas visible|ne doit pas etre visible|"
         "ne soit pas vu|ne soit pas vue|ne puisse pas voir|ne doit pas etre vue|ne doit pas etre vu",
-    "SEE": "voie|voit|voir|visible|visibles|dans le champ|dans le cadre|cadre|cadrez|cadrer|a l'image|en vue|dans la vue|filme",
+    "SEE": "apercevoir|apercoit|apercoive|vois|voie|voit|voir|visible|visibles|dans le champ|dans le cadre|cadre|cadrez|cadrer|a l'image|"
+        "en vue|dans la vue|filme",
     "TOUCH": "toucher a|touche|touchez|toucher|change|changez|changer|modifie|modifiez|modifier",
-    "NOT": "ne|n'|pas|rien|jamais|surtout pas|surtout",
+    "NOT": "ne|n'|pas|rien|jamais|surtout pas",
     "WITHOUT": "sans",
     "ELSE": "d'autre|autre|le reste|reste du decor|tout le reste",
     "INPLACE":
@@ -176,7 +185,7 @@ _FR = _table({
     "FROM": "depuis",
     "OF": "de|du|des|d'",
     "BETWEEN": "entre",
-    "AND": "et|ainsi que|plus",
+    "AND": "ni|et|ainsi que|plus",
     "THEN": "puis|ensuite|apres cela|et puis|apres quoi",
     "BUT": "mais|cependant",
     "WHEN": "quand|lorsque|des que",
@@ -196,7 +205,8 @@ _FR = _table({
     "COUNTER":
         "dans le sens antihoraire|sens antihoraire|dans le sens inverse des aiguilles d'une montre|dans le sens anti-horaire|sens anti-horaire|"
         "dans le sens trigonometrique|dans le sens contraire des aiguilles d'une montre",
-    "CLEAR": "bord a bord|libre|libres|d'espace libre|de vide|entre les bords|de passage libre|d'ecart libre|d'espace|de passage|degage|degages",
+    "CLEAR": "de degagement|degagement|bord a bord|libre|libres|d'espace libre|de vide|entre les bords|de passage libre|d'ecart libre|"
+        "d'espace|de passage|degage|degages",
     "MIDDLES":
         "d'axe en axe|entre axes|entre les centres|de centre a centre|centre a centre|entre les milieux|de milieu a milieu|"
         "mesure entre les centres|d'axe a axe",

@@ -15,7 +15,9 @@ FOOT, INCH = Fraction(3048, 10_000), Fraction(254, 10_000)
 _UNITS: tuple[tuple[Kind, Fraction, str], ...] = (
     ("length", Fraction(1, 1000), "mm|millimetres?|millimeters?"), ("length", Fraction(1, 100), "cm|centimetres?|centimeters?"),
     ("time", Fraction(1, 1000), "ms|milliseconds?|millisecondes?"), ("time", Fraction(60), "min|mins|minutes?|mn"),
-    ("length", Fraction(1), "m|metres?|meters?"), ("length", FOOT, "ft|feet|foot|pieds?|'"), ("length", INCH, "inch|inches|pouces?|\"|in(?=$|[.,;)]| (?:to|left|right|from|of|clear|between|and|stage|house|up|down|closer|toward|towards|away|further|higher|lower|upstage|downstage)\\b)"),
+    ("length", Fraction(1), "m|metres?|meters?"), ("length", FOOT, "ft|feet|foot|pieds?|'"), 
+    ("length", INCH, "inch|inches|pouces?|\"|in(?=$|[.,;)]| (?:to|left|right|from|of|clear|between|and"
+     "|stage|house|up|down|closer|toward|towards|away|further|higher|lower|upstage|downstage)\\b)"),
     ("time", Fraction(1), "s(?!')|sec|secs|seconds?|secondes?"), ("angle", Fraction(1), "°|deg|degrees?|degres?"),
 )  # fmt: skip
 _UNIT = "|".join(f"(?P<u{i}>{words})" for i, (_, _, words) in enumerate(_UNITS))
@@ -31,7 +33,8 @@ _WORD = {
     k: re.compile("(?P<n>" + "|".join(sorted((*v, *_ONE[k]), key=len, reverse=True)) + r")(?P<half> and a half| et demie?)?(?![^\W\d_])")
     for k, v in _SMALL.items()
 }  # fmt: skip
-_TURNS = {"en": (("half turn", 180), ("half a turn", 180), ("quarter turn", 90), ("a quarter turn", 90), ("three-quarter turn", 270), ("full turn", 360)),
+_TURNS = {"en": (("half turn", 180), ("half a turn", 180), ("quarter turn", 90), ("a quarter turn", 90), ("three-quarter turn", 270),
+    ("full turn", 360)),
           "fr": (("demi-tour", 180), ("un demi-tour", 180), ("quart de tour", 90), ("un quart de tour", 90), ("tour complet", 360))}  # fmt: skip
 
 
@@ -65,7 +68,13 @@ def _unit(text: str, at: int) -> tuple[Kind, Fraction, str, int] | None:
     return _UNITS[i][0], _UNITS[i][1], found[f"u{i}"], found.end()
 
 
+_GROUPS = re.compile(r"\d{1,3}(?: \d{3})+(?![\d.,])")
+
+
 def _number(text: str, at: int, locale: Locale) -> tuple[Fraction | None, int] | None:
+    if (groups := _GROUPS.match(text, at)) and _unit(text, groups.end()):
+        # "1 200 mm". Only spaces group digits without a doubt.
+        return Fraction(groups[0].replace(" ", "")), groups.end()
     if found := _NUMBER.match(text, at):
         if found["under"] or found["low"]:
             low = int(found["under"] or found["low"])

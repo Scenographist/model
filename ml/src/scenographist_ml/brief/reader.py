@@ -20,7 +20,8 @@ from .words import LOCALES, WORDS, Locale, fold
 from .world import Exact, Viewpoint, World, exact, turned, upright
 
 type Ask = Literal[
-    "contradiction", "unknown-object", "which-object", "condition", "ambiguous-number", "missing-unit", "missing-amount", "whose-side", "which-measure", "not-understood"
+    "contradiction", "unknown-object", "which-object", "condition", "ambiguous-number", "missing-unit", "missing-amount", "whose-side",
+    "which-measure", "not-understood"
 ]  # fmt: skip
 type Deny = Literal["unsupported-action", "locked", "not-permitted", "cue-muted"]
 #: The first one that is open is asked. What the others mean can depend on it.
@@ -103,7 +104,8 @@ class Reading:
         gaps: list[Json] = [[*w.ids, float(w.value)] for w in self.wants if w.kind == "gap" and w.value is not None]
         protect: list[Json] = [*sorted({i for w in self.wants if w.kind == "protect" for i in w.ids})]
         fields: dict[str, Json] = {
-            "moves": {i: [round(float(v), 9) for v in m] for i, m in moves.items()}, "turns": turns, "gaps": gaps, "sees": pairs["sees"], "hides": pairs["hides"],
+            "moves": {i: [round(float(v), 9) for v in m] for i, m in moves.items()}, "turns": turns, "gaps": gaps, "sees": pairs["sees"],
+            "hides": pairs["hides"],
             "cues": cues, "protect": protect,
         }  # fmt: skip
         out.update({k: v for k, v in fields.items() if v})
@@ -115,8 +117,10 @@ class Reading:
             "schema": "sceno.ml.brief-reading/v1", "status": self.status, "text": self.text, "locale": self.locale, "world": self.world,
             "wants": [
                 {
-                    "kind": w.kind, "ids": list(w.ids), "words": self.text[w.span[0] : w.span[1]], "span": list(w.span), "by": [_text(v) for v in w.by] if w.by else None,
-                    "value": _text(w.value) if w.value is not None else None, "frame": w.frame, "said": [self.text[a:b] for a, b in w.said], "after": list(w.after),
+                    "kind": w.kind, "ids": list(w.ids), "words": self.text[w.span[0] : w.span[1]], "span": list(w.span),
+                    "by": [_text(v) for v in w.by] if w.by else None,
+                    "value": _text(w.value) if w.value is not None else None, "frame": w.frame, "said": [self.text[a:b] for a, b in w.said],
+                    "after": list(w.after),
                 }
                 for w in self.wants
             ],
@@ -252,8 +256,16 @@ def _clauses(found: list[Token]) -> list[_Clause]:
             continue
         if not part:
             continue
+        if any(t.sign == "FACE" for t in part) and any(t.sign == "TURN" for t in now) and not any(t.sign == "AMOUNT" for t in now):
+            # "Turn the throne so that it faces the chair" is one thing.
+            now += [t for t in part if t.sign != "IT"]
+            joint = None
+            continue
         hard = joint is not None and joint.sign not in (",", "AND")
-        verb, had = any(t.sign in VERBS for t in part), any(t.sign in VERBS for t in now)
+        had = any(t.sign in VERBS for t in now)
+        # "Leave the statue and the sign as they are."
+        whole = joint is not None and joint.sign == "AND" and any(t.sign == "KEEP" for t in now) and not any(t.sign == "INPLACE" for t in now)
+        verb = any(t.sign in VERBS and not (whole and t.sign == "INPLACE") for t in part)
         sides = any(
             t.sign in SIDES or t.sign in FIXED or t.sign in ("TOWARD", "AWAY", "LATER", "EARLIER", "CLOCKWISE", "COUNTER", "AT") for t in part
         )
@@ -405,6 +417,12 @@ class _State:
     # ---- results
 
     def add(self, w: Want, reads: Iterable[tuple[str, str]]) -> None:
+        for old in self.wants:
+            if old.kind == w.kind and old.ids == w.ids and w.kind in ("move", "turn", "cue"):
+                same = old.by is None or w.by is None or sum(a * b for a, b in zip(old.by, w.by, strict=True)) != 0
+                if same:
+                    # Is the second one a correction, or is it on top of the first? Only the person knows.
+                    raise _Open("contradiction", w.span)
         self.wants.append(replace(w, after=tuple(sorted({self.by[k] for k in reads if k in self.by}))))
 
     def may(self, i: str, part: str) -> None:
@@ -483,7 +501,7 @@ def _shifted(p: Exact, way: Sequence[Fraction], far: Fraction) -> Exact:
     return p[0] + way[0] * far, p[1] + way[1] * far, p[2] + way[2] * far
 
 
-def _placed(
+def _placed(  # noqa: PLR0917
     s: _State, i: str, to: Exact, span: tuple[int, int], frame: str | None, said: tuple[tuple[int, int], ...], reads: Iterable[tuple[str, str]]
 ) -> None:
     s.may(i, "position")
@@ -562,7 +580,7 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         s.object(ref2[1])
         raise _Open("whose-side", (amount.start, amount.end))
     other = s.object(anchor[1]) if anchor else None
-    way3, frame, word = s.direction(c, other or ids[0], other) if other or len(ids) == 1 or side or c.has(*AXES) else ((), "", amount)  # type: ignore[assignment]
+    way3, frame, word = s.direction(c, other or ids[0], other) if other or len(ids) == 1 or side or c.has(*AXES) else ((), "", amount)
     clear, middles = c.take("CLEAR"), c.take("MIDDLES")
     _done(c)
     if (clear or middles) and other is None:
@@ -663,6 +681,11 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         raise _Open("missing-amount", (subjects[-1].end, subjects[-1].end))
     way = c.take("CLOCKWISE", "COUNTER")
     c.take("FROMABOVE")
+    if way is None and (side := c.take("LEFT", "RIGHT")):
+        if c.take("OWN") is None:
+            raise _Open("whose-side", side)
+        # For somebody who stands like the thing itself, left is against the clock.
+        way = replace(side, sign="COUNTER" if side.sign == "LEFT" else "CLOCKWISE")
     _done(c)
     if way is None and got[0] != 180:
         words = ("clockwise", "counterclockwise") if s.locale == "en" else ("dans le sens horaire", "dans le sens antihoraire")
@@ -671,7 +694,7 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         _yawed(s, i, s.yaw[i] + (-got[0] if way and way.sign == "CLOCKWISE" else got[0]), span, "from above", _said(got[1], way), [(i, "yaw")])
 
 
-def _yawed(
+def _yawed(  # noqa: PLR0917
     s: _State, i: str, yaw: Fraction, span: tuple[int, int], frame: str, said: tuple[tuple[int, int], ...], reads: Iterable[tuple[str, str]]
 ) -> None:
     if not upright(s.world.scene.by_id()[i]):
@@ -683,7 +706,8 @@ def _yawed(
 
 def _keep(s: _State, c: _Clause, span: tuple[int, int]) -> None:
     """Clear space between two things."""
-    c.take("KEEP")
+    # "Keep a gap" says it twice.
+    c.tokens = [t for t in c.tokens if t.sign != "KEEP"]
     if few := c.has("FEW"):
         raise _Open("missing-amount", few)
     if c.has("ATMOST", "MIDDLES", "NOT"):
@@ -716,6 +740,8 @@ def _view(s: _State, c: _Clause, span: tuple[int, int]) -> None:
     hide = c.has("HIDE")
     denied = sum(t.sign == "NOT" for t in c.tokens)
     found = [t for t in c.tokens if t.sign in ("NAME", "IT")]
+    if c.leading and len(found) == 1:
+        found.append(c.leading)
     who = []
     for t in found:
         # "The camera" may be the name of a viewpoint and part of the name of the camera that stands there.
@@ -762,6 +788,8 @@ def _cue(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
             raise _Denied("cue-muted", [i])
     at = c.has("AT")
     got = _amount(c, "time", span)
+    if verb.sign == "MOVE" and s.text[verb.start : verb.end].lower() == "push" and (back := c.has("BACK")):
+        c.tokens[c.tokens.index(back)] = replace(back, sign="LATER")
     way = c.take("LATER", "EARLIER", "AFTER", "BEFORE")
     later = -1 if (way and way.sign in ("EARLIER", "BEFORE")) or verb.sign == "HASTEN" else 1
     relative = bool(way) or verb.sign in ("DELAY", "HASTEN")
@@ -870,10 +898,14 @@ def _clause(s: _State, c: _Clause) -> tuple[tuple[int, int], list[Token]] | None
             if verb in c.tokens:
                 c.tokens.remove(verb)
             _move(s, c, verb, span)
-        elif c.has("KEEP"):
+        elif c.has("KEEP") or (c.has("ATLEAST", "CLEAR") and c.has("BETWEEN") and c.has("AMOUNT")):
             _keep(s, c, span)
         elif verb := c.has("HASTEN", "DELAY"):
-            raise _Open("whose-side", verb)
+            if s.world.scene.discipline != "stage" or not c.has(*STAGE):
+                raise _Open("whose-side", verb)
+            # "Avance le trone de 80 cm vers la face": the way is said.
+            c.tokens.remove(verb)
+            _move(s, c, verb, span)
         else:
             raise _Open("not-understood", span)
     finally:

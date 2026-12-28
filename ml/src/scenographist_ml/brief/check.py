@@ -25,7 +25,7 @@ from .request import request
 from .world import World
 
 FOLDER = Path(__file__).parents[4] / "contracts/evaluation/brief-grounding"
-SETS = ("first", "second")
+SETS = ("first", "second", "third")
 PARTS = ("entity", "frame", "quantity", "relation", "cue")
 METRES, DEGREES = 1e-6, 1e-6
 
@@ -105,7 +105,9 @@ def summary(results: Sequence[Result]) -> dict[str, Json]:
     fields: dict[str, Json] = {p: f"{sum(v)}/{len(v)}" for p, v in tally.items()}
     return {
         "cases": len(results), "right": sum(r.right for r in results), "wrongGo": [r.case["id"] for r in results if r.wrong_go],
-        "matrix": dict(sorted(matrix.items())), "parts": fields, "byLocale": {k: f"{sum(r.right for r in results if r.case['locale'] == k)}/{sum(r.case['locale'] == k for r in results)}" for k in ("en", "fr")},
+        "matrix": dict(sorted(matrix.items())), "parts": fields,
+        "byLocale": {k: f"{sum(r.right for r in results if r.case['locale'] == k)}/{sum(r.case['locale'] == k for r in results)}" for k in ("en",
+        "fr")},
         "missed": [r.case["id"] for r in results if not r.right],
     }  # fmt: skip
 
@@ -185,7 +187,8 @@ def report(folder: Path = FOLDER, solver: Solver | None = None) -> dict[str, Jso
             if not exact and end.startswith(("proposed", "abstained: cue-needs")) and changes:
                 wrong.append(r.case["id"])
     return {
-        "schema": "sceno.ml.brief-report/v1", "model": None, "sets": sets, "planner": {"solver": solver.sha256 if solver else None, "ends": dict(sorted(ends.items())), "wrongScene": wrong},
+        "schema": "sceno.ml.brief-report/v1", "model": None, "sets": sets, "planner": {"solver": solver.sha256 if solver else None,
+        "ends": dict(sorted(ends.items())), "wrongScene": wrong},
         "measured": measure([r.case for r in everything], known),
     }  # fmt: skip
 

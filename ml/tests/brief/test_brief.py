@@ -107,9 +107,12 @@ def test_a_small_word_never_leaves_the_same_edit(locale: str, word: str) -> None
 @pytest.mark.parametrize(
     ("locale", "text", "kind", "value"),
     [
-        ("en", "5 ft 6 in", "length", "1.6764"), ("en", "5'6\"", "length", "1.6764"), ("en", "1 1/2 ft", "length", "0.4572"), ("en", "a metre and a half", "length", "1.5"),
-        ("en", "half an inch", "length", "0.0127"), ("fr", "1,5 m", "length", "1.5"), ("fr", "1 m 50", "length", "1.5"), ("fr", "un demi-mètre", "length", "0.5"),
-        ("fr", "1 min 30", "time", "90"), ("en", "2 minutes and 5 seconds", "time", "125"), ("en", "250 ms", "time", "0.25"), ("fr", "un quart de tour", "angle", "90"),
+        ("en", "5 ft 6 in", "length", "1.6764"), ("en", "5'6\"", "length", "1.6764"), ("en", "1 1/2 ft", "length", "0.4572"), ("en",
+        "a metre and a half", "length", "1.5"),
+        ("en", "half an inch", "length", "0.0127"), ("fr", "1,5 m", "length", "1.5"), ("fr", "1 m 50", "length", "1.5"), ("fr", "un demi-mètre",
+        "length", "0.5"),
+        ("fr", "1 min 30", "time", "90"), ("en", "2 minutes and 5 seconds", "time", "125"), ("en", "250 ms", "time", "0.25"), ("fr",
+        "un quart de tour", "angle", "90"),
     ],
 )  # fmt: skip
 def test_amounts_are_exact(locale: Any, text: str, kind: str, value: str) -> None:
@@ -120,7 +123,8 @@ def test_amounts_are_exact(locale: Any, text: str, kind: str, value: str) -> Non
 
 @pytest.mark.parametrize(
     ("locale", "text", "problem"),
-    [("en", "1,200 m", "ambiguous-number"), ("en", "1,5 m", "ambiguous-number"), ("fr", "1.200 m", "ambiguous-number"), ("en", "3 in front of", "missing-unit"), ("en", "1:30", "missing-unit"),
+    [("en", "1,200 m", "ambiguous-number"), ("en", "1,5 m", "ambiguous-number"), ("fr", "1.200 m", "ambiguous-number"), ("en", "3 in front of",
+    "missing-unit"), ("en", "1:30", "missing-unit"),
      ("fr", "3 s'il vous plaît", "missing-unit"), ("en", "1/0 m", "ambiguous-number")],
 )  # fmt: skip
 def test_amounts_that_can_be_read_in_two_ways_are_not_read(locale: Any, text: str, problem: str) -> None:
@@ -211,6 +215,30 @@ def test_the_request_allows_only_what_the_brief_says() -> None:
         request(r, replace(S, scene=replace(S.scene, revision=8)), "p", "0" * 64, 1)
     with pytest.raises(Refusal, match="BRIEF_OPEN"):
         request(ground("Move the table.", "en", S), S, "p", "0" * 64, 1)
+
+
+def test_a_plan_never_keeps_the_cue_and_drops_the_move() -> None:
+    """The planner once added a plan with the cue alone, and chose it because it was cheaper."""
+    case = {"text": "Move the blue chair 50 cm stage left and start the storm 4 s earlier.", "locale": "en", "world": "stage"}
+    case["expect"] = {"status": "proceed", "meaning": {"moves": {"o-chair-b": [0.5, 0, 0]}, "cues": {"c-storm": "16"}}}  # type: ignore[assignment]
+    assert check.replay(check.score(case, S), S, None) == ("abstained: cue-needs-a-person", True)
+    alone = ground("Keep at least 40 cm between the table and the throne.", "en", S)
+    assert request(alone, S, "p", "0" * 64, 1, slides={"o-table": Slide(1.0)}).slides
+    both = ground("Move the red chair 1 m upstage. Keep at least 40 cm between the table and the throne.", "en", S)
+    with pytest.raises(Refusal, match="SLIDES_BESIDE_EDIT"):
+        request(both, S, "p", "0" * 64, 1, slides={"o-table": Slide(1.0)})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Move the throne 1 m upstage. Move the throne 2 m upstage.",
+        "Turn the throne 30 degrees clockwise and turn the throne 45 degrees clockwise.",
+        "Start the storm at 30 s. Start the storm at 40 s.",
+    ],
+)
+def test_one_thing_changed_twice_the_same_way_is_asked_about(text: str) -> None:
+    assert topic(ground(text, "en", S)) == "contradiction"
 
 
 def test_the_same_words_give_the_same_bytes() -> None:

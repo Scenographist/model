@@ -68,6 +68,8 @@ def request(
             ops.append(Op("move", i, (x, y, z)))
         if "rotation" in parts:
             ops.append(Op("rotate", i, (objects[i].rotation[0], yaw[i], objects[i].rotation[2])))
+    # A layout of the solver would compete with the edit that is spelled out, and could win without it.
+    need(not (slides and (ops or cues)), "SLIDES_BESIDE_EDIT", "a brief that says where things go leaves nothing to the solver")
     # A no-op is offered too, if that is where the steps end. The planner says that nothing gets better, not this function.
     offered = (make(ops, {i: t for i, t in cues.items() if t != world.timing.cues[i]}),) if ops or cues else ()
     wishes = tuple(Objective("cue", (i,), t) for i, t in cues.items())
