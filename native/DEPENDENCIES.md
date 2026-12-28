@@ -66,6 +66,8 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `unicode-ident` 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | `zmij` 1.0.23 | MIT |
 
+`serde_json`, `serde_core` and `zmij` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write one small module into the build folder.
+
 These crates contain `unsafe` code of their own, for processor instructions. The rule against `unsafe` covers the crates of this repository.
 
 ## Add one
