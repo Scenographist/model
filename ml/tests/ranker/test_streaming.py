@@ -26,12 +26,13 @@ from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.data.files import read_manifest, read_split, write_dataset
 from scenographist_ml.data.generate import generate
 from scenographist_ml.data.labels import label
+from scenographist_ml.data.schema import read_sample, sample_digest
 from scenographist_ml.data.splits import build_manifest
 from scenographist_ml.data.stream import MAX_PREFETCH, prefetched, rows
 from scenographist_ml.errors import Refusal
 from scenographist_ml.ranker import bench, lifecycle, loss
 from scenographist_ml.ranker import train as training
-from scenographist_ml.ranker.checkpoint import state_digest
+from scenographist_ml.ranker.checkpoint import save, state_digest
 from scenographist_ml.ranker.config import Recipe
 from scenographist_ml.ranker.grant import Grant, Request
 from scenographist_ml.ranker.loop import Progress, copy_state, fit, make_optimizer
@@ -232,6 +233,27 @@ def test_damaged_rows(how: str, code: str, data: Path, tmp_path: Path) -> None:
     damage(tmp_path / "set", how)
     with refused(code), training._Data.read(tmp_path / "set", RECIPE):
         raise AssertionError("damaged data was used")
+
+
+def test_a_manifest_that_hides_a_shared_family_is_refused(data: Path, tmp_path: Path) -> None:
+    """Every digest is right, and the manifest gives a validation row another family than the row itself has."""
+    root = tmp_path / "set"
+    shutil.copytree(data, root)
+    manifest: Any = json.loads((root / "manifest.json").read_text())
+    ours = json.loads((root / "samples-train.jsonl").read_text().splitlines()[0])["family"]
+    line, *rest = (root / "samples-validation.jsonl").read_text().splitlines()
+    sample = {**json.loads(line), "family": ours}
+    (root / "samples-validation.jsonl").write_text("".join(row + "\n" for row in (canonical(sample), *rest)))
+    own = [json.loads(row) for row in (root / "labels-validation.jsonl").read_text().splitlines()]
+    entry = next(e for e in manifest["entries"] if e["id"] == sample["id"])
+    changed = next(v for v in own if v["sample"] == sample["id"])
+    changed["sampleSha256"] = entry["sampleSha256"] = sample_digest(read_sample(sample))
+    entry["labelsSha256"] = digest_of(changed)
+    (root / "labels-validation.jsonl").write_text("".join(canonical(v) + "\n" for v in own))
+    body = {k: v for k, v in manifest.items() if k != "sha256"}
+    (root / "manifest.json").write_text(canonical({**body, "sha256": digest_of(body)}))
+    with refused("DATASET_CHANGED"), training._Data.read(root, RECIPE):
+        raise AssertionError("a family was in two splits")
 
 
 def test_batches_scale_scores_and_slopes_are_those_of_before(data: Path) -> None:
@@ -435,6 +457,106 @@ def test_a_withdrawal_or_a_cancel_while_reading_stops_the_reading(data: Path, tm
     assert sorted(p.name for p in (tmp_path / "b").iterdir()) == [lifecycle.NAME]
 
 
+def test_reading_counts_against_the_seconds_that_were_permitted(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now, read = [100.0], []
+
+    def slow(*given: Any) -> Any:
+        for s, own in rows(*given):
+            read.append(s.id)
+            now[0] += each
+            yield s, own
+
+    def verifier(request: Request) -> Grant:
+        return Grant("made-up-for-a-test", request)
+
+    begun: list[Progress] = []
+
+    def noted(*_: Any, **given: Any) -> Any:
+        begun.append(replace(given["progress"]))
+        raise Refusal("ENOUGH", "no step is made here")
+
+    monkeypatch.setattr(training, "rows", slow)
+    monkeypatch.setattr(training, "fit", noted)
+    signals = training.Signals(clock=lambda: now[0])
+    each = float(RECIPE.maxSeconds)
+    out = training.train(data, tmp_path / "a", RECIPE, CODE, verifier=verifier, signals=signals)
+    # The rest of the 32 rows that were permitted before the time was over.
+    assert (out.stop, out.state, len(read), begun) == ("seconds", {}, 32, [])
+    assert [line.state for line in lifecycle.history(tmp_path / "a")] == ["running", "timed-out"]
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == [lifecycle.NAME]
+    # What was read in time is not given back: the loop starts with those seconds used.
+    read.clear()
+    now[0], each = 100.0, 0.001
+    with refused("ENOUGH"):
+        training.train(data, tmp_path / "b", RECIPE, CODE, verifier=verifier, signals=signals)
+    assert begun[0].seconds == pytest.approx(len(read) * each) and read
+
+
+def test_every_attempt_after_a_pause_uses_the_same_seconds(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A made-up pause with random weights. No loop runs here, so no weight changes."""
+    now, each, out = [100.0], [0.0], tmp_path / "run"
+
+    def slow(*given: Any) -> Any:
+        for row in rows(*given):
+            now[0] += each[0]
+            yield row
+
+    def verifier(request: Request) -> Grant:
+        return Grant("made-up-for-a-test", request)
+
+    with training._Data.read(data, RECIPE) as d:
+        steps, lists = d.steps, len(d.training) + len(d.validation)
+    model = build(RECIPE.architecture, 1)
+    optimizer = make_optimizer(model, RECIPE)
+    m = save(out / "epoch-0001", "paused", copy_state(model), RECIPE, code_revision=CODE, manifest_sha256=read_manifest(data)["sha256"],
+             grant="made-up-for-a-test", progress=Progress(1, steps, 1.0, 0, 20.0), optimizer=optimizer, current=copy_state(model))  # fmt: skip
+
+    def paused_at_20() -> None:
+        record = lifecycle.Record(out, "run", "none", "none")
+        record.used = lambda: 20_000
+        record.add("paused", 1, steps)
+
+    paused_at_20()
+    given, pause = list[float](), out / "epoch-0001"
+
+    def noted(*args: Any, **named: Any) -> Any:
+        given.append(named["progress"].seconds)
+        now[0] += 1000
+        # The loop looks at the time itself, so a read for it doesn't end the run as a fault.
+        with torch.no_grad():
+            assert math.isfinite(args[2]())
+        raise Refusal("ENOUGH", "no step is made here")
+
+    def again(out: Path = out) -> Any:
+        monkeypatch.setattr(training, "rows", slow)
+        monkeypatch.setattr(training, "fit", noted)
+        signals = training.Signals(clock=lambda: now[0])
+        paused = {"resume": pause, "resume_sha256": str(m["sha256"])}
+        return training.train(data, out, RECIPE, CODE, verifier=verifier, signals=signals, **paused)  # type: ignore[arg-type]
+
+    # 20 of 60 seconds are gone. Reading the first 32 rows takes 41 more.
+    each[0] = 41 / 32
+    end = again()
+    assert (end.stop, end.progress.seconds, given) == ("seconds", pytest.approx(61), [])
+    assert lifecycle.history(out)[-1].used_ms == 61_000
+    # The next one from the same pause has nothing left, however fast it reads.
+    each[0] = 0.0
+    assert again().stop == "seconds" and given == []
+    # Another name needs another permission, and still doesn't get back what was used beside the pause.
+    assert again(tmp_path / "other").stop == "seconds" and given == []
+    # Without any record the seconds in the pause itself count.
+    (out / lifecycle.NAME).unlink()
+    with refused("ENOUGH"):
+        again(tmp_path / "third")
+    assert given.pop() == pytest.approx(20)
+    # Without that attempt it goes on with what the pause and the reading took.
+    paused_at_20()
+    each[0] = 0.01
+    with refused("ENOUGH"):
+        again()
+    assert 20 + 0.01 * lists <= given[0] < 40
+
+
 @pytest.mark.parametrize("how", ["withdrawn", "cancelled"])
 def test_no_batch_is_read_ahead_after_the_end(how: str, data: Path) -> None:
     gone: list[bool] = []
@@ -477,5 +599,5 @@ def test_copies_for_the_measurement_are_whole_and_say_what_they_are(tmp_path: Pa
     manifest = read_manifest(tmp_path / "x2")
     assert manifest["sha256"] == digest == digest_of({k: v for k, v in manifest.items() if k != "sha256"}) and manifest["copies"] == 2
     a, b = (bench.once(tmp_path / "x2", RECIPE, mode, steps=3) for mode in ("eager", "streamed"))
-    for key in ("lists", "samplesReadSha256", "lossSum", "validationSum"):
+    for key in ("lists", "batchesReadSha256", "startingStateSha256", "lossSum", "validationSum"):
         assert a[key] == b[key], key

@@ -156,6 +156,17 @@ test('what was not seen is unknown, and never absent', async () => {
   assert.deepEqual([d.cronState, d.bindings.find((b) => b.name === 'JOBS')!.state], ['unknown', 'unknown']);
 });
 
+test('an assigned queue without a declared name is unknown, and another queue is still drift', async () => {
+  const scope: AssignedScope = { ...SCOPE, resources: SCOPE.resources.map(({ declaredAs, ...r }) => (r.alias === 'jobs' ? r : { ...r, ...(declaredAs === undefined ? {} : { declaredAs }) })) };
+  const jobs = async (queue_name: string) => {
+    const r = await setup({ 'worker.read-settings/default': { bindings: [{ type: 'queue', name: 'JOBS', queue_name }] } }, {}, scope).ask('settings');
+    const b = (r.data as SettingsData).bindings.find((x) => x.name === 'JOBS')!;
+    return `${b.state} ${b.targetState}`;
+  };
+  // Nothing links the id of the assigned queue to the name in the configuration, so nobody can say that they agree.
+  assert.deepEqual([await jobs('app-production-jobs'), await jobs('somebody-elses')], ['unknown assigned', 'drifted not-assigned']);
+});
+
 test('a Worker that is gone is absent in the graph', async () => {
   const { ask, inventory, ref } = setup({ 'worker.read-settings/default': 'NOT_FOUND' });
   const r = await ask('settings');

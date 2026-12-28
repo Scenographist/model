@@ -52,7 +52,7 @@ def rows(root: Path, purpose: Purpose, manifest: Mapping[str, Any], guard: Calla
     if purpose not in READS:
         raise Refusal("PURPOSE_REFUSED", "name training, selection or evaluation")
     (name,) = READS[purpose]
-    entries = {e["id"]: (e["sampleSha256"], e["labelsSha256"]) for e in manifest["entries"] if e["split"] == name}
+    entries = {e["id"]: (e["sampleSha256"], e["labelsSha256"], e["family"]) for e in manifest["entries"] if e["split"] == name}
     where = root / "sealed" if name == "test" else root
     files: list[int] = []
     try:
@@ -68,10 +68,11 @@ def rows(root: Path, purpose: Purpose, manifest: Mapping[str, Any], guard: Calla
         for _, raw in _lines(files[0], guard):
             s = read_sample(parse_json(raw))
             need(s.id in entries and s.id in labels, "DATASET_INCOMPLETE", name)
-            (sample_sha256, labels_sha256), (there, length) = entries.pop(s.id), labels.pop(s.id)
+            (sample_sha256, labels_sha256, family), (there, length) = entries.pop(s.id), labels.pop(s.id)
             found = read_labels(parse_json(os.pread(files[1], length, there)))
             ok = sample_digest(s) == sample_sha256 == found.sample_sha256 and digest_of(found.to_json()) == labels_sha256
-            need(ok and found.sample == s.id, "DATASET_CHANGED", f"{s.id} is not what the manifest says")
+            # Splits are compared by the family that the manifest names, so it has to be the family of the sample.
+            need(ok and found.sample == s.id and s.family == family, "DATASET_CHANGED", f"{s.id} is not what the manifest says")
             yield s, found
         need(not entries and not labels, "DATASET_INCOMPLETE", name)
     finally:
