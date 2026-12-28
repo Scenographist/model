@@ -1,0 +1,326 @@
+{
+ "kind": "arithmetic-only",
+ "trained": false,
+ "recipeSha256": "6507177c35045c8eeeb3b172416e513e7c6631f5aca89f74654bea45a411acd6",
+ "environment": {
+  "python": "3.13.18",
+  "torch": "2.16.0+cpu",
+  "machine": "x86_64",
+  "system": "Linux",
+  "threads": 4
+ },
+ "steps": 24,
+ "batch": 32,
+ "hostBytes": 6442450944,
+ "runs": [
+  {
+   "scale": 1,
+   "manifestSha256": "d6816bed6fe3b96c93cdc4d96d040fc144fc571664912d137e545f712821f6f1",
+   "bytesOnDisk": 3479753,
+   "mode": "eager",
+   "lists": 400,
+   "atStartBytes": 314085376,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 1.5764,
+     "cpuSeconds": 1.5755,
+     "peakBytes": 337436672,
+     "bytesAfter": 337436672
+    },
+    "scale": {
+     "seconds": 0.8004,
+     "cpuSeconds": 1.0387,
+     "peakBytes": 340799488,
+     "bytesAfter": 340799488
+    },
+    "passes": {
+     "seconds": 3.1601,
+     "cpuSeconds": 8.0675,
+     "peakBytes": 350728192,
+     "bytesAfter": 350728192
+    },
+    "validation": {
+     "seconds": 0.2094,
+     "cpuSeconds": 0.6221,
+     "peakBytes": 350740480,
+     "bytesAfter": 350740480
+    },
+    "checkpoint": {
+     "seconds": 0.0177,
+     "cpuSeconds": 0.0265,
+     "peakBytes": 351006720,
+     "bytesAfter": 351006720
+    }
+   },
+   "samplesReadSha256": "550dcc9446d8e07e5a0c4fa22c12108f5e5b0a91c4762473fbd14380fffccd53",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 19.3671,
+   "validationSum": 4.2791
+  },
+  {
+   "scale": 1,
+   "manifestSha256": "d6816bed6fe3b96c93cdc4d96d040fc144fc571664912d137e545f712821f6f1",
+   "bytesOnDisk": 3479753,
+   "mode": "streamed",
+   "lists": 400,
+   "atStartBytes": 314105856,
+   "indexBytes": 4776,
+   "spoolBytes": 531608,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 3.066,
+     "cpuSeconds": 3.0624,
+     "peakBytes": 321028096,
+     "bytesAfter": 321028096
+    },
+    "scale": {
+     "seconds": 0.0912,
+     "cpuSeconds": 0.255,
+     "peakBytes": 325693440,
+     "bytesAfter": 325693440
+    },
+    "passes": {
+     "seconds": 2.4151,
+     "cpuSeconds": 7.1827,
+     "peakBytes": 334958592,
+     "bytesAfter": 334958592
+    },
+    "validation": {
+     "seconds": 0.2194,
+     "cpuSeconds": 0.6552,
+     "peakBytes": 334970880,
+     "bytesAfter": 334970880
+    },
+    "checkpoint": {
+     "seconds": 0.0109,
+     "cpuSeconds": 0.0095,
+     "peakBytes": 335220736,
+     "bytesAfter": 335220736
+    }
+   },
+   "samplesReadSha256": "550dcc9446d8e07e5a0c4fa22c12108f5e5b0a91c4762473fbd14380fffccd53",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 19.3671,
+   "validationSum": 4.2791
+  },
+  {
+   "scale": 10,
+   "manifestSha256": "15e34c6d28128545ffc4f6c539500e5c2f1cf63d330e5a8774b57df1ddc2f472",
+   "bytesOnDisk": 34796001,
+   "mode": "eager",
+   "lists": 4000,
+   "atStartBytes": 314040320,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 17.1357,
+     "cpuSeconds": 17.1045,
+     "peakBytes": 498892800,
+     "bytesAfter": 498892800
+    },
+    "scale": {
+     "seconds": 7.9312,
+     "cpuSeconds": 9.8482,
+     "peakBytes": 512151552,
+     "bytesAfter": 506224640
+    },
+    "passes": {
+     "seconds": 5.7075,
+     "cpuSeconds": 14.2849,
+     "peakBytes": 515727360,
+     "bytesAfter": 515727360
+    },
+    "validation": {
+     "seconds": 0.0175,
+     "cpuSeconds": 0.0596,
+     "peakBytes": 516141056,
+     "bytesAfter": 516141056
+    },
+    "checkpoint": {
+     "seconds": 0.0097,
+     "cpuSeconds": 0.0273,
+     "peakBytes": 516411392,
+     "bytesAfter": 516411392
+    }
+   },
+   "samplesReadSha256": "f831b29844d96ba827900bc9071323f0000c46712af4f5804d7a040f9290e674",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 36.1757,
+   "validationSum": 34.7856
+  },
+  {
+   "scale": 10,
+   "manifestSha256": "15e34c6d28128545ffc4f6c539500e5c2f1cf63d330e5a8774b57df1ddc2f472",
+   "bytesOnDisk": 34796001,
+   "mode": "streamed",
+   "lists": 4000,
+   "atStartBytes": 314036224,
+   "indexBytes": 47616,
+   "spoolBytes": 5316080,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 23.0394,
+     "cpuSeconds": 23.0209,
+     "peakBytes": 327831552,
+     "bytesAfter": 326975488
+    },
+    "scale": {
+     "seconds": 0.1132,
+     "cpuSeconds": 0.4076,
+     "peakBytes": 331603968,
+     "bytesAfter": 331603968
+    },
+    "passes": {
+     "seconds": 0.2117,
+     "cpuSeconds": 0.7267,
+     "peakBytes": 340434944,
+     "bytesAfter": 340434944
+    },
+    "validation": {
+     "seconds": 0.0605,
+     "cpuSeconds": 0.206,
+     "peakBytes": 340889600,
+     "bytesAfter": 340889600
+    },
+    "checkpoint": {
+     "seconds": 0.0112,
+     "cpuSeconds": 0.0088,
+     "peakBytes": 341401600,
+     "bytesAfter": 341401600
+    }
+   },
+   "samplesReadSha256": "f831b29844d96ba827900bc9071323f0000c46712af4f5804d7a040f9290e674",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 36.1757,
+   "validationSum": 34.7856
+  },
+  {
+   "scale": 100,
+   "manifestSha256": "4dbfe9ba25df45050075e2609814f7ba373adbea5c410e32c932739f537ea2cb",
+   "bytesOnDisk": 348278872,
+   "mode": "eager",
+   "lists": 40000,
+   "atStartBytes": 314036224,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 162.8204,
+     "cpuSeconds": 162.7201,
+     "peakBytes": 2110238720,
+     "bytesAfter": 2067050496
+    },
+    "scale": {
+     "seconds": 87.7985,
+     "cpuSeconds": 87.9112,
+     "peakBytes": 2214252544,
+     "bytesAfter": 2151878656
+    },
+    "passes": {
+     "seconds": 1.3037,
+     "cpuSeconds": 1.4667,
+     "peakBytes": 2161381376,
+     "bytesAfter": 2161381376
+    },
+    "validation": {
+     "seconds": 0.0177,
+     "cpuSeconds": 0.0589,
+     "peakBytes": 2161389568,
+     "bytesAfter": 2161389568
+    },
+    "checkpoint": {
+     "seconds": 0.0117,
+     "cpuSeconds": 0.0325,
+     "peakBytes": 2161655808,
+     "bytesAfter": 2161655808
+    }
+   },
+   "samplesReadSha256": "3774b60c9b41c07b7b41e5848a1ad1240c8bb27c3da93c6ccca98651d22d2145",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 35.9405,
+   "validationSum": 34.7025
+  },
+  {
+   "scale": 100,
+   "manifestSha256": "4dbfe9ba25df45050075e2609814f7ba373adbea5c410e32c932739f537ea2cb",
+   "bytesOnDisk": 348278872,
+   "mode": "streamed",
+   "lists": 40000,
+   "atStartBytes": 313880576,
+   "indexBytes": 476016,
+   "spoolBytes": 53160800,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 245.6761,
+     "cpuSeconds": 245.4224,
+     "peakBytes": 408125440,
+     "bytesAfter": 345567232
+    },
+    "scale": {
+     "seconds": 8.977,
+     "cpuSeconds": 26.5202,
+     "peakBytes": 350371840,
+     "bytesAfter": 350371840
+    },
+    "passes": {
+     "seconds": 4.4311,
+     "cpuSeconds": 13.1438,
+     "peakBytes": 359198720,
+     "bytesAfter": 359198720
+    },
+    "validation": {
+     "seconds": 1.8345,
+     "cpuSeconds": 5.4654,
+     "peakBytes": 359206912,
+     "bytesAfter": 359206912
+    },
+    "checkpoint": {
+     "seconds": 0.0122,
+     "cpuSeconds": 0.0097,
+     "peakBytes": 373952512,
+     "bytesAfter": 373952512
+    }
+   },
+   "samplesReadSha256": "3774b60c9b41c07b7b41e5848a1ad1240c8bb27c3da93c6ccca98651d22d2145",
+   "stateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 35.9405,
+   "validationSum": 34.7025
+  }
+ ],
+ "pairs": [
+  {
+   "lists": 32,
+   "places": 16,
+   "budgetBytes": 2097152,
+   "denseMs": 0.8372,
+   "tiledMs": 0.1595,
+   "largestSlopeDifference": 0.0
+  },
+  {
+   "lists": 32,
+   "places": 64,
+   "budgetBytes": 2097152,
+   "denseMs": 0.7359,
+   "tiledMs": 1.7431,
+   "largestSlopeDifference": 2.3283064365386963e-10
+  },
+  {
+   "lists": 32,
+   "places": 256,
+   "budgetBytes": 2097152,
+   "denseMs": 12.4117,
+   "tiledMs": 10.9712,
+   "largestSlopeDifference": 5.820766091346741e-11
+  }
+ ],
+ "about": "sceno-ml bench-data on 4 shared processors, other work ran beside it, so times are rough. Larger sets are copies of the frozen rows. No optimizer: nothing is trained. `pairs` is from the first of two calls."
+}
