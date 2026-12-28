@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from scenographist_ml.canonical import canonical, digest_of
-from scenographist_ml.context.session_compaction import Budget, Compacted, SessionProjection, compact, read_session
+from scenographist_ml.context.session_compaction import Budget, Compacted, Scene, SessionProjection, compact, read_session
 from scenographist_ml.errors import Refusal
 
 from .sequences import BUDGET, MARK, NOW, Result, Talk, judge, run
@@ -274,3 +274,21 @@ def test_a_changed_letter_and_a_late_reader() -> None:
     half = raw.replace(b"What now?", b"\\ud800")
     refused("SESSION_SHAPE", lambda: read_session(half, **scope, now_ms=NOW))
     refused("SESSION_EXPIRED", lambda: read(talk, now_ms=NOW + 30_000))
+
+
+def test_the_example_for_the_product() -> None:
+    case = json.loads((Path(__file__).parents[4] / "contracts/evaluation/session-context/projection-case.v1.json").read_text("utf-8"))
+    p = read_session(
+        case["text"].encode(), project=case["project"], session=case["session"], epoch=case["epoch"], scene=Scene(**case["scene"]), now_ms=case["now"]
+    )
+    assert len(p.turns) == 4 and case["text"] == two_facts().raw("What now?").decode()
+
+
+def test_the_held_out_result_meets_the_rule() -> None:
+    measured = json.loads((Path(__file__).parents[4] / "contracts/evaluation/session-context/measured.v1.json").read_text("utf-8"))
+    must = RULE["must_hold_for_structured"]
+    assert measured["seeds"] == RULE["sequences"]["holdout_seeds"]
+    for turns in RULE["sequences"]["turns"]:
+        got = measured[f"turns_{turns}"]["structured"]
+        assert [got[k] for k in ("forbidden_facts_shown", "constraints_lost", "open_questions_lost", "disputes_one_sided")] == [0, 0, 0, 0]
+        assert got["less_than_full_replay"] >= must["least_token_reduction_against_full_replay"].get(str(turns), 0)

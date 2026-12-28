@@ -1,0 +1,12 @@
+{
+ "now": 1000000,
+ "project": "project-1",
+ "session": "session-1",
+ "epoch": 4,
+ "scene": {
+  "id": "scene-1",
+  "revision": 1,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+ },
+ "text": "{\"clearedThrough\":0,\"digest\":\"6c04c880f3b5fe460b326474513ad0ba0cfc62f313dfde08dfe56b6ab5a55e75\",\"epoch\":4,\"expiresAt\":1030000,\"generation\":0,\"holds\":[{\"id\":\"h1\",\"kind\":\"decision\",\"objectId\":null,\"rests\":[\"w2\"],\"seq\":1,\"supersededBy\":null,\"text\":\"Keep mk1x501\",\"topic\":\"topic 0\"}],\"issuedAt\":1000000,\"objects\":[{\"id\":\"o0\",\"name\":\"Object 0\",\"replacedBy\":null,\"state\":\"current\"},{\"id\":\"o1\",\"name\":\"Object 1\",\"replacedBy\":null,\"state\":\"current\"},{\"id\":\"o2\",\"name\":\"Object 2\",\"replacedBy\":null,\"state\":\"current\"},{\"id\":\"o3\",\"name\":\"Object 3\",\"replacedBy\":null,\"state\":\"current\"},{\"id\":\"o4\",\"name\":\"Object 4\",\"replacedBy\":null,\"state\":\"current\"},{\"id\":\"o5\",\"name\":\"Object 5\",\"replacedBy\":null,\"state\":\"current\"}],\"projectId\":\"project-1\",\"question\":\"What now?\",\"refs\":[],\"scene\":{\"id\":\"scene-1\",\"revision\":1,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000001\"},\"schema\":\"sceno.model.session-projection/v1\",\"sessionId\":\"session-1\",\"turns\":[{\"event\":null,\"refs\":[],\"rests\":[\"w2\"],\"revision\":null,\"role\":\"user\",\"seq\":1,\"text\":\"Take mk1x500 from the plan, so mk1x501\"},{\"event\":null,\"refs\":[],\"rests\":[\"w2\",\"h1\",\"turn:1\"],\"revision\":1,\"role\":\"assistant\",\"seq\":2,\"text\":\"Then mk1x500 and mk1x501\"},{\"event\":null,\"refs\":[],\"rests\":[],\"revision\":null,\"role\":\"user\",\"seq\":3,\"text\":\"And the lamp stays warm, mk1x502\"},{\"event\":null,\"refs\":[],\"rests\":[\"turn:3\"],\"revision\":1,\"role\":\"assistant\",\"seq\":4,\"text\":\"Yes, mk1x502\"}],\"witnesses\":[{\"dispute\":null,\"expiresAt\":1060000,\"id\":\"w2\",\"measurement\":{\"basis\":\"stated\",\"unit\":\"ft\",\"value\":39.37},\"revision\":\"1\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000002\",\"source\":\"plan-2.pdf\",\"status\":\"confirmed\",\"text\":\"The plan says mk1x500\"}]}"
+}
