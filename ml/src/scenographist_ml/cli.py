@@ -112,6 +112,7 @@ def _relational(root: Path) -> dict[str, object]:
     from .data.files import frozen  # noqa: PLC0415
     from .relational import study  # noqa: PLC0415
 
+    _in_repository(root)
     torch.set_num_threads(1)
     rooms = [(d, w) for d in domains.DOMAINS for w in range(build.WORLDS) if build.split(d, w) == "train"]
     with ProcessPoolExecutor(4) as pool:
