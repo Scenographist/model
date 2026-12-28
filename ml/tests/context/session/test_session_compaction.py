@@ -15,7 +15,7 @@ from scenographist_ml.errors import Refusal
 from .sequences import MARK, Talk, documents, judge, line, run
 
 CONTRACTS = Path(__file__).parents[4] / "contracts/evaluation/session-context"
-RULE = json.loads((CONTRACTS / "rule.v2.json").read_text("utf-8"))
+RULE = json.loads((CONTRACTS / "rule.v3.json").read_text("utf-8"))
 
 
 def refused(code: str, act: Callable[[], object]) -> None:
@@ -115,13 +115,42 @@ def test_an_answer_that_nobody_can_vouch_for_goes(gave: Any) -> None:
     talk = Talk(1)
     manifest = talk.ask("Is it?").manifest
     answer = talk.say("assistant", "mk1x500", {} if gave == {} else manifest)
-    talk.pins.append(line("pins", "pin", "pin-1", "person", text="mk1x500", message=answer))
+    talk.pin("mk1x500", answer)
     if gave == "missing":
         del talk.earlier[answer]
     elif gave:
         talk.earlier[answer] = {**manifest, **gave}
     got = talk.ask("So?")
     assert "mk1x500" not in marks(got) and part(got, "pins") == [{"id": "pin-1", "trust": "computed", "state": "no-longer-holds"}]
+
+
+@pytest.mark.parametrize("deleted", [False, True])
+def test_a_withdrawn_text_can_not_travel_through_a_memory_or_a_pin(deleted: bool) -> None:
+    """The last answer saw neither the source nor the answer that quoted it, only what the person kept."""
+    talk = lamp()
+    talk.pin("mk1x2 as pinned", "session-1-m4")
+    source, before = (talk.evidence, dict(talk.earlier)), talk.turns
+    talk.evidence, talk.turns = [], []
+    saw = talk.ask("Then?")
+    assert {i["part"] for i in saw.manifest["items"]} >= {"memory", "pins"}
+    assert not [i for i in saw.manifest["items"] if i["part"] == "evidence"]
+    talk.evidence, talk.turns = source[0], before
+    talk.pin("From the last answer: mk1x2", talk.say("assistant", "Keep mk1x2", saw.manifest))
+    if deleted:
+        talk.memory.clear()
+        del talk.pins[0]
+    assert "mk1x2" in marks(talk.ask("So?"))
+    withdraw(talk)
+    assert not marks(talk.ask("So?"))
+
+
+def test_a_memory_or_a_pin_that_nobody_knows_ends_the_answer() -> None:
+    talk = Talk(1)
+    talk.remember("mk1x500", None)
+    talk.say("assistant", "mk1x501", talk.ask("Is it?").manifest)
+    assert {"mk1x500", "mk1x501"} <= marks(talk.ask("So?"))
+    talk.origin.clear()
+    assert not marks(talk.ask("So?")) - {"mk1x1"}
 
 
 def test_a_summary_is_not_passed_on() -> None:
@@ -203,7 +232,7 @@ def test_the_budget() -> None:
     assert "budget" in {x["reason"] for x in some.manifest["leftOut"]}
     refused("SESSION_BUDGET", lambda: talk.ask("So?", history=-1))
     docs, manifest = documents(talk.lines([talk.message("user", "So?")], []), budget=50)
-    refused("SESSION_BUDGET", lambda: compact(docs, manifest, {}, scope=talk.scope(), history=0, allowed=talk.allowed.intersection))
+    refused("SESSION_BUDGET", lambda: compact(docs, manifest, {}, scope=talk.scope(), history=0, allowed=talk.allowed.intersection, origin={}))
 
 
 def test_what_comes_out_is_the_same_kind_of_thing() -> None:
@@ -229,9 +258,10 @@ def test_what_comes_out_is_the_same_kind_of_thing() -> None:
 def test_the_example_that_the_product_wrote() -> None:
     case = json.loads((CONTRACTS / "product-example.v1.json").read_text("utf-8"))
     scope = Scope("p", "one", 1)
+    typed = {("memory", "wide"): None, ("memory", "wider"): None, ("pins", "pin"): None}
 
     def ask(earlier: dict[str, Any]) -> Compacted:
-        return compact(case["documents"], case["manifest"], earlier, scope=scope, history=1_000, allowed=lambda s: s)
+        return compact(case["documents"], case["manifest"], earlier, scope=scope, history=1_000, allowed=lambda s: s, origin=typed)
 
     got = ask({"m-3": None, "m-4": case["manifest"] | {"items": case["manifest"]["items"][:1]}})
     for old in case["documents"]:
@@ -307,4 +337,7 @@ def test_documents_that_are_refused(change: Change, code: str) -> None:
 def test_an_answer_can_not_be_the_question() -> None:
     talk = lamp()
     docs, manifest = documents(talk.lines(talk.turns, []))
-    refused("SESSION_SHAPE", lambda: compact(docs, manifest, talk.earlier, scope=talk.scope(), history=0, allowed=talk.allowed.intersection))
+    refused(
+        "SESSION_SHAPE",
+        lambda: compact(docs, manifest, talk.earlier, scope=talk.scope(), history=0, allowed=talk.allowed.intersection, origin=talk.origin),
+    )

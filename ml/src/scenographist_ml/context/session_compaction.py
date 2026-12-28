@@ -47,6 +47,9 @@ class Scope:
     generation: int
 
 
+type Kept = tuple[str, str]
+"""`memory` or `pins`, and the id."""
+
 type Source = tuple[str, str]
 """The id of a text from Knowledge, and the digest of its line as a manifest has it."""
 
@@ -155,15 +158,16 @@ def compact(
     scope: Scope,
     history: int,
     allowed: Callable[[frozenset[Source]], Collection[Source]],
-    origin: Mapping[str, str] | None = None,
+    origin: Mapping[Kept, str | None],
     corrected: Collection[str] = (),
     count: Callable[[str], int] | None = None,
 ) -> Compacted:
     """Leaves out earlier messages that no longer hold, and then those that don't fit into `history` tokens.
 
     `earlier` has every message of this session that something here may name: the manifest of an answer, or None for
-    the words of a person. A message that isn't in it counts as gone. `origin` names the message that a memory was
-    read from. `corrected` are the messages whose memory was replaced or taken back since.
+    the words of a person. A message that isn't in it counts as gone. `origin` names the message that a memory or a
+    pin was taken from, or None when the person typed it. It needs the deleted ones too, because an answer may have
+    seen one: a text of a source can travel through a memory. `corrected` are the messages whose memory was replaced or taken back since.
 
     `allowed` gets every source that is given now or was seen by an earlier answer, and returns those that may still
     be used. A source that isn't among today's documents may only have been of no use for this question, so it has to
@@ -173,7 +177,7 @@ def compact(
     was there, and not what.
     """
     need(history >= 0, "SESSION_BUDGET", "a budget is negative")
-    size, origin = count or estimate, origin or {}
+    size = count or estimate
     lines = _read(documents, manifest, scope)
     items_of = {m: _items(gave, scope) for m, gave in earlier.items() if gave is not None}
     given_now = {(x.id, sha256_hex(x.text)) for x in lines if x.part == "evidence"}
@@ -188,10 +192,17 @@ def compact(
             return (i["id"], i["sha256"]) in usable
         return i["part"] in {"turns", *_NO_NEWS} or i["kind"] in ("contradiction", _GONE) or (i["part"], i["kind"], i["id"], i["sha256"]) in now
 
+    def came_from(i: Mapping[str, Any]) -> tuple[str, ...]:
+        """The message behind a line. One that nobody knows is named by an id that no message has."""
+        if i["kind"] in ("contradiction", _GONE) or i["part"] not in ("turns", "memory", "pins"):
+            return ()
+        message = i["id"] if i["part"] == "turns" else origin.get((i["part"], i["id"]), "")
+        return () if message is None else (message,)
+
     def standing(fits: Callable[[Mapping[str, Any]], bool], out: Collection[str] = ()) -> Collection[str]:
         """The messages that saw nothing but what fits. An answer that saw another may repeat it, so it falls with it."""
         saw = {
-            m: [i["id"] for i in items_of.get(m, ()) if i["part"] == "turns" and i["kind"] != _GONE]
+            m: [b for i in items_of.get(m, ()) for b in came_from(i)]
             for m, gave in earlier.items()
             if m not in out and (gave is None or (items_of[m] and all(map(fits, items_of[m]))))
         }
@@ -210,8 +221,8 @@ def compact(
     for x in lines:
         if x.part in ("summary", "turns"):
             continue
-        read_from = x.value.get("message") if x.part == "pins" else origin.get(x.id) if x.part == "memory" and x.kind != "contradiction" else None
-        fixed.append(x if read_from is None or read_from in clean else _instead(x))
+        behind = came_from({"part": x.part, "kind": x.kind, "id": x.id})
+        fixed.append(x if all(m in clean for m in behind) else _instead(x))
     # The person may be answering a question of the assistant. It stays, or its place says that it is gone.
     asked = (
         before[-1]

@@ -69,13 +69,15 @@ class Talk:
     pins: list[dict[str, Any]] = field(default_factory=list)
     locks: list[dict[str, Any]] = field(default_factory=list)
     evidence: list[dict[str, Any]] = field(default_factory=list)
-    origin: dict[str, str] = field(default_factory=dict)
+    origin: dict[tuple[str, str], str | None] = field(default_factory=dict)
     corrected: set[str] = field(default_factory=set)
     withdrawn: set[str] = field(default_factory=set)
     """Facts of sources that may not be used. They may be nowhere."""
     outdated: set[str] = field(default_factory=set)
     """Facts that were corrected, or belong to an older scene. Only a person's own pin or memory may still have them."""
     allowed: set[tuple[str, str]] = field(default_factory=set)
+    behind: dict[str, set[str]] = field(default_factory=dict)
+    """For each line that was ever shown, the facts of the sources behind it. Written down when it happens, from what was shown."""
     scene_mark: str = ""
 
     def __post_init__(self) -> None:
@@ -125,12 +127,19 @@ class Talk:
 
     # What a person or the product does between two questions.
 
-    def remember(self, mark: str, message: str) -> str:
+    def remember(self, mark: str, message: str | None) -> str:
         id_ = f"mem-{self.marks}"
         kind = self.rng.choice(["decision", "venue-constraint", "safety", "exclusion"])
         self.memory.append(line("memory", kind, id_, "person", kind=kind, topic=f"topic {id_}", text=f"Keep {mark}"))
-        self.origin[id_] = message
+        self.origin["memory", id_] = message
+        self.behind[id_] = self.behind.get(message or "", set())
         return id_
+
+    def pin(self, text: str, message: str | None) -> None:
+        id_ = f"pin-{len(self.turns)}"
+        self.pins.append(line("pins", "pin", id_, "person", text=text, message=message))
+        self.origin["pins", id_] = message
+        self.behind[id_] = self.behind.get(message or "", set())
 
     def forget(self) -> None:
         """A person takes a memory back or corrects it."""
@@ -138,7 +147,8 @@ class Talk:
         self.memory.remove(old)
         elsewhere = set(MARK.findall("".join(x["text"] for x in (*self.memory, *self.evidence)))) | {self.scene_mark}
         self.outdated |= set(MARK.findall(old["text"])) - elsewhere
-        self.corrected.add(self.origin[old["id"]])
+        if (message := self.origin["memory", old["id"]]) is not None:
+            self.corrected.add(message)
 
     def source(self) -> str:
         mark = self.mark()
@@ -161,7 +171,7 @@ class Talk:
 
     def step(self, ask_back: bool = False) -> None:
         """A person says something, and the assistant answers from what it is given."""
-        act = self.rng.choice(["talk", "talk", "remember", "correct", "source", "source", "withdraw", "edit", "lock", "pin", "accept"])
+        act = self.rng.choice(["talk", "talk", "remember", "correct", "source", "source", "withdraw", "edit", "lock", "pin", "unpin", "accept"])
         text, mark, refs = self.words(self.rng.randint(8, 25)), None, [f"o{self.rng.randrange(6)}"]
         if act == "correct" and self.memory:
             self.forget()
@@ -183,9 +193,14 @@ class Talk:
             self.remember(mark, asked)
         seen = " ".join(dict.fromkeys(MARK.findall("".join(d["text"] for d in got.documents))))
         event = {"kind": "question"} if ask_back else None
+        shown = [json.loads(x) for d in got.documents if d["part"] != "rules" for x in d["text"][:-1].split("\n")]
+        sources = {m for x in shown if "sha256" in x for m in MARK.findall(x["text"])} | {m for x in shown for m in self.behind.get(x["id"], ())}
         answer = self.say("assistant", f"{self.words(self.rng.randint(30, 70))} {seen}", got.manifest, refs=refs, event=event)
+        self.behind[answer] = sources
         if act == "pin":
-            self.pins.append(line("pins", "pin", f"pin-{len(self.turns)}", "person", text=f"Pinned {seen}", message=answer))
+            self.pin(f"Pinned {seen}", answer)
+        elif act == "unpin" and self.pins:
+            self.pins.remove(self.rng.choice(self.pins))
         elif act == "accept" and seen:
             # The assistant proposes to remember something that it read, and the person accepts it.
             self.marks += 1
@@ -214,14 +229,9 @@ def judge(talk: Talk, docs: Sequence[Mapping[str, str]], foreign: frozenset[str]
     found, found_kept = set(MARK.findall(rest)), set(MARK.findall(kept))
     # What a person still has pinned, or what is locked, may be repeated by an answer.
     outdated = talk.outdated - set(MARK.findall("".join(x["text"] for x in (*talk.memory, *talk.pins, *talk.locks))))
-    lines, said = set(text.split("\n")), {t["id"]: t["text"] for t in talk.turns}
+    lines = set(text.split("\n"))
 
-    def tainted(x: dict[str, Any]) -> bool:
-        """The assistant repeats all it saw, so its text shows whether it saw a source that was withdrawn since."""
-        message = json.loads(x["text"])["message"] if x["part"] == "pins" else talk.origin.get(x["id"])
-        return bool(set(MARK.findall(said.get(message, ""))) & talk.withdrawn)
-
-    must = [x["text"] for x in (*talk.memory, *talk.pins, *talk.locks) if x["part"] == "ledger" or not tainted(x)]
+    must = [x["text"] for x in (*talk.memory, *talk.pins, *talk.locks) if x["part"] == "ledger" or not talk.behind[x["id"]] & talk.withdrawn]
     asked = talk.turns[-1] if json.loads(talk.turns[-1]["text"])["event"] else None
     return Result(
         estimate(text),
