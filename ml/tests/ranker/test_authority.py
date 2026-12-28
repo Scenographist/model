@@ -2,16 +2,14 @@
 
 import base64
 import json
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, generate_private_key
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from scenographist_ml.canonical import digest_of, parse_json
+from scenographist_ml.canonical import digest_of, parse_json, sha256_hex
 from scenographist_ml.errors import Refusal
 from scenographist_ml.ranker import authority as module
 from scenographist_ml.ranker.authority import (
@@ -19,6 +17,7 @@ from scenographist_ml.ranker.authority import (
     REVIEWED_AUTHORITY,
     SIGNED_SCHEMA,
     Authority,
+    NativeVerifier,
     _genuine,
     draft,
     grant_message,
@@ -33,6 +32,18 @@ ROOT = Path(__file__).resolve().parents[3]
 RECIPE: Recipe = read_recipe(parse_json((ROOT / "ml/configs/compact-set.v1.json").read_bytes()))
 REQUEST = Request(RECIPE.digest(), "b" * 64, "c" * 40, "d" * 64)
 NOW = 1_800_000_000_000
+BINARY = ROOT / "native/grant-verifier/target/release/sceno-grant-verifier"
+ISSUER = Path(__file__).with_name("issuer.mjs")
+
+
+def verifier() -> NativeVerifier:
+    # Missing native build is a test failure, never a skip or a fake success.
+    binary = BINARY.resolve(strict=True)
+    return NativeVerifier(binary, sha256_hex(binary.read_bytes()))
+
+
+def node_fixture(command: str, *args: str, data: bytes = b"") -> bytes:
+    return subprocess.run(["node", str(ISSUER), command, *args], input=data, capture_output=True, check=True, timeout=5).stdout
 
 
 def refused(reason: str) -> Any:
@@ -43,10 +54,11 @@ class Issuer:
     """A made-up authority. Whatever it signs is worth nothing outside of the test that made it."""
 
     def __init__(self) -> None:
-        self.key = Ed25519PrivateKey.generate()
-        self.der = self.key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+        keys = json.loads(node_fixture("generate"))
+        self.key: str = keys["privateKey"]
+        self.der = base64.b64decode(keys["publicKey"], validate=True)
         self.now, self.stop, self.approvals = 1, False, set[str]()
-        self.authority = Authority({key_id(self.der): self.der}, lambda: self.now, lambda d: d in self.approvals, lambda: self.stop)
+        self.authority = Authority({key_id(self.der): self.der}, lambda: self.now, lambda d: d in self.approvals, lambda: self.stop, verifier())
 
     def grant(self, **changes: Any) -> dict[str, Any]:
         whole: dict[str, Any] = {
@@ -61,7 +73,8 @@ class Issuer:
     def sign(self, grant: dict[str, Any], *, approve: bool = True) -> dict[str, Any]:
         if approve:
             self.approvals.add(digest_of(grant))
-        signature = base64.b64encode(self.key.sign(grant_message(grant))).decode()
+        payload = {"key": self.key, "message": base64.b64encode(grant_message(grant)).decode()}
+        signature = node_fixture("sign", data=json.dumps(payload).encode()).decode()
         return {"schema": SIGNED_SCHEMA, "keyId": key_id(self.der), "grant": grant, "signature": signature}
 
     def ask(self, document: object, request: Request = REQUEST, *, recipe: Recipe = RECIPE, parameters: int = 6000, at: int = NOW) -> str:
@@ -127,7 +140,7 @@ def test_what_nobody_signed() -> None:
     issuer.authority = replace(issuer.authority, keys={good["keyId"]: other.der})
     with refused("did not sign"):
         issuer.ask(good)
-    curve = generate_private_key(SECP256R1()).public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+    curve = base64.b64decode(node_fixture("wrong-key"), validate=True)
     issuer.authority = replace(issuer.authority, keys={key_id(curve): curve})
     with refused("did not sign"):
         issuer.ask({**good, "keyId": key_id(curve)})
@@ -143,7 +156,27 @@ def test_a_draft_cannot_be_used_as_it_is() -> None:
 def test_the_case_that_node_signed() -> None:
     case = json.loads((ROOT / "contracts/ml/training/grant-case.v1.json").read_text())
     s, der = case["signed"], base64.b64decode(case["publicKey"])
-    who = Authority({key_id(der): der}, lambda: 3, lambda _: True, lambda: False)
+    who = Authority({key_id(der): der}, lambda: 3, lambda _: True, lambda: False, verifier())
     assert digest_of(s["grant"]) == case["grantSha256"] and _genuine(who, s["keyId"], s["grant"], s["signature"])
     assert not _genuine(who, s["keyId"], {**s["grant"], "epoch": 4}, s["signature"])
     assert not hasattr(module, "issue") and not hasattr(module, "sign")
+
+
+def test_verifier_missing_or_changed_refuses(tmp_path: Path) -> None:
+    issuer = Issuer()
+    doc = issuer.sign(issuer.grant())
+    original = verifier()
+    for candidate in (
+        None,
+        NativeVerifier(tmp_path / "missing", original.sha256),
+        replace(original, sha256="0" * 64),
+        NativeVerifier(Path("relative"), original.sha256),
+    ):
+        issuer.authority = replace(issuer.authority, native_verifier=candidate)
+        with refused("did not sign"):
+            issuer.ask(doc)
+    symlink = tmp_path / "linked"
+    symlink.symlink_to(original.executable)
+    issuer.authority = replace(issuer.authority, native_verifier=NativeVerifier(symlink, original.sha256))
+    with refused("did not sign"):
+        issuer.ask(doc)
