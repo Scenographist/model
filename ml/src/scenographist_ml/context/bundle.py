@@ -38,8 +38,7 @@ SUPPLIED: Final = frozenset({"position", "dimension", "hierarchy", "surface", "a
 COMPUTED: Final = frozenset(
     {
         "distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval",
-        "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues", "rule",
-        "rules", "on-line",
+        "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues", "rule", "rules", "on-line",
     }
 )  # fmt: skip
 
