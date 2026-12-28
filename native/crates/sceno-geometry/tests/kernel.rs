@@ -611,6 +611,33 @@ fn tiny_and_huge_numbers_together_keep_their_sign() {
 
 /// `scripts/mesh-oracle-exact.py`: parts and holes from ranks of matrices, cuts of faces in fractions, and enclosure without
 /// rays. The kernel shares none of these ideas, so a wrong definition here would show.
+/// Any corner can come first, for all faces or for each one another, and the whole mesh can be turned over.
+#[test]
+fn no_count_depends_on_how_a_face_is_written() {
+    let f = file("mesh-truth.v1.json");
+    for c in list(&f["cases"]) {
+        let (points, faces) = parts(c);
+        let was = topology(&mesh(&(points.clone(), faces.clone())), &mut free()).unwrap();
+        for (first, step, over) in [(1, 0, false), (2, 0, false), (0, 1, false), (0, 0, true), (1, 2, true)] {
+            let turned = faces.iter().enumerate().map(|(i, t)| {
+                let mut t = *t;
+                t.rotate_left((first + step * i) % 3);
+                if over {
+                    t.reverse();
+                }
+                t
+            });
+            let now = topology(&mesh(&(points.clone(), turned.collect())), &mut free()).unwrap();
+            let counts = |t: &Topology| {
+                let edges = (t.edges, t.boundary_edges, t.non_manifold_edges, t.inconsistent_edges);
+                let faces = (t.vertices, t.faces, t.components, t.non_manifold_vertices, t.degenerate_faces);
+                (edges, faces, t.duplicate_faces, t.watertight, t.genus)
+            };
+            assert_eq!(counts(&now), counts(&was), "{} {first} {step} {over}", c["id"]);
+        }
+    }
+}
+
 #[test]
 fn an_oracle_with_other_mathematics_agrees_at_every_scale() {
     let f = file("mesh-truth.v1.json");

@@ -63,6 +63,8 @@ pub(crate) struct Obstacle<'a> {
     max: P2,
     /// False if it might be overhead, or larger or smaller than drawn.
     certain: bool,
+    /// Stays wherever a door is that nobody measured.
+    stays: bool,
 }
 impl Obstacle<'_> {
     fn leg_distance(&self, a: P2, b: P2) -> (f64, P2) {
@@ -122,15 +124,48 @@ pub(crate) fn open_beside(plan: &Plan) -> Vec<f64> {
     }
     out.into_iter().map(|[a, b]| a.max(b)).collect()
 }
+/// A piece of the edge of a room.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Edge {
+    room: u32,
+    ends: [P2; 2],
+    /// No door that nobody measured can be in it.
+    stays: bool,
+}
+/// Which edges of a room can hold a door that is drawn here: the one that it is drawn on, and on over corners in the
+/// middle of a straight wall, as `sharedWall` in `src/spatial/routes`.
+fn may_hold(ring: &[P2], jambs: &[P2; 2], out: &mut [bool]) {
+    let n = ring.len();
+    let off = |p: P2, a: P2, b: P2| point_segment(p, a, b).0;
+    let reach = |i: usize| jambs.iter().fold(0.0f64, |m, j| m.max(off(*j, ring[i], ring[(i + 1) % n])));
+    let Some(on) = (0..n).min_by(|a, b| reach(*a).total_cmp(&reach(*b))) else { return };
+    // `first` and `count` edges from there.
+    let straight = |first: usize, count: usize| {
+        let at = |k: usize| ring[(first + k) % n];
+        count < n && (1..count).all(|k| off(at(k), at(0), at(count)) <= STRAIGHT_M)
+    };
+    let (mut first, mut count) = (on, 1);
+    while straight(first, count + 1) {
+        count += 1;
+    }
+    while straight((first + n - 1) % n, count + 1) {
+        (first, count) = ((first + n - 1) % n, count + 1);
+    }
+    (0..count).for_each(|k| out[(first + k) % n] = true);
+}
 /// The edges of rooms without the doors in them. An unmeasured door counts as shut.
-pub(crate) fn boundaries(plan: &Plan) -> Vec<(u32, P2, P2)> {
+pub(crate) fn boundaries(plan: &Plan) -> Vec<Edge> {
     let mut out = Vec::new();
     for (r, room) in plan.rooms.iter().enumerate() {
+        let mut open = vec![false; room.points().len()];
+        for d in plan.doors.iter().filter(|d| !d.measured && d.rooms.contains(&(r as u32))) {
+            may_hold(room.points(), &d.jambs, &mut open);
+        }
         let doors: Vec<_> =
             plan.doors.iter().filter(|d| d.measured && d.rooms.contains(&(r as u32))).map(|d| d.jambs).collect();
-        for (a, b) in room.edges() {
+        for ((a, b), open) in room.edges().zip(&open) {
             for (p, q) in cut(a, b, &doors) {
-                out.push((r as u32, p, q));
+                out.push(Edge { room: r as u32, ends: [p, q], stays: !open });
             }
         }
     }
@@ -169,11 +204,12 @@ fn cut(a: P2, b: P2, doors: &[[P2; 2]]) -> Vec<(P2, P2)> {
     out
 }
 
-/// What stands in the way of a body of this height.
+/// What stands in the way of a body of this height. `vague`: some door was not measured, and can be in any wall.
 pub(crate) fn obstacles<'a>(
     bodies: &'a [Body],
     without: &[u32],
-    edges: &[(u32, P2, P2)],
+    edges: &[Edge],
+    vague: bool,
     f: &Footprint,
 ) -> Vec<Obstacle<'a>> {
     let mut out = Vec::with_capacity(bodies.len() + edges.len());
@@ -189,12 +225,26 @@ pub(crate) fn obstacles<'a>(
         if blocks != Some(false) {
             let certain = blocks == Some(true) && s.measured;
             let (min, max) = (s.outline.min, s.outline.max);
-            out.push(Obstacle { name: Name::Solid(i as u32), shape: Shape::Solid(s), min, max, certain });
+            out.push(Obstacle {
+                name: Name::Solid(i as u32),
+                shape: Shape::Solid(s),
+                min,
+                max,
+                certain,
+                stays: !(s.wall && vague),
+            });
         }
     }
-    for (r, a, b) in edges {
+    for Edge { room, ends: [a, b], stays } in edges {
         let (min, max) = ([0, 1].map(|k| a[k].min(b[k])), [0, 1].map(|k| a[k].max(b[k])));
-        out.push(Obstacle { name: Name::Room(*r), shape: Shape::Edge(*a, *b), min, max, certain: true });
+        out.push(Obstacle {
+            name: Name::Room(*room),
+            shape: Shape::Edge(*a, *b),
+            min,
+            max,
+            certain: true,
+            stays: *stays,
+        });
     }
     out
 }
@@ -214,6 +264,7 @@ struct Near {
     spare: f64,
     at: P2,
     certain: bool,
+    stays: bool,
 }
 #[derive(Clone, Debug)]
 struct Swept {
@@ -244,7 +295,7 @@ fn sweep(path: &[P2], f: &Footprint, around: &[Obstacle], work: &mut Work) -> Re
         }
         work.take(steps)?;
         let Some((d, at)) = best else { continue };
-        let near = Near { name: o.name, spare: d - f.radius(), at, certain: o.certain };
+        let near = Near { name: o.name, spare: d - f.radius(), at, certain: o.certain, stays: o.stays };
         if tightest.is_none_or(|t| (near.spare, near.name) < (t.spare, t.name)) {
             tightest = Some(near);
         }
@@ -297,15 +348,6 @@ fn shut_doors(plan: &Plan) -> impl Iterator<Item = Unknown> + '_ {
     let shut = plan.doors.iter().enumerate().filter(|(_, d)| !d.measured);
     shut.map(|(i, _)| Unknown { code: UnknownCode::UnmeasuredPortal, about: Some(Name::Portal(i as u32)) })
 }
-/// What a door that nobody measured may take away when it is opened: an edge of a room, or a part of a wall.
-fn may_open(plan: &Plan, bodies: &[Body], n: &Near) -> bool {
-    let drawn = match n.name {
-        Name::Solid(i) => bodies[i as usize].wall,
-        _ => true,
-    };
-    drawn && plan.doors.iter().any(|d| !d.measured)
-}
-
 /// Along a drawn route, exactly as drawn.
 pub(crate) fn along_route(
     plan: &Plan,
@@ -317,7 +359,7 @@ pub(crate) fn along_route(
 ) -> Result<Claim> {
     let s = sweep(path, f, around, work)?;
     let sure: Vec<Witness> = (s.blockers.iter())
-        .filter(|n| n.certain && n.spare < f.margin - CONTACT_M && !may_open(plan, bodies, n))
+        .filter(|n| n.certain && n.spare < f.margin - CONTACT_M && n.stays)
         .map(|n| witness(WitnessKind::Blocker, n))
         .collect();
     if s.fit == Fit::Blocked && !sure.is_empty() {
@@ -329,8 +371,8 @@ pub(crate) fn along_route(
         return Ok(Claim { answer: Answer::Yes, witnesses, unknowns, path: path.to_vec() });
     }
     if s.fit != Fit::Clear {
-        unknowns.extend(s.blockers.iter().filter(|n| !may_open(plan, bodies, n)).map(|n| doubt(n, bodies)));
-        if s.blockers.iter().any(|n| may_open(plan, bodies, n)) {
+        unknowns.extend(s.blockers.iter().filter(|n| n.stays).map(|n| doubt(n, bodies)));
+        if s.blockers.iter().any(|n| !n.stays) {
             unknowns.extend(shut_doors(plan));
         }
     }
@@ -419,15 +461,12 @@ pub(crate) struct Ask<'a> {
 }
 
 impl Ask<'_> {
-    pub fn any_way(&self, around: &[Obstacle], fields: &mut [Fields; 2], work: &mut Work) -> Result<Claim> {
+    pub fn any_way(&self, around: &[Obstacle], fields: &mut [Fields; 3], work: &mut Work) -> Result<Claim> {
         let (plan, f) = (self.plan, &self.f);
         for p in [self.from, self.to] {
             let s = sweep(&[p], f, around, work)?;
-            let sure: Vec<_> = s
-                .blockers
-                .iter()
-                .filter(|n| n.certain && n.spare < f.margin - CONTACT_M && !may_open(plan, self.bodies, n))
-                .collect();
+            let sure: Vec<_> =
+                s.blockers.iter().filter(|n| n.certain && n.spare < f.margin - CONTACT_M && n.stays).collect();
             if !sure.is_empty() {
                 return Ok(Claim::no(sure.into_iter().map(|n| witness(WitnessKind::Blocker, n)).collect()));
             }
@@ -462,8 +501,15 @@ impl Ask<'_> {
         let least =
             if certain.len() < around.len() { self.search(&certain, &mut fields[1], work)? } else { sure.clone() };
         let shut = plan.doors.iter().any(|d| !d.measured);
-        if let Found::None { at, room, near } = &least {
-            if !shut {
+        if let Found::None { .. } = &least {
+            // With such a door anywhere on its wall and as wide as that, and without any wall that is drawn.
+            let open = if shut {
+                let stays: Vec<Obstacle> = certain.iter().filter(|o| o.stays).copied().collect();
+                self.search(&stays, &mut fields[2], work)?
+            } else {
+                least.clone()
+            };
+            if let Found::None { at, room, near } = &open {
                 let mut out: Vec<Witness> = (0..plan.doors.len())
                     .filter(|i| {
                         self.narrow(*i)
