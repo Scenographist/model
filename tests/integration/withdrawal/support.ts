@@ -44,7 +44,7 @@ export const NOW = Date.parse('2026-12-27T12:00:00Z');
 export type Said = Record<string, unknown>;
 /** The real worker. `on` answers what it asks while it works. */
 export function worker() {
-  const child = spawn(python!, ['-m', 'tests.ingest.worker'], { cwd: at('ml'), stdio: ['pipe', 'pipe', 'inherit'] }), lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const child = spawn(python!, ['-m', 'tests.ingest.worker'], { cwd: at('ml'), env: { ...process.env, PYTHONPATH: at('ml/src') }, stdio: ['pipe', 'pipe', 'inherit'] }), lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   child.stdin.on('error', () => {});
   const talk = async (message: Said, on: (asked: Said) => Said): Promise<Said> => {
     child.stdin.write(`${JSON.stringify(message)}\n`);
