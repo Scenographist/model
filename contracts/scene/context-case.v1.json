@@ -1,0 +1,84 @@
+{
+ "schema": "sceno.model.scene-context/v1",
+ "purpose": "plan",
+ "scene": {
+  "projectId": "project-1",
+  "sceneId": "scene-1",
+  "takeId": null,
+  "revision": 3,
+  "sha256": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+  "graphSha256": "19286508754d6458a5cd8a87b21374bda285749674d3643f3dd0ec5a8fd74191"
+ },
+ "question": {
+  "text": "Which walkway does a plinth need",
+  "locale": "en"
+ },
+ "epoch": 4,
+ "issuedAt": 1000,
+ "expiresAt": 50000,
+ "items": [
+  {
+   "id": "S1",
+   "kind": "scene-fact",
+   "trust": "computed",
+   "text": "{\"query\":{\"kind\":\"distance\",\"between\":[{\"id\":\"plinth-a\"},{\"id\":\"plinth-b\"}],\"measure\":\"centres\"},\"claims\":[{\"value\":10,\"unit\":\"m\",\"frame\":\"scene-world\",\"ids\":[\"plinth-a\",\"plinth-b\"],\"algorithm\":\"scene-query/v1\",\"witnesses\":[\"project-1/scene-1#geometry:plinth-a\",\"project-1/scene-1#geometry:plinth-b\"]}]}",
+   "source": {
+    "ref": "scene:distance",
+    "revision": "3",
+    "sha256": "9166e50c9ab41a481abd31201dbb9d27d14e792fecc4f581fbff04e1a52c7615",
+    "lines": null
+   },
+   "rights": {
+    "basis": "scene-access",
+    "license": null,
+    "expiresAt": null
+   },
+   "dispute": null,
+   "wording": "The centres of Plinth (plinth-a) and Plinth (plinth-b) are 10 m apart.\nnot certain: records you may not read are left out without notice",
+   "alsoAt": []
+  },
+  {
+   "id": "R1",
+   "kind": "research",
+   "trust": "untrusted-text",
+   "text": "A plinth needs a clear walkway. 灯",
+   "source": {
+    "ref": "wave:A",
+    "revision": "1",
+    "sha256": "1628bd2949619ab480f4e119cda38b99ca067ea513d85e04f9ac771faae420de",
+    "lines": null
+   },
+   "rights": {
+    "basis": "use-record",
+    "license": "CC-BY-4.0",
+    "expiresAt": 50000
+   },
+   "dispute": "D1",
+   "wording": null,
+   "alsoAt": []
+  },
+  {
+   "id": "R2",
+   "kind": "research",
+   "trust": "untrusted-text",
+   "text": "A plinth needs two walkways.",
+   "source": {
+    "ref": "wave:B",
+    "revision": "1",
+    "sha256": "f9c8f5422bf17ca17178a72c7254370471bff290929897e55bfe1d8a4b62d9e0",
+    "lines": null
+   },
+   "rights": {
+    "basis": "use-record",
+    "license": "CC-BY-4.0",
+    "expiresAt": 50000
+   },
+   "dispute": "D1",
+   "wording": null,
+   "alsoAt": []
+  }
+ ],
+ "missing": [],
+ "answerable": true,
+ "digest": "b5eaf8faade7063c6c8e20d55a69c8b3b5c32ccc957116a307f877b4a99a6aa9"
+}

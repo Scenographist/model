@@ -17,7 +17,7 @@ const PURPOSE: Readonly<Record<Use, Purpose | null>> = Object.freeze({ cite: "re
 export const PROJECTION_LIMITS = Object.freeze({ items: 5_000, bytes: 4 * 1024 ** 2, text: 32 * 1024, field: 512, list: 5_000 });
 
 /** What an operator recorded about one subject. Nobody having recorded anything means no. */
-export interface UseRecord { readonly uses: readonly Use[]; readonly expiresAt: number }
+export interface UseRecord { readonly uses: readonly Use[]; readonly expiresAt: number; /** Names the decision behind it. If the same bytes are allowed again later, what was made under the older decision stays gone. */ readonly decision?: string }
 export type UseRecords = (project: string, subject: string) => UseRecord | null;
 
 export const WITHHELD = ["altered", "other-project", "source-not-allowed", "not-admitted", "rights-unknown", "use-not-granted", "rights-expired", "license-unknown", "out-of-bounds"] as const;
@@ -120,7 +120,7 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
       return made.allow === true;
     } catch { return false; }
   };
-  const items: ProjectionItem[] = [];
+  const items: ProjectionItem[] = [], decided = new Map<string, string | undefined>();
   const outcomes = candidates.map(({ chunk, population, sources, corrections }): Outcome => {
     const subject = subjectOf(chunk), say = (outcome: Outcome["outcome"]): Outcome => ({ id: chunk.id, population, canonicalId: chunk.locator.source, outcome });
     if (!intact(chunk)) return say("altered");
@@ -139,6 +139,7 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
     };
     if (!fits(item)) return say("out-of-bounds");
     items.push(item);
+    decided.set(subject, record.decision);
     return say("projected");
   });
   requireThat(items.length <= PROJECTION_LIMITS.items, "projection-too-large");
@@ -146,10 +147,10 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
   const projection: Projection = { ...body, digest: digestOf(body) };
   requireThat(encodeProjection(projection).length <= PROJECTION_LIMITS.bytes, "projection-too-large");
   // A withdrawal during the work makes all of it void, not only the item it was about.
-  const used = candidates.filter((_, i) => outcomes[i]?.outcome === "projected").map(({ chunk, sources }) => ({ chunk, sources, subject: subjectOf(chunk) }));
-  const still = (at: number): boolean => o.admission.epoch() === epoch && used.every(({ chunk, sources, subject }) => {
+  const used = candidates.filter((_, i) => outcomes[i]?.outcome === "projected").map(({ chunk, sources }) => { const subject = subjectOf(chunk); return { chunk, sources, subject, decision: decided.get(subject) }; });
+  const still = (at: number): boolean => o.admission.epoch() === epoch && used.every(({ chunk, sources, subject, decision }) => {
     const record = o.records(o.project, subject);
-    return record !== null && record.uses.includes(o.use) && record.expiresAt > at && sources.every((s) => readable(s, chunk, at, true));
+    return record !== null && record.decision === decision && record.uses.includes(o.use) && record.expiresAt > at && sources.every((s) => readable(s, chunk, at, true));
   });
   requireThat(still(now), "access-withdrawn");
   STILL.set(projection, still);
@@ -182,7 +183,8 @@ export class ProjectionGate {
 
   #forget(which: (p: Projection) => boolean): number {
     const gone = [...this.#live.values()].filter(which);
-    for (const p of gone) this.#live.delete(p.digest);
+    // The same object can't be sent again. A new one asks for every right anew.
+    for (const p of gone) { this.#live.delete(p.digest); STILL.delete(p); }
     // Every worker is told, also when telling one of them fails.
     const failed: unknown[] = [];
     for (const p of gone) try { this.#drop(p); } catch (error) { failed.push(error); }

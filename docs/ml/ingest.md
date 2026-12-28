@@ -42,6 +42,18 @@ One entry of `permissions.json`, in `{ "schema": "sceno.model.research-permissio
 
 Then `npm run --silent cli -- research preflight --source <dir>` compares names and digests. It reads no row and permits nothing. It exits with 2 until every requested file is there, has its digest and may be read. Generated data never counts as complete.
 
+## Every source and its rights
+
+[`contracts/research/source-inventory.v1.json`](../../contracts/research/source-inventory.v1.json) lists the 14 sources that can be named in public: the research files that were asked for, the decisions and evidence of this repository, and the product source at the locked commit. **Every right of every one is `unknown`**, because no person has answered for any of them. That goes for our own code too: neither repository has a license file at its top level. The list has no digest of a research file, because nobody has exported one. A test fails when the list is out of date.
+
+For the real files the same list is private:
+
+```bash
+npm run --silent cli -- research sources --source /private/research --out /private/sources.json
+```
+
+It gives each file its revision, digest, what it claims about itself, the seven answers and a state: `listed`, `withdrawn`, `expired`, `not-yet-decided` or `nobody-answered`. A yes that ended becomes `denied`. An `unknown` stays `unknown`. Only counts are printed.
+
 ## What a record needs
 
 `src/research/projection.ts` makes one projection for one project, one use and one epoch. A record is in it only if every line holds:
@@ -98,3 +110,22 @@ cd ml && uv run --locked pytest tests/ingest
 ## Roll back
 
 Revert the commit. Nothing imports either side yet, and nothing is stored.
+
+## The whole way at once (#293)
+
+`tests/integration/withdrawal/chain.test.ts` withdraws one file while the epoch stays the same, with the real Python worker and the real Rust search:
+
+```bash
+SCENO_ML_PYTHON=ml/.venv/bin/python SCENO_PRODUCT_PATH=… SCENO_PRODUCT_MODULES=… node bin/run-tests.mjs tests/integration/withdrawal/chain.test.ts
+```
+
+| Withdrawn | What happens |
+| --- | --- |
+| After the vectors were made | The gate says no at once. The worker drops the records and vectors, and refuses the same bytes a second time |
+| Before the worker starts again | A new worker remembers nothing. A new gate asks the permission itself, so the old projection isn't sent |
+| Before or while the planner's model works | No plan. Before, the model isn't asked at all |
+| During a search | The answer is thrown away and the scope ends, also when its first hit is another text: the withdrawn one had weighed in the numbers |
+
+In each case the other file stays usable, and what is made anew holds no word, count or place of the withdrawn one.
+
+The way from file to memory note, with its lineage record, interruptions and measurements, is in [the withdrawal guide](../withdrawal.md).
