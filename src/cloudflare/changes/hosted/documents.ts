@@ -46,7 +46,7 @@ export class ReleaseDocuments {
     byPlan: async (workerTarget, planRef) => { const c = this.#cases.get(this.#plans.get(planRef) ?? ''); return this.#journal.read(c?.packet.workerTarget === workerTarget ? c : undefined); },
   };
   /** For `RecoveryPorts.knownGood`, and through `releaseEvidence` for the planner. */
-  readonly knownGood: KnownGoodStore = { get: async (ref) => this.#journal.read(this.#known.get(ref)), put: (doc) => this.#journal.put({ kind: 'known-good', doc }, () => (same(doc, this.#known.get(doc.ref)) ? THERE : null)) };
+  readonly knownGood: KnownGoodStore = { get: async (ref) => this.#journal.read(this.#known.get(ref)), put: (doc) => this.#journal.put({ kind: 'known-good', doc }, () => (same(doc, this.#known.get(doc?.ref)) ? THERE : null)) };
 
   get durable(): boolean { return this.#journal.durable; }
   /** The last line. Keep it elsewhere and pass it as `expect`. */
@@ -108,6 +108,7 @@ export class ReleaseDocuments {
     if (doc.revision !== (stored?.revision ?? 0) + 1) return 'somebody else saved first';
     if (stored && ended(stored)) return 'it has ended';
     if (c.kind === 'release' && !goesOn(stored as Release | undefined, c.doc)) return 'it does not follow from what is recorded';
+    if (c.kind === 'case' && stored && !advances(stored as RecoveryCase, c.doc)) return 'it does not follow from what is recorded';
     if (c.kind === 'case' && !witnessed(c.doc, stored as RecoveryCase | undefined)) return 'it has no receipt of what was seen';
     if (c.kind === 'case' && c.doc.status === 'open' && (this.#openCase(c.doc.packet.workerTarget)?.ref ?? doc.ref) !== doc.ref) return 'another case is open';
     return null;
@@ -123,6 +124,12 @@ export class ReleaseDocuments {
 /** A held release waits for a person and can still go on. */
 const ended = (d: Release | RecoveryCase): boolean => (d.schema === RELEASE_SCHEMA ? d.status === 'done' || d.status === 'failed' : d.status !== 'open');
 const same = (a: unknown, b: unknown): boolean => b !== undefined && canonicalJson(a) === canonicalJson(b);
+/** One step at a time, and a step that a tool sends leaves a try or an entry of the ledger. Neither ever goes. */
+function advances(old: RecoveryCase, next: RecoveryCase): boolean {
+  const grows = (a: readonly unknown[], b: readonly unknown[]): boolean => b.length >= a.length && same(b.slice(0, a.length), a), { tries, entries, done } = next;
+  if (done < old.done || done > old.done + 1 || !grows(old.entries, entries) || tries.length < old.tries.length) return false;
+  return done === old.done || old.packet.steps[old.done]?.by !== 'tool' || entries.length > old.entries.length || tries.some((t) => t.step === old.done);
+}
 /** Verified means that every step was seen before, and that there is a sealed receipt about this very packet and what it asked for. Nothing else has one. */
 function witnessed(c: RecoveryCase, stored: RecoveryCase | undefined): boolean {
   const { status, receipt: r, packet: p } = c;
