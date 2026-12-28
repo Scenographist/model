@@ -1775,11 +1775,27 @@
     "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
    ],
    "needs": [
-    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product pull request 1478",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product main since cce8c410",
     "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
    ],
    "issue": 214,
-   "status": "ran and passed at product commit 1646416, 27 December 2026. The pin has no such client",
+   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
+   "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
+  },
+  {
+   "file": "tests/service/product-contract.test.ts",
+   "tests": [
+    "both sides accept and refuse the same altered messages, with the same code"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product main since cce8c410"
+   ],
+   "issue": 214,
+   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
    "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {
