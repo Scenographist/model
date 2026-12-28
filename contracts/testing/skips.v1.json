@@ -1039,6 +1039,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/production/journey/rehearse.test.ts",
+   "tests": [
+    "with pictures all four rehearse, the light agrees with the formula, and an old or altered scene is found"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 33,
+   "status": "ran and passed with Blender 5.3.1 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/second-revision-journey.md has the command"
+  },
+  {
    "file": "tests/production/receivers/apps.test.ts",
    "tests": [
     "the applications give the recorded results again"
@@ -1103,6 +1119,75 @@
    "issue": 30,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/render/offline-drawn.test.ts",
+   "tests": [
+    "a GPU is refused, and never replaced by the CPU",
+    "a scene with more to compare than the limit is drawn and called incomplete",
+    "a still repeats exactly, and one drawn wrong is rejected however alike the whole picture is",
+    "a strip narrower than the grid of looked-at pixels is found, and what was not looked at is said",
+    "brightness and place agree with sums done by hand",
+    "surfaces in the same place are refused where the camera sees them",
+    "textures, spots, glow, metal, background, near and far agree with sums done by hand",
+    "the renderer ends when its caller dies"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 239,
+   "status": "ran and passed with Blender 5.3.1 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/gpu/render.md has the command"
+  },
+  {
+   "file": "tests/production/render/offline-golden.test.ts",
+   "tests": [
+    "a shadow lies where straight lines from the lamp put it, and a see-through sheet lets its share past",
+    "exposure multiplies every value, moves nothing, and is in the PNG",
+    "see-through sheets mix in the order of distance, whatever the order of the list",
+    "the order of objects, materials and lights changes no shape and no value by more than noise",
+    "three kinds of likeness are answered apart",
+    "three.js and Cycles show the same objects in the same places, and the same direct light"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1",
+    "SCENO_PRODUCT_PATH and SCENO_PLAYWRIGHT too, for the comparison with three.js"
+   ],
+   "issue": 239,
+   "status": "ran and passed with Blender 5.3.1 and three.js r187 on a CPU, 27 December 2026",
+   "remedy": "none for the code; docs/gpu/render.md has the command",
+   "withRenderer": {
+    "tests": [
+     "three.js and Cycles show the same objects in the same places, and the same direct light"
+    ],
+    "reasons": [
+     "SCENO_PRODUCT_PATH is not set"
+    ]
+   }
+  },
+  {
+   "file": "tests/production/render/offline-sandbox.test.ts",
+   "tests": [
+    "Cycles draws the same picture in the sandbox, and too little memory ends it"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_BPY_PYTHON is not set: no offline renderer was run"
+   ],
+   "needs": [
+    "SCENO_BPY_PYTHON: a Python with bpy 5.3.1"
+   ],
+   "issue": 239,
+   "status": "ran and passed with Blender 5.3.1 and bubblewrap 0.9.0, 27 December 2026",
+   "remedy": "none for the code; docs/gpu/render.md has the command"
   },
   {
    "file": "tests/production/render/product-parity.test.ts",
