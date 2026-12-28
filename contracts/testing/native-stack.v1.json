@@ -11,7 +11,7 @@
  },
  "candidate": {
   "pullRequest": 348,
-  "head": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f"
+  "head": "7aaa351efb28c752f46019fef466d80a56fd4895"
  },
  "samePatch": [
   [
@@ -1103,6 +1103,21 @@
    },
    "product": "pinned",
    "timeoutMs": 1800000
+  },
+  {
+   "id": "design-request",
+   "needs": [
+    "node-packages",
+    "rust-workspace-release",
+    "python-packages"
+   ],
+   "command": [
+    "sh",
+    "-ec",
+    "SCENO_ML_PYTHON=\"$PWD/ml/.venv/bin/python\" SCENO_NATIVE=\"$PWD/native/target/release/sceno-native\" node scripts/replay-design-request.mjs --offline --product pinned --clone \"$SCENO_PRODUCT_PATH\""
+   ],
+   "product": "pinned",
+   "timeoutMs": 600000
   }
  ]
 }

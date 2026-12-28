@@ -128,6 +128,8 @@ Of the first two runs, the second also failed at a new check of [260](https://gi
 
 Also passed: format, linter and types of Python, its side of the protocol, `npm run check`, `doctor`, the licences of Rust and the shaders, and all seven locks. The seventh skipped Python test gives the readings of briefs to the real solver, and it passes in a run of its own. Each skipped test is on the list in `contracts/testing/skips.v1.json` with its reason.
 
+**Missed by this run, found by GitHub.** The replay of one whole request was not among the checks, and at `7fcedd91` it failed. Since #342 the planner declines a request for a cue by itself, with the code `cue-needs-a-person`, and the replay expects `CUE_NEEDS_A_PERSON`. No preview was shown, only the code was another. [348](https://github.com/Scenographist/model/pull/348) `7aaa351e` repairs it. The replay is the 33rd check now, `design-request`. At `7aaa351e` it was run in the folder of a rehearsal, after the packages and the Rust programs were built there anew, and it passes. The other 32 were not run again: only this one file of a test program changed.
+
 **A correction.** Until this run the program counted every Rust test twice, because the line of Cargo also fits the pattern for Python. The "930" of 27 December were 465. No check had a wrong result by that. It is repaired, with a test.
 
 **Not run here:** everything that needs a GPU, a Mac or weights, the receiving applications, and Blender.

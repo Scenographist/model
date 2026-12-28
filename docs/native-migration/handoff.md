@@ -6,7 +6,7 @@
 | --- | --- |
 | Main | `ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f` |
 | All branches together | [296](https://github.com/Scenographist/model/pull/296), `dd06ffe5` |
-| The tested commit, with the one protocol, the service, the benchmark and one whole request on top | [348](https://github.com/Scenographist/model/pull/348), `7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f` |
+| The tested commit, with the one protocol, the service, the benchmark and one whole request on top | [348](https://github.com/Scenographist/model/pull/348), `7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f`. One repair since, `7aaa351e`: the code of one refusal |
 | Product, pinned and tested | `0c3769060f444938eb1e9a7a3e7d8a85b444665f` |
 | Product main, compared | `5cdf6cce46ac7e08556ed784ea062e3fcc579c99` with all tests, and `26f1d46eecd064ecb430ec13683cbd7def299d95` with one whole request through its own database |
 
