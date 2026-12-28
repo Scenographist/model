@@ -357,8 +357,6 @@ def main(argv: list[str] | None = None) -> int:
                 out = _doctor()
             case "smoke":
                 out = _smoke()
-            case "review":
-                out = _review(args.root, args.product, args.check, args.times)
             case "expert-pairs":
                 out = _expert(args.root, args.check)
             case "curriculum":
@@ -367,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _relational(args.root)
             case "optimize":
                 out = _optimize(args.root, args.against, args.turns)
+            case "review":
+                out = _review(args.root, args.product, args.check, args.times)
             case "times":
                 out = _times()
             case "evaluate":

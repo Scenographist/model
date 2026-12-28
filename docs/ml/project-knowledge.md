@@ -58,4 +58,10 @@ All statements that disagree share one name. If a side isn't here, the name is i
 node --test tests/research/project-knowledge.test.ts
 ```
 
+The seven changes also run through the real embedding process, each while that process is working. After a change that ends the statement, the running request, the next one and a new process give nothing of it. Set `SCENO_EMBED_PYTHON` and `SCENO_EMBED_NUMPY` as in [the embedding worker](embedding-worker.md#reproduce). `npm test` doesn't run this file.
+
+```bash
+node --test tests/retrieval/project-knowledge.integration.ts
+```
+
 To go back, revert the commits. Nothing depends on them.

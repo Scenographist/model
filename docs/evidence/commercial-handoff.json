@@ -1,0 +1,29 @@
+{
+ "schema": "scenographist.commercial-handoff-run/v1",
+ "note": "One Worker test over a synthetic scene: one box with a stored stand-in mesh. No file was opened in a receiving application.",
+ "product": {
+  "repository": "Scenographist/scenographist",
+  "commit": "fd2a375a627c68c4de27b9e14ed250f9facea6bb",
+  "base": "baebfb542b378281ef92f8b6d33f53ad2c138eaa",
+  "test": "worker/test/commercial-handoff.test.ts"
+ },
+ "command": "npx vitest run worker/test/commercial-handoff.test.ts",
+ "date": "2026-12-28",
+ "passed": 12,
+ "skipped": 0,
+ "wallSeconds": 15.9,
+ "peakMiB": 481,
+ "receivers": [],
+ "matrix": [
+  { "event": "nothing happens", "oldReceipt": "current", "secondDownload": "all", "reissue": 201, "newExport": 202, "guestTake": 200, "guestMesh": 200, "copyChecks": true },
+  { "event": "the plan lapses", "oldReceipt": "current", "secondDownload": "all", "reissue": 201, "newExport": 202, "guestTake": 200, "guestMesh": 200, "copyChecks": true },
+  { "event": "the owner's sessions end", "oldReceipt": 401, "secondDownload": "none", "reissue": 401, "newExport": 401, "guestTake": 200, "guestMesh": 200, "copyChecks": true },
+  { "event": "the guest link is revoked", "oldReceipt": "current", "secondDownload": "all", "reissue": 201, "newExport": 202, "guestTake": 410, "guestMesh": 410, "copyChecks": true },
+  { "event": "the guest link expires", "oldReceipt": "current", "secondDownload": "all", "reissue": 201, "newExport": 202, "guestTake": 410, "guestMesh": 410, "copyChecks": true },
+  { "event": "the project moves on", "oldReceipt": "current", "secondDownload": "all", "reissue": 201, "newExport": 202, "guestTake": 200, "guestMesh": 200, "copyChecks": true },
+  { "event": "a packaged file is no longer stored", "oldReceipt": "held", "secondDownload": "none", "reissue": 409, "newExport": 202, "guestTake": 200, "guestMesh": 200, "copyChecks": true },
+  { "event": "the source mesh is no longer stored", "oldReceipt": "current", "secondDownload": "all", "reissue": 201, "newExport": 202, "guestTake": 200, "guestMesh": 404, "copyChecks": true },
+  { "event": "the scene is deleted", "oldReceipt": 404, "secondDownload": "none", "reissue": 404, "newExport": 404, "guestTake": 404, "guestMesh": 404, "copyChecks": true },
+  { "event": "the project is deleted", "oldReceipt": 404, "secondDownload": "none", "reissue": 404, "newExport": 404, "guestTake": 404, "guestMesh": 404, "copyChecks": true }
+ ]
+}
