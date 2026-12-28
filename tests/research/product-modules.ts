@@ -14,7 +14,7 @@ export async function productModules(t: TestContext): Promise<((name: string) =>
   const root = mkdtempSync(join(tmpdir(), 'sceno-product-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const names = git(repo, ['ls-tree', '-r', '--name-only', PRODUCT_SHA, 'scripts/intelligence', 'schemas/intelligence', 'docs/intelligence/authority-matrix.json']).stdout.toString().trim().split('\n');
-  for (const name of names.filter((n) => /^scripts\/intelligence\/[a-z0-9-]+\.mjs$|\.json$/.test(n) && !n.includes('.test.'))) {
+  for (const name of names.filter((n) => /^scripts\/intelligence\/([a-z0-9-]+\/)*[a-z0-9-]+\.mjs$|\.json$/.test(n) && !n.includes('.test.'))) {
     mkdirSync(dirname(join(root, name)), { recursive: true });
     writeFileSync(join(root, name), git(repo, ['show', `${PRODUCT_SHA}:${name}`]).stdout);
   }

@@ -46,13 +46,14 @@ export async function kit(SHA = DEFAULT_SHA) {
       files: [{ file, outcome: state }], events: list, check: { ok: true, problems: [] }, ...over,
     };
   };
-  const planned = [['aa-01|', 'bb-02|'], ['cc-03|']];
-  const receipt = (slot: 1 | 2, kind: 'passed' | 'skipped' | 'failed' = 'passed', over: Json = {}, attempt = 1): Json => {
+  // As many parts as the product's own workflow has: two at the pin, and three on its main since then.
+  const slots = Array.from({ length: ci.shardTotal }, (_, i) => i + 1), planned = slots.map((s) => (s === 1 ? ['aa-01|', 'bb-02|'] : [`cc-0${s + 1}|`]));
+  const receipt = (slot: number, kind: 'passed' | 'skipped' | 'failed' = 'passed', over: Json = {}, attempt = 1): Json => {
     const ids = planned[slot - 1]!;
     const n = (k: typeof kind): number => (k === kind ? ids.length : 0);
     return {
       schema: 'sceno.intelligence.browser-receipt/v1', repository: REPO, testedSha: SHA, run: { id: RUN, attempt, job: 'studio-e2e-shard' },
-      shard: { slot, total: 2, planDigest: raw.assignmentDigest(2, planned) }, outcome: kind === 'failed' ? 'failed' : 'passed',
+      shard: { slot, total: slots.length, planDigest: raw.assignmentDigest(slots.length, planned) }, outcome: kind === 'failed' ? 'failed' : 'passed',
       counts: { tests: ids.length, results: ids.length, retries: 0, passed: n('passed'), failed: n('failed'), timedOut: 0, skipped: n('skipped'), interrupted: 0, unknown: 0, notRun: 0, expectedFailed: 0 },
       flaky: 0, check: kind === 'failed' ? { ok: false, problems: [{ code: 'outcome-failed', id: ids[0] }] } : { ok: true, problems: [] }, planned: ids, completed: ids, ...over,
     };
@@ -60,8 +61,7 @@ export async function kit(SHA = DEFAULT_SHA) {
 
   const good = (attempt = 1): Artifact[] => [
     { name: 'intelligence-tests', job: 'validate', members: { 'test-events-worker.json': events('worker', ['passed', 'skipped'], {}, attempt), 'test-events-client.json': events('client', ['passed'], {}, attempt) } },
-    { name: 'intelligence-e2e-1', job: 'studio-e2e-shard', members: { 'browser-receipt-1.json': receipt(1, 'passed', {}, attempt) } },
-    { name: 'intelligence-e2e-2', job: 'studio-e2e-shard', members: { 'browser-receipt-2.json': receipt(2, 'passed', {}, attempt) } },
+    ...slots.map((s) => ({ name: `intelligence-e2e-${s}`, job: 'studio-e2e-shard', members: { [`browser-receipt-${s}.json`]: receipt(s, 'passed', {}, attempt) } })),
   ];
 
   let seq = 0;
@@ -97,10 +97,10 @@ export async function kit(SHA = DEFAULT_SHA) {
       repository: REPO, headSha: SHA, testedSha: SHA, workflow: WORKFLOW, runId: RUN, attempt: 1, synthetic: false, event: 'push',
       artifacts: [
         { name: 'intelligence-tests', job: 'validate', kind: 'vitest', manifestDigest: digests['intelligence-tests'] ?? 'f'.repeat(64) },
-        ...([1, 2] as const).map((shard) => ({ name: `intelligence-e2e-${shard}`, job: 'studio-e2e-shard', kind: 'browser' as const, shard, manifestDigest: digests[`intelligence-e2e-${shard}`] ?? 'f'.repeat(64) })),
+        ...slots.map((shard) => ({ name: `intelligence-e2e-${shard}`, job: 'studio-e2e-shard', kind: 'browser' as const, shard, manifestDigest: digests[`intelligence-e2e-${shard}`] ?? 'f'.repeat(64) })),
       ], ...over,
     },
     deliveries, gateNeeds: { runId: over.runId ?? RUN, attempt: over.attempt ?? 1, testedSha: over.testedSha ?? SHA, needs }, sideRecords: [], ...more,
   });
-  return { ci, events, receipt, good, deliver, input, needs, base };
+  return { ci, events, receipt, good, deliver, input, needs, base, browserTests: planned.flat().length };
 }

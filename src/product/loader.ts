@@ -17,7 +17,7 @@ import { Refusal } from "./errors.ts";
 import type { GitObjectReader } from "./git-objects.ts";
 
 const PREFIX = "file:///scenographist-product.invalid/";
-interface Root { readonly reader: GitObjectReader; readonly allow: ReadonlySet<string>; readonly files?: { readonly under: string; readonly url: string } }
+interface Root { readonly reader: GitObjectReader; readonly allow: ReadonlySet<string>; readonly standIns: Readonly<Record<string, string>>; readonly files?: { readonly under: string; readonly url: string } }
 const readers = new Map<string, Root>();
 const EXTENSIONS = ["", ".ts", ".tsx", ".mts", ".mjs", ".js", "/index.ts", "/index.tsx", "/index.js"];
 
@@ -42,6 +42,7 @@ function install(): void {
       if (specifier.startsWith(".")) base = posix.join(posix.dirname(from.path), specifier);
       else if (specifier.startsWith("@shared/")) base = `shared/${specifier.slice(8)}`;
       if (base === null) {
+        if (Object.hasOwn(root.standIns, specifier)) return { url: `data:text/javascript,${encodeURIComponent(root.standIns[specifier]!)}`, shortCircuit: true };
         const builtin = specifier.startsWith("node:");
         if (!root.allow.has(specifier)) throw new Refusal(builtin ? "builtin-denied" : "package-denied", `${from.path} imports ${specifier}, which this load does not allow`);
         return next(specifier, { ...context, parentURL: import.meta.url });
@@ -95,11 +96,14 @@ function writeOwnFiles(reader: GitObjectReader, under: string): NonNullable<Root
   return { under, url: `${pathToFileURL(dir).href}/` };
 }
 
-/** Each call gets its own module instances, so registries are never shared between revisions. */
-export function productModules(reader: GitObjectReader, allow: Iterable<string>, ownFiles?: string): ProductModules {
+/**
+ * Each call gets its own module instances, so registries are never shared between revisions.
+ * `standIns` is source for a module that exists only on the platform, such as `cloudflare:workers`.
+ */
+export function productModules(reader: GitObjectReader, allow: Iterable<string>, ownFiles?: string, standIns: Readonly<Record<string, string>> = {}): ProductModules {
   install();
   const id = `${reader.commit}-${count++}`;
-  readers.set(id, { reader, allow: new Set(allow), ...(ownFiles ? { files: writeOwnFiles(reader, ownFiles) } : {}) });
+  readers.set(id, { reader, allow: new Set(allow), standIns, ...(ownFiles ? { files: writeOwnFiles(reader, ownFiles) } : {}) });
   return {
     load<T>(path: string): Promise<T> {
       if (!reader.has(path)) throw new Refusal("missing-path", `${path} is not tracked at ${reader.commit}`, { path });
