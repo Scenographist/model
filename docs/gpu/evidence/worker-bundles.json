@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-27",
+  "rust": "1.97.0",
+  "linker": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "product": "fe546ba4",
+  "note": "Each program was built twice, from two folders with two package caches, with the same digest.",
+  "bundles": [
+    {
+      "kind": "cpu",
+      "revision": "244-cpu-4",
+      "sha256": "c9af06c8b3bb0a0eed832b991e4fcc6b783c0c8e0881ab58af1717210e33d1d1",
+      "bytes": 566272,
+      "files": [
+        {
+          "path": "native/worker/crates.json",
+          "bytes": 1424,
+          "sha256": "7c0fbae62205421c55940ac9edd82ea512fb3a24e3b48cd69dfc5cedbfc553fb",
+          "executable": false
+        },
+        {
+          "path": "native/worker/recipe.mjs",
+          "bytes": 5197,
+          "sha256": "f7bcb59196ab8873ad3510779f9c31fafc0c820e919d2c85208afb9ab0f83436",
+          "executable": false
+        },
+        {
+          "path": "native/worker/recipes.mjs",
+          "bytes": 824,
+          "sha256": "4aee5bb4878ab5e43bb16e2f6cb15a4191f56803f88b9bcd092e5240e15cc5b2",
+          "executable": false
+        },
+        {
+          "path": "native/worker/sceno-job",
+          "bytes": 553000,
+          "sha256": "56741069d630411300f93e55bc31332e1e2dde78eefd0d090a4171da3e5edcf7",
+          "executable": true
+        }
+      ]
+    },
+    {
+      "kind": "gpu",
+      "revision": "244-gpu-5",
+      "sha256": "23047526e4996928fd19b0ae3185fcad1b963457d22ed8b8d5d0d6036621abc8",
+      "bytes": 5089280,
+      "files": [
+        {
+          "path": "native/worker/crates.json",
+          "bytes": 16471,
+          "sha256": "3d7bc22678ee8900f2a8d4c4e34480ee303ea8fb5c9a3a0aa1367793703fb95e",
+          "executable": false
+        },
+        {
+          "path": "native/worker/recipe.mjs",
+          "bytes": 5197,
+          "sha256": "f7bcb59196ab8873ad3510779f9c31fafc0c820e919d2c85208afb9ab0f83436",
+          "executable": false
+        },
+        {
+          "path": "native/worker/recipes.mjs",
+          "bytes": 824,
+          "sha256": "4aee5bb4878ab5e43bb16e2f6cb15a4191f56803f88b9bcd092e5240e15cc5b2",
+          "executable": false
+        },
+        {
+          "path": "native/worker/sceno-job",
+          "bytes": 5060672,
+          "sha256": "263191864574f63d95b3be4b85493006ee137e1cffa93310c4042dcc669ce488",
+          "executable": true
+        }
+      ]
+    }
+  ]
+}

@@ -33,9 +33,11 @@ export class ConfigurationRepairs implements Repairs {
       return planState(request, this.#o.context(session));
     });
   }
-  run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string, notAfter: number): Promise<EffectResult> {
-    const inTime = (): boolean => this.#o.now() < notAfter;
-    return this.#o.hosted.witnessed(async () => inTime(), () => applyState(plan, grantRef, { requestId }, this.#o.context(session)), inTime);
+  run(session: TrustedSession, plan: ChangePlan, grantRef: string, requestId: string, notAfter: number, fits: () => boolean): Promise<EffectResult> {
+    const inTime = (): boolean => this.#o.now() < notAfter && fits();
+    // The executor has read the resource already, and other checks came after that. This is the last read before the write.
+    const same = async (): Promise<boolean> => { const { ref, kind } = plan.target; try { const there = await this.#o.hosted.for(session).observer.read(ref, kind); return there.state === 'present' && !there.unknownFields.length && there.digest === plan.beforeDigest; } catch { return false; } };
+    return this.#o.hosted.witnessed(async () => inTime() && (await same()) && inTime(), () => applyState(plan, grantRef, { requestId }, this.#o.context(session)), inTime);
   }
   look(session: TrustedSession, plan: ChangePlan, entryRef: string): Promise<EffectResult> { return this.#o.hosted.for(session).host.look(entryRef, plan); }
 }

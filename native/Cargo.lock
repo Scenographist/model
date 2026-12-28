@@ -127,6 +127,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sceno-compute"
+version = "0.1.0"
+dependencies = [
+ "sceno-geometry",
+ "sceno-protocol",
+ "sceno-types",
+]
+
+[[package]]
 name = "sceno-constraints"
 version = "0.1.0"
 dependencies = [

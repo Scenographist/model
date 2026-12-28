@@ -39,6 +39,7 @@ export interface Hypothesis { readonly cause: Cause; readonly confidence: 'high'
 export const STATES = ['open', 'proposed', 'escalated', 'false-alarm', 'published', 'executed', 'unresolved', 'resolved'] as const;
 export type State = (typeof STATES)[number];
 export interface TimelineEntry { readonly at: number; readonly what: string; readonly ref: string }
+export interface LeftOut { readonly observations: number; readonly logs: number; readonly changes: number }
 export interface Incident {
   readonly id: string;
   readonly environment: Environment; readonly releaseRef: string | null; readonly symptom: Symptom; readonly resourceRef: string;
@@ -58,6 +59,8 @@ export interface Incident {
   readonly missing: readonly string[];
   readonly risk: 'low' | 'high';
   readonly owner: string | null;
+  /** How many entries were about resources that are neither this one nor declared neighbours. They count for nothing. */
+  readonly leftOut: LeftOut;
   readonly evidenceDigest: string;
 }
 
@@ -70,6 +73,10 @@ export interface Plan {
   readonly evidenceRefs: readonly string[];
   /** What must still be true when somebody carries this out. */
   readonly stateDigest: string | null;
+  /** The state that the step has to leave behind. */
+  readonly toDigest: string | null;
+  /** The change that the step answers. Nothing may have changed the resource after it. */
+  readonly changeRef: string | null;
   readonly reversible: boolean;
   readonly escalation: { readonly to: 'service-owner' | 'database-owner' | 'provider-support' | 'budget-owner'; readonly reason: string } | null;
   readonly risk: 'low' | 'high';
@@ -90,5 +97,5 @@ export interface Packet {
   readonly regressionTest: { readonly name: string; readonly given: string; readonly then: string };
   readonly digest: string;
 }
-/** Somebody else's proof that something was done. */
-export interface Receipt { readonly planRef: string; readonly by: string; readonly at: number; readonly outcome: 'done' | 'failed'; readonly beforeDigest: string; readonly afterDigest: string }
+/** What somebody says was done. It counts only when the state that is read back agrees. `targetRef` is for a decision after an escalation, when it was not the resource of the alert. */
+export interface Receipt { readonly planRef: string; readonly by: string; readonly at: number; readonly outcome: 'done' | 'failed'; readonly beforeDigest: string; readonly afterDigest: string; readonly targetRef?: string }

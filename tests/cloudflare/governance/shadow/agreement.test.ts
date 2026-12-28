@@ -10,7 +10,7 @@ const made = JSON.parse(files.cases) as { readonly now: number; readonly cases: 
 const cases: LabelledCase[] = made.cases.map((c) => ({ id: c.id, risk: c.signal.kind === 'inventory-stale' ? 'low' : 'high', mode: c.policy.mode, label: labels[c.id]!.suggestion }));
 const answers = (): Map<string, Decision | null> => new Map(made.cases.map((c) => [c.id, decide(
   { ref: c.id, tenant: 'aurora', environment: 'development', resourceRef: 'worker-api', kind: c.signal.kind, at: c.signal.at, ageMs: c.signal.ageMs, note: c.signal.note ?? '' },
-  { ...c.policy, ref: 'policy-1', tenant: 'aurora', environment: 'development', owner: 'person:owner', optIn: c.policy.optIn ? { person: 'person:owner', at: 0 } : null }, c.history, made.now)]));
+  { ...c.policy, ref: 'policy-1', tenant: 'aurora', environment: 'development', owner: 'person:owner', approvers: ['person:owner'], optIn: c.policy.optIn ? { person: 'person:owner', at: 0 } : null }, c.history, made.now)]));
 const other = (map: Map<string, Decision | null>, id: string, change: Partial<Decision>): Map<string, Decision | null> => map.set(id, { ...map.get(id)!, ...change });
 
 test('the exact numbers of the 124 cases, bound to the rules, the cases and the labels', () => {
@@ -79,7 +79,7 @@ test('the kill switch: no waiting job starts, and the one that runs stores nothi
     let now = start;
     const audit: AuditEntry[] = [], refs = ['worker-api', 'd1-main', 'kv-flags'], inventory = new SimulatedInventory(refs, () => now);
     const g: Governor = new Governor({ inventory, now: () => now, audit: { append: (e) => { audit.push(e); if (e.what === ENTRY[moment]) g.stop('person:owner', 'emergency'); }, last: () => audit.at(-1) ?? null } });
-    g.install({ ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', optIn: { person: 'person:owner', at: start }, startsAt: start, expiresAt: start + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 });
+    g.install({ ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', approvers: ['person:owner'], optIn: { person: 'person:owner', at: start }, startsAt: start, expiresAt: start + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 });
     now += 7 * HOUR;
     const signals = refs.map((resourceRef, i): Signal => ({ ref: `signal-${i}`, tenant: 'aurora', environment: 'development', kind: 'inventory-stale', resourceRef, at: now, ageMs: 7 * HOUR }));
     if (moment === 'at the audit entry for the decision') {
@@ -106,7 +106,7 @@ test('a stop while the end of the audit is being read keeps the audit whole', ()
   let now = Date.parse('2026-01-01T00:00:00Z'), pull = false;
   const HOUR = 3_600_000, start = now, audit: AuditEntry[] = [], inventory = new SimulatedInventory(['worker-api'], () => now);
   const g: Governor = new Governor({ inventory, now: () => now, audit: { append: (e) => { audit.push(e); }, last: () => { if (pull) { pull = false; g.stop('person:owner', 'emergency'); } return audit.at(-1) ?? null; } } });
-  g.install({ ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', optIn: { person: 'person:owner', at: start }, startsAt: start, expiresAt: start + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 });
+  g.install({ ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', approvers: ['person:owner'], optIn: { person: 'person:owner', at: start }, startsAt: start, expiresAt: start + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: HOUR, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 });
   now += 7 * HOUR; pull = true;
   g.tick([{ ref: 'signal-1', tenant: 'aurora', environment: 'development', kind: 'inventory-stale', resourceRef: 'worker-api', at: now, ageMs: 7 * HOUR }]);
   assert.deepEqual([audit.map((e) => e.what), g.jobs.map((j) => j.state), inventory.stored.length], [['policy', 'decision', 'stopped'], ['cancelled'], 0]);
