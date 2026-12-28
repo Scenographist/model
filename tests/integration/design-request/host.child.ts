@@ -112,9 +112,9 @@ async function work(w: Work, signal: AbortSignal): Promise<string> {
     const unwatch = watchSolver(live.pid);
     const plan: Planned = await planEdit(counted, planner, question, context, { accountId: request.caller.accountId, now, budget: { maxWallMs: 20_000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 20 }, signal }).finally(unwatch);
     lap('plan');
+    // The planner declines such a request by itself since #342, with a reason of its own. The question counts here, so that the product gets one code whichever planner answers.
+    if (cue || plan.cues.length) { observe({ request: request.requestId, stage: 'plan', status: 'refused', reason: 'CUE_NEEDS_A_PERSON', planner: plan.reason, cues: plan.cues }); return no('CUE_NEEDS_A_PERSON'); }
     if (plan.status !== 'proposed') { observe({ request: request.requestId, stage: 'plan', status: plan.status, reason: plan.reason }); return no(plan.reason ?? plan.status); }
-    // The planner may drop a wish for a cue and say nothing about it. So the question counts here, and not only the plan.
-    if (cue || plan.cues.length) { observe({ request: request.requestId, stage: 'plan', status: 'refused', reason: 'CUE_NEEDS_A_PERSON', cues: plan.cues }); return no('CUE_NEEDS_A_PERSON'); }
     const ops = plan.edit!.body.actions.map((a) => a.op as MoveOp), witnesses = digestJson([asked.documentSha256, context.digest, ...context.items.map((i) => i.id).sort()]);
     const link: Link = { project: context.scene.projectId, scene: context.scene.sceneId, revision: context.scene.revision, documentSha256: context.scene.sha256, opsSha256: opsDigest(ops), witnesses };
     // The ranker in Python reads the context itself and checks the edit once more. Its stage is shadow, so its order counts for nobody.
