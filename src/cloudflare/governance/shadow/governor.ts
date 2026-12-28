@@ -4,11 +4,11 @@ import type { AuditEntry, AuditSink, Decision, History, Job, Policy, Signal, Sto
 import { checkPolicy, decide } from './decide.ts';
 import { SimulatedInventory } from './inventory.ts';
 
-const DAY = 86_400_000, START = '0'.repeat(64);
+const NAMED = /^(?:person|agent):[A-Za-z0-9._-]+$/, DAY = 86_400_000, START = '0'.repeat(64);
 /** A clock that jumps ahead by more than this stops everything, like one that goes back. */
 export const LONGEST_SILENCE = DAY;
 interface Track { failedInARow: number; lastAttemptAt: number | null }
-interface State { version: 1; policies: Policy[]; withdrawn: string[]; jobs: Job[]; seen: Record<string, number>; tracks: Record<string, Track>; spent: { at: number; key: string; calls: number }[]; stopped: StopReceipt | null; lastSeen: number; n: number; head: string }
+interface State { version: 2; policies: Policy[]; withdrawn: string[]; jobs: Job[]; seen: Record<string, number>; tracks: Record<string, Track>; spent: { at: number; key: string; calls: number }[]; stopped: StopReceipt | null; lastSeen: number; n: number; head: string }
 export interface Approval { readonly jobId: string; readonly person: string; readonly expiresAt: number }
 export interface Options { readonly inventory: SimulatedInventory; readonly now: () => number; readonly audit: AuditSink; readonly queueLimit?: number; readonly saved?: string; /** Who starts anew on an audit that has entries already, for example after a stop. */ readonly startedBy?: string }
 
@@ -23,9 +23,9 @@ export class Governor {
     // No setting turns this on for a real provider. That needs a new version and its own review.
     if (!SimulatedInventory.is(o.inventory)) throw new Refusal('LIVE_REFUSED', 'this version works on a simulated inventory only');
     this.#o = o; this.#limit = o.queueLimit ?? 20; if (!Number.isSafeInteger(this.#limit) || this.#limit < 1 || this.#limit > 1000) throw new Refusal('INVALID', 'the queue limit is a number from 1 to 1000');
-    const last = o.audit.last(); this.#s = { version: 1, policies: [], withdrawn: [], jobs: [], seen: {}, tracks: {}, spent: [], stopped: null, lastSeen: o.now(), n: 0, head: START };
+    const last = o.audit.last(); this.#s = { version: 2, policies: [], withdrawn: [], jobs: [], seen: {}, tracks: {}, spent: [], stopped: null, lastSeen: o.now(), n: 0, head: START };
     if (o.saved !== undefined) {
-      const { state, digest } = JSON.parse(o.saved) as { state: State; digest: string }; if (state?.version !== 1 || digestJson(state) !== digest) throw new Refusal('STATE_INVALID', 'the saved state was changed');
+      const { state, digest } = JSON.parse(o.saved) as { state: State; digest: string }; if (state?.version !== 2 || digestJson(state) !== digest) throw new Refusal('STATE_INVALID', 'the saved state was changed');
       // An older state knows nothing of a later stop, a spent budget or a finished job.
       if ((last?.digest ?? START) !== state.head) throw new Refusal('STATE_OLD', 'the audit goes on after this state; a person has to start a new governor');
       // A job that was running may have finished or not. It is never run again.
@@ -71,6 +71,8 @@ export class Governor {
   install(p: Policy): void {
     const now = this.#awake(); checkPolicy(p); if (p.expiresAt <= now) throw new Refusal('INVALID_POLICY', 'the policy has expired');
     if (this.#s.policies.some((x) => x.tenant === p.tenant && x.environment === p.environment)) throw new Refusal('INVALID_POLICY', 'there is already a policy; withdraw it and start a new governor');
+    // A withdrawal names only the reference, so it has to mean one policy. The answer does not say whose it is.
+    if (this.#s.policies.some((x) => x.ref === p.ref)) throw new Refusal('INVALID_POLICY', 'this reference is taken');
     this.#log('policy', p.ref, `${p.mode} ${digestJson(p)}`); this.#s.policies.push(structuredClone(p));
   }
   /** Takes the policy back and cancels everything that was waiting under it. */
@@ -107,15 +109,18 @@ export class Governor {
       let d = decide({ ...s, ageMs: this.#age(s.resourceRef, now) }, p, this.#history(s, p, now), now), jobId: string | null = null; if (s.kind === 'inventory-stale') this.#s.seen[key] = now;
       if (d.suggestion === 'refresh' && ['supervised', 'restricted'].includes(p.mode)) {
         if (this.#s.jobs.filter((j) => j.state === 'waiting').length >= this.#limit) d = { ...d, suggestion: 'escalate', expectedEffect: { provider: 'none', calls: 0, local: 'none' }, escalation: { to: p.owner, wants: 'refresh-inventory-snapshot' }, reason: 'queue-full' };
-        else { jobId = `job-${digestJson([key, now]).slice(0, 16)}`; this.#s.jobs.push({ id: jobId, policyDigest: digestJson(p), tenant: s.tenant, environment: s.environment, resourceRef: s.resourceRef, signalRef: s.ref, calls: p.callsPerRefresh, expiresAt: d.expiry, state: 'waiting', why: null }); }
+        else { jobId = `job-${digestJson([key, now]).slice(0, 16)}`; this.#s.jobs.push({ id: jobId, policyDigest: digestJson(p), tenant: s.tenant, environment: s.environment, resourceRef: s.resourceRef, signalRef: s.ref, proposer: s.by ?? 'governor', calls: p.callsPerRefresh, expiresAt: d.expiry, state: 'waiting', why: null }); }
       }
       this.#log('decision', s.ref, `${d.suggestion} ${d.reason}`); return { signalRef: s.ref, decision: d, jobId };
     });
   }
-  /** A person agrees to one waiting job. It works once and not after the job has expired. */
+  /** A person whom the policy lists agrees to one waiting job that somebody else proposed. It works once and not after the job has expired. */
   approve(jobId: string, person: string): Approval {
     const now = this.#awake(), j = this.#s.jobs.find((x) => x.id === jobId); if (!/^person:[A-Za-z0-9._-]+$/.test(person)) throw new Refusal('DENIED', 'only a person can approve');
     if (!j || j.state !== 'waiting' || j.expiresAt <= now) throw new Refusal('DENIED', 'the job is not waiting any more');
+    // The same words for each reason, so that nobody learns who could.
+    const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase(), listed = this.#policy(j)?.approvers.includes(person) === true;
+    if (!listed || same(j.proposer, person) || (j.proposer !== 'governor' && !NAMED.test(j.proposer))) throw new Refusal('DENIED', 'this person cannot approve this job');
     this.#log('approved', jobId, person); const a = Object.freeze({ jobId, person, expiresAt: j.expiresAt }); this.#approvals.set(a, true); return a;
   }
   #end(j: Job, state: Job['state'], why: string | null): Job { const next = { ...j, state, why }; this.#s.jobs = this.#s.jobs.map((x) => (x.id === j.id ? next : x)); return { ...next }; }
