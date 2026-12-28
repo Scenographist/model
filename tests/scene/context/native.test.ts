@@ -52,6 +52,18 @@ test("the native scene settles what the scene query cannot, with its witnesses",
   assert.deepEqual([c.answerable, c.items[0]!.trust, c.items[0]!.source.revision], [true, "computed", String(c.scene.revision)]);
 });
 
+test("a rule of the author is a fact with what it needs, and rests on the things it is about", native, async () => {
+  const rules = [{ id: "far out", requirement: "far", kind: "minimum-centre-distance", metres: 10, objects: ["plinth-a", "plinth-b"] }];
+  const source = records({ live: exhibition(3, (s) => { (s.settings as Record<string, unknown>)["authoring-requirements/v1"] = rules; }) }), about: SceneQuestion[] = [{ ask: "rule", of: "far out" }, { ask: "rules", of: "plinth-a" }];
+  const c = await ready(await ports(await real(source, everything), everything, source), ask({ spatial: about })), facts = c.items.filter((i) => i.source.ref.startsWith("native:")).map((i) => JSON.parse(i.text));
+  assert.deepEqual(facts.map((f) => [f.claims[0].value.rules, f.claims[0].unit, f.claims[0].witnesses]), about.map(() => [[{ id: "given:1", kept: true, needed: 10, actual: 10 }], "m", ["object:plinth-a", "object:plinth-b"]]));
+  // An author chose the name, so it stands beside the fact and not in it.
+  assert.ok(c.items.every((i) => !i.source.ref.startsWith("native:") || i.wording!.includes('given:1 is "far out"')));
+  // Who may not see one of the two learns of no rule, and that something was left out.
+  const hiding = without("object:plinth-b"), less = await ready(await ports(await real(source, hiding), hiding, source), ask({ spatial: about }));
+  assert.ok(codes(less).includes("native-not-found") && codes(less).includes("partial-view") && !JSON.stringify(less).includes('far out'), JSON.stringify(codes(less)));
+});
+
 test("a hidden object is one that does not exist, and a list that hides something says so", native, async () => {
   const hiding = without("object:plinth-b"), port = await real(records(), hiding), about = (of: string) => ready(portsOf, ask({ spatial: [{ ask: "world", of }] }));
   const portsOf = await ports(port, hiding), hidden = await about("plinth-b"), absent = await about("no-such");
