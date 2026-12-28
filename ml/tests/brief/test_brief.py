@@ -355,6 +355,11 @@ def test_what_the_planner_is_not_told_is_named(text: str, left: list[str]) -> No
     assert got.status == "proceed" and [x.split(":")[0] for x in unsaid(got)] == left
 
 
+def test_a_brief_with_a_cue_says_that_it_goes_to_a_person() -> None:
+    got = ground("Move the blue chair 50 cm stage left and start the storm 4 s earlier.", "en", S)
+    assert unsaid(got) == ("cue: the product's edit has no time, so all of it goes to a person",)
+
+
 def test_a_stated_gap_has_to_be_the_one_that_the_move_leaves() -> None:
     both = ground("Move the display case 0.5 m away from the locked pillar so the gap is 1 m.", "en", G)
     assert both.meaning() == {"moves": {"o-case": [0.5, 0.0, 0.0]}, "gaps": [["o-case", "o-pillar", 1.0]]}
