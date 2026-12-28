@@ -117,6 +117,19 @@ At the second candidate:
 
 The model is a script in all of them. At the pin these tests are skipped, because there is no client.
 
+**On the product's main since 28 December.** Pull request 1478 is merged. At `819c4703d422b7403d7ebbd7f6d95b8b66765702` the contract and its shared cases are the same bytes as here (`d4818c9e…f10b01`, `e9e29a21…0ef918`), and six of six tests pass. The client could not be loaded there at first, because the product's error log now shares a module with a program that writes files. It gets a file system that refuses every call, and uses none of it. Two tests are new:
+
+- each answer names the digest of the exact request, the model, the profile and every context item. The tokens are counted again on this side and agree, and the same bytes sent twice run once;
+- when the permission ends during the run, the signed answer says so and holds no proposal, the product shows none, and the next request does not run.
+
+**Before the product connects this client,** seen in its code at that commit:
+
+| What | Why it matters |
+| --- | --- |
+| `firstPartyCommandModel` and `firstPartyBreakdownModel` make a new request id for each call | The service returns the first result only for the same id and bytes. A job that is tried again would run again. The caller has to keep the id and the request with its job |
+| They return the proposal and drop `usage`, the evidence and the request digest | The product's own ledger can settle a job with them, or show what answered, only if it gets them |
+| `accepts` has to be `model`, and every answer here says `fixture` | That is the switch that keeps it off. It stays until a real model is approved |
+
 `polygon-clipping` is no longer a package of the product. A test program that reads the pin's locked packages cannot run the candidate; the throwaway copy had the candidate's own lock.
 
 ## Repeated faces, issue 61

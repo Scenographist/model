@@ -11,11 +11,16 @@ import { installNetworkGuard } from '../../src/net/guard.ts';
 import { listen } from '../../src/service/server.ts';
 import { productModules } from '../../src/product/index.ts';
 import { needsProduct, product } from '../product/support.ts';
+import { sha256 } from '../../src/core/digest.ts';
+import { readRequest, readResponse } from '../../src/service/contract.ts';
 import { cases, KEY, setup } from './support.ts';
 
 installNetworkGuard('local-only', { relax: true });
 const CLIENT = 'worker/services/modelService.ts';
 const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie'];
+// Its error log shares a module with a program that writes files. The client gets a file system that refuses every call.
+const CLOSED = ['closeSync', 'fsyncSync', 'openSync', 'renameSync', 'rmSync', 'writeSync', 'readSync', 'fstatSync', 'readFileSync', 'statSync', 'writeFileSync', 'existsSync'];
+const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}', 'node:fs': CLOSED.map((f) => `export const ${f} = () => { throw new Error('the client used ${f}'); };`).join('\n') };
 const root = process.env['SCENO_PRODUCT_MODULES'] ?? '', installed = root !== '' && existsSync(join(root, 'node_modules/hono/package.json'));
 if (installed) registerHooks({ resolve: (s, c, next) => next(s, PACKAGES.includes(s) && s !== 'zod' ? { ...c, parentURL: pathToFileURL(join(root, 'x.mjs')).href } : c) });
 const needsClient = 'skip' in needsProduct ? needsProduct : !installed ? { skip: 'blocked: set SCENO_PRODUCT_MODULES to an install of the product with hono' } : product().has(CLIENT) ? {} : { skip: 'the product has no client of the model service at this commit' };
@@ -27,20 +32,20 @@ const base = JSON.parse(cases.request.text) as { model: unknown; context: { text
 const scene = JSON.parse(base.context[1]!.text) as { sceneId: string; revision: number };
 const CALLS = { calls: [{ tool: 'move', input: { id: 'truss', position: { x: 0, y: 3, z: 0 } } }] };
 
-async function connect(t: TestContext, respond: Parameters<typeof setup>[0], over: Partial<Service> & { change?: (r: Response) => Promise<Response> | Response; wallMs?: number } = {}) {
-  const { firstPartyCommandModel, firstPartyBreakdownModel } = await productModules(product(), PACKAGES, undefined, { 'cloudflare:workers': 'export class DurableObject {}' }).load<Client>(CLIENT);
+async function connect(t: TestContext, respond: Parameters<typeof setup>[0], over: Partial<Service> & { change?: (r: Response) => Promise<Response> | Response; wallMs?: number; epoch?: () => number } = {}) {
+  const { firstPartyCommandModel, firstPartyBreakdownModel } = await productModules(product(), [...PACKAGES, 'node:crypto', 'node:path', 'node:zlib'], undefined, STAND_INS).load<Client>(CLIENT);
   // The client reads the real time, so the service has to stand there too.
-  const s = await setup(respond, { now: Date.now() });
+  const s = await setup(respond, { now: Date.now(), ...(over.epoch && { epoch: over.epoch }) });
   const server = await listen(s.service, 'http://127.0.0.1:0');
   t.after(() => server.close());
-  const seen: string[] = [], { change, wallMs, ...more } = over;
+  const seen: string[] = [], wire: { asked: string; answered: string }[] = [], { change, wallMs, epoch: _, ...more } = over;
   const service: Service = {
     keyId: 'k1', key: KEY, model: base.model, accepts: 'fixture', budget: { maxInputTokens: 8000, maxOutputTokens: 512, maxWallMs: wallMs ?? 10_000, maxMemoryBytes: 8192 },
-    fetch: async (r) => { const url = new URL(r.url); seen.push(url.pathname); const out = await fetch(new Request(`${server.endpoint}${url.pathname}`, r)); return change ? change(out) : out; }, ...more,
+    fetch: async (r) => { const url = new URL(r.url); seen.push(url.pathname); const asked = await r.clone().text(), out = await fetch(new Request(`${server.endpoint}${url.pathname}`, r)); wire.push({ asked, answered: await out.clone().text() }); return change ? change(out) : out; }, ...more,
   };
   const run = (signal?: AbortSignal) => ({ userId: 'user-1', projectId: 'project-1', sceneId: scene.sceneId, baseRevision: scene.revision, ...(signal && { signal }) });
   const command = (signal?: AbortSignal) => firstPartyCommandModel(service)({}, { instruction: 'lower the ring truss by 1.5 m', mentions: [], scene, tools: [] }, run(signal));
-  return { s, seen, command, breakdown: firstPartyBreakdownModel(service) };
+  return { s, seen, wire, command, breakdown: firstPartyBreakdownModel(service) };
 }
 const status = (n: number) => (e: unknown) => (e as { status?: number }).status === n;
 
@@ -75,4 +80,31 @@ test('a caller who stops waiting ends the run in the service', needsClient, asyn
   const stop = new AbortController(), c = await connect(t, () => { stop.abort(); return JSON.stringify({ answer: CALLS }); });
   await assert.rejects(c.command(stop.signal), status(503));
   assert.deepEqual(c.seen, ['/v1/requests', '/v1/cancellations']);
+});
+
+test('each answer names the exact request, model and work, and the same request again costs nothing', needsClient, async (t) => {
+  const c = await connect(t, ({ prompt }) => (JSON.parse(prompt) as { toolResults: unknown[] }).toolResults.length ? JSON.stringify({ answer: CALLS }) : '{"tool":"scene.find","input":{"text":"ring"}}');
+  await c.command();
+  const { asked, answered } = c.wire[0]!, q = readRequest(asked), r = readResponse(answered, q, asked);
+  assert.deepEqual([r.requestId, r.requestSha256, r.model, r.evidence.kind, r.evidence.profileSha256], [q.requestId, sha256(asked), base.model, 'fixture', c.s.gateway.profileDigest]);
+  assert.deepEqual([q.caller.accountId, q.caller.projectId, q.scene?.baseRevision], ['user-1', 'project-1', scene.revision]);
+  assert.deepEqual(r.evidence.contextSha256, q.context.map((x) => sha256(x.text)));
+  // The script counts words, so the usage can be counted again here. Both steps of the run are in it.
+  const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+  assert.deepEqual([c.s.prompts.length, r.usage.inputTokens, r.usage.toolCalls, r.evidence.tools.map((x) => x.tool)], [2, c.s.prompts.reduce((n, p) => n + words(p), 0), 1, ['scene.find']]);
+  assert.ok(r.usage.outputTokens > 0);
+  const again = await c.s.send(asked);
+  assert.deepEqual([again.status, c.s.prompts.length], [again.body === answered ? 200 : 409, 2]);
+  await c.command();
+  assert.notEqual(readRequest(c.wire[1]!.asked).requestId, q.requestId, 'the client makes a new id for each call, so its caller has to keep one to repeat a request');
+});
+
+test('a permission that ends during the run gives the product nothing, and the next request does not run', needsClient, async (t) => {
+  let epoch = 1;
+  const c = await connect(t, () => { epoch = 2; return JSON.stringify({ answer: CALLS }); }, { epoch: () => epoch });
+  await assert.rejects(c.command(), status(503));
+  const { asked, answered } = c.wire[0]!, r = readResponse(answered, readRequest(asked), asked);
+  assert.deepEqual([r.status, r.output, r.error?.code], ['failed', null, 'ADMISSION_STALE']);
+  await assert.rejects(c.command(), status(503));
+  assert.equal(c.s.prompts.length, 1);
 });
