@@ -910,6 +910,25 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/orchestration/workflow-documents.test.ts",
+   "tests": [
+    "a plan that rests on documents alone is declined",
+    "a planner sees what a document says as a document, behind everything else",
+    "documents never crowd out code, and what does not fit or is broken is counted"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 7ff0be33 and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/orchestration/workflow-refusals.test.ts",
    "tests": [
     "a patch that works but changes a file the issue does not name is not accepted",
@@ -1135,6 +1154,23 @@
    ],
    "issue": 29,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/receivers/three.test.ts",
+   "tests": [
+    "800 random node trees: every node and vertex is where three.js puts it"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 29,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
@@ -1763,6 +1799,23 @@
    ],
    "issue": 25,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/query/three.test.ts",
+   "tests": [
+    "positions, distances, frames and beams in random scenes agree with three.js"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
