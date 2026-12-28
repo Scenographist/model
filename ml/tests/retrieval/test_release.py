@@ -184,3 +184,57 @@ class ReleaseTests(unittest.TestCase):
 
         with self.assertRaisesRegex(Refusal, "ACCESS_WITHDRAWN"):
             rerank(Scorer(), "lamp", ["a lamp"], project="synthetic", epoch=4, now_ms=lambda: self.now, check=check)
+
+    def test_no_text_stays_after_an_answer_or_a_refusal(self) -> None:
+        def held() -> str:
+            return repr((vars(self.store), vars(self.worker)))
+
+        words = [i.text for i in self.projection.items]
+        self.worker.handle("synthetic", self.ask, self.buffers)
+        self.assertGreater(self.store.held(), 0)
+        self.assertFalse([w for w in words if w in held()])
+        # What was made from it is still there, and a repeated request computes nothing.
+        self.assertEqual(json.loads(self.worker.handle("synthetic", self.ask, self.buffers)[0])["records"]["computed"], 0)
+
+        def cancel() -> None:
+            if self.store.items_held():
+                raise RuntimeError("cancelled")
+
+        self.store.revoke("synthetic", self.projection.epoch)
+        with self.assertRaisesRegex(RuntimeError, "cancelled"):
+            self.worker.handle("synthetic", self.ask, self.buffers, cancel)
+        self.assertFalse([w for w in words if w in held()])
+
+    def test_what_was_settled_goes_with_its_projection_its_epoch_and_its_time(self) -> None:
+        def made() -> None:
+            self.worker.handle("synthetic", self.ask, self.buffers)
+            self.assertGreater(self.store.held(), 0)
+
+        question = self.cases["answers"][0]["request"]
+        made()
+        self.now = self.projection.expires_at
+        # A request about nothing but a question clears it too.
+        self.worker.handle("synthetic", question, {})
+        self.assertEqual(self.store.held(), 0)
+        self.now = 1000
+        self.store = ProjectionStore()
+        self.worker = EmbedCapability(HashEncoder(64), store=self.store, now_ms=lambda: self.now)
+        made()
+        self.store.revoke("synthetic", self.projection.epoch + 1)
+        self.assertEqual(self.store.held(), 0)
+        self.store = ProjectionStore()
+        self.worker = EmbedCapability(HashEncoder(64), store=self.store, now_ms=lambda: self.now)
+        made()
+        self.assertGreater(self.store.drop("synthetic", self.projection.digest), 0)
+        self.assertEqual(self.store.held(), 0)
+        with self.assertRaisesRegex(Refusal, "ACCESS_WITHDRAWN"):
+            self.worker.handle("synthetic", self.ask, self.buffers)
+
+    def test_the_kept_vectors_have_a_limit_in_bytes(self) -> None:
+        store = ProjectionStore(max_bytes=2 * 64 * 4)
+        worker = EmbedCapability(HashEncoder(64), store=store, now_ms=lambda: self.now)
+        for _ in range(3):
+            raw, matrices = worker.handle("synthetic", self.ask, self.buffers)
+            # The answer is whole, also when the cache is not.
+            self.assertEqual(matrices["vectors"].shape[0], len(json.loads(raw)["records"]["subjects"]))
+            self.assertEqual(store.held(), 2)

@@ -5,9 +5,12 @@ project's records and everything that was made from them, under every use. `drop
 does the same for one projection, for a withdrawal that raises no epoch. There is
 no other way to keep a vector, a score or a count. A withdrawal may come from
 another thread than the one that computes.
+
+The texts themselves stay only while they are worked on: `settle` lets them go and
+keeps what was made, under the same digest, epoch and end.
 """
 
-from collections.abc import Callable, Hashable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
 from threading import RLock
 from typing import Any
@@ -24,31 +27,68 @@ class Received:
 
 
 @dataclass(frozen=True, slots=True)
+class _Settled:
+    """What has to be known of a projection whose texts are gone."""
+
+    digest: str
+    epoch: int
+    expires_at: int
+    subjects: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
 class Derived[T]:
     value: T
     reused: bool
 
 
-class ProjectionStore:
-    """`max_derived` counts values, not bytes. The oldest one goes first."""
+def _size(value: object) -> int:
+    size = getattr(value, "nbytes", 0)
+    return size if isinstance(size, int) else 0
 
-    def __init__(self, max_derived: int = 100_000) -> None:
+
+class ProjectionStore:
+    """At most `max_derived` values, and `max_bytes` for those that know their size, as arrays do. The oldest one goes first."""
+
+    def __init__(self, max_derived: int = 100_000, max_bytes: int = 256 * 1024 * 1024) -> None:
         self._epochs: dict[str, int] = {}
         self._held: dict[tuple[str, str], Projection] = {}
+        self._settled: dict[tuple[str, str], _Settled] = {}
         self._derived: dict[tuple[str, str, str, Hashable], Any] = {}
         self._latest: dict[tuple[str, str], int] = {}
         self._dropped: dict[str, set[str]] = {}
-        self._max = max_derived
+        self._max, self._max_bytes, self._bytes = max_derived, max_bytes, 0
         # Never held while something is computed, so a withdrawal waits for no model.
         self._lock = RLock()
 
+    def _remove(self, keys: Iterable[tuple[str, str, str, Hashable]]) -> int:
+        gone = 0
+        for key in keys:
+            self._bytes -= _size(self._derived.pop(key))
+            gone += 1
+        return gone
+
     def _forget(self, project: str) -> int:
-        for key in [k for k in self._held if k[0] == project]:
-            del self._held[key]
-        keys = [k for k in self._derived if k[0] == project]
-        for derived in keys:
-            del self._derived[derived]
-        return len(keys)
+        for held in (self._held, self._settled):
+            for key in [k for k in held if k[0] == project]:
+                del held[key]
+        return self._remove([k for k in self._derived if k[0] == project])
+
+    def settle(self, projection: Projection) -> None:
+        """The work on it is done, or was stopped. Its texts go. Asked again, it has to be sent again."""
+        with self._lock:
+            key = (projection.project, projection.use)
+            if self._held.get(key) is projection:
+                del self._held[key]
+                self._settled[key] = _Settled(
+                    projection.digest, projection.epoch, projection.expires_at, frozenset(i.subject for i in projection.items)
+                )
+
+    def sweep(self, now_ms: int) -> int:
+        """Ends what has run out, for every project. Without it, that waits for the next question about the project."""
+        with self._lock:
+            out = {k[0] for held in (self._held, self._settled) for k, p in held.items() if now_ms >= p.expires_at}
+            return sum(self._forget(project) for project in out)
 
     def revoke(self, project: str, epoch: int) -> int:
         """Rights changed. Returns how many derived values went. An epoch never goes back."""
@@ -67,11 +107,10 @@ class ProjectionStore:
         with self._lock:
             self._dropped.setdefault(project, set()).add(digest)
             gone = 0
-            for key in [k for k, p in self._held.items() if k[0] == project and p.digest == digest]:
-                del self._held[key]
-                for derived in [k for k in self._derived if k[:2] == key]:
-                    del self._derived[derived]
-                    gone += 1
+            for held in (self._held, self._settled):
+                for key in [k for k, p in held.items() if k[0] == project and p.digest == digest]:
+                    del held[key]
+                    gone += self._remove([k for k in self._derived if k[:2] == key])
             return gone
 
     def receive(self, projection: Projection) -> Received:
@@ -82,10 +121,10 @@ class ProjectionStore:
             need(projection.digest not in self._dropped.get(projection.project, ()), "ACCESS_WITHDRAWN", "this projection was withdrawn")
             need(projection.issued_at >= self._latest.get(key, 0), "STALE_PROJECTION", "a newer projection was taken already")
             self._latest[key] = projection.issued_at
-            before = {i.subject for i in self._held[key].items} if key in self._held else set()
+            settled = self._settled.pop(key, None)
+            before = {i.subject for i in self._held[key].items} if key in self._held else set(settled.subjects) if settled else set()
             after = {i.subject for i in projection.items}
-            for derived in [k for k in self._derived if k[:2] == key and k[2] not in after]:
-                del self._derived[derived]
+            self._remove([k for k in self._derived if k[:2] == key and k[2] not in after])
             self._held[key] = projection
             return Received(len(after - before), len(after & before), len(before - after))
 
@@ -99,12 +138,6 @@ class ProjectionStore:
                 self._forget(project)
                 need(False, "RIGHTS_EXPIRED", "a right has run out")
             return held.items
-
-    def expire(self, now_ms: int) -> None:
-        """Lets go of every project whose rights ran out, also when nobody asks for its records again."""
-        with self._lock:
-            for project in {k[0] for k, p in self._held.items() if now_ms >= p.expires_at}:
-                self._forget(project)
 
     def check_epoch(self, project: str, epoch: int) -> None:
         """What was asked under older rights can't leave under newer ones, also when it used no record."""
@@ -151,11 +184,20 @@ class ProjectionStore:
                     result.append(known)
                     continue
                 value = next(made)
-                while self._derived and len(self._derived) >= self._max:
-                    del self._derived[next(iter(self._derived))]
-                self._derived[(project, use, item.subject, recipe)] = value
+                size = _size(value)
+                while self._derived and (len(self._derived) >= self._max or self._bytes + size > self._max_bytes):
+                    self._remove([next(iter(self._derived))])
+                if size <= self._max_bytes:
+                    self._derived[(project, use, item.subject, recipe)] = value
+                    self._bytes += size
                 result.append(Derived(value, False))
         return result
 
     def held(self) -> int:
+        """Derived values."""
         return len(self._derived)
+
+    def items_held(self) -> int:
+        """Records whose text is in memory now."""
+        with self._lock:
+            return sum(len(p.items) for p in self._held.values())
