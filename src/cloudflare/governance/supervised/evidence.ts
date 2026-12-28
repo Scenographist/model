@@ -8,7 +8,7 @@ import { digestJson } from '../../../core/digest.ts';
 import type { JournalPlanStore } from '../../architecture/broker-release/host/index.ts';
 import type { HostedChanges } from '../../changes/hosted/index.ts';
 import type { ChangePlan, Kind } from '../../changes/planner/index.ts';
-import type { Entry, Ledger } from '../../identity/audit/index.ts';
+import { type Entry, type Ledger, undone } from '../../identity/audit/index.ts';
 import type { TrustedSession } from '../../identity/profile/index.ts';
 import type { Facts, Window } from '../../signals/incident-evidence/facts.ts';
 import type { Alert, Change, EvidencePort, Incident, Observation, Service } from '../response/index.ts';
@@ -23,6 +23,8 @@ export interface KnownResource {
   /** The handle in the answers of the tools, or null when they do not measure it. */
   readonly factsRef: string | null;
   readonly dependsOn?: readonly string[];
+  /** The digest of the state that the host last saw and accepted. It is needed while the ledger has no change of this resource, because no list shows who else changed one. */
+  readonly accepted?: string;
 }
 export interface EvidenceOptions {
   readonly clock: Clock;
@@ -136,7 +138,11 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
       out.push({ ref: nameOf('change', auditId), environment, resourceRef: r.name, at, kind, releaseRef: kind === 'release' ? stateName(plan.afterDigest) : null, previousRef: plan.action === 'create' ? null : stateName(plan.beforeDigest), beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest });
     }
     // What is there now has to be what our last change left. Otherwise somebody else was here, and nobody knows when.
-    for (const [name, list] of own) if (services.find((s) => s.ref === name)?.stateDigest !== list.reduce((a, b) => (b.at >= a.at ? b : a)).plan.afterDigest) return null;
+    // The provider lists only deployments, so for anything else without a change of ours only the accepted state can say it.
+    for (const r of resources) {
+      const list = own.get(r.name), listed = r.factsRef !== null && r.kind.endsWith('.deployment'), left = list?.reduce((a, b) => (b.at >= a.at ? b : a)).plan.afterDigest ?? r.accepted;
+      if ((list || !listed) && (left === undefined || services.find((s) => s.ref === r.name)?.stateDigest !== left)) return null;
+    }
     if (resources.some((r) => r.factsRef !== null && r.kind.endsWith('.deployment'))) {
       if (facts?.changes.state !== 'read' || facts.changes.more) return null;
       for (const d of facts.changes.items) {
@@ -150,4 +156,4 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
   }
 }
 
-const became = (e: Entry): 'yes' | 'no' | 'unknown' => (e.status === 'succeeded' || (e.status === 'reconciled' && e.outcome === 'applied') ? 'yes' : e.status === 'failed' || e.status === 'reconciled' ? 'no' : 'unknown');
+const became = (e: Entry): 'yes' | 'no' | 'unknown' => (e.status === 'succeeded' || (e.status === 'reconciled' && e.outcome === 'applied') ? 'yes' : undone(e) ? 'no' : 'unknown');

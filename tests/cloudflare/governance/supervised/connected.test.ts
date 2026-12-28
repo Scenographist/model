@@ -164,6 +164,8 @@ test('stored incidents that were changed, or that close without proof, are refus
   await no({ plan: { ...doc.plan!, targetRef: 'queue-of-others' } });
   await no({ packet: { ...doc.packet!, marker: 'other' } });
   await no({ approvedBy: 'person:owner' });
+  await assert.rejects(docs.keep(doc, null).then(() => docs.keep(doc, { ...repair, extra: 1 } as never)), code('DOCUMENT_REFUSED'));
+  await docs.keep(doc, repair);
   await assert.rejects(docs.keep(doc, { ...repair, plan: { ...repair.plan, toRef: 'state-0000000000000000' } }), code('DOCUMENT_REFUSED'));
   const { head } = docs;
   await docs.keep(doc, repair);
@@ -182,4 +184,43 @@ test('stored incidents that were changed, or that close without proof, are refus
   assert.equal((await docs.retire(x.now() - 31 * DAY, ports)).heldBy, null);
   assert.deepEqual([docs.incidents, docs.repairs, docs.sent, docs.shown], [[], [], [], []]);
   assert.deepEqual((await IncidentDocuments.open({ store: x.store, project: p.host.ledger.project, environment: 'development', expect: docs.head })).incidents, []);
+});
+
+test('a process that dies at any write leaves an incident that the next one can bring to its end', async () => {
+  // One run counts the lines. Then the process dies at each of them, with the line lost and with the line stored but not confirmed.
+  const walk = async (dieAt: number, stored: boolean): Promise<number> => {
+    const x = await connected(), append = x.store.append.bind(x.store), before = x.w.lab.writes;
+    let lines = 0, p = x.first, id = '';
+    x.store.append = async (...a) => { if (++lines !== dieAt) return append(...a); if (stored) await append(...a); throw new Error('the process died'); };
+    const steps = [
+      async () => { id = (await p.work.report(p.s, x.input)).incident.id; }, async () => { if (p.response.incidents[0]!.state === 'proposed') await x.publish(p, id); },
+      async () => { const c = p.host.ledger.byPlan(p.documents.repairs[0]!.changes.at(-1) ?? 'none'); if (!c) await p.work.run(p.s, id, await x.signed(p, id), requestId(++n)); },
+      async () => { await p.work.verify(p.s, id); await x.good(p.host, 10, 9, 9); assert.equal((await p.work.verify(p.s, id)).incident, 'resolved'); },
+    ];
+    let n = 0, died = 0;
+    for (let i = 0; i < steps.length;) {
+      try { await steps[i]!(); i++; } catch (e) {
+        if (++died > 2) throw e;
+        p = await x.again(p);
+        // The issue may be on its way. Here a person looks at GitHub.
+        const open = p.documents.sent.find((s) => s.state === 'open');
+        if (open) { const [kind, marker] = open.key.split(' ') as ['issue' | 'pull', string]; if (!x.github.items.some((g) => g.marker === marker && g.kind === kind)) await p.desk.absent(marker, kind, 'person:reviewer'); }
+      }
+    }
+    assert.deepEqual([x.live(), x.w.lab.writes - before, x.github.items.length, p.documents.incidents.length], [0, 1, 2, 1], `line ${dieAt}, stored ${stored}`);
+    assert.equal(dieAt === 0 ? died : Math.min(died, 1), dieAt === 0 ? 0 : 1);
+    return lines;
+  };
+  const lines = await walk(0, false);
+  assert.ok(lines >= 8, String(lines));
+  for (let at = 1; at <= lines; at++) for (const stored of [false, true]) await walk(at, stored);
+});
+
+test('a resource that we never changed needs a state that the host accepted', async () => {
+  const x = await connected(), { h, refs, w } = x, s = h.session(), live = await h.hosted.for(s).observer.read(refs.dead, 'queue');
+  for (const [accepted, missing] of [[undefined, true], [live.digest, false], ['0'.repeat(64), true]] as const) {
+    const evidence = new ConnectedEvidence({ clock: w.clock, resources: [{ name: 'queue-dead', kind: 'queue', targetRef: refs.dead, factsRef: null, ...(accepted ? { accepted } : {}) }], alerts: () => null, windows: () => null, facts: async () => null, hosted: h.hosted, plans: h.plans, ledger: h.ledger, reader: () => s });
+    await evidence.refresh();
+    assert.equal(evidence.evidence('development', x.now() - MIN, x.now()).unavailable.includes('changes'), missing, String(accepted));
+  }
 });

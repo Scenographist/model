@@ -60,6 +60,7 @@ the same repair can still pass, so ask for the newest.
 | Alerts and their windows | The host. An agent cannot make one |
 
 - The list of changes counts as missing when somebody else may have changed something: the live state is not what our last change left, a deployment is listed that the ledger does not know, or an outcome is unknown. Then only a person decides.
+- A resource without a change of ours needs a state that the host accepted (`accepted`), because the provider lists only deployments. Without one the list counts as missing too.
 - Text of a provider does not get into an incident. Names of resources come from the host, everything else is a number or a digest.
 - No request in a period gives no error rate. It counts neither as good nor as bad.
 

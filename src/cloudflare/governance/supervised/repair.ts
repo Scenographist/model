@@ -45,8 +45,7 @@ export interface SupervisedOptions {
 
 interface Case { readonly packet: Packet; readonly plan: Plan; issue: number | null; /** Every change that was planned for it. The newest is last. */ readonly changes: ChangePlan[]; /** Something is being prepared or carried out. */ busy: boolean; /** Who had signed the approval that the last run named. Stored before anything is sent. */ asked: { readonly grantRef: string; readonly people: readonly string[] } | null; approvers: readonly string[]; repairedAt: number | null }
 /** A repair as data. The changes are in the plan store, and what became of them is in the ledger. */
-export interface SavedRepair { readonly ref: string; readonly incidentId: string; readonly plan: Plan; readonly packet: Packet; readonly issue: number | null; readonly changes: readonly string[]; readonly asked: Case['asked']; readonly approvers: readonly string[]; readonly repairedAt: number | null }
-export const repairRef = (incidentId: string): string => `repair-${incidentId}`;
+export interface SavedRepair { readonly incidentId: string; readonly plan: Plan; readonly packet: Packet; readonly issue: number | null; readonly changes: readonly string[]; readonly asked: Case['asked']; readonly approvers: readonly string[]; readonly repairedAt: number | null }
 export const RECORD_ID = 'sceno.model.cf-repair-record/v1';
 /** The operation under which the ledger keeps the digest of each record. No tool has this name. */
 export const RECORD_OPERATION = 'incident.repair/record';
@@ -73,7 +72,7 @@ export class SupervisedRepair {
   readonly #cases = new Map<string, Case>();
   constructor(options: SupervisedOptions) {
     this.#o = options;
-    for (const { incidentId, ref: _ref, changes, ...c } of options.documents?.repairs ?? []) {
+    for (const { incidentId, changes, ...c } of options.documents?.repairs ?? []) {
       const found = changes.map((ref) => { const p = options.plans?.read(ref); if (!p) throw new Refusal('PLAN_MISSING', 'the plan of a repair is not in the store'); return p; });
       this.#cases.set(incidentId, { ...structuredClone(c), changes: found, busy: false });
     }
@@ -177,7 +176,7 @@ export class SupervisedRepair {
   async #fresh(): Promise<void> { await this.#o.refresh?.(); }
   async #keep(id: string): Promise<void> {
     const c = this.#cases.get(id) ?? null;
-    await this.#o.documents?.keep(this.#o.response.save(id), c && { ref: repairRef(id), incidentId: id, plan: c.plan, packet: c.packet, issue: c.issue, changes: c.changes.map((p) => p.ref), asked: c.asked, approvers: c.approvers, repairedAt: c.repairedAt });
+    await this.#o.documents?.keep(this.#o.response.save(id), c && { incidentId: id, plan: c.plan, packet: c.packet, issue: c.issue, changes: c.changes.map((p) => p.ref), asked: c.asked, approvers: c.approvers, repairedAt: c.repairedAt });
   }
   #case(id: string): Case { const c = this.#cases.get(id); if (!c) throw new Refusal('NOT_FOUND', 'no such incident'); return c; }
   #incident(id: string): Incident { return this.#o.response.incidents.find((i) => i.id === id)!; }
