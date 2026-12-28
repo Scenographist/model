@@ -17,7 +17,7 @@ import { cases, KEY, setup } from './support.ts';
 
 installNetworkGuard('local-only', { relax: true });
 const CLIENT = 'worker/services/modelService.ts';
-const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie'];
+const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie', 'uuid'];
 // Its error log shares a module with a program that writes files. The client gets a file system that refuses every call.
 const CLOSED = ['closeSync', 'fsyncSync', 'openSync', 'renameSync', 'rmSync', 'writeSync', 'readSync', 'fstatSync', 'readFileSync', 'statSync', 'writeFileSync', 'existsSync'];
 const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}', 'node:fs': CLOSED.map((f) => `export const ${f} = () => { throw new Error('the client used ${f}'); };`).join('\n') };

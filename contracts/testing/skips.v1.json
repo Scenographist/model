@@ -1781,7 +1781,7 @@
     "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
    ],
    "issue": 214,
-   "status": "ran and passed at product commit 819c4703, 28 December 2026. The pin has no such client",
+   "status": "ran and passed at product commit f8e349a0, 28 December 2026. The pin has no such client",
    "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {

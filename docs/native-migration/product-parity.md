@@ -117,7 +117,7 @@ At the second candidate:
 
 The model is a script in all of them. At the pin these tests are skipped, because there is no client.
 
-**On the product's main since 28 December.** Pull request 1478 is merged. At `819c4703d422b7403d7ebbd7f6d95b8b66765702` the contract and its shared cases are the same bytes as here (`d4818c9e…f10b01`, `e9e29a21…0ef918`), and six of six tests pass. The client could not be loaded there at first, because the product's error log now shares a module with a program that writes files. It gets a file system that refuses every call, and uses none of it. Two tests are new:
+**On the product's main since 28 December.** Pull request 1478 is merged. At `819c4703d422b7403d7ebbd7f6d95b8b66765702` the contract and its shared cases are the same bytes as here (`d4818c9e…f10b01`, `e9e29a21…0ef918`), and six of six tests pass. The same holds at `f8e349a0`, where the client also loads the `uuid` package. At `819c4703` it could not be loaded at first, because the product's error log now shares a module with a program that writes files. It gets a file system that refuses every call, and uses none of it. Two tests are new:
 
 - each answer names the digest of the exact request, the model, the profile and every context item. The tokens are counted again on this side and agree, and the same bytes sent twice run once;
 - when the permission ends during the run, the signed answer says so and holds no proposal, the product shows none, and the next request does not run.
