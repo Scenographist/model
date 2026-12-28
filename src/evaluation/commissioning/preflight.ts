@@ -27,7 +27,7 @@ export const PREFLIGHT: readonly PreflightItem[] = Object.freeze([
   item('contract-subject', 'contract', 'A product admission contract that can name a checkpoint and a runtime binary', 'product owner', 'product contract reviewer', 'Move the product pin back', 'The previous pin, with its conformance result', 'product #615'),
   item('contract-real-run', 'contract', 'A product runner that accepts a real, admitted run', 'product owner', 'product contract reviewer', 'Move the product pin back', 'The previous pin, with its conformance result', 'product #614'),
   item('contract-activation', 'contract', 'A reviewed change that lets the gateway use a real backend', 'model repository owner', 'reviewer who did not write the change', 'Revert the change', 'The denial tests passing again', 'model #11'),
-  item('contract-signatures', 'contract', 'A way to verify who signed an approval, with rotation and revocation', 'security owner', 'reviewer who holds no signing key', 'Revoke the key and raise the epoch', 'An old approval being refused', 'model #6, product #615'),
+  item('contract-signatures', 'contract', 'Reviewed keys of the owner, so that a signed grant can count; the check itself exists', 'security owner', 'reviewer who holds no signing key', 'Revoke the key and raise the epoch', 'An old approval being refused', 'model #6, product #615'),
   item('rights', 'approval', 'Written permission to use this checkpoint and this exact conversion for this purpose', 'rights owner', 'reviewer who read both license texts', 'Withdraw the permission and raise the epoch', 'A refused load under the new epoch', 'product #613'),
   item('retrieval', 'approval', 'Permission for each source the model may be shown', 'rights owner', 'reviewer of the source manifest', 'Remove the source and rebuild the manifest', 'A manifest digest without the source', 'product #613'),
   item('model-installation', 'approval', 'Permission to place these exact files on this one machine', 'owner', 'person who computes the digests and did not fetch the files', 'Uninstall and empty the caches', 'A completed uninstall journal', 'product #614'),
@@ -122,7 +122,8 @@ export interface LiveResult {
 /**
  * The real preflight. `subjectKinds` is what the pinned admission schema lists,
  * or null when no product repository was given. Approvals may be passed in, and
- * none can count: nothing here can tell who signed one.
+ * none can count: these are not signed. A signed native grant can be checked
+ * (src/admission/native-grant.ts), but no key for one was reviewed.
  */
 export function livePreflight(profile: RuntimeProfile, backend: Backend, subjectKinds: readonly string[] | null, approvals: Readonly<Record<string, unknown>> = {}): LiveResult {
   const readHere = PRODUCT_SHA === CONTRACTS_READ_AT;
@@ -133,7 +134,7 @@ export function livePreflight(profile: RuntimeProfile, backend: Backend, subject
     'contract-subject': subjectKinds?.some((k) => /checkpoint|model|runtime/i.test(k)) || !readHere ? 'READ_CONTRACT_AGAIN' : 'UNSUPPORTED_BY_PRODUCT',
     'contract-real-run': readHere ? 'UNSUPPORTED_BY_PRODUCT' : 'READ_CONTRACT_AGAIN',
     'contract-activation': denied ? 'DISABLED_HERE' : 'READ_CONTRACT_AGAIN',
-    'contract-signatures': 'NO_VERIFIER',
+    'contract-signatures': 'NO_REVIEWED_KEY',
   };
   const items = PREFLIGHT.map((i) => result(i, codes[i.id] ?? (Object.hasOwn(approvals, i.id) ? 'UNVERIFIABLE' : 'MISSING')));
   const body = { status: 'BLOCKED', eligible: false, productSha: PRODUCT_SHA, missing: items.filter((i) => !i.satisfied).map((i) => i.id), items } as const;
