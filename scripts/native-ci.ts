@@ -78,7 +78,7 @@ function supply(job: Job, folder: string): { packages: Locked[]; licences: Map<s
   return { packages, licences, used: packages.filter((p) => p.own || licences.has(`${p.name} ${p.version}`)) };
 }
 
-/** Programs and libraries that others load, by name. Two builds in two folders. */
+/** Programs and libraries that others load, by name. Always from an empty folder of the same name: generated code can carry the path of its folder. */
 function build(folder: string, target: string): Record<string, string> {
   rmSync(target, { recursive: true, force: true });
   // Without a flag Cargo builds the libraries and programs that there are. With --lib it stops where a workspace has none.
@@ -114,9 +114,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (command === 'repeat' && job) {
     const outputs: Record<string, string> = {}, problems: string[] = [];
     for (const f of job.folders()) {
-      const first = build(f, join(folder, 'first')), second = build(f, join(folder, 'second'));
+      const first = build(f, join(folder, 'build')), second = build(f, join(folder, 'build'));
       for (const n of new Set([...Object.keys(first), ...Object.keys(second)])) { if (first[n] !== second[n]) problems.push(`${f}: ${n}: two builds of the same source differ`); outputs[`${f}: ${n}`] = first[n] ?? 'missing'; }
     }
+    rmSync(join(folder, 'build'), { recursive: true, force: true });
     write(folder, `${name}.outputs.json`, outputs);
     finish(Object.keys(outputs).length ? problems : ['nothing was built'], `${Object.keys(outputs).length} files are the same in both builds.`);
   } else if (command === 'report' && job) {
