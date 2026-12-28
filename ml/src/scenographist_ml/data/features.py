@@ -5,7 +5,7 @@ Labels are not an input here, and cannot be: this module does not import them.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .candidates import Candidate
@@ -22,7 +22,7 @@ from .scene import (
     scene_violations,
     unknown_constraints,
 )
-from .schema import Task, judge, open_questions
+from .schema import Task, Verdict, judge, open_questions
 
 FEATURE_VERSION = "scene-cue-features/3"
 PRODUCT_FEATURES = (
@@ -58,7 +58,21 @@ class ProductFeatures:
                 self.unsupported_ops)  # fmt: skip
 
 
-def product_features(task: Task, candidate: Candidate) -> ProductFeatures:
+@dataclass(frozen=True, slots=True)
+class Before:
+    """What is the same for every candidate of a task, so that it is measured once."""
+
+    #: Broken rules of the scene as it is, as the product counts them.
+    broken: int
+    misses: tuple[float, float, float]
+
+
+def before(task: Task) -> Before:
+    rules = [c for c in task.constraints if c.kind in PRODUCT_RULES]
+    return Before(len(scene_violations(task.scene)) + len(constraint_failures(task.scene, rules)), _misses(task, None))
+
+
+def product_features(task: Task, candidate: Candidate, verdict: Verdict | None = None, known: Before | None = None) -> ProductFeatures:
     """The product's `features()`, with the rules that the product knows.
 
     Its caller refuses unsupported operations earlier, so that count is always 0.
@@ -69,18 +83,18 @@ def product_features(task: Task, candidate: Candidate) -> ProductFeatures:
         if op.type == "move" and op.target in by_id and isinstance(op.value, tuple):
             p = by_id[op.target].position
             moved += math.hypot(op.value[0] - p[0], op.value[2] - p[2])
-    after = judge(task, candidate).after
+    after = (verdict or judge(task, candidate)).after
     if after is None:
         return ProductFeatures(0, 1, 0, 1, len(candidate.ops), moved)
+    was = known or before(task)
     rules = [c for c in task.constraints if c.kind in PRODUCT_RULES]
-    before = len(scene_violations(task.scene)) + len(constraint_failures(task.scene, rules))
     broken, failed = len(scene_violations(after)), len(constraint_failures(after, rules))
-    return ProductFeatures(int(broken == 0), broken, failed, broken + failed - before, len(candidate.ops), moved)
+    return ProductFeatures(int(broken == 0), broken, failed, broken + failed - was.broken, len(candidate.ops), moved)
 
 
-def wish_misses(task: Task, candidate: Candidate | None) -> list[float]:
+def wish_misses(task: Task, candidate: Candidate | None, verdict: Verdict | None = None) -> list[float]:
     """Metres or seconds by which each wish is missed, for the edited scene or for the scene as it is."""
-    verdict = judge(task, candidate) if candidate else None
+    verdict = (verdict or judge(task, candidate)) if candidate else None
     scene = verdict.after if verdict and verdict.after else task.scene
     cues, by_id = (verdict.cues if verdict else task.timing.cues), scene.by_id()
     out = []
@@ -96,10 +110,10 @@ def wish_misses(task: Task, candidate: Candidate | None) -> list[float]:
     return out
 
 
-def _misses(task: Task, candidate: Candidate | None) -> tuple[float, float, float]:
+def _misses(task: Task, candidate: Candidate | None, each: Sequence[float] | None = None) -> tuple[float, float, float]:
     """The mean for each kind of wish."""
     found: dict[str, list[float]] = {"distance": [], "height": [], "cue": []}
-    for o, miss in zip(task.objectives, wish_misses(task, candidate), strict=True):
+    for o, miss in zip(task.objectives, wish_misses(task, candidate) if each is None else each, strict=True):
         found[o.kind].append(miss)
     d, h, c = (sum(v) / len(v) if v else 0.0 for v in found.values())
     return d, h, c
@@ -110,19 +124,26 @@ def _sight(scene: Scene, pairs: Sequence[tuple[str, ...]]) -> float:
     by_id, least = scene.by_id(), 2.0
     for a, b in ((by_id[p[0]], by_id[p[1]]) for p in pairs if all(i in by_id for i in p)):
         start, end = eye(a), eye(b)
+        (nx, fx), (ny, fy), (nz, fz) = ((min(s, e), max(s, e)) for s, e in zip(start, end, strict=True))
         for low, high in (box(o) for o in scene.objects if o.id not in (a.id, b.id) and KINDS[o.kind][0]):
+            # No point of the line can be nearer than the box around the line. Rounding up here could lose a last digit.
+            apart = (max(low[0] - fx, 0.0, nx - high[0]), max(low[1] - fy, 0.0, ny - high[1]), max(low[2] - fz, 0.0, nz - high[2]))
+            if math.sqrt(sum(v * v for v in apart)) > least + 1e-9:
+                continue
             for i in range(33):
                 at = [s + (e - s) * i / 32 for s, e in zip(start, end, strict=True)]
                 least = min(least, math.sqrt(sum(max(lo - v, 0.0, v - hi) ** 2 for lo, v, hi in zip(low, at, high, strict=True))))
     return least
 
 
-def candidate_features(task: Task, candidate: Candidate) -> tuple[float, ...]:
-    verdict = judge(task, candidate)
+def candidate_features(task: Task, candidate: Candidate, verdict: Verdict | None = None, known: Before | None = None) -> tuple[float, ...]:
+    """`verdict` is that of `judge` for this very pair, and `known` that of `before`, where a caller has them."""
+    verdict, known = verdict or judge(task, candidate), known or before(task)
     after = verdict.after or task.scene
     others = {c.kind for c in task.constraints} - {*PRODUCT_RULES}
     by_id, was = after.by_id(), task.scene.by_id()
-    miss, before = _misses(task, candidate), _misses(task, None)
+    each = wish_misses(task, candidate, verdict)
+    miss = _misses(task, candidate, each)
     slack = [
         footprint_gap(by_id[c.objects[0]], by_id[c.objects[1]]) - c.metres
         for c in task.constraints
@@ -142,11 +163,11 @@ def candidate_features(task: Task, candidate: Candidate) -> tuple[float, ...]:
     waits = [(cues[b] - cues[a] - c.ticks) / TICKS_PER_SECOND for c in task.constraints if c.kind == "cue-gap" and c.ticks is not None
              for a, b in [c.objects] if a in cues and b in cues]  # fmt: skip
     values = (
-        *product_features(task, candidate).values(), *miss, sum(before) - sum(miss), min(slack, default=0.0),
+        *product_features(task, candidate, verdict, known).values(), *miss, sum(known.misses) - sum(miss), min(slack, default=0.0),
         len(touched), change, len(open_questions(task, candidate)),
         sum(w["code"] in others for w in verdict.witnesses), *(kinds.count(o) for o in SUPPORTED_OPS),
         len(candidate.cues),
-        max(wish_misses(task, candidate), default=0.0), _sight(after, sights) if sights else 0.0, min(waits, default=0.0),
+        max(each, default=0.0), _sight(after, sights) if sights else 0.0, min(waits, default=0.0),
         sum(was[i].group == "lights" for i in touched), sum(was[i].kind == "camera" for i in touched),
     )  # fmt: skip
     return tuple(max(-LIMIT, min(LIMIT, float(v))) for v in values)
@@ -167,5 +188,7 @@ def scene_features(task: Task) -> tuple[float, ...]:
     )  # fmt: skip
 
 
-def table(task: Task) -> tuple[Sequence[float], list[tuple[float, ...]]]:
-    return scene_features(task), [candidate_features(task, c) for c in task.candidates]
+def table(task: Task, verdicts: Mapping[str, Verdict] | None = None) -> tuple[Sequence[float], list[tuple[float, ...]]]:
+    """`verdicts` are those of `judge` by candidate id, from whoever has checked the same task already."""
+    known = before(task)
+    return scene_features(task), [candidate_features(task, c, (verdicts or {}).get(c.id), known) for c in task.candidates]

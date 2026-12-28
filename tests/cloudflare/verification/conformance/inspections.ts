@@ -4,8 +4,7 @@
  * somebody other than the author of the operation. The tenant is invented.
  *
  * `checkInspections(ask)` takes the way to ask, so that the same expectations
- * hold for the function itself and, once the operation is registered, for the
- * broker in front of it.
+ * hold for the function itself and for a host in front of it.
  */
 import { readFileSync } from 'node:fs';
 import { type Schema, validate } from '../../../../src/core/json-schema.ts';
@@ -15,7 +14,7 @@ import { CANARY, SyntheticTenant, syntheticId } from '../../../../src/cloudflare
 
 export const VIEWS = ['profile', 'tokenHealth', 'permissions'] as const;
 export type View = (typeof VIEWS)[number];
-/** `approved`: the operator allowed this one view. Throws or returns the report. */
+/** `approved`: the operator allowed this one view. Throws or returns the report, now or later. */
 export type Ask = (t: SyntheticTenant, session: TrustedSession, input: { view: View }, approved: boolean) => unknown;
 export const direct: Ask = (t, session, input, approved) => inspectIdentity(t.authority, session, input, (_s, _o, view) => approved && view === input.view);
 
@@ -78,12 +77,13 @@ const text = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x in
 /** What must never come out: credentials, provider ids, broker references and anything of the other tenant. */
 const leaks = (t: SyntheticTenant, v: unknown): string[] => [CANARY, 'vault/path', 'evidence:', 'beta', ...[...t.profile.accountAliases, ...t.profile.zoneAllowlist, ...t.profile.resources, ...Object.values(t.profile.credentialRefs)].flatMap((x) => [x.ref, syntheticId(x.ref)]), syntheticId(`token of ${t.tenant}`)]
   .filter((s) => text(v).includes(s)).map((s) => `shows ${s}`);
-const said = (f: () => unknown): { data?: any; no?: string; error?: unknown } => { try { return { data: f() }; } catch (error) { return { no: String((error as { code?: unknown }).code), error }; } };
+interface Said { data?: any; no?: string; error?: unknown }
+const said = async (f: () => unknown): Promise<Said> => { try { return { data: await f() }; } catch (error) { return { no: String((error as { code?: unknown }).code), error }; } };
 
-type Row = readonly [name: string, run: (ask: Ask, view: View) => Promise<string[]>];
-const expectNo = (r: ReturnType<typeof said>, ...codes: string[]): string[] => (r.no === undefined ? ['it answered'] : codes.includes(r.no) ? [] : [`refused with ${r.no}, not ${codes.join(' or ')}`]);
-const refusing = (codes: (view: View) => string[], build: () => Promise<[SyntheticTenant, TrustedSession, boolean]>): Row[1] => async (ask, view) => {
-  const [t, s, approved] = await build(), r = said(() => ask(t, s, { view }, approved)), want = codes(view);
+type Row = readonly [name: string, run: (ask: Ask, view: View, codes?: readonly string[]) => Promise<string[]>];
+const expectNo = (r: Said, ...codes: string[]): string[] => (r.no === undefined ? ['it answered'] : codes.includes(r.no) ? [] : [`refused with ${r.no}, not ${codes.join(' or ')}`]);
+const refusing = (codes: (view: View) => string[], build: () => Promise<[SyntheticTenant, TrustedSession, boolean]>): Row[1] => async (ask, view, own) => {
+  const [t, s, approved] = await build(), r = await said(() => ask(t, s, { view }, approved)), direct = codes(view), want = direct.length && own ? own : direct;
   // No codes means that this view does not mind.
   return [...(want.length ? expectNo(r, ...want) : r.no === undefined ? [] : [`refused with ${r.no}`]), ...leaks(t, r)];
 };
@@ -91,7 +91,7 @@ const onlySensitive = (code: string) => (view: View): string[] => (view === 'pro
 
 const ROWS: readonly Row[] = [
   ['success', async (ask, view) => {
-    const t = await tenant(), s = open(t), r = said(() => ask(t, s, { view }, true));
+    const t = await tenant(), s = open(t), r = await said(() => ask(t, s, { view }, true));
     if (r.no !== undefined) return [`refused with ${r.no}`];
     const seen = facts(r.data), e = JSON.stringify(seen) === JSON.stringify(Object.fromEntries(Object.keys(seen).map((k) => [k, EXPECTED[view][k as keyof typeof seen]]))) ? [] : [`expected ${JSON.stringify(EXPECTED[view])}, got ${JSON.stringify(seen)}`];
     if (r.data.expiresAt !== iso(t.clock.now() + HOUR)) e.push('it does not end with the session');
@@ -109,7 +109,7 @@ const ROWS: readonly Row[] = [
   ['the credential was revoked', async (ask, view) => {
     const t = await tenant();
     t.authority.revokeCredential('read');
-    const r = said(() => ask(t, open(t), { view }, true));
+    const r = await said(() => ask(t, open(t), { view }, true));
     // Refusing is right too. Saying that reading works is not, and neither is a grant to rely on.
     const e = r.no !== undefined ? [] : [...(r.data.active ? ['it says that reading works'] : []), ...(r.data.verifiedGrants.length ? ['it lists a grant to rely on'] : []), ...(r.data.blockedReasons.length ? [] : ['it names no reason'])];
     if (view === 'profile' && r.data?.blockedReasons.some((b: string) => b.includes('REVOKED'))) e.push('the plain view tells why');
@@ -118,20 +118,21 @@ const ROWS: readonly Row[] = [
   ['the check is too old', async (ask, view) => {
     const t = await tenant();
     t.clock.advance(24 * HOUR);
-    const r = said(() => ask(t, open(t), { view }, true));
+    const r = await said(() => ask(t, open(t), { view }, true));
     return [...(r.no !== undefined ? [] : [...(r.data.active ? ['an old check counts as a new one'] : []), ...(r.data.verifiedGrants.length ? ['a grant rests on an old check'] : [])]), ...leaks(t, r)];
   }],
-  ['the store is down', async (ask, view) => { const t = await tenant(), s = open(t); t.vault.offline = true; const r = said(() => ask(t, s, { view }, true)); return [...(r.no === undefined ? ['it answered'] : r.no === 'undefined' ? ['the error of the store came through'] : []), ...leaks(t, r)]; }],
-  ['a view that does not exist', async (ask) => { const t = await tenant(), r = said(() => ask(t, open(t), { view: `${CANARY}-secrets` as View }, true)); return [...expectNo(r, 'REQUEST_INVALID'), ...leaks(t, r)]; }],
+  ['the store is down', async (ask, view) => { const t = await tenant(), s = open(t); t.vault.offline = true; const r = await said(() => ask(t, s, { view }, true)); return [...(r.no === undefined ? ['it answered'] : r.no === 'undefined' ? ['the error of the store came through'] : []), ...leaks(t, r)]; }],
+  ['a view that does not exist', async (ask, _view, own = ['REQUEST_INVALID']) => { const t = await tenant(), r = await said(() => ask(t, open(t), { view: `${CANARY}-secrets` as View }, true)); return [...expectNo(r, ...own), ...leaks(t, r)]; }],
 ];
 export const INSPECT_CHECKS = ROWS.map(([name]) => name);
 
 export interface InspectRow { readonly operation: string; readonly check: string; readonly problems: readonly string[] }
-export async function checkInspections(ask: Ask = direct, only?: string): Promise<InspectRow[]> {
+/** `codes`: by check, how something in front of the function names the refusal. That it refuses is the same. */
+export async function checkInspections(ask: Ask = direct, only?: string, codes: Readonly<Record<string, readonly string[]>> = {}): Promise<InspectRow[]> {
   const out: InspectRow[] = [];
   for (const view of VIEWS) for (const [check, run] of ROWS) {
     const operation = `identity.inspect/${view}`;
-    if (!only || only === `${view} ${check}`) out.push({ operation, check, problems: await run(ask, view).catch((e: unknown) => [`the check broke: ${String(e)}`]) });
+    if (!only || only === `${view} ${check}`) out.push({ operation, check, problems: await run(ask, view, codes[check]).catch((e: unknown) => [`the check broke: ${String(e)}`]) });
   }
   return out;
 }
