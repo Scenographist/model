@@ -109,6 +109,7 @@ def _optimize(root: Path, against: Path | None, turns: int) -> dict[str, object]
     from .data.files import frozen  # noqa: PLC0415
     from .optimization import handover, measure, variants  # noqa: PLC0415
 
+    _in_repository(root)
     out: dict[str, object] = {}
     if against:
         out["decisions"] = measure.compare(root, against.resolve(), Path(__file__).resolve().parents[1], turns)

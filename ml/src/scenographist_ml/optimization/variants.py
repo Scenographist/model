@@ -139,6 +139,7 @@ def study(pairs: Sequence[tuple[Task, Labels]], gate: Mapping[str, Any], archite
     found: dict[str, dict[str, list[float]]] = {}
     sizes: dict[str, int] = {}
     changed: dict[str, int] = {}
+    forbidden: dict[str, int] = {}
     blocked: dict[str, str] = {}
     for seed in range(own["seeds"]):
         model = build(architecture, seed)
@@ -158,6 +159,7 @@ def study(pairs: Sequence[tuple[Task, Labels]], gate: Mapping[str, Any], archite
                     mask = b.mask[0]
                     own_rows["error"].append(float((got[mask] - want[mask]).abs().max()))
                     changed[v.name] = changed.get(v.name, 0) + int(int(got.argmax()) != int(want.argmax()))
+                    forbidden[v.name] = forbidden.get(v.name, 0) + int(not mask[int(got.argmax())])
                     order = got.argsort(descending=True, stable=True)[: int(mask.sum())].tolist()
                     value = ndcg([labels.candidates[task.candidates[i].id].grade for i in order], 3)
                     own_rows["ndcg"].append(value or 0.0)
@@ -168,12 +170,14 @@ def study(pairs: Sequence[tuple[Task, Labels]], gate: Mapping[str, Any], archite
         against = [
             text for bad, text in (
                 (changed[name] > own["topPickChanged"], f"another first answer in {changed[name]} of {len(base['ndcg'])}"),
+                (forbidden[name] > own["notAllowedProposed"], f"a forbidden first answer in {forbidden[name]}"),
                 (max(own_rows["error"]) > own["largestScoreError"], "a score is too far off"), (lost > own["ndcgLost"], "a worse order"),
             ) if bad
         ]  # fmt: skip
         out[name] = {
             "sizeBytes": sizes[name], "p50Ms": quantile(own_rows["ms"], 0.5), "p95Ms": quantile(own_rows["ms"], 0.95),
-            "largestScoreError": max(own_rows["error"]), "topPickChanged": changed[name], "ndcgLost": lost, "sameEnough": not against,
+            "largestScoreError": max(own_rows["error"]), "topPickChanged": changed[name], "notAllowedProposed": forbidden[name],
+            "ndcgLost": lost, "sameEnough": not against,
             "against": list(against),
         }  # fmt: skip
     return {
