@@ -64,6 +64,13 @@ def _kept(where: Path, documents: Mapping[str, Mapping[str, Any]], check: bool) 
     return "written"
 
 
+def _in_repository(root: Path) -> Path:
+    """Nothing is made or compared in a folder that has no contracts. Asked before any work."""
+    if not (root / "contracts/ml/scene-cue").is_dir():
+        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    return root
+
+
 def _expert(root: Path, check: bool) -> dict[str, object]:
     """Compiles the made-up expert edits and keeps what it gives, or compares."""
     import tempfile  # noqa: PLC0415
@@ -72,12 +79,13 @@ def _expert(root: Path, check: bool) -> dict[str, object]:
     from .data.expert_fixture import write  # noqa: PLC0415
     from .data.expert_pairs import export  # noqa: PLC0415
 
+    where = _in_repository(root) / "contracts/ml/expert-pairs"
     with tempfile.TemporaryDirectory() as scratch:
         intake, rights = write(Path(scratch) / "in")
         manifest, receipt = export(Path(scratch) / "in", Path(scratch) / "out", intake, rights)
         listed = parse_json((Path(scratch) / "in/intake.json").read_bytes())
     files = {"intake.v1.json": listed, "manifest.v1.json": manifest, "receipt.v1.json": receipt}
-    done = _kept(root / "contracts/ml/expert-pairs", files, check)
+    done = _kept(where, files, check)
     return {done: sorted(files), "synthetic": True, "totals": receipt["totals"], "refused": receipt["refused"]}
 
 
@@ -85,10 +93,11 @@ def _curriculum(root: Path, check: bool) -> dict[str, object]:
     """Makes the rooms of all six fields and keeps the manifest and the report, or compares."""
     from .curriculum import build  # noqa: PLC0415
 
+    where = _in_repository(root) / "contracts/evaluation/domain-curriculum"
     found = build.everything()
     manifest = build.manifest(found)
     files = {"manifest.v1.json": manifest, "report.v1.json": build.report(found, str(manifest["sha256"]))}
-    done = _kept(root / "contracts/evaluation/domain-curriculum", files, check)
+    done = _kept(where, files, check)
     return {done: sorted(files), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
 
 
@@ -107,9 +116,7 @@ def _evaluate(root: Path, check: bool) -> dict[str, object]:
     from .evaluation.compare import baselines  # noqa: PLC0415
     from .runtime.artifacts import pretty  # noqa: PLC0415
 
-    where = root / "contracts/ml/scene-cue"
-    if not where.is_dir():
-        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    where = _in_repository(root) / "contracts/ml/scene-cue"
     results = {"baseline-results.v1.json": baselines(), "challenge-results.v1.json": report()}
     for name, out in results.items():
         if not check:
