@@ -19,7 +19,7 @@ let root, install, code, fleet, isolated;
 
 before(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'sceno-fleet-')); install = path.join(root, 'install');
-  for (const name of ['native', 'shared', 'worker', 'migrations', 'deployment']) await cp(name, path.join(install, name), { recursive: true });
+  for (const name of ['native', 'shared', 'worker', 'migrations', 'deployment', 'scripts']) await cp(name, path.join(install, name), { recursive: true });
   for (const name of ['package.json', 'tsconfig.json']) await cp(name, path.join(install, name));
   await symlink(path.resolve('node_modules'), path.join(install, 'node_modules'));
   const packed = await pack(await workerFiles(program, 'gpu'), 'fleet-test'), tar = path.join(root, 'worker.tar');

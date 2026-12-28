@@ -1,0 +1,40 @@
+{
+ "schema": "sceno.model.cue-scene/v1",
+ "note": "Original and synthetic, CC0-1.0. A visitor walks to a plinth, the house goes dark, a light shows the object, and a camera and a sound start on one tick. Metres, y up. {\"s\": \"22\"} is 22 seconds in ticks of the clock in use.",
+ "project": "cue-examples", "scene": "gallery-reveal", "revision": 7,
+ "score": {
+  "frameRate": { "num": 25, "den": 1 }, "durationTicks": { "s": 60 }, "loop": null,
+  "tracks": [
+   { "id": "house", "target": { "kind": "light", "id": "house-lights" }, "param": "intensity", "base": 1 },
+   { "id": "key", "target": { "kind": "light", "id": "key-light" }, "param": "intensity", "base": 0 },
+   { "id": "view", "target": { "kind": "camera", "id": "reveal-camera" }, "param": "level", "base": 0 },
+   { "id": "bed", "target": { "kind": "media", "id": "theme" }, "param": "gain", "base": 0 },
+   { "id": "hit", "target": { "kind": "media", "id": "sting" }, "param": "gain", "base": 0 }
+  ],
+  "cues": [
+   { "id": "music", "order": 0, "trigger": { "type": "time", "at": { "s": 0 } }, "changes": [{ "trackId": "bed", "curve": "linear", "points": [{ "at": { "s": 1 }, "value": 1 }] }] },
+   { "id": "blackout", "order": 0, "trigger": { "type": "time", "at": { "s": 18 } }, "changes": [{ "trackId": "house", "curve": "linear", "points": [{ "at": { "s": 1 }, "value": 0 }] }] },
+   { "id": "reveal", "order": 0, "trigger": { "type": "zone-entry", "zoneId": "plinth-view", "after": { "s": 19 }, "rearm": "once" }, "changes": [{ "trackId": "key", "curve": "linear", "points": [{ "at": { "s": 2 }, "value": 1 }] }] },
+   { "id": "camera", "order": 0, "trigger": { "type": "time", "at": { "s": 22 } }, "changes": [{ "trackId": "view", "curve": "step", "points": [{ "at": { "s": 0 }, "value": 1 }] }] },
+   { "id": "sting", "order": 1, "trigger": { "type": "time", "at": { "s": 22 } }, "changes": [{ "trackId": "hit", "curve": "step", "points": [{ "at": { "s": 0 }, "value": 1 }] }] },
+   { "id": "flash", "order": 0, "trigger": { "type": "time", "at": { "s": 30 } }, "changes": [{ "trackId": "key", "curve": "linear", "points": [{ "at": { "s": "0.5" }, "value": 0.2 }] }] },
+   { "id": "house-up", "order": 0, "trigger": { "type": "manual", "at": { "s": 40 } }, "changes": [{ "trackId": "house", "curve": "linear", "points": [{ "at": { "s": 3 }, "value": 1 }] }] }
+  ]
+ },
+ "objects": [
+  { "id": "plinth", "position": [2, 0.5, 4], "size": [0.5, 1, 0.5] },
+  { "id": "speaker", "position": [0, 1.2, 0], "size": [0.4, 0.6, 0.4] }
+ ],
+ "points": { "listener": [3, 1.2, 4] },
+ "anchors": [
+  { "id": "arrival", "kind": "route-arrival", "zone": "plinth-view", "at": { "s": 20 }, "basis": "measured", "jitter": { "s": "0.5" }, "route": [[6, -6], [6, 4], [3, 4]], "width": 1.2, "dependsOn": ["plinth"] }
+ ],
+ "rules": [
+  { "id": "dark-first", "why": "The room is dark before the light shows the object, and for 3 s at most.", "from": { "cue": "blackout", "edge": "end" }, "to": { "cue": "reveal", "edge": "start" }, "min": 0, "max": { "s": 3 } },
+  { "id": "with-the-visitor", "why": "The light comes when the visitor does.", "from": { "anchor": "arrival" }, "to": { "cue": "reveal", "edge": "start" }, "min": 0, "max": { "s": "0.5" } },
+  { "id": "camera-after-light", "why": "The camera starts about when the light is up.", "from": { "cue": "reveal", "edge": "end" }, "to": { "cue": "camera", "edge": "start" }, "min": { "s": "-1" }, "max": { "s": "1.5" } },
+  { "id": "camera-with-sting", "why": "On one tick.", "from": { "cue": "camera", "edge": "start" }, "to": { "cue": "sting", "edge": "start" }, "min": 0, "max": 0 },
+  { "id": "sting-on-beat", "why": "Sample 1,056,000 of the music, at 48 kHz.", "from": { "cue": "music", "sample": 1056000, "rate": 48000 }, "to": { "cue": "sting", "edge": "start" }, "min": 0, "max": 0 },
+  { "id": "heard-in-time", "why": "The sound reaches the visitor within 20 ms of the picture.", "from": { "cue": "camera", "edge": "start" }, "to": { "cue": "sting", "from": "speaker", "heardAt": "listener", "metresPerSecond": "343" }, "min": 0, "max": { "s": "0.02" } }
+ ]
+}

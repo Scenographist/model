@@ -41,7 +41,7 @@ export async function incident(change: { readonly logs?: readonly string[]; read
     metrics: { after: async () => ({ observations: measured, unavailable }) },
   });
   const input = (alertRef = 'alert-1') => ({ alertRef, windowRef: 'window-1', releaseRef: null });
-  const publish = async (r: Awaited<ReturnType<typeof work.report>>): Promise<void> => { await desk.publish(r.packet!, desk.allow(r.packet!, 'person:reviewer', now()), now()); work.published(r.incident.id); };
+  const publish = async (r: Awaited<ReturnType<typeof work.report>>): Promise<void> => { await desk.publish(r.packet!, desk.allow(r.packet!, 'person:reviewer', now()), now()); await work.published(r.incident.id); };
   const reported = async () => { const r = await work.report(s, input()); await publish(r); return r; };
   const signed = async (id: string): Promise<string> => { const { change: c, request } = await work.prepare(s, id); h.p.engine.submitApproval(h.p.sign(request)); return h.hosted.grantRef(s, c)!; };
   const good = async (...v: number[]): Promise<void> => { measured.push(...values(now() + MIN, ...v)); await h.wait((v.length + 1) * MIN); };
