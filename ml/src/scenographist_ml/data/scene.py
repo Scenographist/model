@@ -279,14 +279,26 @@ def scene_violations(scene: Scene) -> list[Witness]:
         beyond = max(-w / 2 - low[0], high[0] - w / 2, -d / 2 - low[2], high[2] - d / 2, -low[1], high[1] - h)
         if KINDS[o.kind][1] and beyond > 1e-7:
             out.append({"code": "out-of-bounds", "objects": [o.id], "metres": beyond})
-    for i, a in enumerate(scene.objects):
-        for b in scene.objects[i + 1 :]:
-            if a.group != b.group or a.parent != b.parent or not (KINDS[a.kind][0] and KINDS[b.kind][0]):
+    # Only solid things of one group and one parent can be in each other's way.
+    alike: dict[tuple[str, str | None], list[tuple[str, Vec, Vec]]] = {}
+    for o in scene.objects:
+        if KINDS[o.kind][0]:
+            alike.setdefault((o.group, o.parent), []).append((o.id, *boxes[o.id]))
+    place = dict.fromkeys(alike, 0)
+    for o in scene.objects:
+        if not KINDS[o.kind][0]:
+            continue
+        key = (o.group, o.parent)
+        place[key] += 1
+        (alx, aly, alz), (ahx, ahy, ahz) = boxes[o.id]
+        for i, (blx, bly, blz), (bhx, bhy, bhz) in alike[key][place[key] :]:
+            # Most pairs are apart along the first direction already.
+            x = (ahx if ahx < bhx else bhx) - (alx if alx > blx else blx)
+            if x <= 1e-7:
                 continue
-            (al, ah), (bl, bh) = boxes[a.id], boxes[b.id]
-            depth = min(min(ah[k], bh[k]) - max(al[k], bl[k]) for k in range(3))
+            depth = min(x, min(ahy, bhy) - max(aly, bly), min(ahz, bhz) - max(alz, blz))
             if depth > 1e-7:
-                out.append({"code": "overlap", "objects": [a.id, b.id], "metres": depth})
+                out.append({"code": "overlap", "objects": [o.id, i], "metres": depth})
     return out
 
 

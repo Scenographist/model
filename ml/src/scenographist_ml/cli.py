@@ -92,6 +92,28 @@ def _curriculum(root: Path, check: bool) -> dict[str, object]:
     return {done: sorted(files), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
 
 
+def _optimize(root: Path, against: Path | None, turns: int) -> dict[str, object]:
+    """The network in other arithmetic, one gradient through another process, and with `against` old code and new."""
+    import torch  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .data.files import frozen  # noqa: PLC0415
+    from .optimization import handover, measure, variants  # noqa: PLC0415
+
+    out: dict[str, object] = {}
+    if against:
+        out["decisions"] = measure.compare(root, against.resolve(), Path(__file__).resolve().parents[1], turns)
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    chosen = {e["id"] for e in entries if e["split"] == "validation"}
+    pairs = [(s.task, labels[s.id]) for s in samples if s.id in chosen and labels[s.id].expected == "rank"]
+    torch.set_num_threads(1)
+    out["network"] = variants.study(pairs, parse_json((root / measure.GATE).read_bytes()))
+    out["threads"] = variants.threads_and_sizes()
+    out["oneGradient"] = [handover.handover(threads=n) for n in (1, 4)]
+    return out
+
+
 def _times() -> dict[str, object]:
     from .evaluation.compare import times  # noqa: PLC0415
     from .ranker.model import build  # noqa: PLC0415
@@ -223,6 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     rooms = sub.add_parser("curriculum", help="make the rooms of six fields of work and their twins, or check the committed manifest")
     rooms.add_argument("--root", type=Path, default=Path(), help="the repository")
     rooms.add_argument("--check", action="store_true")
+    faster = sub.add_parser("optimize", help="measure faster ways against the fixed gate. Random weights: nothing is trained")
+    faster.add_argument("--root", type=Path, default=Path(), help="the repository")
+    faster.add_argument("--against", type=Path, help="the `ml/src` folder of an older checkout")
+    faster.add_argument("--turns", type=int, default=2)
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -245,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _expert(args.root, args.check)
             case "curriculum":
                 out = _curriculum(args.root, args.check)
+            case "optimize":
+                out = _optimize(args.root, args.against, args.turns)
             case "times":
                 out = _times()
             case "evaluate":

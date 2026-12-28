@@ -41,8 +41,9 @@ def inputs(tasks: Sequence[Task], place: Placement = Placement()) -> Batch:  # n
     candidates = torch.zeros(shape, dtype=torch.float64)
     mask = torch.zeros(shape[:2], dtype=torch.bool)
     for i, task in enumerate(tasks):
-        about, rows = table(task)
-        allowed = {c.id for c in gate(task).passed}
+        sorted_out = gate(task)
+        about, rows = table(task, sorted_out.verdicts)
+        allowed = {c.id for c in sorted_out.passed}
         scene[i] = torch.tensor(about, dtype=torch.float64)
         for j, (c, row) in enumerate(zip(task.candidates, rows, strict=True)):
             candidates[i, j] = torch.tensor(row, dtype=torch.float64)
