@@ -749,6 +749,26 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/plan-facts.test.ts",
+   "tests": [
+    "a yes or no about a route is never the opposite of what the exact judge says",
+    "an older revision, no scale, an invented field and another question give no facts",
+    "another unit, a move and a turn change no fact but the coordinates",
+    "areas, rooms and lengths are those of exact polygons, in 150 random plans",
+    "the three-room plan of the product, by hand"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 224,
+   "status": "ran and passed with the program built, 28 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
    "file": "tests/native/operations.test.ts",
    "tests": [
     "Rust and TypeScript find the same boxes",

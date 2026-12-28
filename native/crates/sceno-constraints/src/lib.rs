@@ -10,6 +10,7 @@
 //! place is safe, accessible or permitted.
 
 mod check;
+mod facts;
 mod plan;
 mod problem;
 mod prove;
@@ -18,6 +19,7 @@ mod sight;
 mod way;
 
 pub use check::{Checked, Checker, Failure, Of, Why};
+pub use facts::{Clearance, DoorFacts, Facts, RoomFacts, RouteFacts, SolidFacts, facts};
 pub use plan::{
     Answer, Cue, CueStart, Name, Plan, PlanInput, Portal, Room, Route, Solid, Unknown, UnknownCode, Witness,
     WitnessKind, solids_of,
