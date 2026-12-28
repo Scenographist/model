@@ -38,6 +38,8 @@ FIELDS: Mapping[str, str] = {
 #: Longest brief that the product's edit request takes.
 MAX_INTENT = 2000
 UNITS: Json = {"length": "m", "angle": "deg"}
+#: The product has no operation that moves a cue (#342). Whoever asks for one gets the whole request back, and no edit.
+CUE_HANDOFF = "cue-needs-a-person"
 
 
 class _Scope(Protocol):
@@ -195,8 +197,12 @@ class _Run:
 
     def end(self, status: Literal["proposed", "abstained", "refused", "cancelled"], reason: str | None, choice: Candidate | None = None) -> Proposal:
         q, t = self.request, self.request.task
-        edit = None if choice is None else _edit(q, choice)
         cues: list[Json] = [{"cueId": i, "fromTick": t.timing.cues[i], "toTick": n} for i, n in choice.cues.items()] if choice else []
+        # Whoever refused may no longer look at the scene, so nothing about it goes along.
+        handoff = _handoff(q, choice) if status in ("proposed", "abstained") else None
+        if handoff is not None and status == "proposed":
+            status, reason, choice = "abstained", CUE_HANDOFF, None
+        edit = None if choice is None else _edit(q, choice)
         return Proposal(status, reason, {
             "scene": {
                 "projectId": q.project, "sceneId": t.scene.id, "revision": t.scene.revision, "sha256": t.scene.digest(),
@@ -204,8 +210,39 @@ class _Run:
             },
             "epoch": q.epoch, "permission": self.permission, "candidateId": choice.id if choice else None,
             # The product's own proposer (#22) reads `edit` and checks it again. It knows no cues, so they are beside it.
-            "edit": edit, "cues": cues, "evidence": self.evidence(),
+            "edit": edit, "cues": cues, **({} if handoff is None else {"handoff": handoff}), "evidence": self.evidence(),
         })  # fmt: skip
+
+
+def _handoff(q: Request, choice: Candidate | None) -> dict[str, Json] | None:
+    """What a person has to do by hand, or None if no cue has to move.
+
+    A move that was asked for together with a cue is `heldEdit` here and is not under `edit`: applying it alone would be half
+    of the request. A cue that was wished for and that the choice leaves where it is counts as well."""
+    t, chosen = q.task, dict(choice.cues) if choice else {}
+    wanted: dict[str, list[float]] = {}
+    for w in t.objectives:
+        if w.kind == "cue":
+            wanted.setdefault(w.refs[0], []).append(w.value)
+    moved = {i for i, times in wanted.items() if any(v != t.timing.cues[i] for v in times)} | {i for i, n in chosen.items() if n != t.timing.cues[i]}
+    if not moved:
+        return None
+    # As the request would be if somebody did all of it. Two times for one cue, or a part of a tick, is a question for them.
+    whole = {i: int(times[0]) for i, times in wanted.items() if len(set(times)) == 1 and times[0] == int(times[0])}
+    verdict = judge(t, make(choice.ops if choice else (), {**chosen, **whole}))
+    return {
+        "action": "set-cue-times-by-hand", "because": "CUE_HAS_NO_OPERATION", "brief": t.brief,
+        "cues": [
+            {
+                "cueId": i, "fromTick": t.timing.cues[i], "wishedTicks": [*wanted.get(i, ())], "plannedTick": chosen.get(i),
+                "muted": i in t.timing.muted, "mayMove": i in q.shifts,
+            }
+            for i in sorted(moved)
+        ],
+        "breaks": list(verdict.witnesses),
+        # What the planner found, ranked first and checked twice. Not for applying alone.
+        "candidateId": choice.id if choice else None, "heldEdit": None if choice is None else _edit(q, choice),
+    }  # fmt: skip
 
 
 def _edit(q: Request, choice: Candidate) -> Json:

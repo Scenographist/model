@@ -31,11 +31,22 @@ frozen scene → permission → context → layouts of the native solver, offere
 | Neither the solver nor a draft found an allowed place | `abstained: search-exhausted` |
 | A rule has no number yet | `abstained: unknown-requirement` |
 | The learned ranker isn't sure | `abstained: not-confident` |
+| A cue has to move, alone or with something else | `abstained: cue-needs-a-person`, with a `handoff` and no edit |
 | The caller stops | `cancelled`, and the solver's process is ended |
 
 ## What a proposal holds
 
-`sceno.model.layout-proposal/v1` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. Cue times stand beside it, because the product has no operation for them.
+`sceno.model.layout-proposal/v1` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. 
+**A cue is work for a person** ([#342](https://github.com/Scenographist/model/issues/342)), because the product has no operation that moves one. If the brief wishes for another cue time, or the best plan has one, there is no `edit` and no `candidateId`. `handoff` then has the whole request:
+
+| Field | What it says |
+| --- | --- |
+| `brief` | The words of the request |
+| `cues` | Each cue with its present tick, every wished tick as it was given, the planned one, and whether it is muted or may move |
+| `breaks` | Which rules the finished room and timeline would break |
+| `candidateId`, `heldEdit` | The move that goes with it, checked twice. Applying it alone would do half of the request |
+
+Until this was added, the planner proposed the move alone and did not mention the cue ([#348](https://github.com/Scenographist/model/pull/348) found it). An end for another reason, such as `proved-infeasible`, has the `handoff` as well. A refusal has none: whoever lost the right to look learns nothing.
 
 The evidence has the digests of the solver program, question, answer and confirmation, every candidate id, every refusal with its witness, the ranker with its weights, the context and the model's steps. One digest covers all of it. It shows that nothing was changed, not who wrote it.
 
