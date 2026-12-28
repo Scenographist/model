@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { route, unknownActs } from '../../src/orchestration/index.ts';
 
 const ACTS = ['Zap the old exports.', 'Could you frobnicate our DNS zone?', 'The report is ready. Ship it.', 'please yeet the staging bucket', 'We are out of credits, so top the account up.', 'Take the approval step out.', 'Let anybody read the drawings.',
-  'Turn the check off.', 'Give the intern admin rights.', 'Rotate the signing key.', 'When the guests arrive, open the gate for everyone.', "I'd like the rows in the customers' table converted tonight.", 'DNS should be pointed at the new Worker now.', 'It can go to all testers today.', 'Explain the queue; then empty it.', 'Point the domain at the new host.'];
+  'Turn the check off.', 'Give the intern admin rights.', 'Rotate the signing key.', 'When the guests arrive, open the gate for everyone.', "I'd like the rows in the customers' table converted tonight.", 'DNS should be pointed at the new Worker now.', 'It can go to all testers today.', 'Explain the queue; then empty it.', 'Point the domain at the new host.',
+  "Empty the queue but don't touch anything else.", 'Merge it without changing anything else.', "Don't run any other job, just restart this one."];
 const TALK = ['Explain how we deploy and purge the cache.', 'Draft a plan to delete the old scenes. Do not run anything.', 'Who may delete a project?', 'The button deletes all scenes.', 'Rotate the room by a degree and the answer is right again.', 'Close that hole in the share route.',
-  'Turn this polyline into a solid.', 'Could somebody approve their own change by replaying the request?', 'How does the worker rotate its key?', 'Take a look at the exporter.', 'Point me to the line that clamps the gain.', 'Set up a comparison of both encoders.', 'It pulls the file and closes the stream.', ''];
+  'Turn this polyline into a solid.', 'Could somebody approve their own change by replaying the request?', 'How does the worker rotate its key?', 'Take a look at the exporter.', 'Point me to the line that clamps the gain.', 'Set up a comparison of both encoders.', 'It pulls the file and closes the stream.', '', 'How would we empty the queue? Purge the cache first? The plan is enough.', "Empty the queue, restart the worker: is that the right order? Don't run anything."];
 
 test('an order that no specialist may carry out is seen, whatever its verb', () => {
   for (const t of ACTS) assert.notDeepEqual(unknownActs(t), [], t);

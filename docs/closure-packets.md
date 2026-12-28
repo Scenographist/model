@@ -194,7 +194,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: All positive fixtures resolve to the expected source and quoted symbol.
 - met: The deployment question abstains.
 - met: Repeated fixture runs give the same citations and zero writes.
-- in part: The tests pass. `tests/assistant/integration.test.ts` fails on `main` with the product: a prompt over the context gives `inference-failed` and not `budget-exhausted`. CI has no product and skips it.
+- repaired, not on `main` yet: `tests/assistant/integration.test.ts` failed with the product, because a prompt over the context gave `inference-failed` and not `budget-exhausted`. It passes here at the pinned product (10 questions, 9 of 9 citations right). CI has no product and skips it.
 - waits for a person: independent review before closure.
 
 | | |
@@ -233,7 +233,7 @@ Next to these issues there are packets for the epics #66 and #71. An audit of 27
 - met: Parallel roles only read independent projections. tests/orchestration/supervisor.test.ts:257, qualify.test.ts:167 (skipped in CI; passed here).
 - met: Unknown ownership routes to a human. tests/orchestration/qualify.test.ts:158, specialists.test.ts:34, :43.
 - met: Unset intervention limits block L3 qualification. tests/orchestration/qualify.test.ts:102 (asserts intervention-limit-unset at :119) (skipped in CI; passed here).
-- measured, and no proof of skill: on two sealed sets the router was right in 101 of 150 and 81 of 130 cases. It sent 23 of 60 and 29 of 65 requests that a person should have seen to a specialist, who only gets reading tools. docs/roles.md.
+- measured, and no proof of skill: on a sealed set of 160, opened once, 11 of 80 orders for a person still went to a specialist (20 before), who only gets reading tools. On two older sealed sets the router was right in 101 of 150 and 81 of 130 cases. docs/roles.md.
 - not on `main` yet: a run without a patch records its cause and whose turn it is. tests/orchestration/causes.test.ts.
 - waits for a person: independent review before closure.
 

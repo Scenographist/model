@@ -64,7 +64,7 @@ const IRREGULAR: ReadonlySet<string> = words('written drawn shown told found tho
 const PARTS = /[;:]\s|\s[-\u2013\u2014]+\s|\u2014|,\s+(?:and |then |so |but |please |pls )*|\b(?:and|then|so|but)\s+(?=(?:please|then|just|also|can you|could you)\b)|\s\band\s+/i;
 
 /** Whether the talk is only about a plan or an explanation. */
-const ABOUT = /\b(?:don'?t (?:do|run|change|touch|apply|deploy|delete|send|execute) (?:it|anything|yet|any)|without (?:doing|running|changing|applying|deploying|sending|touching) (?:it|anything)|nothing (?:is to|should|needs to|has to) (?:be )?\w+ yet|(?:plan|draft|explanation|analysis|review|proposal|theory|paper) (?:only|is enough|first))\b/i;
+const ABOUT = /\b(?:don'?t (?:do|run|change|touch|apply|deploy|delete|send|execute) (?:it|anything|yet|any)\b(?! (?:else|other|more|but|except|apart|besides|on|in|until))|without (?:doing|running|changing|applying|deploying|sending|touching) (?:it|anything)\b(?! (?:else|other|more|but|except|apart|besides))|nothing (?:is to|should|needs to|has to) (?:be )?\w+ yet|(?:plan|draft|explanation|analysis|review|proposal|theory|paper) (?:only|is enough|first))\b/i;
 
 /** The verbs of orders that no specialist may carry out, in the order in which they stand. */
 export function unknownActs(text: string): string[] {
@@ -77,7 +77,7 @@ export function unknownActs(text: string): string[] {
       const part = (piece ?? '').trim();
       if (!part) continue;
       if (COULD_IT.test(part.toLowerCase())) { at = sentence.indexOf(piece, at) + piece.length; continue; }
-      const from = sentence.indexOf(piece, at), strong = !at || /[;:\u2013\u2014-]\s*$|\b(?:so|please|pls)\s*$/i.test(sentence.slice(at, from));
+      const from = sentence.indexOf(piece, at), strong = !at || (/^(?:just|instead)\s/i.test(part) && sentence.slice(at, from).includes(',')) || /[;:\u2013\u2014-]\s*$|\b(?:so|please|pls)\s*$/i.test(sentence.slice(at, from));
       at = from + piece.length;
       const low = part.toLowerCase(), wish = WISH.exec(low)?.[0] ?? '', asked = wish.replace(FILLER, '') !== '' || /\b(?:please|pls|plz|kindly)\b/.test(wish);
       const rest = part.slice(wish.length), verb = /^[a-z'-]+/i.exec(rest)?.[0].toLowerCase() ?? '', after = rest.slice(verb.length).trimStart();
