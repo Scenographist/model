@@ -1,8 +1,8 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-28T10:12:19.287Z",
-  "main": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+  "at": "2026-12-28T13:50:21.312Z",
+  "main": "988f0941ce5b3718d79cd2e72b14a8587434b434",
   "issues": [
    {
     "number": 1,
@@ -472,7 +472,7 @@
    {
     "number": 221,
     "title": "[NATIVE-B2] [P0] Port measured robust mesh topology and geometric predicates to Rust with independent oracles",
-    "state": "open"
+    "state": "closed"
    },
    {
     "number": 222,
@@ -838,21 +838,86 @@
     "number": 405,
     "title": "[PLAN-03] [P1] Verify replanning against persisted product steps and late worker results",
     "state": "open"
+   },
+   {
+    "number": 420,
+    "title": "[COMM-PAY1] [P0] Recover abandoned checkout attempts after a lost response or key rotation",
+    "state": "open"
+   },
+   {
+    "number": 421,
+    "title": "[COMM-PAY2] [P0] Make the displayed monthly offer and accepted checkout invariant to catalogue order",
+    "state": "open"
+   },
+   {
+    "number": 422,
+    "title": "[COMM-USE] [P0] Preserve verified model usage from the signed answer to the customer statement",
+    "state": "open"
+   },
+   {
+    "number": 423,
+    "title": "[COMM-SETTLE] [P0] Reconcile queued work, refunds and result access across late and duplicate events",
+    "state": "open"
+   },
+   {
+    "number": 424,
+    "title": "[COMM-PILOT] [P0] Prove a customer can complete and reopen a professional project with AI unavailable",
+    "state": "open"
+   },
+   {
+    "number": 425,
+    "title": "[COMM-HANDOFF] [P0] Verify that a paid deliverable stays usable and rights-correct after account or source changes",
+    "state": "open"
+   },
+   {
+    "number": 426,
+    "title": "[COMM-ACCESS] [P0] Make suspension, logout and plan loss take effect across active model sessions and queued jobs",
+    "state": "open"
+   },
+   {
+    "number": 427,
+    "title": "[COMM-RESTORE] [P0] Prevent restored backups from resurrecting model memory, deleted media or billable work",
+    "state": "open"
+   },
+   {
+    "number": 428,
+    "title": "[COMM-OFFER] [P0] Check commercial promises against plan, model, consent and checkout capability",
+    "state": "open"
+   },
+   {
+    "number": 429,
+    "title": "[COMM-CARE] [P1] Trace a customer incident without exposing prompts, private projects or payment details",
+    "state": "open"
+   },
+   {
+    "number": 430,
+    "title": "[COMM-MARGIN] [P1] Measure cost per usable design outcome under retries, idle time and plan limits",
+    "state": "open"
+   },
+   {
+    "number": 431,
+    "title": "[COMM-GATE] [P0] Generate a launch evidence report for manual, paid and AI-assisted release profiles",
+    "state": "open"
+   },
+   {
+    "number": 432,
+    "title": "[COMM-LIVE] [P0] Handle the live Plans catalogue 503 without inviting customers into unavailable checkout",
+    "state": "open"
    }
   ],
   "pulls": [
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "15d0f8c9125248e84cc4ebda2abeabf15777508f",
+    "head": "c52e2e12c3ed890528210ec7661b1154f163f649",
     "base": "main",
     "branch": "s06/stage-refresh",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 212,
     "title": "Register identity.inspect with its review records",
-    "head": "e317118a0a9ef5390b8a70a319f9109269fcfea4",
+    "head": "9383d0833d27d970ae2da03d8b341c5853288409",
     "base": "main",
     "branch": "claude/s01-identity-inspect",
     "checks": "passed"
@@ -874,20 +939,12 @@
     "checks": "passed"
    },
    {
-    "number": 255,
-    "title": "Add exact predicates, mesh topology and solid validation in Rust (#221)",
-    "head": "9e60c8b25554936cc10e20649745e0e12fa2a9c5",
-    "base": "main",
-    "branch": "native/221-geometry",
-    "checks": "passed"
-   },
-   {
     "number": 256,
     "title": "Add a native index for Python, SQL, Rust, shaders, C++ and configuration",
-    "head": "aa40ba48aa4ca6adf1435c7eb49860fc1cc26302",
+    "head": "c230fef184901b41305eca13ffc83fc33a213685",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-native",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 257,
@@ -924,10 +981,10 @@
    {
     "number": 263,
     "title": "Add the native scene: one reader's view, batched facts and witnesses (#224)",
-    "head": "dd844f64c0eeb8c0e683dac7fe591389452993d1",
-    "base": "native/221-geometry",
+    "head": "d6bdea729ba930e21951bef1f62373c77f458956",
+    "base": "main",
     "branch": "native/224-scene",
-    "checks": "cancelled"
+    "checks": "waiting"
    },
    {
     "number": 264,
@@ -938,20 +995,12 @@
     "checks": "passed"
    },
    {
-    "number": 266,
-    "title": "Add exact show clocks, cue order and signal measurement",
-    "head": "2febbf1e641fc658122a22707ac8b5bada6405b5",
-    "base": "main",
-    "branch": "claude/241-temporal",
-    "checks": "passed"
-   },
-   {
     "number": 267,
     "title": "Draw offline stills in a sandbox, and rehearse a changed scene through four handoffs",
-    "head": "b26d2db4c2953736ff043078f3d7f1a88bd018ce",
+    "head": "ef092a471dabd4a22c893b325946b03e45d7474a",
     "base": "main",
     "branch": "claude/239-render",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 268,
@@ -964,18 +1013,18 @@
    {
     "number": 270,
     "title": "Native hybrid search with a gate, measured and kept off (#240)",
-    "head": "712171051b2aa75725d270dbf4e87b7cdeff1381",
+    "head": "f0bdbc14b7584c2cac3b6e5265a6573c72b084b8",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-hybrid",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 271,
     "title": "Add the Python ML workspace with checked tensors and safe weight files",
-    "head": "1d55adaa063d3f55d22bee18c171adba354bfea6",
+    "head": "b341933da9fca32da0287aed56aa4247964bf652",
     "base": "main",
     "branch": "claude/215-ml-foundation",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 272,
@@ -988,10 +1037,10 @@
    {
     "number": 273,
     "title": "Rank scene edits with hard checks, readable scorers and controls",
-    "head": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
+    "head": "076fef31cfdc81f100da17950cd499db29529ee8",
     "base": "claude/226-scene-cue-data",
     "branch": "claude/233-baseline-planner",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 274,
@@ -1020,10 +1069,10 @@
    {
     "number": 278,
     "title": "Add trees over boxes and faces with exact contacts and batched questions (#223)",
-    "head": "911392c31730cceb1d66d3a832ba2ce659c44a8c",
+    "head": "d5ef548d59aa93805559107e8a40d2ef27cf003f",
     "base": "native/224-scene",
     "branch": "native/223-spatial",
-    "checks": "cancelled"
+    "checks": "waiting"
    },
    {
     "number": 280,
@@ -1036,50 +1085,50 @@
    {
     "number": 281,
     "title": "Measure, choose and keep loaded model runtimes",
-    "head": "333c9095a043e1b8268d5032e8acc88e08507654",
+    "head": "c71f1d31f5cfcecb520b8cc429122adb51dbfae8",
     "base": "main",
     "branch": "native/selection",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 283,
     "title": "Build a bounded context for one question about a scene (#242)",
-    "head": "1432914d4de72ef602bf693e36c6801b3c5e8db1",
+    "head": "6a6c239dd8bc69e32e02ba8caac2bfe7501e5bea",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-context",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 284,
     "title": "Native layout solver with hard limits, cues and proofs (#230)",
-    "head": "08576758bf1efd9dea2cb38505d8e84bb715ac6e",
+    "head": "90c2fd9d01902466c0dc8077ef3f8cbdac2761c9",
     "base": "native/223-spatial",
     "branch": "native/230-constraints",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 285,
     "title": "Let engineering agents ask native programs, with receipts (#245)",
-    "head": "3fbe66a0b0391d4fea25aa08cc2915613a9bc4cf",
+    "head": "c2d60ec9c35a3f352a525ca73c10dd5895ed6610",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-agents",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 286,
     "title": "Native GLB reader as the interoperability pilot (#231)",
-    "head": "4f0b6b12d8515ea31af8be4bfa7318c7aff0df85",
+    "head": "3880b13785315029912e3a9ee787d36cef0954b1",
     "base": "native/230-constraints",
     "branch": "native/231-interop",
-    "checks": "cancelled"
+    "checks": "waiting"
    },
    {
     "number": 296,
     "title": "Do not merge: all open branches together, for the checks",
-    "head": "dd06ffe52f9f9bc2244826b5409406c5944eb053",
+    "head": "2f15c67d8324102afa94cb6dab4396a717dbbe85",
     "base": "main",
     "branch": "s06/integration",
-    "checks": "failed"
+    "checks": "waiting"
    },
    {
     "number": 297,
@@ -1100,18 +1149,18 @@
    {
     "number": 299,
     "title": "Native scene: what a camera frames, and what stands on a line of sight",
-    "head": "893d48c6becad7078a5e6583bc0e1c4b986a6f7c",
+    "head": "fe4ba1f33ec6b05c7080202174b09ed05238ba3a",
     "base": "native/221-proofs",
     "branch": "native/224-sight",
-    "checks": "cancelled"
+    "checks": "waiting"
    },
    {
     "number": 300,
     "title": "Plan from a frozen scene to a typed proposal with the native solver",
-    "head": "539cc1922b62196ba0d45fec4689a4c3c6dcb8d8",
+    "head": "4736efefa347f611af0b9c96a3bc48f7f6093285",
     "base": "claude/246-tool-grounded-planner",
     "branch": "claude/246-scene-pipeline",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 301,
@@ -1122,36 +1171,12 @@
     "checks": "failed"
    },
    {
-    "number": 302,
-    "title": "Native layout solver: say why a search stays open",
-    "head": "49832f2722264fcd125776feb5810f455af540b4",
-    "base": "native/224-sight",
-    "branch": "native/230-open",
-    "checks": "cancelled"
-   },
-   {
     "number": 304,
     "title": "Try Open CASCADE and IfcOpenShell on our CAD files",
-    "head": "d062f791458d1b6a6b99596666f100b5f4ba0347",
+    "head": "057a29764fb97127131f8a0d2e5926e38122bfa5",
     "base": "native/230-open",
     "branch": "native/231-cad-trial",
-    "checks": "passed"
-   },
-   {
-    "number": 305,
-    "title": "Write down what a first real run needs, and check it",
-    "head": "b843e49e284497e44d003b4d1b28f963bedddcb4",
-    "base": "native/selection",
-    "branch": "native/first-run",
-    "checks": "passed"
-   },
-   {
-    "number": 306,
-    "title": "Report what one operation uses and costs",
-    "head": "8562c376869bb18058d888108656c62101a1b564",
-    "base": "main",
-    "branch": "claude/93-cost-per-operation",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 308,
@@ -1162,27 +1187,11 @@
     "checks": "failed"
    },
    {
-    "number": 309,
-    "title": "One corpus of layout questions answered on paper, and a proof beside an unmeasured door (#24, #230, #61, #221)",
-    "head": "88962e6bdbe3e3c5e4c137ceab015b58f6437909",
-    "base": "native/231-cad-trial",
-    "branch": "native/230-corpus",
-    "checks": "cancelled"
-   },
-   {
     "number": 310,
     "title": "What is met and what is open for each geometry issue (#217, #61)",
-    "head": "cb51e4705454f5e15a687b6683655765147ada9e",
+    "head": "6e6dd863166c171ef54bc713727ff0ac5b934bdb",
     "base": "native/230-corpus",
     "branch": "native/217-closure",
-    "checks": "cancelled"
-   },
-   {
-    "number": 311,
-    "title": "Rehearse the merge of all native branches in a throwaway repository",
-    "head": "3d84bb01cf8d0f44324ed4961892e2aa84ebb39c",
-    "base": "main",
-    "branch": "s06/stack-rehearsal",
     "checks": "waiting"
    },
    {
@@ -1194,52 +1203,20 @@
     "checks": "failed"
    },
    {
-    "number": 313,
-    "title": "Tell a new colour from a moved wall, with four registered scenes",
-    "head": "6c27beeee14e80373e399a6662632d56304aa073",
-    "base": "main",
-    "branch": "claude/292-registered-scenes",
-    "checks": "passed"
-   },
-   {
     "number": 314,
     "title": "Remember requests across a restart of the model service",
-    "head": "b44eae1c9f1c1002455bf49943670f13694d6e59",
+    "head": "f73e0f8ff8e77c09fe39181cdb88f037b94e8a76",
     "base": "main",
     "branch": "native/289-replay",
-    "checks": "passed"
-   },
-   {
-    "number": 315,
-    "title": "Forest treasure hunt, and an evaluation of proceed, ask or refuse",
-    "head": "f95cecde34d75b763848197ebeb5c8f806cedaa3",
-    "base": "main",
-    "branch": "claude/eager-dijkstra-d74moj-forest",
-    "checks": "passed"
-   },
-   {
-    "number": 316,
-    "title": "Geometry: shapes that are turned, mirrored and scaled, and what the box index costs by kind of scene",
-    "head": "5e4bf29b651c6d6cfa999c1b3fb77cfa9cf348de",
-    "base": "native/217-closure",
-    "branch": "native/221-metamorphic",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 317,
     "title": "Native scene: rules of the author as facts, and removal between revisions",
-    "head": "94fb2099d5f0e063860f31cd83a9afd9e18cac3b",
+    "head": "a418337dacb753c4e1f7c375eea6bdc73d5692a5",
     "base": "native/221-metamorphic",
     "branch": "native/224-rules",
-    "checks": "passed"
-   },
-   {
-    "number": 318,
-    "title": "Blind review of edits, and the product's release rule on what people say",
-    "head": "1c23a086d7a859141666f9c8d086ba7fcd95f032",
-    "base": "claude/233-baseline-planner",
-    "branch": "claude/291-preference-evaluation",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 319,
@@ -1266,22 +1243,6 @@
     "checks": "failed"
    },
    {
-    "number": 322,
-    "title": "Cloudflare inventory: replay the whole of #64 in one run",
-    "head": "b62c5cee5487420c4e9b1aad04571b21a9bf85dd",
-    "base": "main",
-    "branch": "cf/64-one-replay",
-    "checks": "passed"
-   },
-   {
-    "number": 323,
-    "title": "Native: build twice and compare, and closure evidence at the new heads",
-    "head": "f15995fd09d55784f7da8f15474eb70e23fb41c2",
-    "base": "native/224-rules",
-    "branch": "native/217-repeat-build",
-    "checks": "passed"
-   },
-   {
     "number": 324,
     "title": "Integration (do not merge): the open native work in one tree",
     "head": "c02395bed4096c4192c16102ad5c5f6698995032",
@@ -1290,35 +1251,11 @@
     "checks": "failed"
    },
    {
-    "number": 335,
-    "title": "Recheck source rights before releasing embedding rows and isolate hash reuse",
-    "head": "e99b4525bd35f65eb7c5a6e97b308b8038b9b97e",
-    "base": "main",
-    "branch": "fix/325-embedding-release",
-    "checks": "passed"
-   },
-   {
     "number": 343,
     "title": "Run retrieval.embed across the native channel with a real Python process",
     "head": "23cd4c032bd29dd04e59ce657d4456f6ca209d30",
-    "base": "fix/325-embedding-release",
-    "branch": "feat/336-embedding-channel",
-    "checks": "passed"
-   },
-   {
-    "number": 346,
-    "title": "Bring the native checks of the service to main (work of 279)",
-    "head": "13d930d9d2fd0ceb043180e41cef46f922c26946",
     "base": "main",
-    "branch": "s06/native-protocol",
-    "checks": "passed"
-   },
-   {
-    "number": 347,
-    "title": "Judge a scene by what was asked for (#344)",
-    "head": "d4a016b554308b3eef6780d3525adea67a72cc3d",
-    "base": "claude/215-ml-foundation",
-    "branch": "s06/scene-outcomes",
+    "branch": "feat/336-embedding-channel",
     "checks": "passed"
    },
    {
@@ -1327,31 +1264,23 @@
     "head": "7aaa351efb28c752f46019fef466d80a56fd4895",
     "base": "native/294-eligibility",
     "branch": "s06/design-request",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 349,
     "title": "Hand a plan with a cue to a person as a whole (#342)",
-    "head": "a914c6c1d8e2b420f24406f0a86043d80e644892",
+    "head": "8e7d6c20507dcb79a32b59cdd5981daca7e7bf3d",
     "base": "claude/246-scene-pipeline",
     "branch": "s06/342-cue-proposals",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 350,
     "title": "Carry the cue handoff through the signed answer (#342)",
-    "head": "f503bf80be3e81dfd80fb6a0951d2f55e9e58d01",
+    "head": "e96c3e949554143738269afa9b366cc7e5e35080",
     "base": "s06/design-request",
     "branch": "s06/342-service-handoff",
     "checks": "failed"
-   },
-   {
-    "number": 351,
-    "title": "Check proposed cue changes, and never move the room without the cue",
-    "head": "770903299f2b45e3ca9b34a00977bf26fd6e487d",
-    "base": "main",
-    "branch": "claude/342-cue-proposals",
-    "checks": "passed"
    },
    {
     "number": 352,
@@ -1378,52 +1307,20 @@
     "checks": "failed"
    },
    {
-    "number": 357,
-    "title": "Search over several dependent steps, and plan again only what changed (#329)",
-    "head": "aec55df75b984ed1d8108d4cd6e002c2788fc3ed",
-    "base": "claude/246-scene-pipeline",
-    "branch": "claude/eager-dijkstra-d74moj-search",
-    "checks": "passed"
-   },
-   {
-    "number": 358,
-    "title": "Compact the earlier turns of a design session without losing evidence (#328)",
-    "head": "66ac8df6ad73e9ba3b2b1e45d0db279c3860410b",
-    "base": "claude/eager-dijkstra-d74moj-context",
-    "branch": "claude/eager-dijkstra-d74moj-session",
-    "checks": "passed"
-   },
-   {
     "number": 359,
     "title": "Read ranker batches in bounded memory",
-    "head": "2f0e8cc90170ade7e9e1f72d2ab0ff952058aaa2",
+    "head": "b03b52ed333b7b36f22092e1b24affcc52686225",
     "base": "claude/243-compact-ranker",
     "branch": "claude/338-streaming",
-    "checks": "passed"
-   },
-   {
-    "number": 360,
-    "title": "Compile accepted expert edits into preference lists",
-    "head": "4a402ea73526ec299a5353946ef84bd2c145bc55",
-    "base": "claude/338-streaming",
-    "branch": "claude/337-expert-pairs",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 361,
     "title": "Add a curriculum of six fields with counterfactual twins",
-    "head": "2abff3e0010ccf9367148e6e32839b93e41a9c6a",
-    "base": "claude/337-expert-pairs",
+    "head": "a983617bc9c992a0d81962756bdadb2dfaa384b3",
+    "base": "claude/338-streaming",
     "branch": "claude/331-domain-curriculum",
-    "checks": "passed"
-   },
-   {
-    "number": 362,
-    "title": "Let mixed work share one machine through one gate",
-    "head": "f64901fe3e811d6cb0788fed3e967013baa17d0f",
-    "base": "native/selection",
-    "branch": "native/332-capacity",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 363,
@@ -1436,57 +1333,9 @@
    {
     "number": 364,
     "title": "Leave out earlier messages that no longer hold, on the product's session documents (#328)",
-    "head": "df1d4f6c3a006f5af4044d4f765d0d0fa33486f1",
+    "head": "b182d4c52b1a5416bc681d08e7177169db8432ba",
     "base": "main",
     "branch": "feat/328-session-context",
-    "checks": "passed"
-   },
-   {
-    "number": 365,
-    "title": "Read a design brief into an exact request or one question (#340)",
-    "head": "d9a1f00024cf71dcd85ec0bb131acd7c97d54b9e",
-    "base": "s06/342-cue-proposals",
-    "branch": "s06/340-brief",
-    "checks": "passed"
-   },
-   {
-    "number": 366,
-    "title": "Name why the search loses a question, and keep the hybrid search off (#327)",
-    "head": "6dea011b8a65d5c1c0d9a3eded828766c35ee98f",
-    "base": "claude/eager-dijkstra-d74moj-agents",
-    "branch": "claude/eager-dijkstra-d74moj-calibrate",
-    "checks": "passed"
-   },
-   {
-    "number": 367,
-    "title": "Judge each edit once: large rooms ten times as fast",
-    "head": "05597c0ce0e341539d967327c6afb6a6724ffbf4",
-    "base": "claude/331-domain-curriculum",
-    "branch": "claude/333-ranker-optimization",
-    "checks": "passed"
-   },
-   {
-    "number": 368,
-    "title": "Put identity.inspect through its 13 checks in the host",
-    "head": "3c63839c02141098f73081b5671ce275a239e94e",
-    "base": "claude/s01-identity-inspect",
-    "branch": "cf/identity-host-checks",
-    "checks": "passed"
-   },
-   {
-    "number": 369,
-    "title": "Read short design briefs into checked requests (#340)",
-    "head": "49f1bbfd6233ba129223cab1d5ab6d65db463981",
-    "base": "claude/246-scene-pipeline",
-    "branch": "claude/eager-dijkstra-d74moj-brief",
-    "checks": "passed"
-   },
-   {
-    "number": 370,
-    "title": "Find a place of one registered view in another, or say why nobody can (#334)",
-    "head": "3b930a8d6504551a923ef2584850665dc64828e8",
-    "base": "main",
-    "branch": "claude/334-correspondence",
     "checks": "passed"
    },
    {
@@ -1498,52 +1347,12 @@
     "checks": "failed"
    },
    {
-    "number": 373,
-    "title": "Take a product project's confirmed evidence to the projection gate (#218)",
-    "head": "43d2e34a6c55b537a8a13c3809b62d1e6ac5fd1b",
-    "base": "main",
-    "branch": "feat/218-project-knowledge",
-    "checks": "passed"
-   },
-   {
-    "number": 374,
-    "title": "A relational ranker as a prototype, and why not to use it yet",
-    "head": "b08eeac3d57d1011f61291d5d0111ee4bebd0266",
-    "base": "claude/333-ranker-optimization",
-    "branch": "claude/330-relational-ranker",
-    "checks": "passed"
-   },
-   {
     "number": 375,
     "title": "Prove what is out of reach, find what just fits, and measure both (#341)",
     "head": "9f001c886ba9eb05ea0193b66ce4eca22dd4933d",
     "base": "native/230-short-moves",
     "branch": "native/341-coverage",
     "checks": "failed"
-   },
-   {
-    "number": 376,
-    "title": "Send every order to a person unless a specialist may do it (#16)",
-    "head": "91361d1683fd8af89c0c63e36f41e09efdc323b1",
-    "base": "claude/eager-dijkstra-d74moj-agents",
-    "branch": "claude/eager-dijkstra-d74moj-authority",
-    "checks": "passed"
-   },
-   {
-    "number": 377,
-    "title": "Copy the product's scripts folder for the fleet rehearsal (#244)",
-    "head": "87b384f0fa014aa06ac09af5e68134c532e07071",
-    "base": "main",
-    "branch": "claude/244-fleet-current-product",
-    "checks": "passed"
-   },
-   {
-    "number": 378,
-    "title": "Count reading and every attempt after a pause against the permitted seconds",
-    "head": "64c5bbf70e8fa09044a92748eb7bfbf3b9dcb313",
-    "base": "claude/330-relational-ranker",
-    "branch": "claude/337-review-fixes",
-    "checks": "passed"
    },
    {
     "number": 379,
@@ -1580,42 +1389,10 @@
    {
     "number": 383,
     "title": "Send the design request through the product's own database and accounts (#345)",
-    "head": "7914bcd04b690278bc62ef049b4b7a9ad8e639f9",
+    "head": "148cf0203330b573c32c4dfb4c13644e93bae216",
     "base": "s06/design-request",
     "branch": "s06/345-product-journey",
-    "checks": "failed"
-   },
-   {
-    "number": 384,
-    "title": "Test what a CAD file or a stored receiver run may prove (#28, #29)",
-    "head": "62424cb18a69727204b4a919a4696f4547513272",
-    "base": "main",
-    "branch": "native/28-loss-rules",
-    "checks": "passed"
-   },
-   {
-    "number": 385,
-    "title": "Test which files, objects and movements the native GLB reader reports (#231, #29)",
-    "head": "37539716fa053babd3d055189764644ebb961ce0",
-    "base": "native/231-interop",
-    "branch": "native/231-glb-rules",
-    "checks": "passed"
-   },
-   {
-    "number": 394,
-    "title": "Never turn a second thing that is only looked at (#340)",
-    "head": "9ab1dec240dfe836ca17ed3026eb81c0156fe209",
-    "base": "s06/340-brief",
-    "branch": "claude/eager-dijkstra-d74moj-brief-follow",
-    "checks": "passed"
-   },
-   {
-    "number": 395,
-    "title": "Test disputes and withdrawn corrections on the product's session documents (#328)",
-    "head": "2b0a6079af77198884634555b005ad57786f7451",
-    "base": "feat/328-session-context",
-    "branch": "claude/eager-dijkstra-d74moj-session-follow",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 406,
@@ -1626,74 +1403,74 @@
     "checks": "failed"
    },
    {
-    "number": 407,
-    "title": "Keep releases and recovery cases across a restart (#96, #99)",
-    "head": "91fbc294ef1b5401775c54cc233d14daa4382d71",
-    "base": "main",
-    "branch": "cf/release-journal",
-    "checks": "waiting"
-   },
-   {
     "number": 408,
     "title": "Compare the product's reading of a request with ours (#399)",
     "head": "bf799dd96f37df765c7c1bbf88ca9c033cef9563",
     "base": "s06/design-request",
     "branch": "s06/request-routing",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 409,
     "title": "Run all four change executors as MCP jobs (#100)",
-    "head": "359d730fe643f593474c2799e2dc961c4c7fc912",
-    "base": "cf/release-journal",
+    "head": "500cc2d1918954bbc8db81d7eea2db13aed103ef",
+    "base": "main",
     "branch": "cf/executor-jobs",
-    "checks": "waiting"
-   },
-   {
-    "number": 410,
-    "title": "Check scene answers, GLB trees and rehearsals against separate calculations",
-    "head": "3c96d9e6234b4b9016412ffbe518c02eee981ed2",
-    "base": "main",
-    "branch": "claude/eager-dijkstra-d74moj-spatial-status",
-    "checks": "waiting"
-   },
-   {
-    "number": 411,
-    "title": "Keep incidents across a restart, with evidence from the ledger and metrics (#107)",
-    "head": "f235262aa9ef89602086832e1c8fa847c990f5e3",
-    "base": "cf/executor-jobs",
-    "branch": "cf/incident-restart",
-    "checks": "waiting"
-   },
-   {
-    "number": 412,
-    "title": "Search the product's documents, workflows and settings (#9, #10)",
-    "head": "e45dc2516c2bfaa034aa53766731457c57c60a8d",
-    "base": "main",
-    "branch": "claude/10-document-search",
     "checks": "waiting"
    },
    {
     "number": 413,
     "title": "Never forget the epoch of a project (#326)",
-    "head": "6164160a0d3372b7123b7a65feb8b8141fd3c51f",
+    "head": "889513aaba9eb7f90dd21b0b2ea100908d2e8a65",
     "base": "native/326-buffers",
     "branch": "s02/326-epochs",
-    "checks": "waiting"
+    "checks": "failed"
+   },
+   {
+    "number": 414,
+    "title": "Native scene: is a line free to see along, and why not",
+    "head": "79650dc47960575e7a23376f84f43ab232d3db47",
+    "base": "s02/224-plan-facts",
+    "branch": "s02/388-sight",
+    "checks": "failed"
+   },
+   {
+    "number": 417,
+    "title": "Glass in the curriculum: rules, labels, native answer and fractions side by side",
+    "head": "a85d974be3c53e4e449c4981d67b9c777d6a702a",
+    "base": "s02/388-sight",
+    "branch": "s02/388-ledger",
+    "checks": "failed"
+   },
+   {
+    "number": 418,
+    "title": "Give out no answer after its permission ended, and keep the request budget over a restart (#219)",
+    "head": "f5175b3aece077317c6ddb547b9fe811df7c8d80",
+    "base": "s06/design-request",
+    "branch": "claude/219-admission-gaps",
+    "checks": "failed"
+   },
+   {
+    "number": 419,
+    "title": "Check the product's own client against the local service (product #1170)",
+    "head": "0835205d21996d257f0610c2504af7638fc624b1",
+    "base": "claude/219-admission-gaps",
+    "branch": "claude/1170-client-check",
+    "checks": "failed"
    }
   ]
  },
  "tested": {
   "main": {
-   "commit": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "commit": "988f0941ce5b3718d79cd2e72b14a8587434b434",
    "product": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
-   "result": "3,676 tests ran with the product at the pin: 3,671 passed, none failed and 5 were skipped, each for a listed reason.",
+   "result": "3,847 tests ran with the product at the pin: 3,842 passed, none failed and 5 were skipped, each for a listed reason. The check passed at the same commit. The list of skipped tests, the 84 Rust tests and all Python tests but 2 skipped ones passed up to three merges earlier.",
    "failing": []
   },
   "stack": {
    "commit": "7aaa351efb28c752f46019fef466d80a56fd4895",
    "verdict": "failed",
-   "text": "72 pull requests are in it, with the three choices of the owner. At 7fcedd91, 31 of 32 checks passed. The licence of cffi fails, because the owner declined it. TypeScript 3,825 passed, with the product at the pin 4,341, Rust 473, Python 1,841. The replay of one whole request was not in that run and failed on GitHub over the code of one refusal. It is repaired at the commit named here, and passes there.",
+   "text": "Not run again since the merges of 28 December. Before them, 72 pull requests were in it. At 7fcedd91, 31 of 32 checks passed. The licence of cffi fails, because the owner declined it. TypeScript 3,825 passed, with the product at the pin 4,341, Rust 473, Python 1,841. The replay of one whole request was not in that run. It was repaired at the commit named here, and passes there and on GitHub.",
    "heads": [
     {
      "pull": 259,
@@ -1998,10 +1775,6 @@
     {
      "pull": 297,
      "head": "27c8bb64b4ff5d71bc553726db1759132b03f415"
-    },
-    {
-     "pull": 296,
-     "head": "dd06ffe52f9f9bc2244826b5409406c5944eb053"
     }
    ]
   }
@@ -2241,8 +2014,7 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    256,
-    412
+    256
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -2273,8 +2045,7 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    270,
-    412
+    270
    ],
    "agentReview": "No finding is known. The part from #166 has no review of any kind.",
    "personReview": null,
@@ -2400,7 +2171,7 @@
    ],
    "onMain": "67fbffb",
    "pulls": [
-    376
+    285
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -2634,7 +2405,7 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    309
+    304
    ],
    "agentReview": "The defects that agent reviews found are repaired in #203, which is on `main`.",
    "personReview": null,
@@ -2668,8 +2439,7 @@
    "onMain": "850433b",
    "pulls": [
     263,
-    283,
-    410
+    283
    ],
    "agentReview": "The defects that agent reviews found are repaired in #203, which is on `main`.",
    "personReview": null,
@@ -2706,13 +2476,12 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    267,
-    410
+    267
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
-   "note": "The pull request draws both revisions offline, twice with the same values. No physical GPU was used."
+   "note": "Pull request 267 draws both revisions offline, twice with the same values. No physical GPU was used."
   },
   {
    "number": 28,
@@ -2733,10 +2502,8 @@
     "tests/production/cad/cad.test.ts",
     "tests/production/cad/product.test.ts"
    ],
-   "onMain": "f4e4cbe",
-   "pulls": [
-    384
-   ],
+   "onMain": "f4e4cbe, 0905d8f2",
+   "pulls": [],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
@@ -2767,9 +2534,7 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    384,
-    385,
-    410
+    286
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -2807,14 +2572,12 @@
    ],
    "onMain": "058935a",
    "pulls": [
-    267,
-    266,
-    410
+    267
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
-   "note": "In the pull requests the cues of the second revision survive a stop on every cue."
+   "note": "The cues of the second revision survive a stop on every cue. Pull request 267 has the drawing."
   },
   {
    "number": 31,
@@ -3172,9 +2935,8 @@
    "pulls": [
     298,
     259,
-    309,
-    310,
-    316
+    304,
+    310
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -3261,8 +3023,7 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    212,
-    368
+    212
    ],
    "agentReview": "No finding is known. The part from #175 has no review of any kind.",
    "personReview": "https://github.com/Scenographist/model/issues/75",
@@ -3573,10 +3334,8 @@
     "tests/cloudflare/signals/usage/inspect.test.ts",
     "tests/cloudflare/signals/usage/usage.test.ts"
    ],
-   "onMain": "2690969",
-   "pulls": [
-    306
-   ],
+   "onMain": "2690969, 988f0941",
+   "pulls": [],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
@@ -3660,10 +3419,8 @@
     "tests/cloudflare/changes/dev-release/*.test.ts",
     "tests/cloudflare/changes/hosted/release.test.ts"
    ],
-   "onMain": "e05c5d1",
-   "pulls": [
-    407
-   ],
+   "onMain": "e05c5d1, c729c93e",
+   "pulls": [],
    "agentReview": "An agent of another session read pull requests 407 and 409 on 28 December. In 407 it found that clearing out old records can remove the last known good release that an incident repair still needs, and three smaller gaps. None writes twice or reaches another project. The author repaired all four the same morning.",
    "personReview": null,
    "blocker": null,
@@ -3741,10 +3498,8 @@
     "tests/cloudflare/changes/recovery/*.test.ts",
     "tests/cloudflare/changes/hosted/recovery.test.ts"
    ],
-   "onMain": "e05c5d1",
-   "pulls": [
-    407
-   ],
+   "onMain": "e05c5d1, c729c93e",
+   "pulls": [],
    "agentReview": "An agent of another session read pull requests 407 and 409 on 28 December. In 407 it found that clearing out old records can remove the last known good release that an incident repair still needs, and three smaller gaps. None writes twice or reaches another project. The author repaired all four the same morning.",
    "personReview": null,
    "blocker": null,
@@ -3962,7 +3717,7 @@
    ],
    "onMain": "dc25890d",
    "pulls": [
-    411
+    409
    ],
    "agentReview": "An audit of 27 December found six defects on `main`. They are repaired on `main` since pull request 303, and only the author of the repairs has looked at that.",
    "personReview": null,
@@ -4087,8 +3842,11 @@
      "state": "pull"
     }
    ],
-   "source": "-",
-   "tests": [],
+   "source": "contracts/evaluation/scene-outcomes/answers.second.v1.json/, contracts/evaluation/scene-outcomes/answers.v1.json/, contracts/evaluation/scene-outcomes/cases.v1.json/, contracts/evaluation/scene-outcomes/frozen.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/evaluation/",
+   "tests": [
+    "ml/tests/evaluation/test_scene_outcomes.py",
+    "tests/evaluation/scene-outcomes.test.ts"
+   ],
    "onMain": null,
    "pulls": [
     271
@@ -4141,17 +3899,18 @@
      "state": "main"
     }
    ],
-   "source": "contracts/native-compute/fixtures/triangle.sha256/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, native/crates/sceno-ffi/, native/crates/sceno-protocol/, native/crates/sceno-types/",
+   "source": "contracts/native-compute/fixtures/triangle.sha256/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-protocol/, native/crates/sceno-spatial/, native/crates/sceno-types/",
    "tests": [
     "tests/native/interface.test.ts",
     "native/crates/sceno-ffi/src/frame.rs",
+    "native/crates/sceno-geometry/tests/kernel.rs",
     "native/crates/sceno-protocol/src/control.rs",
     "native/crates/sceno-types/src/buffer.rs"
    ],
    "onMain": "ec6d097e",
    "pulls": [
     310,
-    323
+    317
    ],
    "agentReview": "By an agent, but none on record for #310.",
    "personReview": null,
@@ -4181,10 +3940,8 @@
    "tests": [
     "tests/research/permissions.test.ts"
    ],
-   "onMain": "dc25890d",
-   "pulls": [
-    373
-   ],
+   "onMain": "dc25890d, 1b36fd42",
+   "pulls": [],
    "agentReview": "By an agent. Findings are repaired in the pull requests.",
    "personReview": null,
    "blocker": {
@@ -4285,15 +4042,15 @@
    "criteria": [
     {
      "text": "All normal, boundary and counterexamples agree with answers worked out by hand.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "A doubled face is refused; box, prism and torus pass.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "Time and memory for 10,000 to 1,000,000 faces are measured.",
-     "state": "pull"
+     "state": "main"
     }
    ],
    "source": "contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/layout-corpus.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/mesh-truth.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/topology-cases.v1.json/, contracts/testing/skips.v1.json, native/crates/sceno-constraints/ and more",
@@ -4308,16 +4065,16 @@
     "native/crates/sceno-ffi/src/layout.rs",
     "native/crates/sceno-geometry/src/big.rs"
    ],
-   "onMain": null,
+   "onMain": "13d930d9",
    "pulls": [
-    255,
     298,
-    309,
-    316,
+    304,
+    310,
     320
    ],
    "agentReview": "By an agent for the older pull requests, but none on record for the newest.",
    "personReview": null,
+   "closedWith": "by accident on 28 December: pull request 255 says that it does not close #221, and GitHub acts on the words",
    "blocker": null,
    "note": "1.99 times as fast as TypeScript at 100,000 faces with the way there and back. The limit of the benchmark is 3, so TypeScript stays in use."
   },
@@ -4396,7 +4153,7 @@
    "onMain": null,
    "pulls": [
     278,
-    316,
+    310,
     380,
     381
    ],
@@ -4423,10 +4180,11 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-scene/, native/crates/sceno-types/, scripts/native-mutants.py, scripts/native-scene-benchmark.ts, scripts/product-tests.ts and more",
+   "source": "contracts/testing/skips.v1.json, native/crates/sceno-constraints/, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-scene/, native/crates/sceno-types/, scripts/native-mutants.py, scripts/native-scene-benchmark.ts and more",
    "tests": [
     "tests/native/scene.test.ts",
-    "native/crates/sceno-ffi/src/lib.rs",
+    "native/crates/sceno-constraints/src/lib.rs",
+    "native/crates/sceno-ffi/src/layout.rs",
     "native/crates/sceno-geometry/src/lib.rs",
     "native/crates/sceno-scene/src/cache.rs",
     "native/crates/sceno-types/src/error.rs"
@@ -4571,7 +4329,6 @@
    "source": "contracts/testing/skips.v1.json, native/crates/sceno-index/, scripts/measure-native-index.ts, scripts/product-tests.ts, src/index/native.ts, src/index/script-texts.ts",
    "tests": [
     "tests/index/native.test.ts",
-    "tests/scripts/product-tests.test.ts",
     "native/crates/sceno-index/src/extract/clike.rs"
    ],
    "onMain": null,
@@ -4664,8 +4421,8 @@
    "onMain": null,
    "pulls": [
     284,
-    302,
-    309,
+    299,
+    304,
     312,
     321
    ],
@@ -4692,17 +4449,20 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-interop/, scripts/cad-library-files.ts, scripts/cad-library-trial.py, scripts/native-glb-benchmark.ts, scripts/native-mutants.py, scripts/product-tests.ts and more",
+   "source": "contracts/native-compute/fixtures/layout-corpus.v1.json/, contracts/testing/skips.v1.json, native/crates/sceno-constraints/, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-interop/, scripts/cad-library-files.ts, scripts/cad-library-trial.py and more",
    "tests": [
+    "tests/native/corpus.test.ts",
     "tests/native/glb.test.ts",
+    "tests/spatial/geometry/truth.test.ts",
+    "native/crates/sceno-constraints/src/check.rs",
     "native/crates/sceno-ffi/src/glb.rs",
+    "native/crates/sceno-geometry/tests/kernel.rs",
     "native/crates/sceno-interop/src/glb.rs"
    ],
    "onMain": null,
    "pulls": [
     286,
-    304,
-    385
+    304
    ],
    "agentReview": "By an agent, but none on record for #304.",
    "personReview": null,
@@ -4763,11 +4523,14 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/challenge-results.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/planner/",
+   "source": "contracts/ml/review/plan.v1.json/, contracts/ml/review/product-scores.v1.json/, contracts/ml/review/release-cases.v1.json/, contracts/ml/review/sample-reports.v1.json/, contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/challenge-results.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/cli.py/ and more",
    "tests": [
     "ml/tests/evaluation/test_challenge.py",
     "ml/tests/evaluation/test_metrics.py",
-    "ml/tests/planner/test_baseline.py"
+    "ml/tests/evaluation/test_preferences.py",
+    "ml/tests/evaluation/test_product_report.py",
+    "ml/tests/planner/test_baseline.py",
+    "tests/ml/product-report.test.ts"
    ],
    "onMain": null,
    "pulls": [
@@ -5033,7 +4796,6 @@
     "tests/assistant/question.test.ts",
     "tests/index/native.test.ts",
     "tests/retrieval/native.test.ts",
-    "tests/scripts/product-tests.test.ts",
     "native/crates/sceno-index/src/extract/clike.rs",
     "native/crates/sceno-retrieval/src/gate.rs"
    ],
@@ -5053,22 +4815,17 @@
    "criteria": [
     {
      "text": "Order, times, samples and frames agree with the product.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "Error limits, overlaps and late events are written down.",
-     "state": "pull"
+     "state": "main"
     }
    ],
-   "source": "ml/src/scenographist_ml/scientific/, native/crates/sceno-temporal/",
-   "tests": [
-    "ml/tests/scientific/test_audio.py",
-    "native/crates/sceno-temporal/src/clock.rs"
-   ],
-   "onMain": null,
-   "pulls": [
-    266
-   ],
+   "source": "-",
+   "tests": [],
+   "onMain": "ab5786f4",
+   "pulls": [],
    "agentReview": "By an agent. Findings are repaired in the pull requests.",
    "personReview": null,
    "blocker": null,
@@ -5092,9 +4849,12 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/ and more",
+   "source": "contracts/evaluation/session-context/dev.json/, contracts/evaluation/session-context/heldout-result.json/, contracts/evaluation/session-context/heldout.json/, contracts/evaluation/session-context/targets.json/, contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/ and more",
    "tests": [
     "ml/tests/adaptation/test_lora.py",
+    "ml/tests/context/session/test_compaction.py",
+    "ml/tests/context/session/test_evaluate.py",
+    "ml/tests/context/session/test_reference.py",
     "ml/tests/context/test_bundle.py",
     "ml/tests/context/test_planner.py",
     "ml/tests/data/test_dataset.py",
@@ -5104,10 +4864,7 @@
     "ml/tests/foundation/test_cli.py",
     "ml/tests/models/test_byte_transformer.py",
     "ml/tests/planner/test_baseline.py",
-    "ml/tests/planner/test_propose.py",
-    "ml/tests/planner/test_tools.py",
-    "ml/tests/ranker/test_authority.py",
-    "ml/tests/ranker/test_checkpoint.py"
+    "ml/tests/planner/test_propose.py"
    ],
    "onMain": null,
    "pulls": [
@@ -5184,10 +4941,8 @@
     "native/crates/sceno-job/src/main.rs",
     "native/crates/sceno-simulation/src/lib.rs"
    ],
-   "onMain": "ec6d097e",
-   "pulls": [
-    377
-   ],
+   "onMain": "ec6d097e, b9429d48",
+   "pulls": [],
    "agentReview": "By an agent. Findings are repaired in the pull requests.",
    "personReview": null,
    "blocker": null,
@@ -5211,7 +4966,7 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/ and more",
+   "source": "contracts/evaluation/retrieval-calibration/sealed-240-rows.v1.json/, contracts/evaluation/retrieval-calibration/used-rows.v1.json/, contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/, contracts/research/source-inventory.v1.json and more",
    "tests": [
     "ml/tests/adaptation/test_lora.py",
     "ml/tests/context/test_bundle.py",
@@ -5255,16 +5010,22 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/proposal-journeys.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/adaptation/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/models/, ml/src/scenographist_ml/planner/",
+   "source": "contracts/evaluation/brief-grounding/dev.expected.v1.json/, contracts/evaluation/brief-grounding/dev.v1.json/, contracts/evaluation/brief-grounding/heldout-run.v1.json/, contracts/evaluation/brief-grounding/heldout.expected.v1.json/, contracts/evaluation/brief-grounding/heldout.v1.json/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/scenes.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/ and more",
    "tests": [
     "ml/tests/adaptation/test_lora.py",
+    "ml/tests/brief/test_acceptance.py",
+    "ml/tests/brief/test_afterthoughts.py",
+    "ml/tests/brief/test_evaluate.py",
+    "ml/tests/brief/test_handoff.py",
+    "ml/tests/brief/test_properties.py",
+    "ml/tests/brief/test_words.py",
+    "ml/tests/evaluation/test_request_plan.py",
     "ml/tests/models/test_byte_transformer.py",
+    "ml/tests/planner/search/test_bench.py",
+    "ml/tests/planner/search/test_replan.py",
+    "ml/tests/planner/search/test_search.py",
     "ml/tests/planner/test_pipeline.py",
-    "ml/tests/planner/test_places.py",
-    "ml/tests/planner/test_propose.py",
-    "ml/tests/planner/test_proposing.py",
-    "ml/tests/planner/test_tools.py",
-    "tests/ml/planner-proposal.test.ts"
+    "ml/tests/planner/test_places.py"
    ],
    "onMain": null,
    "pulls": [
@@ -5290,7 +5051,7 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/testing/skips.v1.json, ml/src/scenographist_ml/runtime/, scripts/llama-random-run.ts, src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/bench/hardware/ and more",
+   "source": "benchmarks/capacity/large-model.receipt.v1.json, benchmarks/capacity/large-model.v1.json, benchmarks/capacity/small-model.receipt.v1.json, benchmarks/capacity/small-model.v1.json, contracts/testing/skips.v1.json, ml/src/scenographist_ml/runtime/, scripts/capacity.ts, scripts/llama-random-run.ts and more",
    "tests": [
     "tests/admission/artifacts.test.ts",
     "tests/admission/native-grant.test.ts",
@@ -5303,14 +5064,13 @@
     "tests/runtime/backends/llama-cpp/random-gguf.test.ts",
     "tests/runtime/backends/mlx/mlx.test.ts",
     "tests/runtime/backends/vllm/vllm.test.ts",
-    "tests/runtime/gateway.test.ts",
-    "tests/runtime/scheduler/pool.test.ts",
-    "tests/runtime/scheduler/select.test.ts"
+    "tests/runtime/capacity/gate.test.ts",
+    "tests/runtime/capacity/load.test.ts",
+    "tests/runtime/capacity/serve.test.ts"
    ],
    "onMain": null,
    "pulls": [
-    281,
-    305
+    281
    ],
    "agentReview": "By an agent, but none on record for #305.",
    "personReview": null,
@@ -5364,8 +5124,7 @@
    "pulls": [
     301,
     314,
-    319,
-    346
+    319
    ],
    "agentReview": "By an agent for the older pull requests, but none on record for the newest.",
    "personReview": null,
@@ -5373,7 +5132,7 @@
     "kind": "owner",
     "text": "Product issues 1183 and 1184 decide the model and its place. Every native part stays at `off` or `shadow`."
    },
-   "note": "The first two checks were merged into a branch that had already gone to main. Pull request 346 brings them there."
+   "note": "The first two checks were merged into a branch that had already gone to main. Pull request 346 brought them there on 28 December."
   },
   {
    "number": 287,
@@ -5382,25 +5141,23 @@
    "criteria": [
     {
      "text": "One command puts all branches together from exact commits, in a throwaway repository, and leaves the original as it was.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "A conflict names the file, the branches and one command that shows it, and the rest goes on.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "A receipt with another commit, an old lock, a missing package or a left out test does not count.",
-     "state": "pull"
+     "state": "main"
     }
    ],
    "source": "contracts/testing/native-stack.v1.json, scripts/rehearse-stack.mjs",
    "tests": [
     "tests/native/stack/rehearse.test.ts"
    ],
-   "onMain": null,
-   "pulls": [
-    311
-   ],
+   "onMain": "1718fa66",
+   "pulls": [],
    "agentReview": "None on record.",
    "personReview": null,
    "blocker": null,
@@ -5542,7 +5299,7 @@
    ],
    "onMain": null,
    "pulls": [
-    318
+    273
    ],
    "agentReview": "An agent read pull request 318 on 27 December and found two serious gaps. Session 01 repaired them the same evening.",
    "personReview": null,
@@ -5559,26 +5316,23 @@
    "criteria": [
     {
      "text": "Four scenes with exact depth, normals, ids and camera. 11 geometry faults each fail their own check.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "A new colour leaves the verdict on the shape as it was, and a missing channel has no score.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "Wrong sizes, other revisions and unknown rights are refused.",
-     "state": "pull"
+     "state": "main"
     }
    ],
-   "source": "contracts/vision/registered-scene.v1.json, ml/src/scenographist_ml/evaluation/",
+   "source": "ml/src/scenographist_ml/evaluation/",
    "tests": [
-    "ml/tests/vision/test_drawn.py",
     "ml/tests/vision/test_registered_scene.py"
    ],
-   "onMain": null,
-   "pulls": [
-    313
-   ],
+   "onMain": "6c27beee",
+   "pulls": [],
    "agentReview": "None on record.",
    "personReview": null,
    "blocker": null,
@@ -5602,7 +5356,7 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/ and more",
+   "source": "contracts/evaluation/retrieval-calibration/sealed-240-rows.v1.json/, contracts/evaluation/retrieval-calibration/used-rows.v1.json/, contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/, contracts/research/source-inventory.v1.json and more",
    "tests": [
     "ml/tests/adaptation/test_lora.py",
     "ml/tests/context/test_bundle.py",
@@ -5669,11 +5423,11 @@
    "criteria": [
     {
      "text": "58 requests with several steps get proceed, ask or refuse, and none starts wrongly.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "Changing one step makes only what follows from it invalid.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "The same scene and plan in the product, and an evaluation by somebody independent.",
@@ -5685,10 +5439,8 @@
     "ml/tests/evaluation/test_request_plan.py",
     "tests/evaluation/request-plan.test.ts"
    ],
-   "onMain": null,
-   "pulls": [
-    315
-   ],
+   "onMain": "062e3ade",
+   "pulls": [],
    "agentReview": "None on record.",
    "personReview": null,
    "blocker": {
@@ -5704,25 +5456,23 @@
    "criteria": [
     {
      "text": "A right that ends while a question is worked out gives no answer, also at the exact moment.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "No text of a question or record outlives its request, and the time for that is measured.",
-     "state": "pull"
+     "state": "main"
     }
    ],
    "source": "ml/src/scenographist_ml/ingest/, ml/src/scenographist_ml/retrieval/",
    "tests": [
     "ml/tests/retrieval/test_release.py"
    ],
-   "onMain": null,
-   "pulls": [
-    335
-   ],
+   "onMain": "6e9a26e5",
+   "pulls": [],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
    "blocker": null,
-   "note": "Opened on 27 December. A finding on `main`. Nothing uses it in production."
+   "note": "Opened on 27 December. It was a finding on `main`, and the repair is there now. Nothing uses it in production."
   },
   {
    "number": 326,
@@ -5781,7 +5531,7 @@
    ],
    "onMain": null,
    "pulls": [
-    366
+    285
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -5812,13 +5562,12 @@
    ],
    "onMain": null,
    "pulls": [
-    364,
-    395
+    364
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
    "blocker": null,
-   "note": "Opened on 27 December. The owner chose 364 on 28 December. 358 is a draft now. The first run on unseen conversations showed 6 forbidden facts, and that was repaired. Where the service would use it is open."
+   "note": "Opened on 27 December. The owner chose 364 on 28 December. 358 went into 283 on 28 December, next to it. The first run on unseen conversations showed 6 forbidden facts, and that was repaired. Where the service would use it is open."
   },
   {
    "number": 329,
@@ -5844,7 +5593,7 @@
    ],
    "onMain": null,
    "pulls": [
-    357
+    300
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -5872,7 +5621,7 @@
    ],
    "onMain": null,
    "pulls": [
-    374
+    361
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -5893,10 +5642,14 @@
      "state": "waits"
     }
    ],
-   "source": "contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/curriculum/",
+   "source": "contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/optimization/gate.v1.json/, contracts/ml/relational/gate.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/curriculum/, ml/src/scenographist_ml/data/ and more",
    "tests": [
     "ml/tests/curriculum/test_curriculum.py",
-    "ml/tests/foundation/test_cli.py"
+    "ml/tests/data/test_expert_pairs.py",
+    "ml/tests/foundation/test_cli.py",
+    "ml/tests/optimization/test_optimization.py",
+    "ml/tests/ranker/test_streaming.py",
+    "ml/tests/relational/test_relational.py"
    ],
    "onMain": null,
    "pulls": [
@@ -5933,7 +5686,7 @@
    ],
    "onMain": null,
    "pulls": [
-    362
+    281
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -5961,7 +5714,7 @@
    ],
    "onMain": null,
    "pulls": [
-    367
+    361
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -5975,11 +5728,11 @@
    "criteria": [
     {
      "text": "287 of 288 places agree with answers worked out by a separate program, and one gets no answer.",
-     "state": "pull"
+     "state": "main"
     },
     {
      "text": "Without a scale there is no length, and mirrors, glass and old pictures get no answer.",
-     "state": "pull"
+     "state": "main"
     }
    ],
    "source": "contracts/vision/correspondence.v1.json, contracts/vision/registered-scene.v1.json, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/vision/",
@@ -5988,10 +5741,8 @@
     "ml/tests/vision/test_drawn.py",
     "ml/tests/vision/test_registered_scene.py"
    ],
-   "onMain": null,
-   "pulls": [
-    370
-   ],
+   "onMain": "97d552a0",
+   "pulls": [],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
    "blocker": null,
@@ -6046,7 +5797,7 @@
    ],
    "onMain": null,
    "pulls": [
-    360
+    359
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -6071,8 +5822,10 @@
      "state": "pull"
     }
    ],
-   "source": "ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/, ml/src/scenographist_ml/ranker/",
+   "source": "contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/, ml/src/scenographist_ml/ranker/",
    "tests": [
+    "ml/tests/data/test_expert_pairs.py",
+    "ml/tests/foundation/test_cli.py",
     "ml/tests/ranker/test_checkpoint.py",
     "ml/tests/ranker/test_streaming.py"
    ],
@@ -6142,8 +5895,7 @@
    ],
    "onMain": null,
    "pulls": [
-    365,
-    394
+    349
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -6151,7 +5903,7 @@
     "kind": "external",
     "text": "A person who writes and judges sentences without knowing the rules."
    },
-   "note": "Opened on 27 December. The owner chose 365 on 28 December. 369 is a draft now. 394 goes into 365 first. It asks back often: 93 and 68 of 100 are right in everything, after 66 and 46 on first sight."
+   "note": "Opened on 27 December. The owner chose 365 on 28 December. 365 and 394 are in 349 now. 369 went into 300 and stays there only for comparison. It asks back often: 93 and 68 of 100 are right in everything, after 66 and 46 on first sight."
   },
   {
    "number": 341,
@@ -6207,9 +5959,9 @@
      "state": "pull"
     }
    ],
-   "source": "contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/, contracts/evaluation/cue-proposals/capability.v1.json/, contracts/evaluation/cue-proposals/cases.v1.json/, contracts/evaluation/cue-proposals/planner.v1.json/, contracts/evaluation/cue-proposals/scene.v1.json/, contracts/evaluation/cue-proposals/vectors.v1.json/, contracts/ml/planner/proposal-case.v1.json/ and more",
+   "source": "contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/worlds.v1.json/, contracts/evaluation/cue-proposals/capability.v1.json/, contracts/evaluation/cue-proposals/cases.v1.json/ and more",
    "tests": [
-    "ml/tests/brief/test_handoff.py",
+    "ml/tests/brief/test_brief.py",
     "ml/tests/evaluation/test_cue_proposals.py",
     "ml/tests/planner/test_pipeline.py",
     "ml/tests/scientific/test_audio.py",
@@ -6220,8 +5972,7 @@
    "onMain": null,
    "pulls": [
     349,
-    350,
-    351
+    350
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
@@ -6246,7 +5997,7 @@
    "tests": [],
    "onMain": null,
    "pulls": [
-    347,
+    271,
     352
    ],
    "agentReview": "An agent that saw only requests and scenes wrote 50 answers with verdicts. The judge agrees with all of them.",
@@ -6276,10 +6027,9 @@
      "state": "missing"
     }
    ],
-   "source": ".github/workflows/product-tests.yml, contracts/cloudflare/architecture/boundary/, contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/ and more",
+   "source": ".github/workflows/product-tests.yml, contracts/cloudflare/architecture/boundary/, contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/worlds.v1.json/, contracts/evaluation/product-session/measured.v2.first.json/ and more",
    "tests": [
     "ml/tests/brief/test_brief.py",
-    "ml/tests/brief/test_handoff.py",
     "ml/tests/context/product_session/test_disputes.py",
     "ml/tests/context/product_session/test_product_session.py",
     "ml/tests/planner/test_pipeline.py",
@@ -6732,6 +6482,305 @@
    "personReview": null,
    "blocker": null,
    "note": "Opened on 28 December. No session is named. The one here has the folder."
+  },
+  {
+   "number": 420,
+   "name": "A checkout that broke off can be taken up again",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "It is right at 0 to 86,401 seconds, in two tabs, after a lost answer and a late message from the provider.",
+     "state": "missing"
+    },
+    {
+     "text": "What was surely not bought is free again. There is at most one subscription for one purchase.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch. The repair itself belongs to the repository of the product."
+  },
+  {
+   "number": 421,
+   "name": "The price shown is the price accepted",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "In every order of the catalogue, the shown and the accepted offer are the same. An unclear price starts no checkout.",
+     "state": "missing"
+    },
+    {
+     "text": "It holds for 0 to 101 rows, expired prices, a missing catalogue and two tabs.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch. The repair itself belongs to the repository of the product."
+  },
+  {
+   "number": 422,
+   "name": "From the signed answer to the statement of the customer",
+   "session": "03",
+   "criteria": [
+    {
+     "text": "One receipt gives exactly one debit, also when it comes twice, the price changes or the permission ends.",
+     "state": "missing"
+    },
+    {
+     "text": "What is only made up, or has no receipt, never costs a customer anything.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 423,
+   "name": "Queued work, refunds and access to results",
+   "session": "03",
+   "criteria": [
+    {
+     "text": "In at least 100 random series of events nothing is paid, given back or shown twice.",
+     "state": "missing"
+    },
+    {
+     "text": "What was delivered stays open, and an unknown result stays held with a reference for support.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 424,
+   "name": "A whole project with the AI switched off",
+   "session": "02",
+   "criteria": [
+    {
+     "text": "Two whole projects survive a reload, with no call to a provider, no debit and no hold.",
+     "state": "missing"
+    },
+    {
+     "text": "Steps, times and losses are measured. A browser test does not stand in for real users.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch. The repair itself belongs to the repository of the product."
+  },
+  {
+   "number": 425,
+   "name": "A paid result stays usable and lawful",
+   "session": "02",
+   "criteria": [
+    {
+     "text": "Each part is in the package or left out with permission. Without its rights nothing is handed over.",
+     "state": "missing"
+    },
+    {
+     "text": "A real program opens each advertised format again.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 426,
+   "name": "A lost permission takes effect everywhere",
+   "session": "04",
+   "criteria": [
+    {
+     "text": "After the loss nothing new starts or is shown, and another valid account notices nothing.",
+     "state": "missing"
+    },
+    {
+     "text": "The time to the refusal, every hold and the way back in are measured.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 427,
+   "name": "A restored backup brings nothing deleted back",
+   "session": "04",
+   "criteria": [
+    {
+     "text": "Nothing withdrawn appears again, and no debit happens twice.",
+     "state": "missing"
+    },
+    {
+     "text": "Loss and time are measured per store and compared only with approved targets.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 428,
+   "name": "Does the offer promise what the product can do?",
+   "session": "05",
+   "criteria": [
+    {
+     "text": "A removed model, a changed price or an ended consent is found, and work by hand goes on.",
+     "state": "missing"
+    },
+    {
+     "text": "Keyboard and screen readers reach price, action and way out. People review wording and law.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 429,
+   "name": "Following the case of a customer without private data",
+   "session": "05",
+   "criteria": [
+    {
+     "text": "Six permitted questions find the right operation and nothing from other projects.",
+     "state": "missing"
+    },
+    {
+     "text": "Times, false links and leaks are measured.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 430,
+   "name": "Cost of one usable result",
+   "session": "06",
+   "criteria": [
+    {
+     "text": "Cost and time, share of finished work, idle time and open holds are reported by profile. Without a success there is no unit price, and not zero.",
+     "state": "missing"
+    },
+    {
+     "text": "Small examples worked out elsewhere agree, and a missing rate never gives a positive advice.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch."
+  },
+  {
+   "number": 431,
+   "name": "Report on the readiness for launch, for three profiles",
+   "session": "06",
+   "criteria": [
+    {
+     "text": "Old commits, skipped jobs, old approvals and answers from a script are found, and work by hand never unlocks the AI.",
+     "state": "missing"
+    },
+    {
+     "text": "It lists what is missing for each profile, in order and with who has to do it. It changes nothing.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch. The decision itself belongs to the product."
+  },
+  {
+   "number": 432,
+   "name": "The page with the plans when the catalogue is down",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "Whatever the catalogue answers, the text is true and no unconfirmed checkout starts.",
+     "state": "missing"
+    },
+    {
+     "text": "A real release shows either a clear closed state or the approved catalogue.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December for the launch. The repair itself belongs to the repository of the product. The live page answered 503 on 28 December, says the issue."
   }
  ],
  "epics": [
@@ -6809,7 +6858,7 @@
     87,
     88
    ],
-   "own": "The answers were checked in simulation only. A replay of all of it together is in pull request 322."
+   "own": "The answers were checked in simulation only. A replay of all of it together is on main since pull request 322."
   },
   {
    "number": 65,
@@ -6965,9 +7014,22 @@
     402,
     403,
     404,
-    405
+    405,
+    420,
+    421,
+    422,
+    423,
+    424,
+    425,
+    426,
+    427,
+    428,
+    429,
+    430,
+    431,
+    432
    ],
-   "own": "One made-up request goes from the signed message to an edit that the code of the product applies and a judge accepts, twice each at the pinned product and at the product of 28 December, with six interruptions (348). With the accounts, database and credits of the product 25 of 26 cases pass, and the one is a fault of the product (383). Missing: a real model, a GPU, free text as the input, and a review by a person. All of it waits outside main."
+   "own": "One made-up request goes from the signed message to an edit that the code of the product applies and a judge accepts, twice each at the pinned product and at the product of 28 December, with six interruptions (348). With the accounts, database and credits of the product 25 of 26 cases pass, and the one is a fault of the product (383). Missing: a real model, a GPU, free text as the input, a review by a person, and the thirteen new issues for the launch. Most of it waits outside main."
   }
  ],
  "outside": [
@@ -6993,7 +7055,7 @@
   }
  ],
  "owner": [
-  "**Pick one of each pair:** 353 or 356 (#326), 372 or 375 (#341). Suggested: 356 and 375, and the authors of the others already made them drafts. Decided on 28 December: 359, 364 and 365. The drafts 358 and 369 can be closed.",
+  "**Pick one of each pair:** 353 or 356 (#326), 372 or 375 (#341). Suggested: 356 and 375, and the authors of the others already made them drafts. Decided on 28 December: 359, 364 and 365. 358 and 369 were merged into other branches all the same. Their code now stands next to the chosen one.",
   "**Instead of cffi:** you declined it, so something else has to check the signature on a permission to train. Suggested: Node, which needs no package (#386). Until then the check of licences stays red on 41 branches.",
   "**Name a person as reviewer** who wrote none of it. On 26 December the owner confirmed that a person had reviewed the merged pull requests, and eight issues were closed on that. Does this also hold for the other issues that are ready and complete on `main`?",
   "**Pin:** `calculate`, simulation payloads, admission checkpoint and four kinds of equipment (#214, #61). The main of the product now has the client for the model service.",
@@ -7002,6 +7064,6 @@
   "**Data:** the export from Drive (#4, #218), and a signature for training (#243).",
   "**People:** labels for #95 and #108, the walkthrough of #105, sealed tasks for #7, designers for #291.",
   "**Machines:** a Mac (#234), an NVIDIA card (#235, #237), and more than one CI job at a time (#220).",
-  "**#73, #213, #217 and #222 are closed**, and only reviews by agents are on record for them. The last three closed by themselves with the merge. Name a review for each, or open them again."
+  "**#73, #213, #217, #221 and #222 are closed**, and only reviews by agents are on record for them. The last four closed by themselves with a merge, #221 by accident. Name a review for each, or open them again."
  ]
 }
