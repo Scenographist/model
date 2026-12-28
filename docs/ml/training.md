@@ -17,10 +17,10 @@ It prints `manifestSha256`. It has to be the one in `contracts/ml/scene-cue/mani
 On the machine that will train, from a clean checkout:
 
 ```bash
-cd ml && uv run --locked sceno-ml request configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" > ../../training-request.json
+cd ml && uv run --locked sceno-ml request configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" --run ranker-run-1 > ../../training-request.json
 ```
 
-The file names the recipe, data, code, machine and budget. Six fields are `null`, because people decide them: `requestedBy`, `approvedBy`, `dataRights.reviewedBy`, `epoch`, `notBefore` and `expiresAt` (milliseconds, 90 days apart at most). Whoever asks can neither approve nor review.
+The file names the run, recipe, data, code, machine and budget. `--run` is the name of the folder that step 4 writes: a permission is for that one run. Six fields are `null`, because people decide them: `requestedBy`, `approvedBy`, `dataRights.reviewedBy`, `epoch`, `notBefore` and `expiresAt` (milliseconds, 90 days apart at most). Whoever asks can neither approve nor review.
 
 ## 3. The signature
 
@@ -38,9 +38,12 @@ The authority signs with Ed25519, outside of this repository. The bytes are the 
 cd ml && uv run --locked sceno-ml train configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" --grant ../../training-grant.json --out ../../ranker-run-1
 ```
 
-- It takes at most 2,000 steps or 5 minutes, on the CPU, without the network.
-- Ctrl+C stops it at the next step. The last two finished epochs stay, as `epoch-0007` and so on.
-- To go on, make a new request with `--resume-sha256` (the `sha256` in that folder's manifest), have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`.
+- It takes at most 2,000 steps or 5 minutes, on the CPU, without the network. Reading the data counts, so a large set needs more seconds in its recipe and its permission. So does every attempt after a pause: `run.jsonl` keeps the time used. A pause that goes on in another folder needs a permission for that name, and starts with what its first folder used. Only an attempt that is killed, or that fails while it reads, may leave its last seconds out.
+- It reads one row at a time and keeps the features in an unnamed temporary file, about 1.3 KB for each list. What that costs: [streaming](streaming.md).
+- Ctrl+C cancels it at the next step, and `kill` pauses it after the epoch. The last two finished epochs stay, as `epoch-0007` and so on, and there is no `best`. `state` says how it ended, and `ranker-run-1/run.jsonl` has every step on the way.
+- A run that is out of time gives no ranker either.
+- When the permission is withdrawn, the run ends at the next step and its files are removed.
+- To go on, make a new request with `--resume-sha256` (the `sha256` in that folder's manifest), have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`. In the same output folder it has to be the last epoch. In a new one the run has a new name.
 - At the end it prints the digest of the checkpoint in `ranker-run-1/best`.
 
 ## 5. After it
@@ -58,7 +61,7 @@ cd ml && uv run --locked sceno-ml measure ../../ranker-run-1/best CHECKPOINT_SHA
 ## What the owner has to add first
 
 1. A reviewed change of `REVIEWED_AUTHORITY`: the public keys, and where the epoch, the approvals and the kill switch are read.
-2. A decision that synthetic data may be used for training. The samples themselves say `not-granted`, and stay so: the permission is in the grant.
+2. ~~A decision that synthetic data may be used for training.~~ The owner decided on 28 December 2026 that it may. This covers the made-up scenes and cues of this repository and nothing else. The samples themselves still say `not-granted`, and stay so: a permission is in a grant, for one run. **It starts nothing: 1 is still open, and so is a signed grant.**
 
 ## Going back
 

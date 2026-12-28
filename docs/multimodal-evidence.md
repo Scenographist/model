@@ -11,7 +11,7 @@
 5. **Draft.** The result is a suggestion for review, shaped like the product's brief reference. It is never confirmed or applied here.
 6. **Proposal.** `propose` in `decision.ts` turns a reviewed draft into the body the product's route expects. It sends nothing.
 
-Text in an image is kept as untrusted data. The only text with any effect is an exact dimension such as `width 2400 mm`, or a name that matches one already asked for.
+Text in an image is kept as untrusted data. The only text with any effect is an exact dimension such as `width 2400 mm` or `12'-6"`, a note that gives the unit of all bare numbers such as `All dimensions in mm`, or a name that matches one already asked for.
 
 ## When a length is given
 

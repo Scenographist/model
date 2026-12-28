@@ -334,6 +334,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/scene-outcomes.test.ts",
+   "tests": [
+    "the pinned product carries out, refuses and flags the same answers"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 344,
+   "status": "ran and passed with the product at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/trials/product-parity.test.ts",
    "tests": [
     "the thresholds and every decision match the pinned product"
@@ -519,6 +535,22 @@
    "issue": 15,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/ml/product-report.test.ts",
+   "tests": [
+    "the product gives every case the verdict and the reasons that the Python bridge gives"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 291,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
   },
   {
    "file": "tests/ml/scene-cue-parity.test.ts",

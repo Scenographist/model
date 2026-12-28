@@ -1,6 +1,6 @@
 """Two small rankers of our own: the product's eight-parameter recipe, and one that sees the whole choice."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 
 import torch
@@ -13,6 +13,36 @@ from .batch import Batch
 
 #: Spreads from the mean beyond which a feature is cut off.
 FARTHEST = 10.0
+
+
+class Spread:
+    """Mean and spread of the columns of rows that come in parts, in float64 and without keeping a row.
+
+    Two parts are joined by their counts, means and sums of squared distances (Chan, Golub and LeVeque). Summing the
+    squares themselves would lose every digit of a small spread far from zero.
+    """
+
+    def __init__(self, width: int) -> None:
+        self.count = 0
+        self.mean = torch.zeros(width, dtype=torch.float64)
+        self._squares = torch.zeros(width, dtype=torch.float64)
+
+    def add(self, rows: Tensor) -> None:
+        rows = rows.detach().to("cpu", torch.float64)
+        if (n := len(rows)) == 0:
+            return
+        mean = rows.mean(0)
+        away, total = mean - self.mean, self.count + n
+        self._squares += (rows - mean).square().sum(0) + away.square() * (self.count * n / total)
+        self.mean += away * (n / total)
+        self.count = total
+
+    def spread(self) -> Tensor:
+        """Of these rows, and no estimate for others: divided by their count."""
+        need(self.count > 1, "BATCH_REFUSED", "a spread needs two rows")
+        out = (self._squares / self.count).sqrt()
+        need(bool(torch.isfinite(self.mean).all() and torch.isfinite(out).all()), "NOT_FINITE", "a feature is too large to measure")
+        return out
 
 
 class Ranker(nn.Module):
@@ -33,16 +63,16 @@ class Ranker(nn.Module):
         # A value far outside of what training held must not outweigh all others.
         return out.clamp(-FARTHEST, FARTHEST)
 
-    def fit_scale(self, batches: Sequence[Batch]) -> None:
+    def fit_scale(self, batches: Iterable[Batch]) -> None:
         """Mean and spread of each feature, over the lists and over the candidates that may be scored. Hand it training
-        batches only."""
-        need(batches, "BATCH_REFUSED", "nothing to measure")
-        seen = {"scene": [b.scene for b in batches], "candidate": [b.candidates[b.mask] for b in batches]}
-        for name, parts in seen.items():
-            rows = torch.cat(parts).to(torch.float64)
-            need(len(rows) > 1, "BATCH_REFUSED", "a spread needs two rows")
-            spread = rows.std(0, correction=0)
-            self.get_buffer(f"{name}_mean").copy_(rows.mean(0))
+        batches only. Each is looked at once and let go. Nothing changes before the last one was read."""
+        seen = {"scene": Spread(len(SCENE_FEATURES)), "candidate": Spread(len(CANDIDATE_FEATURES))}
+        for b in batches:
+            seen["scene"].add(b.scene)
+            seen["candidate"].add(b.candidates[b.mask])
+        found = {name: (s.mean, s.spread()) for name, s in seen.items()}
+        for name, (mean, spread) in found.items():
+            self.get_buffer(f"{name}_mean").copy_(mean)
             # A feature that never changes says nothing here. It keeps its unit, so that a change later stays small.
             self.get_buffer(f"{name}_scale").copy_(torch.where(spread > 1e-6, spread, torch.ones_like(spread)))
 

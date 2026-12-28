@@ -1,0 +1,326 @@
+{
+ "about": "sceno-ml bench-data --scales 1 10 100 on 4 shared processors. Other work ran beside it, so times are rough. Larger sets are copies of the frozen rows. No optimizer: nothing is trained. `batchesReadSha256` is of the numbers that were read, and `startingStateSha256` of the random weights with mean and spread.",
+ "kind": "arithmetic-only",
+ "trained": false,
+ "recipeSha256": "6507177c35045c8eeeb3b172416e513e7c6631f5aca89f74654bea45a411acd6",
+ "environment": {
+  "python": "3.13.18",
+  "torch": "2.16.0+cpu",
+  "machine": "x86_64",
+  "system": "Linux",
+  "threads": 4
+ },
+ "steps": 24,
+ "batch": 32,
+ "hostBytes": 6442450944,
+ "runs": [
+  {
+   "scale": 1,
+   "manifestSha256": "d6816bed6fe3b96c93cdc4d96d040fc144fc571664912d137e545f712821f6f1",
+   "bytesOnDisk": 3479753,
+   "mode": "eager",
+   "lists": 400,
+   "atStartBytes": 314331136,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 1.6521,
+     "cpuSeconds": 1.6483,
+     "peakBytes": 337784832,
+     "bytesAfter": 337784832
+    },
+    "scale": {
+     "seconds": 0.6781,
+     "cpuSeconds": 0.6817,
+     "peakBytes": 341192704,
+     "bytesAfter": 341192704
+    },
+    "passes": {
+     "seconds": 0.7217,
+     "cpuSeconds": 0.8165,
+     "peakBytes": 351555584,
+     "bytesAfter": 351555584
+    },
+    "validation": {
+     "seconds": 0.0036,
+     "cpuSeconds": 0.0082,
+     "peakBytes": 351567872,
+     "bytesAfter": 351567872
+    },
+    "checkpoint": {
+     "seconds": 0.0108,
+     "cpuSeconds": 0.0274,
+     "peakBytes": 351830016,
+     "bytesAfter": 351830016
+    }
+   },
+   "batchesReadSha256": "75dc8594bd6472dbb5599c295ba761736b201af331d7f1f34f96a808d656e959",
+   "startingStateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 19.3671,
+   "validationSum": 4.2791
+  },
+  {
+   "scale": 1,
+   "manifestSha256": "d6816bed6fe3b96c93cdc4d96d040fc144fc571664912d137e545f712821f6f1",
+   "bytesOnDisk": 3479753,
+   "mode": "streamed",
+   "lists": 400,
+   "atStartBytes": 314236928,
+   "indexBytes": 4776,
+   "spoolBytes": 531608,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 2.4476,
+     "cpuSeconds": 2.4456,
+     "peakBytes": 321331200,
+     "bytesAfter": 321331200
+    },
+    "scale": {
+     "seconds": 0.0529,
+     "cpuSeconds": 0.1568,
+     "peakBytes": 326021120,
+     "bytesAfter": 326021120
+    },
+    "passes": {
+     "seconds": 0.0657,
+     "cpuSeconds": 0.2291,
+     "peakBytes": 335732736,
+     "bytesAfter": 335732736
+    },
+    "validation": {
+     "seconds": 0.0086,
+     "cpuSeconds": 0.0401,
+     "peakBytes": 335745024,
+     "bytesAfter": 335745024
+    },
+    "checkpoint": {
+     "seconds": 0.0131,
+     "cpuSeconds": 0.0111,
+     "peakBytes": 335994880,
+     "bytesAfter": 335994880
+    }
+   },
+   "batchesReadSha256": "75dc8594bd6472dbb5599c295ba761736b201af331d7f1f34f96a808d656e959",
+   "startingStateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 19.3671,
+   "validationSum": 4.2791
+  },
+  {
+   "scale": 10,
+   "manifestSha256": "15e34c6d28128545ffc4f6c539500e5c2f1cf63d330e5a8774b57df1ddc2f472",
+   "bytesOnDisk": 34796001,
+   "mode": "eager",
+   "lists": 4000,
+   "atStartBytes": 314314752,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 17.1752,
+     "cpuSeconds": 17.1451,
+     "peakBytes": 499298304,
+     "bytesAfter": 499298304
+    },
+    "scale": {
+     "seconds": 8.7169,
+     "cpuSeconds": 8.7345,
+     "peakBytes": 512811008,
+     "bytesAfter": 506679296
+    },
+    "passes": {
+     "seconds": 2.0066,
+     "cpuSeconds": 2.2124,
+     "peakBytes": 516616192,
+     "bytesAfter": 516616192
+    },
+    "validation": {
+     "seconds": 0.2554,
+     "cpuSeconds": 0.5473,
+     "peakBytes": 517029888,
+     "bytesAfter": 517029888
+    },
+    "checkpoint": {
+     "seconds": 0.0319,
+     "cpuSeconds": 0.0251,
+     "peakBytes": 517292032,
+     "bytesAfter": 517292032
+    }
+   },
+   "batchesReadSha256": "f429616605acee96f1feb0b7c0fd386b32cc424488df63ceebd5c44b93b56245",
+   "startingStateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 36.1757,
+   "validationSum": 34.7856
+  },
+  {
+   "scale": 10,
+   "manifestSha256": "15e34c6d28128545ffc4f6c539500e5c2f1cf63d330e5a8774b57df1ddc2f472",
+   "bytesOnDisk": 34796001,
+   "mode": "streamed",
+   "lists": 4000,
+   "atStartBytes": 314290176,
+   "indexBytes": 47616,
+   "spoolBytes": 5316080,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 26.1746,
+     "cpuSeconds": 26.1141,
+     "peakBytes": 328253440,
+     "bytesAfter": 327372800
+    },
+    "scale": {
+     "seconds": 1.0824,
+     "cpuSeconds": 2.0822,
+     "peakBytes": 332222464,
+     "bytesAfter": 332222464
+    },
+    "passes": {
+     "seconds": 5.7337,
+     "cpuSeconds": 11.0071,
+     "peakBytes": 341463040,
+     "bytesAfter": 341463040
+    },
+    "validation": {
+     "seconds": 1.5866,
+     "cpuSeconds": 3.1107,
+     "peakBytes": 341876736,
+     "bytesAfter": 341876736
+    },
+    "checkpoint": {
+     "seconds": 0.0095,
+     "cpuSeconds": 0.0085,
+     "peakBytes": 342437888,
+     "bytesAfter": 342437888
+    }
+   },
+   "batchesReadSha256": "f429616605acee96f1feb0b7c0fd386b32cc424488df63ceebd5c44b93b56245",
+   "startingStateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 36.1757,
+   "validationSum": 34.7856
+  },
+  {
+   "scale": 100,
+   "manifestSha256": "4dbfe9ba25df45050075e2609814f7ba373adbea5c410e32c932739f537ea2cb",
+   "bytesOnDisk": 348278872,
+   "mode": "eager",
+   "lists": 40000,
+   "atStartBytes": 314261504,
+   "indexBytes": null,
+   "spoolBytes": 0,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 181.6682,
+     "cpuSeconds": 181.3969,
+     "peakBytes": 2110476288,
+     "bytesAfter": 2069540864
+    },
+    "scale": {
+     "seconds": 104.7166,
+     "cpuSeconds": 104.9126,
+     "peakBytes": 2216595456,
+     "bytesAfter": 2154344448
+    },
+    "passes": {
+     "seconds": 1.752,
+     "cpuSeconds": 1.9824,
+     "peakBytes": 2164281344,
+     "bytesAfter": 2164281344
+    },
+    "validation": {
+     "seconds": 0.0344,
+     "cpuSeconds": 0.1231,
+     "peakBytes": 2164289536,
+     "bytesAfter": 2164289536
+    },
+    "checkpoint": {
+     "seconds": 0.0186,
+     "cpuSeconds": 0.0289,
+     "peakBytes": 2164551680,
+     "bytesAfter": 2164551680
+    }
+   },
+   "batchesReadSha256": "69816e826bd19ca2e801283bf5b0d696b8f88da64d3600d99987bbf1f439db47",
+   "startingStateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 35.9405,
+   "validationSum": 34.7025
+  },
+  {
+   "scale": 100,
+   "manifestSha256": "4dbfe9ba25df45050075e2609814f7ba373adbea5c410e32c932739f537ea2cb",
+   "bytesOnDisk": 348278872,
+   "mode": "streamed",
+   "lists": 40000,
+   "atStartBytes": 314490880,
+   "indexBytes": 476016,
+   "spoolBytes": 53160800,
+   "largestBatchBytes": 44640,
+   "stages": {
+    "read": {
+     "seconds": 272.6946,
+     "cpuSeconds": 272.0331,
+     "peakBytes": 408801280,
+     "bytesAfter": 345452544
+    },
+    "scale": {
+     "seconds": 0.8009,
+     "cpuSeconds": 3.1548,
+     "peakBytes": 350179328,
+     "bytesAfter": 350179328
+    },
+    "passes": {
+     "seconds": 0.2777,
+     "cpuSeconds": 0.9985,
+     "peakBytes": 359464960,
+     "bytesAfter": 359464960
+    },
+    "validation": {
+     "seconds": 0.0386,
+     "cpuSeconds": 0.153,
+     "peakBytes": 359514112,
+     "bytesAfter": 359514112
+    },
+    "checkpoint": {
+     "seconds": 0.0135,
+     "cpuSeconds": 0.0108,
+     "peakBytes": 374177792,
+     "bytesAfter": 374177792
+    }
+   },
+   "batchesReadSha256": "69816e826bd19ca2e801283bf5b0d696b8f88da64d3600d99987bbf1f439db47",
+   "startingStateSha256": "bc712f2b925c372dca3dac1713d4dfaaf9b707dcc7741033a6341f4fe4e06eb5",
+   "lossSum": 35.9405,
+   "validationSum": 34.7025
+  }
+ ],
+ "pairs": [
+  {
+   "lists": 32,
+   "places": 16,
+   "budgetBytes": 2097152,
+   "denseMs": 1.5243,
+   "tiledMs": 0.4651,
+   "largestSlopeDifference": 0.0
+  },
+  {
+   "lists": 32,
+   "places": 64,
+   "budgetBytes": 2097152,
+   "denseMs": 1.154,
+   "tiledMs": 2.1089,
+   "largestSlopeDifference": 2.3283064365386963e-10
+  },
+  {
+   "lists": 32,
+   "places": 256,
+   "budgetBytes": 2097152,
+   "denseMs": 13.5291,
+   "tiledMs": 13.1666,
+   "largestSlopeDifference": 5.820766091346741e-11
+  }
+ ]
+}

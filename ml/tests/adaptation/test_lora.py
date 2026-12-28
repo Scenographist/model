@@ -83,8 +83,8 @@ def test_settings_that_make_no_sense() -> None:
 
 def test_a_study_needs_a_gap_people_and_permission() -> None:
     request = Request("a" * 64, "b" * 64, "c" * 40, "c" * 64)
-    today = may_start({"evidence": "synthetic", "scorers": {"wishes/1": {"ndcg": 0.99}}}, "wishes/1", request)
+    today = may_start({"evidence": "synthetic", "scorers": {"wishes/2": {"ndcg": 0.99}}}, "wishes/2", request)
     against = today["against"]
     assert today["mayStart"] is False and isinstance(against, list) and len(against) == 3
-    later = {"evidence": "measured-with-people", "scorers": {"wishes/1": {"ndcg": 0.8}}}
-    assert may_start(later, "wishes/1", request, lambda r: Grant("g-1", r)) == {"mayStart": True, "against": []}
+    later = {"evidence": "measured-with-people", "scorers": {"wishes/2": {"ndcg": 0.8}}}
+    assert may_start(later, "wishes/2", request, lambda r: Grant("g-1", r)) == {"mayStart": True, "against": []}
