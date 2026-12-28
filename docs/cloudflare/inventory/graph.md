@@ -116,6 +116,22 @@ Each case has a test under `tests/cloudflare/inventory/`:
 | A permission is missing | `inaccessible`, and nothing is called absent | `worker-map/inspect.test.ts`, "what was not seen is unknown" |
 | The provider's pages do not fit together | `partial`, and what is missing is `unknown` | `graph/transport.test.ts`, "a list whose totals do not fit" |
 
+## One replay of everything
+
+`tests/cloudflare/inventory/replay.test.ts` reads one simulated project with the
+graph, the Worker map and the state map together, as #64 asks:
+
+| What is wrong | What comes out |
+| --- | --- |
+| The Worker has another database under the declared name `DB` | The declared edge is `drifted`, the other is `undeclared`. Neither is called matched |
+| Every list gives its first item twice | The same graph, with the same digest |
+| Pages lead back to the start | `partial`. What was not listed is `unknown`, and the release is not called compatible |
+| The provider refuses the zone | The zone is `inaccessible`. No route is called absent, and the rest is read as before |
+| Only one side of the release is attested | The release is `unknown` |
+
+In each run the simulator's journal shows reads of this project only, no write
+and no effect. Nothing here ran against a real account.
+
 ## What a caller cannot learn
 
 - An unknown ref, a ref of another project and an operation that is not enabled

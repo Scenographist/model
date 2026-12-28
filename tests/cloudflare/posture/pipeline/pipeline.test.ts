@@ -4,7 +4,8 @@ import { Refusal } from '../../../../src/core/refusal.ts';
 import { validate } from '../../../../src/core/json-schema.ts';
 import { createPipeline, markdown, REPORT } from '../../../../src/cloudflare/posture/pipeline/index.ts';
 import { assertNoViolations } from '../../../../src/cloudflare/verification/simulator/index.ts';
-import { lines, open, sound, type World } from './support.ts';
+import { METRICS_FRAGMENT } from '../../../../src/cloudflare/signals/analytics/index.ts';
+import { FRAGMENTS, lines, open, sound, type World } from './support.ts';
 
 for (const environment of ['production', 'preview'] as const) {
   test(`from an authorized project to a report, on the real transport, policy and ledger: ${environment}`, async () => {
@@ -51,6 +52,20 @@ test('what is switched off is named and never called', async () => {
   const state = (tool: string): string[] => r.capabilities.filter((c) => c.tool === tool).map((c) => [c.state, ...c.reasons].join(' '));
   assert.deepEqual([state('logs.query'), state('health.inspect'), state('usage.inspect')], [['disabled disabled'], ['not-asked needs-its-own-request'], ['not-offered not-in-catalogue']]);
   assert.ok(!w.asked.some((a) => /^(logs|health|usage)\./.test(a)) && !w.seen.some((q) => q.path.includes('observability')));
+});
+
+test('a tool that the catalogue does not have is named in every reading that needed it', async () => {
+  const r = await (await open({ fragments: FRAGMENTS.filter((f) => f !== METRICS_FRAGMENT) })).run();
+  const at = r.readings.filter((x) => x.tool === 'metrics.query');
+  assert.ok(at.length);
+  assert.deepEqual([...new Set(at.map((x) => [x.status, ...x.reasons].join(' ')))], ['not-offered not-in-catalogue']);
+  assert.ok(r.measurements.length && r.measurements.every((m) => m.state === 'not-read' && !m.complete));
+});
+
+test('the page names the binding of an unresolved relation, and leaves the place empty where there is none', async () => {
+  const r = await (await open()).run(), one = { kind: 'binds', from: 'api', to: 'db', fromRef: 'ref-a', toRef: 'ref-b', state: 'absent' } as const;
+  const text = markdown({ ...r, relationships: { ...r.relationships, unresolved: [{ ...one, label: 'DB' }, one] } });
+  assert.match(text, /\| binds \| api \| db \| DB \| absent \|\n\| binds \| api \| db \|  \| absent \|/);
 });
 
 test('a session that ends on the way gives no report', async () => {

@@ -61,7 +61,14 @@ async function attempts(w: Workload, spec: WorkerSpec, given: Input): Promise<{ 
     const from = performance.now(), replies = await Promise.all(own.map((p) => p.ask(ask(w, echo ? 'test.echo' : (w.task as string), given.tensors)))), ms = performance.now() - from, reply = replies[0] as Reply;
     if (reply.response.status !== 'completed') return { ms, seen: { code: reply.response.error?.code }, reply };
     const same = (r: Reply): boolean => r.tensors.length === given.tensors.length && r.tensors.every((t, i) => Buffer.from(t.data).equals(Buffer.from((given.tensors[i] as Tensor).data)));
-    return { ms, seen: echo ? { same: replies.every(same) } : (JSON.parse(reply.response.output?.text as string) as Record<string, unknown>), reply };
+    if (echo) return { ms, seen: { same: replies.every(same) }, reply };
+    const seen = JSON.parse(reply.response.output?.text as string) as Record<string, unknown>, v = reply.tensors.find((t) => t.name === 'volume'), want = w.expected?.['volume'];
+    if (v && typeof want === 'number') {
+      // The process says how far its volume can be off. That may be a billionth, and the right one has to lie within it.
+      const at = new DataView(v.data.buffer, v.data.byteOffset, 16), value = at.getFloat64(0, true), error = at.getFloat64(8, true);
+      seen['volume'] = error <= 1e-9 * want && Math.abs(value - want) <= error ? want : value;
+    }
+    return { ms, seen, reply };
   } };
 }
 async function measure(w: Workload): Promise<Measured | Blocked> {
