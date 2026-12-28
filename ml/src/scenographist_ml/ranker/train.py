@@ -6,9 +6,8 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
-from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -16,10 +15,11 @@ import torch
 from torch import Tensor
 
 from ..canonical import Json, digest_of
-from ..data.files import Purpose, Stored, open_split, read_manifest
+from ..data.files import Purpose, read_manifest, read_split
+from ..data.schema import Labels, Sample
 from ..errors import Refusal, need
 from ..runtime.tensors import deterministic
-from . import checkpoint, lifecycle, stream
+from . import checkpoint, lifecycle
 from .authority import request_json
 from .batch import Batch, labelled
 from .config import Recipe, read_recipe
@@ -31,12 +31,13 @@ from .model import Ranker, build, parameters, weights
 _PURPOSES: tuple[Purpose, ...] = ("training", "selection")
 
 
-def _never() -> bool:
-    return False
+def useful(pairs: list[tuple[Sample, Labels]]) -> list[tuple[Sample, Labels]]:
+    """Lists that have an answer. The others are for the gate, and hold no preference to learn."""
+    return [(s, own) for s, own in pairs if own.expected == "rank"]
 
 
-def _nothing() -> None:
-    return None
+def _batches(pairs: list[tuple[Sample, Labels]], size: int) -> list[Batch]:
+    return [labelled([(s.task, own) for s, own in pairs[i : i + size]]) for i in range(0, len(pairs), size)]
 
 
 def _loss(model: Ranker, batch: Batch, recipe: Recipe) -> Tensor:
@@ -45,45 +46,24 @@ def _loss(model: Ranker, batch: Batch, recipe: Recipe) -> Tensor:
 
 @dataclass(slots=True)
 class _Data:
-    """Two splits on the disk. Of their content only a few batches are in memory at a time."""
-
-    training: Stored
-    validation: Stored
+    training: list[tuple[Sample, Labels]]
+    validation: list[Batch]
     recipe: Recipe
-    #: Both are asked before every read.
-    guard: Callable[[], None] = _nothing
-    cancelled: Callable[[], bool] = _never
     counts: dict[str, int] = field(default_factory=dict)
 
     @classmethod
-    def read(
-        cls, root: Path, recipe: Recipe, manifest_sha256: str | None = None, guard: Callable[[], None] = _nothing,
-        cancelled: Callable[[], bool] = _never,
-    ) -> "_Data":  # fmt: skip
-        """The test split is not named here, and `open_split` would not give it for these purposes."""
-
-        def go_on() -> None:
-            guard()
-            if cancelled():
-                raise stream.cancelled()
-
-        training, validation = (open_split(root, p, manifest_sha256, go_on).only_ranked() for p in _PURPOSES)
-        need(len(training) and len(validation), "DATASET_INCOMPLETE", "a split has nothing to learn from")
-        need(not training.shares_a_family(validation), "SPLIT_LEAK", "a family is in training and in validation")
-        return cls(training, validation, recipe, guard, cancelled, {"training": len(training), "validation": len(validation)})
-
-    def batches(self, rows: Stored, order: Sequence[int] | None = None) -> Iterator[Batch]:
-        order, size = range(len(rows)) if order is None else order, self.recipe.batch
-
-        def read(start: int) -> Batch:
-            return labelled([(s.task, own) for s, own in rows.read(order[start : start + size])])
-
-        return stream.ahead((partial(read, i) for i in range(0, len(order), size)), self.guard, self.cancelled)
+    def read(cls, root: Path, recipe: Recipe, manifest_sha256: str | None = None) -> "_Data":
+        """Two splits. The test split is not named here, and `read_split` would not give it for these purposes."""
+        training, validation = (useful(read_split(root, p, manifest_sha256)) for p in _PURPOSES)
+        need(training and validation, "DATASET_INCOMPLETE", "a split has nothing to learn from")
+        both = {s.family for s, _ in training} & {s.family for s, _ in validation}
+        need(not both, "SPLIT_LEAK", "a family is in training and in validation")
+        return cls(training, _batches(validation, recipe.batch), recipe, {"training": len(training), "validation": len(validation)})
 
     def model(self) -> Ranker:
         """Random weights from the seed, and the scale of the features from the training split alone."""
         model = build(self.recipe.architecture, self.recipe.seed)
-        model.fit_scale(self.batches(self.training))
+        model.fit_scale(_batches(self.training, self.recipe.batch))
         return model
 
     @property
@@ -93,11 +73,11 @@ class _Data:
     def epoch(self, model: Ranker, number: int) -> Iterator[Callable[[], Tensor]]:
         """In an order that depends on the seed and the number of the epoch only, so a stopped run can go on."""
         order = torch.randperm(len(self.training), generator=torch.Generator().manual_seed(self.recipe.seed * 10_007 + number)).tolist()
-        for batch in self.batches(self.training, order):
+        for batch in _batches([self.training[i] for i in order], self.recipe.batch):
             yield lambda batch=batch: _loss(model, batch, self.recipe)  # type: ignore[misc]
 
     def validate(self, model: Ranker) -> float:
-        return math.fsum(float(_loss(model, b, self.recipe)) * b.mask.shape[0] for b in self.batches(self.validation)) / len(self.validation)
+        return math.fsum(float(_loss(model, b, self.recipe)) * b.mask.shape[0] for b in self.validation) / self.counts["validation"]
 
 
 def rehearse(root: Path, recipe: Recipe) -> dict[str, Json]:
@@ -130,6 +110,10 @@ def request_for(root: Path, recipe: Recipe, code_revision: str, resume_sha256: s
     )
 
 
+def _never() -> bool:
+    return False
+
+
 @dataclass(frozen=True, slots=True)
 class Signals:
     """What an operator can ask of a run while it goes. A pause waits for the end of the epoch."""
@@ -154,20 +138,14 @@ def train(
     if resume:
         permitted_pause(resume, request)
     with alone(out, resume), deterministic(recipe.seed):
-        job, progress, best = Job(out, recipe, request, verifier, grant, signals), Progress(), None
-        try:
-            data = _Data.read(root, recipe, request.manifest_sha256, job.allowed, signals.cancelled)
-            model = data.model()
-        except Refusal as refusal:
-            if refusal.code != "CANCELLED":
-                raise
-            return _never_began(job)
+        data = _Data.read(root, recipe, request.manifest_sha256)
+        model = data.model()
         optimizer = make_optimizer(model, recipe)
-        started = weights(model)
+        started, progress, best = weights(model), Progress(), None
         if resume:
             progress, best = restore(resume, model, optimizer, request)
             need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
-        return run_job(job, data, Start(model, optimizer, started, progress, best))
+        return run_job(Job(out, recipe, request, verifier, grant, signals), data, Start(model, optimizer, started, progress, best))
 
 
 class Work(Protocol):
@@ -268,18 +246,6 @@ def _free(out: Path, resume: Path | None) -> None:
         need(not epochs and not (out / "best").exists(), "ARTIFACT_EXISTS", "checkpoints without a record are there already")
 
 
-def _record(job: Job) -> lifecycle.Record:
-    return lifecycle.Record(job.out, job.request.run, digest_of(request_json(job.request)), job.grant.reference)
-
-
-def _never_began(job: Job) -> Outcome:
-    """Cancelled while the data was looked through, before any step."""
-    record = _record(job)
-    record.add("running")
-    record.add("cancelled", reason="CANCELLED")
-    return Outcome("cancelled", Progress(), (), {})
-
-
 def run_job(job: Job, data: Work, start: Start) -> Outcome:
     """Runs to one of six ends and records each change of state.
 
@@ -287,7 +253,7 @@ def run_job(job: Job, data: Work, start: Start) -> Outcome:
     a fault and a pause keep the last two paused epochs and give no ranker. Only a run that got to its own end does.
     The outcome holds weights only then.
     """
-    record = _record(job)
+    record = lifecycle.Record(job.out, job.request.run, digest_of(request_json(job.request)), job.grant.reference)
     record.add("running", start.progress.epoch, start.progress.step)
     try:
         outcome = _to_the_end(job, record, data, start)

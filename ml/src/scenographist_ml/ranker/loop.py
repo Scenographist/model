@@ -12,7 +12,7 @@ from typing import Literal
 import torch
 from torch import Tensor, nn
 
-from ..errors import Refusal, need
+from ..errors import need
 from .config import Recipe
 
 type Stop = Literal["epochs", "patience", "steps", "seconds", "cancelled", "paused"]
@@ -116,14 +116,8 @@ def fit(
             stop = halted
             break
         guard()
-        try:
-            with torch.no_grad():
-                score = validate()
-        except Refusal as refusal:
-            if refusal.code != "CANCELLED":
-                raise
-            stop = "cancelled"
-            break
+        with torch.no_grad():
+            score = validate()
         at.seconds = before + clock() - start
         need(math.isfinite(score), "NOT_FINITE", "the validation loss is not finite")
         history.append((math.fsum(losses) / max(1, len(losses)), score))
