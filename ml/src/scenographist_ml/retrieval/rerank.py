@@ -69,7 +69,11 @@ def rerank(
     working_bytes: int = 512 * 1024 * 1024,
     check: Callable[[], None] = lambda: None,
 ) -> Reranked:
-    """Reorders the first `top`. A text that doesn't fit the model keeps its place behind those that were scored."""
+    """Reorders the first `top`. A text that doesn't fit the model keeps its place behind those that were scored.
+
+    This doesn't know where the texts come from. `check` has to raise when the right to one of them ends. It is
+    asked before every batch and once more before the scores leave.
+    """
     if scorer is None:
         return Reranked(None, tuple(range(len(texts))), (), len(texts))
     need(1 <= top <= MAX_PAIRS and 1 <= rows <= MAX_PAIRS, "LIMIT_REFUSED", f"at most {MAX_PAIRS} pairs")
@@ -88,6 +92,7 @@ def rerank(
         need(scores.shape == (len(batch),) and scores.dtype == np.float32, "SHAPE_REFUSED", "one float32 score for each text is needed")
         need(bool(np.isfinite(scores).all()), "NOT_FINITE", "a score is NaN or infinity")
         found |= {i: float(s) for i, s in zip(batch, scores, strict=True)}
+    check()
     scorer.allow(project, epoch, now_ms())
     first = sorted(found, key=lambda i: (-found[i], i))
     return Reranked(identity, (*first, *(i for i in range(len(texts)) if i not in found)), tuple(found[i] for i in first), len(texts) - len(found))

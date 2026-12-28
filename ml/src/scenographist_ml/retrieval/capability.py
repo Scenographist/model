@@ -69,7 +69,9 @@ class EmbedCapability:
             check()
             now = self._now()
             self._encoder.allow(project, epoch, now)
-            if projection is not None:
+            if projection is None:
+                self._store.check_epoch(project, epoch)
+            else:
                 self._store.check_current(projection, now_ms=now)
 
         go_on()
@@ -107,6 +109,7 @@ class EmbedCapability:
                 out["question"] = one.matrix
             answer = canonical(reply)
             buffers_out: dict[str, Floats | Halves] = {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}
+            # Last of all, when nothing is left to do but to hand it over.
             go_on()
             return answer, buffers_out
         finally:
