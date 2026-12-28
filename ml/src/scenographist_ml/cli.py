@@ -173,6 +173,10 @@ def main(argv: list[str] | None = None) -> int:
     scores.add_argument("--check", action="store_true")
     practice = sub.add_parser("rehearse", help="one epoch of forward and backward passes on random weights, without a step")
     practice.add_argument("recipe", type=Path)
+    load = sub.add_parser("bench-data", help="time and memory of reading row by row against reading all at once, on copies of synthetic rows")
+    load.add_argument("recipe", type=Path)
+    load.add_argument("--scales", type=int, nargs="+", default=[1, 10])
+    load.add_argument("--modes", choices=("eager", "streamed"), nargs="+", default=["eager", "streamed"])
     _ranker_commands(sub)
     args = parser.parse_args(argv)
     try:
@@ -187,6 +191,10 @@ def main(argv: list[str] | None = None) -> int:
                 out = _evaluate(args.root, args.check)
             case "rehearse":
                 out = _rehearse(args.recipe)
+            case "bench-data":
+                from .ranker.bench import bench  # noqa: PLC0415
+
+                out = dict(bench(_recipe(args.recipe), tuple(args.scales), tuple(args.modes)))
             case "request":
                 out = _request(args)
             case "train":
