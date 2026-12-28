@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { problemsOf, readEvents, renew, withRenderer, type Inventory, type Skip } from '../../scripts/skips.ts';
@@ -61,4 +66,16 @@ test('where an offline renderer is there, what only waits for it has to run', ()
   assert.deepEqual(problemsOf(withRenderer({ ...both, entries: [e, drawn] }), [...three, b('against the product', 'no product')], totals(3)), ['Skipped, but not on the list: tests/b.test.ts: against the product']);
   assert.deepEqual(renew(both, [b('drawn', none)]).entries[0]!.withRenderer, both.entries[1]!.withRenderer);
   assert.deepEqual(withRenderer(real).entries.filter((x) => x.reasons.some((r) => r.startsWith('SCENO_BPY_PYTHON'))), []);
+});
+
+test('a test that fails or is cut off is named, and the group around it is not', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'skips-test-')), file = join(dir, 'x.test.mjs');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(file, "import { describe, it } from 'node:test';\ndescribe('group', () => { it('bad', () => { throw new Error('no such thing\\nmore'); }); it('good', () => {}); it('slow', { timeout: 50 }, () => new Promise((r) => setTimeout(r, 2000))); });\n");
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const r = spawnSync(process.execPath, [`--test-reporter=${fileURLToPath(new URL('../../scripts/skip-reporter.mjs', import.meta.url))}`, '--test-reporter-destination=stdout', '--test', file], { encoding: 'utf8', env });
+  const { failures, skips } = readEvents(r.stdout);
+  assert.deepEqual(failures.map((f) => [f.failed, f.why]), [['bad', 'no such thing'], ['slow', 'test timed out after 50ms']]);
+  assert.deepEqual(skips, []);
 });
