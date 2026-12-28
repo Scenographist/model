@@ -15,7 +15,7 @@ if (!repo || !file) throw new Error("usage: measure-sections.ts <product> <quest
 const questions = JSON.parse(readFileSync(file, "utf8")) as Question[];
 const reader = openProduct(repo, readLock(new URL("../contracts/product-lock.json", import.meta.url)));
 const { records, omitted } = sectionRecords(await openIndex(reader, (await buildInventory(reader)).inventory));
-const scope = { project: "scenographist-public", license: null, classification: ["public" as const] }, chunks = sectionChunks(records, scope), bare = sectionChunks(records.map((r) => ({ ...r, header: "" })), scope);
+const chunks = sectionChunks(records, { project: "scenographist-public", license: null, classification: ["public"] });
 /** Git reads the cited lines, not the index. */
 const texts = new Map<string, string[]>();
 const cited = ({ source, startLine, endLine }: Hit["locator"]): string => {
@@ -27,8 +27,8 @@ const mean = (v: number[]) => (v.length ? Math.round((v.reduce((a, b) => a + b, 
 /** Written before the questions were opened. It is the rule of the code search, without the kinds that only that one has. */
 const RULE = { recallAt5Gain: 0.15, declined: 0.8, refusedByMistake: 0.2, wrongCitations: 0, p95Ms: 250 };
 
-function measure(arms: readonly Arm[], from = chunks) {
-  const engine = new RetrievalEngine({ chunks: from, arms, now: () => 0, policy: { decide: () => ({ allow: true, reason: "measurement" }) }, admission: { epoch: () => 1, check: () => ({ granted: true, epoch: 1, reason: "measurement" }) } });
+function measure(arms: readonly Arm[]) {
+  const engine = new RetrievalEngine({ chunks, arms, now: () => 0, policy: { decide: () => ({ allow: true, reason: "measurement" }) }, admission: { epoch: () => 1, check: () => ({ granted: true, epoch: 1, reason: "measurement" }) } });
   const ask = (text: string) => engine.query({ principal: "measure", project: "scenographist-public", purpose: "retrieval", commit: reader.commit, text, limit: 20, filter: { kind: "section" } });
   ask("warm the index");
   const rows = questions.map((q) => {
@@ -45,11 +45,10 @@ function measure(arms: readonly Arm[], from = chunks) {
     ...(ids === "--ids" ? { missedAt5: answerable.filter((r) => r.place >= 5).map((r) => r.q.id), refusedByMistake: answerable.filter((r) => r.refused).map((r) => r.q.id), notRefused: none.filter((r) => !r.refused).map((r) => r.q.id) } : {}),
   };
 }
-/** The first lines of a file stay as a help only while they find no less than a search without them. */
-const words = measure(["exact", "lexical"]), withoutHeaders = measure(["exact", "code"], bare), code = measure(["exact", "code"]);
+const words = measure(["exact", "lexical"]), code = measure(["exact", "code"]);
 const met = {
   recallAt5Gain: (code.all.recallAt5AfterRefusals ?? 0) - (words.all.recallAt5AfterRefusals ?? 0) >= RULE.recallAt5Gain,
   declined: code.noAnswer.refused / code.noAnswer.questions >= RULE.declined, refusedByMistake: code.all.refused / code.all.questions <= RULE.refusedByMistake,
   wrongCitations: code.citations.wrong === RULE.wrongCitations, p95Ms: code.ms.p95 <= RULE.p95Ms,
 };
-console.log(JSON.stringify({ commit: reader.commit, questions: digestOf(questions), sections: chunks.length, files: new Set(records.map((r) => r.path)).size, omitted: omitted.length, words, withoutHeaders, code, rule: RULE, met, promote: Object.values(met).every(Boolean) }, null, 2));
+console.log(JSON.stringify({ commit: reader.commit, questions: digestOf(questions), sections: chunks.length, files: new Set(records.map((r) => r.path)).size, omitted: omitted.length, words, code, rule: RULE, met, promote: Object.values(met).every(Boolean) }, null, 2));
