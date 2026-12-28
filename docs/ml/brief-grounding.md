@@ -1,0 +1,69 @@
+# From a sentence to a checked request
+
+`scenographist_ml.brief` reads one short design brief and one frozen scene (#340). It answers with one of three things:
+
+- **PROCEED**: typed intents. Each has an action, target, reference, relation, frame, direction, exact amount and postcondition, and says where every value came from.
+- **ASK**: one question, bound to this scene revision and these words. An answer for a newer scene is refused.
+- **REFUSE**: a code and a reason.
+
+There is no model in it. It is a set of rules and word lists. It changes no scene: a request is a proposal, and the product keeps approval, undo and every write.
+
+## What it can do
+
+Five actions: move, face, keep clear, aim a camera, and time a lighting cue. Everything else is refused by name. When a sentence has two requests, both are handled or neither is.
+
+"Move the case 0.5 m away from the locked pillar so the gap is 1 m." is worked out like this. The gap between the two footprints is measured with their turns. The case moves along the shortest line between them. Then the gap is measured again. If the two numbers do not agree, the question names both.
+
+- **Whose left:** world, stage, house, camera, viewer, or the object itself. On a stage, "left" alone is always a question.
+- **Amounts** are exact fractions. `1,200 m` has two readings in every locale, so it is a question.
+- **Names and notes are data.** A name that starts like an order counts as a name only in quotation marks or by `#id`.
+
+## How to run it
+
+```bash
+cd ml && uv run --locked python -m scenographist_ml.brief.evaluate --set dev
+```
+
+The command ends with 2 when it goes ahead in a case of a mandatory class: ambiguity, foreign object, stale revision or unsupported action. `--decider always-proceed`, `always-ask` and `keywords` are the controls. `--failures` lists what is wrong.
+
+```python
+from scenographist_ml.brief.ground import answer, ground
+
+result = ground(brief)                             # Grounded
+result = answer(brief, result.question, "gap")     # goes on with one answer
+```
+
+## On to the planner
+
+`handoff.handoff` turns a PROCEED into the `Request` of [the pipeline](pipeline.md), and `handoff.replay` runs it and measures the proposal again. `contracts/evaluation/brief-grounding/replay.v1.json` is one real run from the sentence above to a proposal. The layout solver's answers are recorded. To ask the program itself:
+
+```bash
+cd ml && SCENO_NATIVE=<absolute path to sceno-native> uv run --locked pytest tests/brief/test_handoff.py
+```
+
+Some of what a brief says has no field in the planner or the product. It is listed in `Handoff.unsaid`, and only `brief.check` looks at it:
+
+- An exact gap. The product has a least clearance only.
+- The turn of an object in a clearance. The product measures its footprint as if it were not turned. A clear space with a turned object is therefore not handed on (`RULE_UNSUPPORTED`).
+- Facing, aiming and the distance between centres.
+- Cue times in the edit. They stand beside it, and only for the clock of the planner.
+- The words, the viewpoint and where a value came from.
+
+## Results
+
+Targets, written down before the held-out set was run: **0** false proceeds in the four mandatory classes, decision right in at least **90%**, everything right in at least **80%**.
+
+RESULTS
+
+## Limits
+
+- One author wrote the rules, the sentences and the labels, and knew the held-out sentences while writing the rules. The numbers show agreement with that author, not understanding of people.
+- The French and German words are not reviewed by a native speaker.
+- The vocabulary is small. Unknown words end in a refusal, so many ordinary sentences are refused.
+- Not supported: places beside or between things, turns by an angle, two directions in one move, groups, tilted objects.
+- A gap is measured on the floor plan. Heights are not looked at.
+- Questions and reasons are in English only.
+
+## Turning it off
+
+Nothing calls this package on its own. To take it out, delete `ml/src/scenographist_ml/brief`, `ml/tests/brief`, `contracts/evaluation/brief-grounding` and this page. No stored data and no other module depends on them.
