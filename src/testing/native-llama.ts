@@ -18,10 +18,10 @@ import { MACHINE, nativeGrant, SCOPE, syntheticAuthority, type SyntheticAuthorit
 
 const SERVER = fileURLToPath(new URL('./llama-contract-server.mjs', import.meta.url)), MB = 1024 ** 2;
 
-export interface LlamaRig { readonly gateway: Gateway; readonly backend: SupervisedBackend; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly LlamaTiming[]; readonly profile: RuntimeProfile }
-export interface LlamaRigOptions { readonly mode?: string; readonly name?: string; readonly settings?: Partial<LlamaCppSettings>; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
+export interface LlamaRig { readonly gateway: Gateway; readonly backend: SupervisedBackend; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly LlamaTiming[]; readonly profile: RuntimeProfile; readonly admission: NativeAdmission }
+export interface LlamaRigOptions { readonly mode?: string; readonly name?: string; readonly settings?: Partial<LlamaCppSettings>; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number; readonly shared?: boolean }
 
-export function llamaRig({ mode = 'good', name = 'llama', settings: changes = {}, profile: other = {}, folder = null, platform, contextTokens }: LlamaRigOptions = {}): LlamaRig {
+export function llamaRig({ mode = 'good', name = 'llama', settings: changes = {}, profile: other = {}, folder = null, platform, contextTokens, shared = false }: LlamaRigOptions = {}): LlamaRig {
   const path = realpathSync(process.execPath), plain = llamaProfile(), base = { ...plain, identity: { ...plain.identity, contextTokens: contextTokens ?? plain.identity.contextTokens } }, authority = syntheticAuthority(), clock = systemClock;
   const facts = { modelId: base.identity.modelId, contextTokens: base.identity.contextTokens, template: '{{ fixture template }}', buildInfo: FAKE_BUILD };
   const launch: Launch = {
@@ -38,5 +38,5 @@ export function llamaRig({ mode = 'good', name = 'llama', settings: changes = {}
   const admission = new NativeAdmission({ signed: authority.issue(grant), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock });
   const supervisor = new Supervisor({ clock, ...(platform ? { platform } : {}) }), timings: LlamaTiming[] = [], deviceBytes = 4096 * MB;
   const backend = supervisedLlamaCpp({ supervisor, name, settings, buildInfo: FAKE_BUILD, launch, folder, admission, epoch: () => 1, deviceBytes: () => deviceBytes, clock, onTiming: (t) => timings.push(t) });
-  return { gateway: new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes, clock }), backend, supervisor, authority, timings, profile };
+  return { gateway: new Gateway({ profile, shared, backend, grant: admission, epoch: () => 1, deviceBytes, clock }), backend, supervisor, authority, timings, profile, admission };
 }

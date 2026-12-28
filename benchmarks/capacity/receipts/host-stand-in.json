@@ -1,0 +1,260 @@
+{
+ "schema": "sceno.model.capacity-host/v1",
+ "at": "2026-12-28T00:36:09.353Z",
+ "evidence": "real processes, no model",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "processors": 4,
+ "limits": {
+  "hostMiB": 2048,
+  "cpus": 3
+ },
+ "targets": {
+  "overheadP95Ms": 5,
+  "overcommitted": 0,
+  "startedTwice": 0,
+  "leftOver": 0
+ },
+ "outcome": "passed",
+ "cells": [
+  {
+   "concurrency": 1,
+   "codes": {
+    "OK": 48
+   },
+   "perSecond": 3,
+   "waitedMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 0
+    },
+    "p95": {
+     "state": "available",
+     "value": 1
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 2
+    }
+   },
+   "wallMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 14
+    },
+    "p95": {
+     "state": "available",
+     "value": 1198
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 1230
+    }
+   },
+   "peakJobMiB": 744,
+   "mostJobs": 1,
+   "overcommitted": 0,
+   "startedTwice": 0,
+   "leftOver": 0,
+   "admissionMs": {
+    "p50": {
+     "state": "available",
+     "value": 0.012
+    },
+    "p95": {
+     "state": "available",
+     "value": 0.025
+    }
+   }
+  },
+  {
+   "concurrency": 2,
+   "codes": {
+    "OK": 48
+   },
+   "perSecond": 5.8,
+   "waitedMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 0
+    },
+    "p95": {
+     "state": "available",
+     "value": 1
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 1
+    }
+   },
+   "wallMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 60
+    },
+    "p95": {
+     "state": "available",
+     "value": 1198
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 1199
+    }
+   },
+   "peakJobMiB": 1088,
+   "mostJobs": 2,
+   "overcommitted": 0,
+   "startedTwice": 0,
+   "leftOver": 0,
+   "admissionMs": {
+    "p50": {
+     "state": "available",
+     "value": 0.011
+    },
+    "p95": {
+     "state": "available",
+     "value": 0.022
+    }
+   }
+  },
+  {
+   "concurrency": 4,
+   "codes": {
+    "OK": 48
+   },
+   "perSecond": 5.7,
+   "waitedMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 1
+    },
+    "p95": {
+     "state": "available",
+     "value": 1399
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 1444
+    }
+   },
+   "wallMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 127
+    },
+    "p95": {
+     "state": "available",
+     "value": 2592
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 2638
+    }
+   },
+   "peakJobMiB": 1088,
+   "mostJobs": 3,
+   "overcommitted": 0,
+   "startedTwice": 0,
+   "leftOver": 0,
+   "admissionMs": {
+    "p50": {
+     "state": "available",
+     "value": 0.01
+    },
+    "p95": {
+     "state": "available",
+     "value": 0.018
+    }
+   }
+  },
+  {
+   "concurrency": 8,
+   "codes": {
+    "OK": 48
+   },
+   "perSecond": 4.8,
+   "waitedMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 1
+    },
+    "p95": {
+     "state": "available",
+     "value": 5245
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 6239
+    }
+   },
+   "wallMs": {
+    "samples": 48,
+    "p50": {
+     "state": "available",
+     "value": 180
+    },
+    "p95": {
+     "state": "available",
+     "value": 6435
+    },
+    "p99": {
+     "state": "unavailable",
+     "reason": "48 samples; a 99th percentile needs 100"
+    },
+    "max": {
+     "state": "available",
+     "value": 7435
+    }
+   },
+   "peakJobMiB": 1032,
+   "mostJobs": 3,
+   "overcommitted": 0,
+   "startedTwice": 0,
+   "leftOver": 0,
+   "admissionMs": {
+    "p50": {
+     "state": "available",
+     "value": 0.008
+    },
+    "p95": {
+     "state": "available",
+     "value": 0.013
+    }
+   }
+  }
+ ]
+}

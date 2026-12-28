@@ -34,6 +34,7 @@ export class WarmPool {
   readonly #options: PoolOptions;
   readonly #entries = new Map<string, Entry>();
   readonly #failed = new Map<string, string>();
+  readonly #reserved = new Map<string, number>();
   #turn: Promise<unknown> = Promise.resolve();
   #uses = 0;
   #closed = false;
@@ -75,8 +76,9 @@ export class WarmPool {
     for (const w of e.waiting.splice(0)) w.refuse(gone);
   }
 
-  async #start(option: RuntimeOption, key: string): Promise<Entry> {
-    const { budgetBytes } = this.#options, bytes = option.profile.memory.limitBytes, device = option.admission.grant?.machine.device ?? 'unknown', budget = budgetBytes(device);
+  /** Unloads what nobody uses until `bytes` more fit on the device, or refuses and unloads nothing. */
+  async #makeRoom(device: string, bytes: number): Promise<void> {
+    const budget = this.#options.budgetBytes(device) - (this.#reserved.get(device) ?? 0);
     const held = (): Entry[] => [...this.#entries.values()].filter((e) => e.device === device);
     const idle = (): Entry[] => held().filter((e) => e.state === 'ready' && e.free.length === e.gateways.length && !e.waiting.length).sort((a, b) => a.used - b.used);
     const sum = (list: readonly Entry[]): number => list.reduce((n, e) => n + e.bytes, 0);
@@ -86,6 +88,23 @@ export class WarmPool {
       if (!oldest || sum(held()) - sum(idle()) + bytes > budget) throw new Refusal('MEMORY_BUDGET', 'the models in use leave no room, and none is stopped for another');
       await this.#drop(oldest, new Refusal('EVICTED', 'the model was unloaded'));
     }
+  }
+
+  /** Memory of a device for a job that is no model, so that no model is loaded into it. The function gives it back; later calls do nothing. */
+  reserve(device: string, bytes: number): Promise<() => void> {
+    if (!Number.isSafeInteger(bytes) || bytes < 0) throw new RangeError('a reservation is a whole number of bytes');
+    return this.#inTurn(async () => {
+      if (this.#closed) throw new Refusal('UNLOADED', 'the pool is closed');
+      await this.#makeRoom(device, bytes);
+      this.#reserved.set(device, (this.#reserved.get(device) ?? 0) + bytes);
+      let held = true;
+      return () => { if (held) this.#reserved.set(device, this.#reserved.get(device)! - bytes); held = false; };
+    });
+  }
+
+  async #start(option: RuntimeOption, key: string): Promise<Entry> {
+    const bytes = option.profile.memory.limitBytes, device = option.admission.grant?.machine.device ?? 'unknown';
+    await this.#makeRoom(device, bytes);
     const gateways = option.open();
     // Without `shared`, one caller with a short limit would end the model of the others.
     if (gateways.length !== option.lanes || !gateways.length || !gateways.every((g) => g.shared)) throw new Refusal('PROTOCOL_ERROR', 'the option did not open its lanes for sharing');

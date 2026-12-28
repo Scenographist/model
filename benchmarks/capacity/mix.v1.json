@@ -1,0 +1,23 @@
+{
+  "schema": "sceno.model.capacity-mix/v1",
+  "about": "An invented machine, an invented model and an invented mix of work. No number here was measured. A real host gets its own file, with its own targets, before its first run.",
+  "seed": 332,
+  "machine": { "bytes": { "host": 34359738368, "cuda:0": 25769803776 }, "reserve": 0.1, "cpus": 8 },
+  "limits": { "running": 8, "runningPerProject": 4, "waiting": 24, "waitingPerProject": 10, "patienceMs": { "interactive": 20000, "background": 90000 } },
+  "model": { "weightsBytes": 5000000000, "kvBytesPerToken": 131072, "workspaceBytes": 1000000000, "limitBytes": 10700000000, "contextTokens": 16384, "lanes": 2, "loadMs": 8000, "inputTokensPerSecond": 2000, "outputTokensPerSecond": 45, "slowdownPerNeighbour": 0.15 },
+  "projects": ["a", "b", "c"],
+  "work": {
+    "short question": { "share": 45, "class": "interactive", "inputTokens": 1500, "outputTokens": 200, "deadlineMs": 30000 },
+    "large scene": { "share": 15, "class": "interactive", "inputTokens": 12000, "outputTokens": 800, "deadlineMs": 90000 },
+    "geometry": { "share": 15, "class": "interactive", "bytes": { "host": 2147483648 }, "cpus": 2, "ms": 800, "deadlineMs": 20000 },
+    "embeddings": { "share": 20, "class": "background", "bytes": { "host": 1610612736 }, "cpus": 2, "ms": 4000, "deadlineMs": 120000 },
+    "render": { "share": 5, "class": "background", "bytes": { "host": 4294967296, "cuda:0": 6442450944 }, "cpus": 1, "ms": 20000, "deadlineMs": 300000 }
+  },
+  "spread": 0.25,
+  "cancelled": 0.04,
+  "malformed": 0.02,
+  "requests": 600,
+  "concurrency": [1, 2, 4, 8],
+  "arrivalsPerMinute": [2, 4, 6, 8, 12, 16, 24, 32],
+  "targets": { "refusedAtMost": 0.05, "lateAtMost": 0.01, "shortQuestionFirstTextP95Ms": 15000 }
+}
