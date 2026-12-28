@@ -167,7 +167,7 @@ fn a_door_narrower_than_the_body_is_proved_impossible() {
     assert_eq!(why(&out.unchanged), [(Of::Limit(0), Why::NoWay)]);
     // Exactly as wide as the body: neither.
     let out = answer(&problem(rooms(0.9), all(), vec![WAY]));
-    assert_eq!(out.status, Status::Exhausted);
+    assert_eq!((out.status, out.open), (Status::Exhausted, Some(Open::Unmeasured)));
     // Without a door the rooms are not joined.
     let mut shut = rooms(1.2);
     shut.portals.clear();
@@ -230,7 +230,7 @@ fn an_unknown_size_height_or_door_is_never_a_yes_or_a_proof() {
     let codes = |i: PlanInput, l: LimitKind| {
         let p = problem(i, vec![], vec![l]);
         let out = answer(&p);
-        assert_eq!((out.status, out.conflicts.len()), (Status::Exhausted, 0));
+        assert_eq!((out.status, out.open, out.conflicts.len()), (Status::Exhausted, Some(Open::Unmeasured), 0));
         let f = &out.unchanged.failures[0];
         assert_eq!((f.why, f.answer()), (Why::Unknown, Answer::Unknown));
         f.unknowns.iter().map(|u| u.code).collect::<Vec<_>>()
@@ -291,19 +291,12 @@ fn sight_goes_over_beside_and_not_through() {
     // Some points of a target are not all of them.
     let mut i = rooms(1.2);
     i.solids[2] = solid("plinth", rect(2.5, 2.8, 3.5, 3.5));
-    let c = check(
-        &problem(
-            i,
-            vec![],
-            vec![LimitKind::Visible {
-                eye: [1.0, 1.6, 3.0],
-                target: 1,
-                points: vec![[3.9, 1.0, 3.0], [3.9, 1.0, 2.6]],
-            }],
-        ),
-        &[],
-    );
-    assert_eq!(why(&c), [(Of::Limit(0), Why::HiddenInPart)]);
+    let points = vec![[3.9, 1.0, 3.0], [3.9, 1.0, 2.6]];
+    // Nothing may change, so a point that is hidden proves it.
+    let out = answer(&problem(i, vec![], vec![LimitKind::Visible { eye: [1.0, 1.6, 3.0], target: 1, points }]));
+    let c = &out.unchanged;
+    assert_eq!((out.status, out.open), (Status::Infeasible, None));
+    assert_eq!(why(c), [(Of::Limit(0), Why::HiddenInPart)]);
 }
 
 #[test]
@@ -355,6 +348,23 @@ fn what_no_place_can_give_is_infeasible() {
     let out = far(4.6);
     assert_eq!((out.status, out.conflicts.len()), (Status::Exhausted, 0));
     assert_eq!(out.failing[&Of::Limit(0)], 1 + out.baseline.tried + out.search.tried);
+    // All 49 places of the grid are too near for sure. With 48 tries nobody knows that.
+    assert_eq!((out.baseline.complete, out.open), (true, Some(Open::GridTried)));
+    let mut few = problem(
+        rooms(1.2),
+        vec![slide(rect(0.0, 0.0, 3.9, 4.0))],
+        vec![LimitKind::Separation { objects: [0, 2], min: 4.6 }],
+    );
+    // Something unknown beside it opens nothing, because each layout surely breaks the first limit.
+    let mut i = rooms(1.2);
+    i.solids.push(Solid { measured: false, ..solid("sketch", rect(7.0, 0.0, 7.5, 0.5)) });
+    let gap = |b, min| LimitKind::Separation { objects: [0, b], min };
+    let out = answer(&problem(i, vec![slide(rect(0.0, 0.0, 3.9, 4.0))], vec![gap(2, 4.6), gap(3, 0.1)]));
+    // The third rule is that a moved object overlaps nothing, which is not known beside the sketch either.
+    assert_eq!((out.failing.len(), out.open), (3, Some(Open::GridTried)));
+    few.search.budget = 48;
+    let out = answer(&few);
+    assert_eq!((out.status, out.baseline.complete, out.open), (Status::Exhausted, false, Some(Open::Budget)));
     let nook = answer(&problem(
         rooms(1.2),
         vec![slide(rect(0.0, 0.0, 3.9, 4.0))],
@@ -389,7 +399,7 @@ fn cues_that_change_one_track_do_not_overlap() {
     assert!(out.baseline.complete);
     // Between 60 and 200 every start clashes with dawn or wind, though neither alone rules out all of them.
     p.freedoms = shift(60, 200);
-    assert_eq!(answer(&p).status, Status::Exhausted);
+    assert_eq!((answer(&p).status, answer(&p).open), (Status::Exhausted, Some(Open::GridTried)));
     // With dawn alone between 60 and 140, it is proved.
     p.freedoms = shift(60, 140);
     let out = answer(&p);
@@ -599,7 +609,8 @@ fn what_a_review_found_stays_repaired() {
         (1.95, 2.05, 1.2, Status::Infeasible),
         (1.95, 2.05, 0.9, Status::Alternatives),
     ] {
-        assert_eq!(answer(&problem(two(a, b, true), vec![], vec![wide(d)])).status, want, "{a} {b} {d}");
+        let out = answer(&problem(two(a, b, true), vec![], vec![wide(d)]));
+        assert_eq!((out.status, out.open), (want, None), "{a} {b} {d}");
     }
     // The other one was never measured: no yes, and no proof.
     for (a, b) in [(2.0, 2.0), (1.95, 2.05)] {
