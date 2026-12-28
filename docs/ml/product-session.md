@@ -4,7 +4,7 @@
 
 The product defines the documents: `scenographist.session-context/v1`, in Scenographist/scenographist#1630. This takes those documents and returns the same ones with fewer earlier messages. There is no other format, no summary and no second store of sessions.
 
-#358 works on the same issue with an input format of its own, made before the product's was published. Only one of the two should go into use. This one uses the manifests that the product stores, so nothing has to be converted. #358 also keeps both sides of a dispute and the latest correction by itself; here they come from the product's memory part.
+#358 works on the same issue with an input format of its own, made before the product's was published. Only one of the two should go into use. This one uses the manifests that the product stores, so nothing has to be converted. #358 also keeps both sides of a dispute and the latest correction by itself; here they come from the product's memory part. The owner has chosen this one. The cases of #358 on disputes, corrections and withdrawals are repeated here in `test_disputes.py`.
 
 ## How it works
 
