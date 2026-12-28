@@ -68,7 +68,7 @@ print(json.dumps(out))
 function supply(job: Job, folder: string): { packages: Locked[]; licences: Map<string, string>; used: Locked[] } {
   const lock = readFileSync(at(`${folder}/${job.kind === 'pypi' ? 'uv.lock' : 'Cargo.lock'}`), 'utf8');
   if (job.kind === 'cargo') {
-    const meta = JSON.parse(run('cargo', ['metadata', '--locked', '--format-version', '1'], at(folder))) as { packages: { name: string; version: string; license: string | null }[] };
+    const meta = JSON.parse(run('cargo', ['metadata', '--locked', '--all-features', '--format-version', '1'], at(folder))) as { packages: { name: string; version: string; license: string | null }[] };
     const packages = cargoLock(lock);
     return { packages, used: packages, licences: new Map(meta.packages.map((p) => [`${p.name} ${p.version}`, p.license ?? ''])) };
   }
