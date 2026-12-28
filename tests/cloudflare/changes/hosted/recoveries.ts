@@ -32,8 +32,8 @@ export async function openRecoveries({ documents = new MemoryJournal() }: { read
   const reading = <T>(host: HostedWorld, s: TrustedSession, work: () => Promise<T>): Promise<T> => host.hosted.reading(s, sides[0], work, sides);
   const again = async (host: HostedWorld, s: TrustedSession, c: RecoveryCase, minutes = 0): Promise<RecoveryCase> => { await host.wait(minutes * MINUTE); return reading(host, s, () => look(c.ref, over(host, s))); };
   const start = (host: HostedWorld, s: TrustedSession, input: Parameters<typeof openCase>[0]): Promise<RecoveryCase> => reading(host, s, () => openCase(input, over(host, s)));
-  /** Plans the next step, has it signed by the person who read its risks, and calls the tool. */
-  const run = async (host: HostedWorld, s: TrustedSession, c: RecoveryCase) => {
+  /** Plans the next step, and has it signed by the person who read its risks. */
+  const approved = async (host: HostedWorld, s: TrustedSession, c: RecoveryCase) => {
     const step = c.packet.steps[c.done]!, kind: Kind = step.side === 'web' ? 'pages.deployment' : 'worker.deployment', target = w.targets[step.side], mine = host.hosted.for(s);
     const plan = await reading(host, s, async () => {
       const snapshot = await w.ctx.adapter.read(target, kind);
@@ -43,9 +43,13 @@ export async function openRecoveries({ documents = new MemoryJournal() }: { read
     });
     await host.plans.put(plan);
     w.confirmed.set(plan.ref, { planRef: plan.ref, caseRef: c.ref, codes: c.packet.findings.map((f) => f.code), principalRef: APPROVER, principalKind: 'human', at: iso(w.clock.now()) });
-    const grantRef = await host.approve(s, plan), input = w.input(c, { plan, grantRef }, { requestId: requestId(++n) });
+    return { plan, grantRef: await host.approve(s, plan) };
+  };
+  /** The same, and calls the tool. */
+  const run = async (host: HostedWorld, s: TrustedSession, c: RecoveryCase) => {
+    const { plan, grantRef } = await approved(host, s, c), input = w.input(c, { plan, grantRef }, { requestId: requestId(++n) });
     return { plan, result: await reading(host, s, () => (plan.operation!.id.startsWith('worker.') ? workerRollback : releasePromote)(input, over(host, s))) };
   };
   const baseline = async (host: HostedWorld, s: TrustedSession): Promise<string> => { const done = await again(host, s, await start(host, s, { purpose: 'verify', workerTarget: w.targets.worker }), 6); assert.equal(done.status, 'verified', done.code); return done.receipt!.knownGood.ref; };
-  return { w, h, documents, docsOf, restart, over, again, start, run, baseline };
+  return { w, h, documents, docsOf, restart, sides, approved, over, again, start, run, baseline };
 }

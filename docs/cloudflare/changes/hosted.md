@@ -76,7 +76,9 @@ An agent calls the tool of the operation, such as `state.configure`, with a plan
 and its approval. The call returns a job at once. A worker of the host carries the
 change out later, through the executor and every check above.
 
-- `carry` names for each kind of target what carries the plan out, such as `applyState`. A kind that is missing is never sent.
+- `carries({ hosted, state, edge, release, recovery, around })` names for each kind of target what carries the plan out. A kind that is missing is never sent.
+- A job of a release or a recovery ends as `done` when its change was seen. That does not say that the release is healthy. Only its case or release says so, after the health checks.
+- Give `ReleaseDocuments.knows` to `EnginePolicy.knows` as well. Then an agent can name a release or a known release of its project, and any other one looks like a wrong handle.
 - The job runs only if the operation and the target that policy allowed are those of the plan.
 - The queue gets its line `sending` after the last check and right before the write. Without that line nothing is sent. A second write of the same job finds the line there, so it is not sent either.
 - What became of a change comes from the ledger, as in [reconciliation.md](reconciliation.md). A lost answer leaves the job `unknown`. After a restart the change is only looked up.
