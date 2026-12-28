@@ -5,6 +5,9 @@
 
 Numbers in a proposal come from the solver or from an edit that the caller offered. A model only names an id
 from the list. Before the end, everything that may have changed meanwhile is asked again. Nothing is applied here.
+
+A time that somebody asked a cue to have is met, or there is no proposal. An edit of the room alone would look like
+a whole answer. Every proposal lists each wish as it was and as it would be.
 """
 
 import time
@@ -14,6 +17,7 @@ from typing import Literal, Protocol
 
 from ..canonical import Json, digest_of
 from ..data.candidates import Candidate, make
+from ..data.features import wish_misses
 from ..data.scene import unknown_constraints
 from ..data.schema import MAX_CANDIDATES, Task, judge
 from ..errors import Refusal, need
@@ -24,7 +28,7 @@ from .places import draft
 from .solver import UNCHANGED, Alternative, Solver, confirm, solve
 from .tools import TOOLS, Budget
 
-SCHEMA = "sceno.model.layout-proposal/v1"
+SCHEMA = "sceno.model.layout-proposal/v2"
 EDIT_REQUEST = "scenographist-model.edit-request/v1"
 #: Status of the solver to the reason for having no candidates.
 NOTHING_BECAUSE = {
@@ -37,6 +41,8 @@ FIELDS: Mapping[str, str] = {
 }  # fmt: skip
 #: Longest brief that the product's edit request takes.
 MAX_INTENT = 2000
+#: A wish that is missed by less than a tenth of a millimetre or millisecond is met.
+MET = 1e-4
 UNITS: Json = {"length": "m", "angle": "deg"}
 
 
@@ -167,6 +173,8 @@ class _Run:
     #: Drafts that were judged, and those that are allowed. None when the solver had a word for everything.
     drafts: tuple[int, Sequence[str]] | None = None
     not_allowed: Sequence[str] = ()
+    #: Edits that would leave a wished cue at another time. Nobody ranks them.
+    cue_unmet: Sequence[str] = ()
     offered: Sequence[Candidate] = ()
     response: Response | None = None
     permission: str | None = None
@@ -187,7 +195,7 @@ class _Run:
             ranked = {"scorer": r.scorer, "learned": r.learned, "weights": art.to_json() if art else None, "response": r.to_json()}
         return {
             "candidates": [c.id for c in self.offered], "candidatesSha256": digest_of([c.to_json() for c in self.offered]),
-            "notAllowed": list(self.not_allowed), "solver": asked,
+            "notAllowed": list(self.not_allowed), "cueUnmet": list(self.cue_unmet), "solver": asked,
             "drafts": None if self.drafts is None else {"tried": self.drafts[0], "allowed": list(self.drafts[1])},
             "ranking": ranked,
             "contextSha256": self.context.digest if self.context else None, "model": self.model,
@@ -204,8 +212,24 @@ class _Run:
             },
             "epoch": q.epoch, "permission": self.permission, "candidateId": choice.id if choice else None,
             # The product's own proposer (#22) reads `edit` and checks it again. It knows no cues, so they are beside it.
-            "edit": edit, "cues": cues, "evidence": self.evidence(),
+            "edit": edit, "cues": cues, "wishes": _wishes(t, choice), "evidence": self.evidence(),
         })  # fmt: skip
+
+
+def _wishes(task: Task, choice: Candidate | None) -> list[Json]:
+    """By how much each wish is missed now and after the edit. Without an edit nobody knows the second."""
+    now = wish_misses(task, None)
+    then: Sequence[float | None] = wish_misses(task, choice) if choice else [None] * len(now)
+    return [
+        {**w.to_json(), "unit": "s" if w.kind == "cue" else "m", "missedBy": a, "missedByAfter": b, "met": None if b is None else b < MET}
+        for w, a, b in zip(task.objectives, now, then, strict=True)
+    ]
+
+
+def _keeps_cues(task: Task, c: Candidate) -> bool:
+    """Whether each cue that somebody asked to start at a time starts then. Close is not enough: a cue is a time."""
+    cues = {**task.timing.cues, **c.cues}
+    return all(cues[w.refs[0]] == w.value for w in task.objectives if w.kind == "cue")
 
 
 def _edit(q: Request, choice: Candidate) -> Json:
@@ -327,12 +351,14 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
     q, solver = state.request, state.outside.solver
     offered = {c.id: c for c in q.task.candidates if _allowed(q, c)}
     state.not_allowed = [c.id for c in q.task.candidates if c.id not in offered]
+    times: Mapping[str, int] = {}
     by_solver: dict[str, Alternative] = {}
     if q.slides or q.shifts:
         for i in q.slides:
             need("position" in q.may_change.get(i, frozenset()), "NOT_PERMITTED", "the solver may not move this object")
         for c in wished(q.task, q.shifts):
             offered.setdefault(c.id, c)
+            times = c.cues
         state.question = ask_about(q.task, q.slides, q.shifts, q.search)
         if solver is None:
             state.solved = "not-asked"
@@ -345,17 +371,25 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
                     continue
                 c = as_candidate(q.task, a)
                 need(set(a.slides) <= set(q.slides) and _allowed(q, c), "FOREIGN_ID", "the solver moved something that may not move")
+                # The solver isn't told a wished time. A layout that gets one is no longer the solver's own, and is judged anew.
+                if not times.items() <= c.cues.items():
+                    c = make(c.ops, {**c.cues, **times})
+                else:
+                    by_solver[c.id] = a
                 offered.setdefault(c.id, c)
-                by_solver[c.id] = a
         # A proof that no layout can exist ends it. Otherwise what the solver has no word for is worked out here.
         if q.slides and state.solved not in ("infeasible", "not-asked") and (state.question.left or state.question.unsaid):
             made = draft(q.task, q.slides, check)
-            state.drafts = (made.tried, [c.id for c in made.kept])
-            for c in made.kept[: MAX_CANDIDATES - len(offered)]:
+            whole = [make(d.ops, {**d.cues, **times}) for d in made.kept]
+            state.drafts = (made.tried, [c.id for c in whole])
+            for c in whole[: MAX_CANDIDATES - len(offered)]:
                 offered.setdefault(c.id, c)
     need(len(offered) <= MAX_CANDIDATES, "LIMIT_REFUSED", "too many candidates")
+    state.cue_unmet = [i for i, c in offered.items() if not _keeps_cues(q.task, c)]
+    if kept := [c for i, c in offered.items() if i not in {*state.cue_unmet}]:
+        return kept, by_solver, None
     if offered:
-        return list(offered.values()), by_solver, None
+        return [], by_solver, "cue-not-met"
     if state.solved in ("alternatives", "exhausted") and (asks := _unanswered(q)):
         # Nobody has said yet how much room or time is needed. That, and not "nothing better", is what a person has to know.
         state.response = Response(revision_of(q.task), "hard-checks/1", False, (), (), ((make(()).id, tuple(asks)),), "unknown-requirement", None)

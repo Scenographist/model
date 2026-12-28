@@ -19,6 +19,7 @@ from scipy.special import ellipk
 
 from scenographist_ml.scientific import light, motion, sound
 from scenographist_ml.scientific.checked import Array, Refused
+from scenographist_ml.scientific.uncertainty import how_sure
 
 from .make_reference import reference
 from .make_seam import FILE as SEAM
@@ -307,6 +308,70 @@ class Reference(unittest.TestCase):
             for one, two in product(orders, orders):
                 solid = np.array([[[a, b, c][k] for k in one], [[a, c, d][k] for k in two]])
                 self.assertEqual(light.blocked(start, (end - start) / reach[:, None], reach, solid).tolist(), want, (one, two))
+
+
+class HowSureItIs(Case):
+    """Expected spreads are closed forms: products add relative variances, and a normal input stays normal in a sum."""
+
+    def test_a_sum_and_a_product(self) -> None:
+        plain = how_sure(lambda a, b: 3 * a - 4 * b, {"a": (10, 0.4), "b": (1, 0.4)}, draws=40_000)
+        self.assertAlmostEqual(plain.value or 0, 26, 12)
+        self.assertAlmostEqual(plain.share["a"], 9 / 25, 9)
+        self.assertAlmostEqual(plain.share["b"], 16 / 25, 9)
+        # 40,000 draws know a deviation to 0.35%, and the ends of the 95% to about 1%.
+        self.assertLess(abs((plain.deviation or 0) - 2), 4 * 2 / math.sqrt(80_000))
+        self.assertLess(abs((plain.high or 0) - 26 - 1.95996 * 2), 0.08)
+        self.assertTrue(plain.linear)
+        lux = how_sure(light_below, {"cd": (900, 45), "m": (3, 0.06)}, draws=20_000)
+        # E = I/d², so (dE/E)² = 0.05² + (2·0.02)².
+        self.assertLess(abs((lux.deviation or 0) / 100 / math.hypot(0.05, 0.04) - 1), 0.03)
+        self.assertAlmostEqual(lux.share["cd"], 25 / 41, 2)
+
+    def test_the_spread_settles_with_more_draws(self) -> None:
+        """The error of the deviation falls with the root of the number of draws."""
+
+        def off(draws: int) -> float:
+            found = [how_sure(lambda a: a, {"a": (0, 1)}, draws=draws, seed=k).deviation or 0 for k in range(60)]
+            return float(np.sqrt(np.mean((np.array(found) - 1) ** 2)))
+
+        few, many = off(200), off(3200)
+        self.assertAlmostEqual(few * math.sqrt(400), 1, delta=0.35)
+        self.assertAlmostEqual(few / many, 4, delta=1.4)
+
+    def test_a_bent_formula_is_not_called_straight(self) -> None:
+        # The middle is the lowest point of a square, so the straight-line rule sees no spread at all.
+        bowl = how_sure(lambda x: x * x, {"x": (0, 1)}, draws=20_000)
+        self.assertFalse(bowl.linear)
+        self.assertEqual(bowl.share, {})
+        self.assertAlmostEqual(bowl.deviation or 0, math.sqrt(2), delta=0.06)
+
+    def test_pieces_that_may_miss_each_other(self) -> None:
+        """Two spheres of 0.5 m pass with their middles 1 m apart, give or take 0.1 m: in half of the cases they touch."""
+
+        def touch(aside: float) -> float | None:
+            still = motion.MovingSphere([0, 0, 0], 0.5, [0, 0, 0])
+            return motion.spheres_touch(still, motion.MovingSphere([5, aside, 0], 0.5, [-1, 0, 0]), 10)
+
+        near = how_sure(touch, {"aside": (1.0, 0.1)})
+        self.assertAlmostEqual(near.without_answer, 0.5, delta=4 * 0.5 / math.sqrt(near.draws))
+        self.assertFalse(near.linear)
+        far = how_sure(touch, {"aside": (3.0, 0.1)})
+        self.assertEqual((far.value, far.deviation, far.low, far.without_answer), (None, None, None, 1))
+
+    def test_what_is_refused(self) -> None:
+        self.refused("OUT_OF_RANGE", partial(how_sure, abs, {}))
+        self.refused("OUT_OF_RANGE", partial(how_sure, lambda a: a, {"a": (1, -1)}))
+        self.refused("OUT_OF_RANGE", partial(how_sure, lambda a: a, {"a": (1, 1)}, draws=5))
+        self.refused("NOT_FINITE", partial(how_sure, lambda _: math.inf, {"_": (1, 1)}))
+        # 49 °C give or take 2 leaves the range of the formula, so no number is given for the part that is inside.
+        self.refused("OUT_OF_RANGE", partial(how_sure, lambda t: float(sound.air_absorption(1000, t, 50)), {"t": (49, 2)}))
+        exact = how_sure(lambda a: a, {"a": (2, 0)})
+        self.assertEqual((exact.value, exact.deviation, exact.low, exact.high, exact.linear), (2, 0, 2, 2, True))
+        self.assertEqual(how_sure(lambda a: a, {"a": (2, 1)}), how_sure(lambda a: a, {"a": (2, 1)}))
+
+
+def light_below(cd: float, m: float) -> float:
+    return float(light.illuminance([[0, 0, 0]], [[0, 1, 0]], [[0, m, 0]], [cd], NONE).value[0, 0])
 
 
 if __name__ == "__main__":

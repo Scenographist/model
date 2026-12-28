@@ -35,7 +35,7 @@ Several edits can be right. The judge says nothing about which one people prefer
 
 - All 75 verdicts, with layer and code. They found one mistake in the judge: it had taken the two cues the wrong way round.
 - All 50 verdicts of the second author.
-- 58 changes of the conditions, each by one step. The answers notice 55. The other three allow a locked body to change, which stays forbidden.
+- 58 changes of the conditions, each by one step. All are noticed: the answers find 55, and the reader of the cases refuses the other three. Those let a locked body change, which contradicts the scene. No answer can show that, because the judge keeps a locked body as it is anyway.
 - 56 of the 75 answers against the pinned product: its own code applies them, and its own scorer finds the same faults. It has no words for a gap, a side, a height above the floor, a revision or a cue, so only this judge checks those.
 
 ## The report

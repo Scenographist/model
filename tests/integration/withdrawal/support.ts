@@ -1,13 +1,13 @@
 /**
  * The whole way from a file to a memory note, with the real programs (#293):
  *
- *   file ─► sceno-index ─► chunk ─► projection ─► Python vectors ─► sceno-retrieval ─► result ─┐
- *        └► claim ─► projection ─► scene context ─► Python planner ─► proposal ────────────────┴► tool receipt ─► note
+ *   file ─► sceno-index ─► chunk ─► projection ─► Python vectors ─► sceno-retrieval ─► result ─► Python order ─► route ─┐
+ *        └► claim ─► projection ─► scene context ─► Python planner ─► proposal ─────────────────────────────────────────┴► tool receipt ─► note
  *
  * All data is made up. The encoder counts words and the planner is a script, so this shows what is given out and
  * nothing about quality. Each step is written into the lineage, and nothing leaves a step that is not live there.
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -15,12 +15,14 @@ import { ManualClock } from '../../../src/core/clock.ts';
 import { NativeIndex, NativeIndexProcess } from '../../../src/index/native.ts';
 import { MemoryReader } from '../../../src/memory/reader.ts';
 import { recordId } from '../../../src/memory/records.ts';
-import { NativeDesk, searchAdapter } from '../../../src/orchestration/index.ts';
+import { NativeDesk, route, searchAdapter, type Routing } from '../../../src/orchestration/index.ts';
 import { digestOf, sha256 } from '../../../src/research/canonical.ts';
 import { Lineage, type LineageNode, type LineageOptions, type LineagePurpose, type NewNode, type Origin, type Stage } from '../../../src/research/lineage.ts';
 import { entitlementsFrom, PERMISSIONS, recordsFrom, type FilePermission, type Permissions } from '../../../src/research/permissions.ts';
 import { claimCandidates, project, ProjectionGate, type Candidate, type Projection } from '../../../src/research/projection.ts';
 import { reconcile } from '../../../src/research/reconcile.ts';
+import { NativeWorker } from '../../../src/native/worker.ts';
+import { EMBED_CAPABILITY, EmbedProcess } from '../../../src/retrieval/embed-worker.ts';
 import { symbolChunks } from '../../../src/retrieval/corpus.ts';
 import { NativeRetrieval, startRetrieval } from '../../../src/retrieval/native.ts';
 import { sceneContext, type ContextPorts } from '../../../src/scene/context/index.ts';
@@ -66,14 +68,38 @@ export function worker() {
     kill: () => { child.kill('SIGKILL'); },
   };
 }
+let encoder: string | undefined;
+/** The encoder that is admitted here. It is known before any process says what it is. */
+const admittedEncoder = (): string => (encoder ??= execFileSync(python!, ['-m', 'tests.ingest.embedder', '--describe'], { cwd: at('ml'), env: { ...process.env, PYTHONPATH: at('ml/src') }, encoding: 'utf8' }).trim());
 export async function programs() {
-  const [index, search] = await Promise.all([NativeIndexProcess.start(indexer), startRetrieval(searcher)]), child = worker();
-  return { index, search, worker: child, close: () => { index.close(); search.close(); child.kill(); } };
+  const [index, search] = await Promise.all([NativeIndexProcess.start(indexer), startRetrieval(searcher)]), child = worker(), embedders = new Map<string, EmbedProcess>(), pids = new Map<string, number[]>();
+  let closed = false;
+  return {
+    index, search, worker: child,
+    /** Process IDs of all embedding workers of a project, also of those that are gone. */
+    embedding(project: string): readonly number[] { if (!pids.has(project)) pids.set(project, []); return pids.get(project)!; },
+    /** One process for each project, over the shared channel. `during` is called while it works. */
+    embedder(rights: Rights, during: () => void): EmbedProcess {
+      const { project } = rights, held = embedders.get(project);
+      if (held) return held;
+      const made = new EmbedProcess({ account: 'a', project, profile: { id: 'sceno-hash', revision: '1', sha256: admittedEncoder() }, epoch: () => rights.epoch, now: () => rights.now,
+        start: async () => {
+          if (closed) throw Object.assign(new Error('the programs are gone'), { code: 'worker-gone' });
+          const w = await NativeWorker.start({ command: python!, args: ['-s', '-B', '-m', 'tests.ingest.embedder', 'a', project, String(rights.now)], cwd: at('ml'), env: { PYTHONPATH: at('ml/src') }, runtime: { name: 'sceno-hash', version: '1' }, evidence: ['computed'], capabilities: [EMBED_CAPABILITY] });
+          pids.set(project, [...(pids.get(project) ?? []), w.pid!]);
+          return { ask: (a) => { const answer = w.ask(a); if (a.tensors?.length) during(); return answer; }, close: () => w.close(), get problem() { return w.problem; } };
+        } });
+      embedders.set(project, made);
+      return made;
+    },
+    /** Resolves when the embedding workers are gone. */
+    async close(): Promise<void> { closed = true; index.close(); search.close(); child.kill(); await Promise.all([...embedders.values()].map((e) => e.close())); },
+  };
 }
 export type Programs = Awaited<ReturnType<typeof programs>>;
 
 /** Steps at which a source can be taken away, in the order of the way. */
-export const BARRIERS = ['projection', 'vectors', 'search', 'result', 'context', 'thinking', 'proposal', 'receipt', 'note'] as const;
+export const BARRIERS = ['projection', 'embedding', 'vectors', 'search', 'result', 'reranking', 'context', 'thinking', 'proposal', 'routing', 'receipt', 'note'] as const;
 export type Barrier = (typeof BARRIERS)[number];
 
 /** A word that only the first file holds, in its claim and in its code. */
@@ -143,12 +169,14 @@ export class Chain {
   async forget(fallen: readonly LineageNode[]): Promise<void> {
     for (const n of fallen.filter((x) => x.project === this.#rights.project)) {
       this.forgotten.add(`${n.stage}/${n.id}`);
-      if (n.stage === 'projection') await this.#p.worker.ask({ op: 'drop', project: n.project, digest: n.id });
+      if (n.stage === 'projection') await this.#embedder.withdraw();
       if (n.stage === 'search') { const s = this.#searches.get(n.id); this.#searches.delete(n.id); s?.invalidate({ kind: 'project', project: n.project, withdrawn: true }); await s?.close(); }
     }
   }
-  /** Whether the Python worker still held it. It doesn't afterwards. */
-  async held(digest: string): Promise<boolean> { return (await this.#p.worker.ask({ op: 'drop', project: this.#rights.project, digest }))['gone'] === true; }
+  #during = () => {};
+  get #embedder(): EmbedProcess { return this.#p.embedder(this.#rights, () => this.#during()); }
+  /** Who would be asked now, with what still stands as evidence. */
+  routed(found: Origin): Routing { return route({ text: 'Why does the walkway polygon around the plinth overlap its mesh?', wants: 'answer', evidence: this.live(found) ? ['code'] : [] }); }
   #project(candidates: readonly Candidate[], use: 'cite' | 'embed', during: () => void = () => {}): { projection: Projection; node: Origin; chunks: Origin[] } {
     const { project: name } = this.#rights, r = this.#rights, records = recordsFrom(() => r.held, candidates, () => r.now);
     let asked = 0;
@@ -176,11 +204,12 @@ export class Chain {
 
       step = 'projection';
       const embed = this.#project(code_, 'embed', () => barrier('projection'));
-      refusing(await this.#gate.send(embed.projection, (bytes) => this.#p.worker.ask({ op: 'receive', bytes: bytes.toString(), ...about }))!);
       step = 'vectors';
-      const made = refusing(await this.#p.worker.ask({ op: 'embed', vectors: true, ...about })), ids = made['ids'] as string[], dimension = made['dimension'] as number, bytes = Buffer.from(made['vectors'] as string, 'base64');
-      const row = (b: Buffer, i: number) => new Float32Array(b.buffer.slice(b.byteOffset + i * dimension * 4, b.byteOffset + (i + 1) * dimension * 4));
-      const vectors = ids.map((id) => this.#note('vector', digestOf([id, made['encoder']]), 'embed', [{ stage: 'chunk', id }]));
+      this.#during = () => barrier('embedding');
+      const made = (await this.#gate.send(embed.projection, () => this.#embedder.embed({ allowed: (d) => d === null || this.live(embed.node), projection: () => embed.projection })))!;
+      this.#during = () => {};
+      const { dimension } = made.identity, of = new Map(embed.projection.items.filter((i) => made.vectors.has(i.subject)).map((i) => [i.id, made.vectors.get(i.subject)!])), ids = [...of.keys()];
+      const vectors = ids.map((id) => this.#note('vector', digestOf([id, made.identityDigest]), 'embed', [{ stage: 'chunk', id }]));
       barrier('vectors');
       const scope = this.#note('search', digestOf(['search', embed.projection.digest]), 'index', [embed.node, ...vectors]);
 
@@ -188,16 +217,23 @@ export class Chain {
       const mine = chunks.filter((c) => ids.includes(c.id)), use = recordsFrom(() => r.held, code_, () => r.now);
       const rights = { principal: 'me', project: name, commit, policy: { decide: () => ({ allow: true, reason: 'ok' }) }, now: () => r.now,
         admission: { epoch: () => r.epoch, check: (q: { subjectDigest: string }) => ({ granted: use(name, q.subjectDigest)?.uses.includes('index') === true, epoch: r.epoch, reason: 'ok' }) } };
-      const search = await NativeRetrieval.open(this.#p.search, mine, rights, { encoder: made['encoder'] as string, dimension, of: new Map(ids.map((id, i) => [id, row(bytes, i)])) });
+      const search = await NativeRetrieval.open(this.#p.search, mine, rights, { encoder: made.identityDigest, dimension, of });
       this.#searches.set(scope.id, search);
-      const text = 'Which function keeps the walkway around a plinth free?', q = await this.#p.worker.ask({ op: 'question', text });
-      const running = search.search(text, { limit: 5, vector: { encoder: q['encoder'] as string, values: row(Buffer.from(q['vectors'] as string, 'base64'), 0) } });
+      const text = 'Which function keeps the walkway around a plinth free?', q = await this.#embedder.embed({ allowed: () => this.live(scope), question: text });
+      const running = search.search(text, { limit: 5, vector: { encoder: q.identityDigest, values: q.question! } });
       running.catch(() => {});
       barrier('search');
-      const answer = await running, result = this.#note('result', digestOf(answer), 'cite', [scope, ...answer.hits.map((h) => ({ stage: 'chunk' as const, id: h.id }))]);
+      const answer = await running, found_ = this.#note('result', digestOf(answer), 'cite', [scope, ...answer.hits.map((h) => ({ stage: 'chunk' as const, id: h.id }))]);
       barrier('result');
+      step = 'reranking';
+      const { order } = refusing(await this.#p.worker.ask({ op: 'rerank', question: text, texts: answer.hits.map((h) => h.text), ...about }, (asked) => {
+        if (asked['ask'] === 'live') return { live: this.live(found_) };
+        barrier('reranking');
+        return {};
+      })) as unknown as { order: number[] };
+      const ranked = { ...answer, hits: order.map((i) => answer.hits[i]!) }, result = this.#note('result', digestOf(['ranked', ranked]), 'cite', [found_]);
       this.#lineage.release(name, result);
-      out['answer'] = answer;
+      out['answer'] = ranked;
 
       step = 'context';
       const candidates = claimCandidates(claims, { domain: 'research', classification: ['public'] }), cite = this.#project(candidates, 'cite');
@@ -218,9 +254,16 @@ export class Chain {
       this.#lineage.release(name, proposal);
       Object.assign(out, { context, plan });
 
+      step = 'routing';
+      const routed = this.routed(result);
+      if (routed.outcome !== 'specialist') throw Object.assign(new Error(routed.detail), { code: routed.reason });
+      barrier('routing');
+      this.#lineage.release(name, result);
+      out['routing'] = routed;
+
       step = 'receipt';
       const at = new Map(chunks.map((c) => [c.locator.revision, c.id]));
-      const desk = new NativeDesk({ clock: new ManualClock(r.now), stopped: () => false, use: () => ({ granted: true }), holds: () => ({ granted: true }), scope: { project: name, baseSha: commit, agent: 'me', specialist: 'computational-geometry' }, epoch: () => r.epoch,
+      const desk = new NativeDesk({ clock: new ManualClock(r.now), stopped: () => false, use: () => ({ granted: true }), holds: () => ({ granted: true }), scope: { project: name, baseSha: commit, agent: 'me', specialist: routed.specialist }, epoch: () => r.epoch,
         withdrawn: ({ source, digest }) => !this.live(source === 'commit' ? scope : { stage: 'chunk', id: at.get(digest) ?? 'unknown' }),
         adapters: { 'code.search': (() => { const real = searchAdapter(this.#p.search, search); return { ...real, run: async (input, signal) => { const done = await real.run(input, signal); barrier('receipt'); return done; } }; })() } });
       const called = await desk.call('code.search', { text });

@@ -1,3 +1,4 @@
+export * from './acts.ts';
 export * from './causes.ts';
 export * from './functions.ts';
 export * from './native-adapters.ts';
