@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 from ...canonical import Json, parse_json, sha256_hex
 from ...data.candidates import Candidate
+from ...data.scene import half_extents
 from ...data.schema import read_candidate
 from ...errors import Refusal
 from ...evaluation.metrics import family_bootstrap, quantile, wilson
@@ -130,7 +131,8 @@ def solver_only(t: Posed, limits: Limits, solver: Solver) -> Row:
 
 def _finished_rooms(p: Problem, limits: Limits, solver: Solver) -> Any:
     w, d, _ = p.task.scene.bounds
-    slides = {i: Slide(math.hypot(w, d), _area([c for c in p.task.candidates if any(o.target == i for o in c.ops)], i)) for i in sorted(p.may_change)}
+    half = {o.id: half_extents(o) for o in p.task.scene.objects}
+    slides = {i: Slide(math.hypot(w, d), _area(p.task.candidates, i, half[i][0], half[i][2])) for i in sorted(p.may_change)}
     times: dict[str, list[int]] = {}
     for c in p.task.candidates:
         for i, tick in c.cues.items():
@@ -140,12 +142,14 @@ def _finished_rooms(p: Problem, limits: Limits, solver: Solver) -> Any:
     return solve(solver, q.raw, lambda: None)
 
 
-def _area(edits: Sequence[Candidate], i: str) -> tuple[float, float, float, float] | None:
-    """The rectangle around all places on the list, a little wider for the rounding. None for places that a generator finds."""
+def _area(edits: Sequence[Candidate], i: str, x: float, z: float) -> tuple[float, float, float, float] | None:
+    """The rectangle around the whole object at every place on the list: the solver keeps all of it inside, not only its middle.
+    None for places that a generator finds. A millimetre more is for the rounding."""
     at = [o.value for c in edits for o in c.ops if o.target == i and isinstance(o.value, tuple)]
     if not at:
         return None
-    return min(v[0] for v in at) - 1e-3, min(v[2] for v in at) - 1e-3, max(v[0] for v in at) + 1e-3, max(v[2] for v in at) + 1e-3
+    x, z = x + 1e-3, z + 1e-3
+    return min(v[0] for v in at) - x, min(v[2] for v in at) - z, max(v[0] for v in at) + x, max(v[2] for v in at) + z
 
 
 def _nearest(p: Problem, layout: Candidate) -> list[tuple[str, dict[str, Json]]] | None:

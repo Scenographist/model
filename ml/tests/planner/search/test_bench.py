@@ -67,3 +67,10 @@ def test_the_target_is_judged_point_by_point() -> None:
     wrong = {**part, "arms": {**part["arms"], "beam": bench.summary([replace(rows["beam"][0], invalid="broken", false_infeasible=True)])}}
     points = bench.judged(target, [wrong])
     assert points["some: invalidAccepted"] is points["some: falseInfeasible"] is False
+
+
+def test_the_solver_gets_room_for_the_whole_object() -> None:
+    """It keeps all of an object inside the rectangle. One around the middles alone looked like a proof that nothing fits."""
+    p = trap().problem("trap")
+    assert bench._area(p.task.candidates, "a", 0.5, 0.25) == pytest.approx((1.499, -0.251, 4.501, 0.251))
+    assert bench._area(p.task.candidates, "c", 0.5, 0.25) is None
