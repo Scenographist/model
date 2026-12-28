@@ -1,5 +1,5 @@
 {
- "about": "sceno-ml optimize --against on 28 December 2026. `before` is the tree of commit effbdc61, `after` the one that this file came with. Random weights: nothing is trained.",
+ "about": "sceno-ml optimize --against on 28 December 2026. `before` is the tree of commit effbdc61, `after` the one that this file came with. Random weights: nothing is trained. `notAllowedProposed` was counted in a second run, whose other counts were the same.",
  "decisions": {
   "schema": "scenographist-model.optimization/v1",
   "trained": false,
@@ -148,6 +148,7 @@
     "p95Ms": 0.4734,
     "largestScoreError": 0.0,
     "topPickChanged": 0,
+    "notAllowedProposed": 0,
     "ndcgLost": 0.0,
     "sameEnough": true,
     "against": []
@@ -158,6 +159,7 @@
     "p95Ms": 0.5581,
     "largestScoreError": 0.006006419658660889,
     "topPickChanged": 85,
+    "notAllowedProposed": 0,
     "ndcgLost": 0.0008018366081969182,
     "sameEnough": false,
     "against": [
@@ -170,6 +172,7 @@
     "p95Ms": 0.4949,
     "largestScoreError": 0.0005735456943511963,
     "topPickChanged": 14,
+    "notAllowedProposed": 0,
     "ndcgLost": 0.000293750068210018,
     "sameEnough": false,
     "against": [
@@ -182,6 +185,7 @@
     "p95Ms": 0.4504,
     "largestScoreError": 0.00456567108631134,
     "topPickChanged": 4,
+    "notAllowedProposed": 0,
     "ndcgLost": 2.5740355209342467e-05,
     "sameEnough": false,
     "against": [
@@ -194,6 +198,7 @@
     "p95Ms": 0.6187,
     "largestScoreError": 0.0,
     "topPickChanged": 0,
+    "notAllowedProposed": 0,
     "ndcgLost": 0.0,
     "sameEnough": true,
     "against": []

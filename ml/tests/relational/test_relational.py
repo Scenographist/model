@@ -2,6 +2,9 @@
 
 import json
 import math
+import os
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -226,6 +229,50 @@ def test_every_kind_of_relation_occurs_and_can_be_left_out() -> None:
     assert not graph(task, c, v, RELATIONS).edges
     with pytest.raises(Refusal, match="CONFIG_REFUSED"):
         graph(task, c, v, ("colour",))
+
+
+def test_a_thing_that_only_a_relation_brings_in_goes_with_it() -> None:
+    for task, c, v in each()[:20]:
+        assert v.after is not None
+        moved = {o.target for o in c.ops} | {f"cue:{i}" for i in c.cues}
+        assert set(graph(task, c, v, RELATIONS).nodes) == moved & {*v.after.by_id(), *graph(task, c, v).nodes}
+        for r in RELATIONS:
+            g = graph(task, c, v, (r,))
+            assert set(g.nodes) == moved | {i for e in g.edges for i in (e.a, e.b)}
+
+
+CROWD = """
+import hashlib
+from dataclasses import replace
+from scenographist_ml.curriculum.twins import cases
+from scenographist_ml.data.scene import Constraint
+from scenographist_ml.data.schema import judge
+from scenographist_ml.planner.baseline import gate
+from scenographist_ml.relational.graph import graph
+task = cases("games", 0)[0].sample.task
+base = task.scene.objects[0]
+# Equal boxes, each at another distance, and more of them than a graph holds.
+more = tuple(replace(base, id=f"x{n}", parent=None, position=(base.position[0] + n, *base.position[1:])) for n in range(50))
+rules = tuple(Constraint("min-clearance", (base.id, o.id), 1.0) for o in more)
+crowd = replace(task, scene=replace(task.scene, objects=(*task.scene.objects, *more)), constraints=rules)
+said = hashlib.sha256()
+for t in (task, crowd):
+    for c in t.candidates:
+        verdict = judge(t, c)
+        if verdict.after:
+            said.update(repr(graph(t, c, verdict)).encode())
+print(said.hexdigest())
+"""
+
+
+def test_every_process_builds_the_same_graph() -> None:
+    """The order of a set changes from process to process, and nothing may follow it."""
+    runs = [
+        subprocess.Popen([sys.executable, "-c", CROWD], env={**os.environ, "PYTHONHASHSEED": str(seed)}, stdout=subprocess.PIPE, text=True)
+        for seed in (1, 2, 3)
+    ]
+    said = {run.communicate(timeout=120)[0] for run in runs}
+    assert len(said) == 1 and len(next(iter(said)).strip()) == 64
 
 
 def test_neighbours_are_the_nearest_ones_and_no_more_than_allowed() -> None:
