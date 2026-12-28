@@ -94,6 +94,15 @@ test("the process ends when nobody asks, and when the right to its vectors runs 
   assert.equal(expiring.state.log.at(-1), "end");
 });
 
+test("two withdrawals at once both wait for the end of the process", async () => {
+  let gone = false;
+  const p = new EmbedProcess({ start: async () => ({ problem: null, ask: async () => reply(), close: async () => { await new Promise((r) => { setTimeout(r, 20); }); gone = true; } }), account: "a", project: "synthetic", profile: { id: "sceno-hash", revision: "1", sha256: file.identity }, epoch: () => 4, now: () => 1000 });
+  await p.embed({ allowed: () => true, projection: () => projection, question });
+  void p.withdraw();
+  await p.withdraw();
+  assert.equal(gone, true);
+});
+
 test("requests wait for each other", async () => {
   let running = 0, most = 0;
   const { p, work } = setup(async () => { most = Math.max(most, ++running); await new Promise((r) => { setImmediate(r); }); running--; return reply(); });
