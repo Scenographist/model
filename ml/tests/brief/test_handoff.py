@@ -21,7 +21,7 @@ from scenographist_ml.canonical import sha256_hex
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.baseline import Revision, revision_of
 from scenographist_ml.planner.pipeline import Live, Outside, Proposal
-from scenographist_ml.planner.solver import NativeSolver, frame
+from scenographist_ml.planner.solver import NAMES, NativeSolver
 
 from .helpers import ASKED, brief, counted_gap, thing
 
@@ -45,7 +45,7 @@ class Recorded:
     def ask(self, operation: int, texts: Sequence[bytes], check: Callable[[], None]) -> bytes:
         self.asked += 1
         check()
-        key = sha256_hex(frame(operation, texts))
+        key = sha256_hex(" ".join([NAMES[operation], *map(sha256_hex, texts)]).encode())
         if self.native:
             got = self.native.ask(operation, texts, check).decode()
             if RECORD:
