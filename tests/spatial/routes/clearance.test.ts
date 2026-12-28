@@ -254,3 +254,11 @@ test('the public three-room plan', () => {
   assert.equal(assess(s, { revision: 7, travel: { routeId: 'r-main', footprint: body() } }).claims[1]!.answer, 'no');
   assert.equal(assess({ ...s, units: null }, { revision: 7, travel: { from: s1, to: s2, footprint: body() } }).claims[1]!.answer, 'unknown');
 });
+
+test('two doors side by side are one opening, and a floor is no obstacle', () => {
+  const halves = (a: number, b: number) => pair({ portals: [portal('d1', [4, 1], [4, a]), portal('d2', [4, b], [4, 3])] }), go = (s: RouteScene, diameterM: number) => wayClearance(s, FROM, TO, body({ diameterM })).answer;
+  // One opening of 2 m, whether they touch or overlap. With 0.1 m between them each is 0.95 m wide.
+  assert.deepEqual([go(halves(2, 2), 1.2), go(halves(2.1, 1.9), 1.2), go(halves(2, 2), 2.1), go(halves(1.95, 2.05), 1.2), go(halves(1.95, 2.05), 0.9)], ['yes', 'yes', 'no', 'no', 'yes']);
+  const floor = (top: number) => go(pair({ portals: [door(1.2)], solids: [solid('floor', rect(0, 0, 8, 4), { base: -0.1, top })] }), 0.9);
+  assert.deepEqual([floor(0), floor(0.01)], ['yes', 'no']);
+});

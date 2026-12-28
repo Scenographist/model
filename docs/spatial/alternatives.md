@@ -2,6 +2,8 @@
 
 `findAlternatives(problem)` returns permitted layouts that meet every hard limit, ordered by goals. It is advisory and never edits a scene.
 
+A faster solver with the same rules, and with cues, is in [docs/native/constraints.md](../native/constraints.md). Nothing calls it yet, and this one stays the reference.
+
 ## Hard limits and goals are different things
 
 | Hard | Goal |

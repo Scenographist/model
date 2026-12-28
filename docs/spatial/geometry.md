@@ -160,15 +160,28 @@ and `genus` also need zero repeated and zero degenerate faces.
 | Product commit | Oracle | Wrong verdicts |
 |---|---|---|
 | `0c376906`, the pin | 1.1.0 | 7, in 5 cases |
-| `d6977f68`, [product change](https://github.com/Scenographist/scenographist/pull/1053), not merged | 2.0.0 | 0, and all counts agree |
+| `d6977f68`, [product change](https://github.com/Scenographist/scenographist/pull/1053), merged since | 2.0.0 | 0, and all counts agree |
+| `fe546ba4`, product main earlier on 27 December 2026 | 2.0.0 | 0, and all counts agree |
+| `5fd3f6a5`, product main later that day | 2.0.0 | 0, and all counts agree. Not in the file above; the command below gives it |
 
 At the pin the test expects exactly those seven. It expects none once the oracle is
 2.0.0. Moving the pin is a separate review, and the committed evidence has to be written again then, because
 it names the pin.
 
 ```bash
-SCENO_PRODUCT_PATH=../scenographist node bin/run.mjs src/spatial/geometry/topology-evidence.ts 0c3769060f444938eb1e9a7a3e7d8a85b444665f d6977f68e95876e2fe05a869aeb227af1ee2f12a
+SCENO_PRODUCT_PATH=../scenographist node bin/run.mjs src/spatial/geometry/topology-evidence.ts 0c3769060f444938eb1e9a7a3e7d8a85b444665f d6977f68e95876e2fe05a869aeb227af1ee2f12a fe546ba4c7b54997eaa2a36fd10c1221aa62cb59
 ```
+
+**A second proof with other mathematics.** The product, the reference and the Rust kernel all count sides and use Euler's formula, so they could be wrong together. `scripts/mesh-oracle-exact.py` takes parts and holes from ranks of matrices over GF(2), cuts faces with each other in fractions, and counts enclosure without rays. It gives the 30 hand counts, and 312 more meshes: every order of corners of a repeated triangle, alone, beside a cube and on faces of a cube; T-junctions; tips that touch a face, a side or a corner; boxes that touch, overlap and nest; blocks of cubes; random tetrahedra and soups.
+
+| Program | Of 312 |
+|---|---|
+| product at the pin, oracle 1.1.0 | `watertight` wrong for 6, genus wrong for 37; all with a repeated or flat face |
+| product main `fe546ba4`, oracle 2.0.0 | all right |
+| reference: counts, solid or why not, volume | all right |
+| Rust kernel: the same, and 492 places inside, on or outside; also mirrored, turned, at 2⁻³⁰ and 2⁻³⁸⁰ of the size, and 4 km away | all right |
+
+One rule is a choice and not mathematics: two solids that touch along a whole face are refused as `self-intersection`, although together they bound a solid. The oracle takes this rule from the kernels.
 
 Limits:
 
@@ -177,7 +190,7 @@ Limits:
 - Crossing faces do not affect these verdicts, and neither do faces that lie on each other without
   being the same. A square folded flat with two different diagonals is watertight with genus 0 and
   volume 0. `solidDefect` finds both, so no volume is given.
-- The author of the cases also changed the oracle. Someone else should repeat the counts.
+- The author of the cases also changed the oracle and wrote the second proof. Someone else should repeat the counts.
 
 Two diagnostics of the reference were wrong and are fixed: a repeated index counted as an
 edge, and the ends of an edge with three faces were not reported as non-manifold

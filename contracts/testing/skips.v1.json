@@ -590,6 +590,50 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/corpus.test.ts",
+   "tests": [
+    "a no beside a door that nobody measured is a no of the exact reference too",
+    "the native programs give the same answers"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 230,
+   "status": "ran and passed with the program built, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/native/glb.test.ts",
+   "tests": [
+    "a good file keeps what an engine needs, a damaged one does not, and no application is qualified",
+    "a movement inside a moved and scaled parent is told in the world",
+    "a picture outside the folder is never found, and one inside the file says its kind",
+    "a scene from the product's own GLB writer reads the same",
+    "both refuse damage, and the native reader says why by a code",
+    "one mesh in many places is counted as often as it is there",
+    "recorded runs of Blender and Godot put the same file in the same places",
+    "the fixtures of #29: the record of the reference, and the same losses against the source",
+    "the surface of each mesh is checked",
+    "what is an object, and under which one it stands"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 231,
+   "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/kernel.test.ts",
    "tests": [
     "the program gives the digest, the counts, the verdict and the volume of the reference",
@@ -605,6 +649,27 @@
    "issue": 221,
    "status": "ran and passed with the program built, at b78a8cf, 27 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
+   "file": "tests/native/layouts.test.ts",
+   "tests": [
+    "a planner in Python finds the same optimum by hand, and orders the layouts",
+    "a ranking can only order what is permitted",
+    "every layout that is given passes the reference, also for a way through a door",
+    "stale, without a scale, misspelt and about nothing",
+    "the same layouts, ids, values and proofs as the reference, for 50 random questions without a search for a way",
+    "ways, routes and sight never say the opposite of the exact reference"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 230,
+   "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
    "file": "tests/native/route.test.ts",
@@ -626,12 +691,16 @@
    "file": "tests/native/scene.test.ts",
    "tests": [
     "a loop, a lost parent and damaged columns are refused",
+    "after a removal the old revision is stale, the new one does not know the thing, and nothing may still hang on it",
     "an older revision, changed rights and another project get no answer at all",
     "cues and their ticks are read from the score",
     "distances, gaps, hierarchy, light and frames are those of the scene query",
     "every golden scene goes through, and its boxes contain the corners the product gives",
     "nothing that is sent out names a hidden thing",
-    "what a reader may not see is refused or marked, and cannot be told apart from what is not there"
+    "the rules of the scene stand as the product says, kept, broken or without their object",
+    "what a camera frames is what the scene query says, for every place and shape of its frame",
+    "what a reader may not see is refused or marked, and cannot be told apart from what is not there",
+    "what stands on the line from a camera is listed, and what is hidden from the reader is not"
    ],
    "groups": [],
    "reasons": [
@@ -1291,10 +1360,12 @@
    "tests": [
     "a cruel name in the native facts stays a name",
     "a hidden object is one that does not exist, and a list that hides something says so",
+    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "everything the scene knows about an object comes as background, and what it does not know is named",
     "facts about another state of the scene void the context",
     "the native scene settles what the scene query cannot, with its witnesses",
     "two programs that disagree about a distance leave none of it",
+    "what a camera frames and what a line meets are facts in metres, and a short line says so",
     "without a witness, a program or a finite number there is no fact"
    ],
    "groups": [],
@@ -1627,6 +1698,22 @@
    ],
    "issue": 23,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/spatial/geometry/truth.test.ts",
+   "tests": [
+    "the pinned product is wrong only where #61 says, and not at all from oracle 2.0.0"
+   ],
+   "groups": [],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 61,
+   "status": "ran and passed with everything there, at pin 0c37690 and at product fe546ba, 27 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   }
  ]

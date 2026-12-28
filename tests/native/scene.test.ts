@@ -11,7 +11,7 @@ import { askedOf, nativeScene, readAnswers, type NativeAnswer, type SceneAsked, 
 import { openView, type View } from '../../src/scene/query/view.ts';
 import type { ReadAuthority } from '../../src/scene/query/types.ts';
 import { box, contract, needsProduct, sceneOf } from '../scene/support.ts';
-import { exhibition, project, records } from '../scene/graph/support.ts';
+import { exhibition, productReaders, project, records } from '../scene/graph/support.ts';
 import { assistant, everything, gist, without } from '../scene/query/support.ts';
 
 const program = ['release', 'debug'].map((p) => fileURLToPath(new URL(`../../native/target/${p}/sceno-native`, import.meta.url))).find(existsSync);
@@ -28,6 +28,7 @@ const ask = (view: View, ...questions: SceneQuestion[]): NativeAnswer[] => { con
 /** The answer as one plain value. */
 const plain = ({ fact: f }: NativeAnswer): unknown => (f.is === 'refused' ? `! ${f.code}` : f.is === 'metres' ? Number(f.metres.toFixed(6)) : f.is === 'contact' ? 0 : f.is === 'objects' ? f.ids : f);
 const id = (s: string) => ({ id: s });
+const cam = (aspect: string, focalLength: number, more: object) => box('cam-1', 0, 6, [0.2, 0.2, 0.3], { kind: 'camera', params: { sensorFormat: 'Full frame 3:2', sensorWidth: 36, sensorHeight: 24, focalLength, focusDistance: 4, aperture: 2.8, aspect }, position: { x: 0, y: 1.6, z: 6 }, ...more });
 
 test('distances, gaps, hierarchy, light and frames are those of the scene query', native, async () => {
   const records_ = records({ live: exhibition(3, (s) => s.objects.push(box('shelf', 3, 4, [2, 0.4, 1.8], { rotation: { x: 0, y: 90, z: 0 }, parentId: 'plinth-b' }), box('tilted', -3, 4, [1, 2, 3], { rotation: { x: 20, y: 35, z: -50 }, position: { x: -3, y: 3, z: 4 } }))) });
@@ -56,6 +57,41 @@ test('distances, gaps, hierarchy, light and frames are those of the scene query'
   assert.ok(gaps >= 20 && lit >= 1, `${gaps} gaps, ${lit} lit`);
 });
 
+test('what a camera frames is what the scene query says, for every place and shape of its frame', native, async () => {
+  const seen = new Set<unknown>();
+  for (const [aspect, focal, turn] of [['16:9', 35, 0], ['4:3', 20, 15], ['1.85:1', 85, -30], ['2.39:1', 14, 170]] as const) {
+    const records_ = records({ live: exhibition(3, (s) => {
+      // A grid of turned boxes in front of, around and behind the camera.
+      for (let i = 0; i < 45; i++) s.objects.push(box(`thing-${i}`, 0, 0, [0.3 + (i % 4) / 3, 0.3 + (i % 3) / 2, 0.4], { position: { x: (i % 5) * 3 - 4.5, y: 2 + (i % 3) * 0.7, z: Math.floor(i / 5) * 2 - 8 }, rotation: { x: i * 7, y: i * 31, z: i * 13 } }));
+      s.objects.push(cam(aspect, focal, { rotation: { x: -5, y: turn, z: 3 } }));
+    }) });
+    const { query } = await assistant(records_), view = await viewOf(records_), camera = [...view.entities.values()].find((e) => e.kind === 'camera')!.nativeKey;
+    const ids = [...view.entities.values()].filter((e) => e.kind === 'object' && e.nativeKey !== camera).map((e) => e.nativeKey), all = ask(view, ...ids.map((to) => ({ ask: 'in-frame', of: camera, to }) as const));
+    ids.forEach((o, i) => {
+      const said = query({ kind: 'camera', of: id(camera), subject: id(o) }), f = all[i]!.fact;
+      assert.ok(said.status === 'answered' && f.is === 'frame', `${o} ${JSON.stringify(f)}`);
+      assert.equal({ yes: 'whole', no: 'outside', partial: 'partly', unknown: 'undecided' }[said.claims[1]!.value as string], f.box, `${aspect} ${o}`);
+      const depth = said.claims[2]?.value as { depthM: number } | undefined;
+      if (depth) assert.ok(Math.abs(depth.depthM - f.depth) < 1e-6); else assert.ok(f.depth <= 1e-9);
+      seen.add(f.box);
+    });
+  }
+  assert.deepEqual([...seen].sort(), ['outside', 'partly', 'whole']);
+});
+
+test('what stands on the line from a camera is listed, and what is hidden from the reader is not', native, async () => {
+  const live = (s: ReturnType<typeof exhibition>) => {
+    s.objects.push(cam('16:9', 35, { position: { x: 0, y: 1.5, z: 9 } }), box('goal', 0, 0, [1, 1, 1], { position: { x: 0, y: 1.5, z: 0 } }), box('screen', 0, 0, [4, 0.2, 3], { provenance: 'exact', position: { x: 0, y: 1.5, z: 5 } }), box('sketch', 0, 0, [1, 0.2, 1], { provenance: 'visual only', position: { x: 0, y: 1.5, z: 3 } }));
+  };
+  const r = records({ live: exhibition(3, live) }), view = await viewOf(r), camera = [...view.entities.values()].find((e) => e.kind === 'camera')!.nativeKey, q = { ask: 'on-line', of: camera, to: 'goal' } as const;
+  const [a] = ask(view, q), f = a!.fact;
+  assert.ok(f.is === 'line' && a!.complete, JSON.stringify(a));
+  assert.deepEqual(f.boxes.map((b) => [b.id, b.crosses, Number(b.metres.toFixed(9))]), [['screen', true, 3.9], ['sketch', 'undecided', 5.9]]);
+  // For a reader who may not see the screen, the answer does not name it and says that it is not complete.
+  const [b] = ask(await viewOf(r, without('object:screen')), q);
+  assert.ok(b!.fact.is === 'line' && !b!.complete && !JSON.stringify(b).includes('screen'));
+});
+
 test('cues and their ticks are read from the score', native, async () => {
   const view = await viewOf(records());
   const [b, a, box_] = ask(view, { ask: 'cues', of: 'plinth-b' }, { ask: 'cues', of: 'plinth-a' }, { ask: 'bounds', of: 'plinth-b' }) as [NativeAnswer, NativeAnswer, NativeAnswer];
@@ -65,6 +101,51 @@ test('cues and their ticks are read from the score', native, async () => {
   const f = box_.fact;
   assert.ok(f.is === 'box');
   [...f.min, ...f.max].forEach((x, i) => assert.ok(Math.abs(x - [4.6, 0, -0.4, 5.4, 1, 0.4][i]!) < 1e-12));
+});
+
+test('the rules of the scene stand as the product says, kept, broken or without their object', native, async () => {
+  const rule = (id: string, more: object) => ({ id, requirement: id, ...more }), far = (id: string, metres: number, ...objects: string[]) => rule(id, { kind: 'minimum-centre-distance', metres, objects });
+  // By hand: the plinths stand at x -5 and 5 with one height, and each is 0.8 m wide. The lamp is at (1, 4.6, 0).
+  const rules = [far('far', 10, 'plinth-a', 'plinth-b'), far('lamp', 5, 'plinth-a', 'lamp-1'), rule('wide', { kind: 'minimum-width', metres: 0.8, object: 'plinth-b' })];
+  const live = exhibition(3, (s) => { (s.settings as Record<string, unknown>)['authoring-requirements/v1'] = rules; }), view = await viewOf(records({ live }));
+  type Column = Uint32Array | Float64Array;
+  const send = (v: View, questions: readonly SceneQuestion[], change: (tag: number, data: Column) => Column | null = (_, d) => d) => {
+    const sections = nativeScene(v, questions).flatMap((x) => { const data = change(x.tag, x.data as Column); return data ? [{ ...x, data }] : []; });
+    const [a] = readFrames(spawnSync(program!, [], { input: frame({ what: 5, id: 1, sections }) }).stdout);
+    return a!.what === 0 ? readAnswers(a!.sections) : a!.sections.get(1)!.bytes.toString();
+  };
+  const each = rules.map((r) => ({ ask: 'rule', of: r.id }) as const);
+  const told = (a: NativeAnswer[] | string) => { assert.ok(typeof a !== 'string', String(a)); return a.map((x) => { assert.ok(x.fact.is === 'rules' && x.complete); return x.fact.rules[0]!; }); };
+  // The product's own function, on the same objects and on rules that it would not let anybody save.
+  const { assessAuthoringRules } = await productReaders();
+  const same = (native: ReturnType<typeof told>, changed: object[]) => {
+    const verdicts = assessAuthoringRules({ ...live, settings: { 'authoring-requirements/v1': changed } } as unknown as Parameters<typeof assessAuthoringRules>[0]).rules;
+    assert.equal(verdicts.length, native.length);
+    verdicts.forEach((p, i) => { const r = native[i]!; assert.equal(r.kept, { satisfied: true, violated: false, unknown: 'unknown' }[p.status as 'satisfied']); if (p.actual === null) assert.equal(r.actual, null); else assert.ok(Math.abs(p.actual - r.actual!) < 1e-12); });
+  };
+  const kept = told(send(view, each));
+  assert.deepEqual([kept.map((r) => r.kept), kept[0]!.actual, kept[2]!.actual], [[true, true, true], 10, 0.8]);
+  same(kept, rules);
+  const broken = told(send(view, each, (tag, d) => (tag === 25 ? d.map((x) => x + 3) : d)));
+  assert.deepEqual(broken.map((r) => r.kept), [false, false, false]);
+  same(broken, rules.map((r) => ({ ...r, metres: (r as unknown as { metres: number }).metres + 3 })));
+  // The first two rules name a thing that is not in the scene, as after a removal. The names of a rule are its own column.
+  const gone = told(send(view, each, (tag, d) => (tag === 24 ? d.map((x, i) => ((i === 3 || i === 7) ? d[0]! : x)) : d)));
+  assert.deepEqual(gone.map((r) => [r.kept, r.actual]), [['unknown', null], ['unknown', null], [true, 0.8]]);
+  same(gone, rules.map((r, i) => (i < 2 ? { ...r, objects: ['plinth-a', 'far'] } : r)));
+  // And such a revision cannot be stored: the product refuses it, so no graph is ever built from it.
+  await assert.rejects(viewOf(records({ live: exhibition(3, (s) => { (s.settings as Record<string, unknown>)['authoring-requirements/v1'] = [far('gone', 1, 'plinth-a', 'plinth-c')]; }) })), { code: 'invalid-operation' });
+
+  const [of] = ask(view, { ask: 'rules', of: 'plinth-a' });
+  assert.deepEqual([of!.fact.is === 'rules' && of!.fact.rules.map((r) => r.id), of!.witnesses], [['far', 'lamp'], ['lamp-1', 'plinth-a', 'plinth-b']]);
+  // Who may not see the lamp learns no distance to it, and not that there is a rule about it.
+  const [lamp, other] = ask(await viewOf(records({ live }), without('object:lamp-1')), { ask: 'rule', of: 'lamp' }, { ask: 'rules', of: 'plinth-a' });
+  assert.equal(plain(lamp!), '! NOT_FOUND');
+  assert.deepEqual([other!.complete, other!.fact.is === 'rules' && other!.fact.rules.map((r) => r.id)], [false, ['far']]);
+  // Without the two sections there are no rules, and with one of them the request is damaged.
+  const about = [{ ask: 'rules', of: 'plinth-a' }] as const, only = (...tags: number[]) => send(view, about, (tag, d) => (tags.includes(tag) ? null : d));
+  assert.deepEqual((only(24, 25) as NativeAnswer[])[0]!.fact, { is: 'rules', rules: [] });
+  assert.deepEqual([only(24), only(25)], ['MALFORMED_INPUT', 'MALFORMED_INPUT']);
 });
 
 test('every golden scene goes through, and its boxes contain the corners the product gives', native, async () => {
@@ -128,6 +209,19 @@ test('an older revision, changed rights and another project get no answer at all
   assert.equal(revoked.sceneDigest, now.sceneDigest);
   assert.deepEqual([{ ...now, revision: 2 }, { ...now, sceneDigest: 'a'.repeat(64) }, revoked, { ...now, projectId: 'project-2' }, { ...now, sceneId: 'scene-2' }].map((asked) => call(view, q, asked)), ['STALE', 'STALE', 'STALE', 'NOT_FOUND', 'NOT_FOUND']);
   assert.ok(Array.isArray(call(view, q, now)));
+});
+
+test('after a removal the old revision is stale, the new one does not know the thing, and nothing may still hang on it', native, async () => {
+  const all = [box('a', 0, 0), box('b', 3, 0), box('in-b', 3, 5, [1, 1, 1], { parentId: 'b' })];
+  const at = (revision: number, ...ids: string[]) => records({ live: sceneOf(all.filter((o) => ids.includes(o.id)), { revision }) });
+  const before = askedOf(await viewOf(at(3, 'a', 'b', 'in-b'))), view = await viewOf(at(4, 'a'));
+  const q: SceneQuestion[] = [{ ask: 'world', of: 'b' }, { ask: 'centre-distance', of: 'a', to: 'b' }, { ask: 'world', of: 'a' }];
+  assert.equal(call(view, q, before), 'STALE');
+  const [gone, far, still] = ask(view, ...q);
+  assert.deepEqual([plain(gone!), plain(far!), still!.fact.is, still!.complete], ['! NOT_FOUND', '! NOT_FOUND', 'transform', true]);
+  // The product keeps no child without its parent, and no cue without the thing it changes. The native scene refuses the first as well (below).
+  await assert.rejects(viewOf(at(4, 'a', 'in-b')), { name: 'Refusal' });
+  await assert.rejects(viewOf(records({ live: exhibition(4, (s) => { (s as { objects: { id: string }[] }).objects = s.objects.filter((o) => o.id !== 'plinth-b'); (s.settings as Record<string, unknown>)['authoring-requirements/v1'] = []; }) })), { code: 'invalid-reference' });
 });
 
 test('a loop, a lost parent and damaged columns are refused', native, async () => {

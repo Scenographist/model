@@ -22,6 +22,9 @@ const CUE_LINKS: u32 = 20;
 const CUE_TICKS: u32 = 21;
 const CUE_TARGETS: u32 = 22;
 const QUESTIONS: u32 = 23;
+/// Both can be missing: then no rules were sent.
+const RULE_LINKS: u32 = 24;
+const RULE_NUMBERS: u32 = 25;
 
 const NONE: u32 = u32::MAX;
 const WITHHELD: u32 = u32::MAX - 1;
@@ -150,13 +153,28 @@ fn read(f: &Frame, t: &Texts<'_>, limits: &Limits) -> Result<(SceneInput, SceneK
     if from != targets.len() {
         return Err(Error::malformed("there are more targets than the cues have"));
     }
+    let mut rules = vec![];
+    if f.find(RULE_LINKS).is_some() || f.find(RULE_NUMBERS).is_some() {
+        let (links, metres) = (u32s(f.section(RULE_LINKS)?)?, f64s(f.section(RULE_NUMBERS)?)?);
+        let links = rows::<_, 4>(&links, RULE_LINKS)?;
+        same(links.len(), metres.len(), "rules")?;
+        rules = reserve(links.len(), "rules")?;
+        for (&[id, kind, a, b], metres) in links.iter().zip(metres) {
+            let need = match (kind, b) {
+                (0, b) => Need::CentreDistance([t.link(a)?, t.link(b)?]),
+                (1, NONE) => Need::Width(t.link(a)?),
+                (n, _) => return Err(Error::malformed(format!("there is no rule {n} with these objects"))),
+            };
+            rules.push(Rule { id: t.own(id)?, need, metres });
+        }
+    }
     let space = match space {
         0 => Space::World,
         1 => Space::Parent,
         n => return Err(Error::malformed(format!("there is no space {n}"))),
     };
     let view = Digest::parse(t.get(view)?)?;
-    let input = SceneInput { key, view, partial: partial != 0, space, objects, lights, cameras, cues };
+    let input = SceneInput { key, view, partial: partial != 0, space, objects, lights, cameras, cues, rules };
     Ok((input, wanted, Digest::parse(t.get(v2)?)?))
 }
 
@@ -176,6 +194,10 @@ fn questions<'a>(f: &Frame, t: &Texts<'a>) -> Result<Vec<Query<'a>>> {
             9 => Query::Relation(id, t.get(b)?),
             10 => Query::LitBy(id),
             11 => Query::Cues(id),
+            12 => Query::InFrame(id, t.get(b)?),
+            13 => Query::OnLine(id, t.get(b)?),
+            14 => Query::Rule(id),
+            15 => Query::Rules(id),
             n => return Err(Error::new(Code::Unsupported, format!("there is no question {n}"))),
         })
     };
@@ -257,6 +279,35 @@ impl Out {
                             });
                         }
                         8
+                    }
+                    Fact::Frame { state, depth } => {
+                        self.numbers.push(match state {
+                            Framed::Outside => 0.0,
+                            Framed::Partly => 1.0,
+                            Framed::Whole => 2.0,
+                            Framed::Undecided => 3.0,
+                        });
+                        self.numbers.push(*depth);
+                        9
+                    }
+                    Fact::Line(boxes) => {
+                        for (id, sure, metres) in boxes {
+                            self.name(id);
+                            self.numbers.extend([f64::from(u8::from(*sure == Crossing::Sure)), *metres]);
+                        }
+                        10
+                    }
+                    Fact::Rules(all) => {
+                        for r in all {
+                            self.name(&r.id);
+                            let kept = match r.kept {
+                                Kept::No => 0.0,
+                                Kept::Yes => 1.0,
+                                Kept::Unknown => 2.0,
+                            };
+                            self.numbers.extend([kept, r.needed, r.actual.unwrap_or(-1.0)]);
+                        }
+                        11
                     }
                 }
             }

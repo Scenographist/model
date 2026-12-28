@@ -352,6 +352,7 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
         lights: vec![],
         cameras: vec![],
         cues: vec![],
+        rules: vec![],
     };
     let s = Scene::build(input, &Limits::MAX, &mut Work::unbounded()).unwrap();
     let x = SceneIndex::of(&s, &Limits::MAX, &mut Work::unbounded()).unwrap();
@@ -372,6 +373,7 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
         lights: vec![],
         cameras: vec![],
         cues: vec![],
+        rules: vec![],
     };
     let e = Scene::build(edge, &Limits::MAX, &mut Work::unbounded()).unwrap();
     let e = SceneIndex::of(&e, &Limits::MAX, &mut Work::unbounded()).unwrap();
