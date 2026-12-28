@@ -17,6 +17,12 @@ node --test tests/retrieval/worker.integration.ts tests/retrieval/embedding.test
 
 The integration file is explicit so a Node-only environment does not appear to have verified a Python child. The fixture launcher in the test package fixes time to 1000 ms for the historical examples. Never use that clock for a live request. The case matrix covers both dtypes, an empty vector, cancellation before dispatch, a dropped source, malformed buffers, output bounds, profile and account isolation. Synthetic size checks use repeated text with different subjects and 1, 32 and 128 rows. They only exercise transport and shape.
 
+## What stays in memory
+
+Texts stay only while they are worked on. After each answer, refusal or cancellation the worker keeps vectors and no text, under the digest, epoch and end of the projection they came from. The request loop also lets go of the last question and answer before it waits. Kept vectors take at most 256 MB. Python doesn't overwrite freed memory, so this says what the process holds on to and not what a memory dump could still show.
+
+A withdrawal reaches a warm worker in one of three ways: a request with a higher epoch (a question alone is enough), a new projection without the record, or the end of the process. `src/retrieval/embed-worker.ts` (#285) uses the last one, which leaves nothing. A request that is refused because its rights ran out removes the vectors as well. While no request comes, nothing is swept, so the host ends an idle worker.
+
 ## Deployment boundary
 
 The host must handle scope, process confinement, memory limits, revocation delivery, worker disposal and a final release check. This fixture child has no live withdrawal control channel. Keep agent registration off until the separate #293 integration runs with those controls. To remove this experiment stop the child and revert this change. Preserve the release checks in #335.

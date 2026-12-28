@@ -1,7 +1,11 @@
 """Exercise the actual framed loop with the shared synthetic clock and examples."""
 
+import gc
 import json
+import threading
+import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +26,16 @@ RECORDS = Tensor("projection", "u8", (len(PROJECTION),), PROJECTION)
 class EmbeddingFrames(unittest.TestCase):
     def setUp(self) -> None:
         self.store = ProjectionStore()
-        self.worker = hash_worker("a", "synthetic", self.store, now_ms=lambda: 1000)
+        self.now = 1000
+        self.in_work: Callable[[], None] = lambda: None
+
+        def clock() -> int:
+            # The worker asks for the time before every batch and before it answers, so this is inside the work.
+            if self.store.items_held():
+                self.in_work()
+            return self.now
+
+        self.worker = hash_worker("a", "synthetic", self.store, now_ms=clock)
         self.parent = Parent(self.worker)
         self.addCleanup(self.parent.close)
 
@@ -92,11 +105,94 @@ class EmbeddingFrames(unittest.TestCase):
         self.refusal("ACCESS_WITHDRAWN")
 
     def test_cancel_before_dispatch(self) -> None:
-        token = "be1e3ad5-4f34-417d-a535-76196b541807"
-        self.parent.cancel({"protocol": "scenographist.native-compute/v1", "cancellationId": token})
-        self.ask(cancellationId=token)
+        cancellation = "be1e3ad5-4f34-417d-a535-76196b541807"
+        self.parent.cancel({"protocol": "scenographist.native-compute/v1", "cancellationId": cancellation})
+        self.ask(cancellationId=cancellation)
         self.refusal("CANCELLED")
         self.assertEqual(self.store.held(), 0)
+
+    def test_cancel_in_the_middle(self) -> None:
+        cancellation = "be1e3ad5-4f34-417d-a535-76196b541808"
+        reached = threading.Event()
+
+        def stop() -> None:
+            reached.set()
+            time.sleep(0.02)
+
+        self.in_work = stop
+        self.ask(cancellationId=cancellation, budget={"maxWallMs": 5000, "maxMemoryBytes": 2**30, "maxOutputBytes": 2**20})
+        self.assertTrue(reached.wait(5))
+        self.parent.cancel({"protocol": "scenographist.native-compute/v1", "cancellationId": cancellation})
+        self.refusal("CANCELLED")
+        self.in_work = lambda: None
+        self.assertEqual(self.store.items_held(), 0)
+        self.ask()
+        self.assertEqual(self.parent.read().control["status"], "completed")
+
+    def test_the_rights_end_in_the_middle(self) -> None:
+        def expire() -> None:
+            self.now = json.loads(CASES["projection"])["expiresAt"]
+
+        def withdraw() -> None:
+            self.store.drop("synthetic", json.loads(CASES["projection"])["digest"])
+
+        for end, code in ((expire, "RIGHTS_EXPIRED"), (withdraw, "NOT_HELD")):
+            for warm in (False, True):
+                with self.subTest(code=code, warm=warm):
+                    self.setUp()
+                    if warm:
+                        self.ask()
+                        self.assertEqual(self.parent.read().control["status"], "completed")
+                    self.in_work = end
+                    self.ask()
+                    self.refusal(code)
+                    self.assertEqual((self.store.held(), self.store.items_held()), (0, 0))
+
+    def test_withdrawn_while_warm(self) -> None:
+        self.ask()
+        self.assertEqual(self.parent.read().control["status"], "completed")
+        self.assertGreater(self.store.held(), 0)
+        # News of a withdrawal: a request of a higher epoch, about nothing.
+        text = json.loads(CASES["answers"][0]["request"])
+        raised = {
+            "schemaId": "embed.request.v1",
+            "schemaSha256": digest_of(SCHEMA["request"]),
+            "text": canonical({**text, "epoch": 5, "question": "x"}),
+        }
+        self.ask(tensors=(), input=raised)
+        self.assertEqual(self.parent.read().control["status"], "completed")
+        self.assertEqual(self.store.held(), 0)
+        self.ask()
+        self.refusal("STALE_EPOCH")
+
+    def test_a_removed_record_goes_and_the_others_are_reused(self) -> None:
+        self.ask()
+        self.parent.read()
+        projection = json.loads(CASES["projection"])
+        gone = projection["items"].pop()["subject"]
+        del projection["digest"]
+        raw = canonical({**projection, "digest": digest_of(projection)}).encode()
+        self.ask(tensors=(Tensor("projection", "u8", (len(raw),), raw),))
+        records = json.loads(self.parent.read().control["output"]["text"])["records"]
+        self.assertNotIn(gone, records["subjects"])
+        self.assertEqual((records["computed"], self.store.held()), (0, len(projection["items"])))
+
+    def test_nothing_sent_stays_while_it_waits(self) -> None:
+        self.ask()
+        self.parent.read()
+        # The reader thread and the loop let go right after the answer, not at the same moment.
+        for _ in range(100):
+            gc.collect()
+            left = [o for o in gc.get_objects() if isinstance(o, Tensor) and bytes(o.data) == PROJECTION and o is not RECORDS]
+            if not left:
+                break
+            time.sleep(0.01)
+        self.assertEqual(left, [])
+
+    def test_a_damaged_frame_ends_the_process(self) -> None:
+        self.parent.out.write(b"\0" * 256)
+        self.parent.thread.join(5)
+        self.assertEqual((self.parent.left, self.store.held()), ([3], 0))
 
 
 if __name__ == "__main__":
