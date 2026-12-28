@@ -1,0 +1,99 @@
+{
+ "schema": "scenographist-model.expert-receipt/v1",
+ "synthetic": true,
+ "intakeSha256": "70aa0d8e4d5c497decdd9f17602704df5af5a6ff26fef294e39c74e92d862429",
+ "manifestSha256": "94f1b7f36fc7f4b01dd28c656d04a4b2104058b1a0d85bbbae81c5e747d1d033",
+ "totals": {
+  "acceptedChangesMore": 2,
+  "acceptedNotShown": 3,
+  "lists": 6,
+  "outcome:accepted": 5,
+  "outcome:tie": 1,
+  "pairsGenerated": 24,
+  "pairsSaid": 12,
+  "refused": 10,
+  "sources": 16,
+  "unsaid": 34
+ },
+ "refused": {
+  "ACCEPTED_BREAKS_A_RULE": 1,
+  "REPLAY_MISMATCH": 1,
+  "REPLAY_UNTOUCHED_CHANGED": 1,
+  "STALE_REVISION": 1,
+  "all-rejected": 1,
+  "no-training-right": 1,
+  "nobody-said": 1,
+  "not-permitted": 1,
+  "related-to-held-out": 1,
+  "sealed": 1
+ },
+ "groups": 6,
+ "domains": {
+  "architecture": {
+   "acceptedChangesMore": 0,
+   "acceptedNotShown": 0,
+   "lists": 1,
+   "outcome:tie": 1,
+   "pairsGenerated": 8,
+   "pairsSaid": 2,
+   "refused": 5,
+   "sources": 6,
+   "unsaid": 7
+  },
+  "film": {
+   "acceptedChangesMore": 1,
+   "acceptedNotShown": 1,
+   "lists": 1,
+   "outcome:accepted": 1,
+   "pairsGenerated": 0,
+   "pairsSaid": 2,
+   "refused": 2,
+   "sources": 3,
+   "unsaid": 7
+  },
+  "game": {
+   "acceptedChangesMore": 0,
+   "acceptedNotShown": 1,
+   "lists": 1,
+   "outcome:accepted": 1,
+   "pairsGenerated": 4,
+   "pairsSaid": 4,
+   "refused": 0,
+   "sources": 1,
+   "unsaid": 0
+  },
+  "interior": {
+   "acceptedChangesMore": 0,
+   "acceptedNotShown": 1,
+   "lists": 2,
+   "outcome:accepted": 2,
+   "pairsGenerated": 8,
+   "pairsSaid": 3,
+   "refused": 1,
+   "sources": 3,
+   "unsaid": 12
+  },
+  "stage": {
+   "acceptedChangesMore": 1,
+   "acceptedNotShown": 0,
+   "lists": 1,
+   "outcome:accepted": 1,
+   "pairsGenerated": 4,
+   "pairsSaid": 1,
+   "refused": 2,
+   "sources": 3,
+   "unsaid": 8
+  }
+ },
+ "imbalance": {
+  "lists": {
+   "most": 0.3333333333333333,
+   "effective": 4.5
+  },
+  "pairsSaid": {
+   "most": 0.3333333333333333,
+   "effective": 4.235294117647059
+  }
+ },
+ "sha256": "9a662d414dd9a6eb107de1c906c2fb50af4fe7b5448a65b8222e2a86a91c58e0"
+}

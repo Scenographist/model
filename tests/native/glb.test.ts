@@ -82,6 +82,67 @@ test('both refuse damage, and the native reader says why by a code', { skip }, a
   assert.deepEqual((await send(files)).map((a) => [a.what, a.sections.get(1)!.bytes.toString()]), files.map((_, i) => [1, i === 4 ? 'UNSUPPORTED_VERSION' : 'MALFORMED_INPUT']));
 });
 
+/** A GLB from its JSON, with one triangle of 1 m as its only data. */
+function byHand(json: object): Uint8Array {
+  const bin = Buffer.from(Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0).buffer), text = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, buffers: [{ byteLength: 36 }], bufferViews: [{ buffer: 0, byteLength: 36 }], accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }], ...json }));
+  const body = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')]), chunk = (type: number, b: Buffer) => { const h = Buffer.alloc(8); h.writeUInt32LE(b.length, 0); h.writeUInt32LE(type, 4); return Buffer.concat([h, b]); };
+  const rest = Buffer.concat([chunk(0x4e4f534a, body), chunk(0x004e4942, bin)]), head = Buffer.alloc(12);
+  [0x46546c67, 2, 12 + rest.length].forEach((x, i) => head.writeUInt32LE(x, 4 * i));
+  return Uint8Array.from(Buffer.concat([head, rest]));
+}
+const triangle = (material?: number) => ({ primitives: [{ attributes: { POSITION: 0 }, ...(material === undefined ? {} : { material }) }] });
+
+test('what is an object, and under which one it stands', { skip }, async () => {
+  const file = byHand({
+    scene: 0, scenes: [{ nodes: [0, 3, 6, 7, 8] }], meshes: [triangle()], cameras: [{ type: 'perspective', perspective: { yfov: 1, aspectRatio: 1, znear: 0.1 } }], extensionsUsed: ['KHR_lights_punctual'],
+    extensions: { KHR_lights_punctual: { lights: [{ type: 'spot', spot: { innerConeAngle: 0, outerConeAngle: Math.PI / 6 } }, { type: 'point' }] } },
+    nodes: [
+      // A group that only holds the table and what stands on it.
+      { extras: { occurrenceGroupFor: 'table' }, translation: [1, 0, 0], children: [1, 2] }, { name: 'Table', mesh: 0, extras: { id: 'table' } }, { name: 'Cup', mesh: 0, translation: [0, 1, 0], extras: { id: 'cup' } },
+      // A folder without an id is no object.
+      { name: 'Folder', children: [4, 5] }, { name: 'Spot', extensions: { KHR_lights_punctual: { light: 0 } }, extras: { id: 'spot' } }, { name: 'Bulb', extensions: { KHR_lights_punctual: { light: 1 } } },
+      { name: 'Mark', extras: { id: 'mark' } }, { name: 'View', camera: 0 },
+      // The desk's own group stands in the room, so the desk does too.
+      { name: 'Room', extras: { id: 'room' }, children: [9] }, { extras: { occurrenceGroupFor: 'desk' }, children: [10] }, { name: 'Desk', mesh: 0, extras: { id: 'desk' } },
+    ],
+  });
+  const native = await read(file);
+  assert.deepEqual(native.items.map((i) => [i.name, i.id, i.parent, i.position]), [
+    ['Table', 'table', null, [1, 0, 0]], ['Cup', 'cup', 'table', [1, 1, 0]], ['Spot', 'spot', null, [0, 0, 0]], ['Bulb', null, null, [0, 0, 0]],
+    ['Mark', 'mark', null, [0, 0, 0]], ['View', null, null, [0, 0, 0]], ['Room', 'room', null, [0, 0, 0]], ['Desk', 'desk', 'room', [0, 0, 0]],
+  ]);
+  const light = (name: string) => native.items.find((i) => i.name === name)!.light;
+  same(light('Spot'), { type: 'spot', coneDeg: 60 });
+  assert.deepEqual([light('Bulb'), light('Mark')], [{ type: 'point', coneDeg: null }, null]);
+  alike(native, readGlb(file));
+});
+
+test('a movement inside a moved and scaled parent is told in the world', { skip }, async () => {
+  // The numbers of the triangle serve as two times, 0 and 1 s, and two places, (0, 0, 0) and (1, 0, 0).
+  const at = (byteOffset: number, count: number, type: string, more = {}) => ({ bufferView: 0, componentType: 5126, byteOffset, count, type, ...more });
+  const file = byHand({
+    accessors: [at(0, 3, 'VEC3', { min: [0, 0, 0], max: [1, 1, 0] }), at(8, 2, 'SCALAR', { min: [0], max: [1] }), at(0, 2, 'VEC3')], meshes: [triangle()],
+    scene: 0, scenes: [{ nodes: [0, 2] }], nodes: [{ name: 'Wagon', translation: [5, 0, 0], scale: [2, 2, 2], extras: { id: 'wagon' }, children: [1] }, { name: 'Box', mesh: 0, extras: { id: 'box' } }, { name: 'Free', mesh: 0, extras: { id: 'free' } }],
+    animations: [{ samplers: [{ input: 1, output: 2 }], channels: [1, 2].map((node) => ({ sampler: 0, target: { node, path: 'translation' } })) }],
+  });
+  const native = await read(file), motion = (id: string) => native.items.find((i) => i.id === id)!.motion;
+  assert.deepEqual([motion('box'), motion('free'), motion('wagon')], [{ times: [0, 1], positions: [[5, 0, 0], [7, 0, 0]] }, { times: [0, 1], positions: [[0, 0, 0], [1, 0, 0]] }, null]);
+  alike(native, readGlb(file));
+});
+
+test('a picture outside the folder is never found, and one inside the file says its kind', { skip }, async () => {
+  const inside = (name: string | undefined, mimeType: string) => ({ ...(name === undefined ? {} : { name }), mimeType, bufferView: 0 });
+  const images = [inside('oak', 'image/png'), inside('tile', 'image/jpeg'), inside('grain.webp', 'image/png'), inside(undefined, 'image/png'), { uri: 'near.png' }, { uri: 'my%20oak.png' }, { uri: 'gone.png' }, { uri: '../secret.png' }];
+  const file = byHand({
+    scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'A', mesh: 0, extras: { id: 'a' } }], meshes: [{ primitives: images.map((_, i) => triangle(i).primitives[0]) }], images, textures: images.map((_, source) => ({ source })),
+    materials: images.map((_, index) => ({ name: `m${index}`, pbrMetallicRoughness: { baseColorTexture: { index } } })),
+  });
+  // Even if somebody lists it, it is not beside the file.
+  const native = await read(file, ['near.png', 'my oak.png', '../secret.png', 'secret.png']);
+  assert.deepEqual(native.items[0]!.materials!.map((m) => m.textures), [['oak.png'], ['tile.jpg'], ['grain.webp'], ['embedded'], ['near.png'], ['my%20oak.png'], ['gone.png'], ['../secret.png']]);
+  assert.deepEqual(native.files.map((f) => [f.path, f.found]), [['near.png', true], ['my%20oak.png', true], ['gone.png', false], ['../secret.png', false]]);
+});
+
 const found = productFromEnvironment(), noProduct = 'unavailable' in found ? `candidate not run: ${found.unavailable}` : false;
 test("a scene from the product's own GLB writer reads the same", { skip: skip || noProduct }, async () => {
   const product = found as ProductSource, scene = JSON.parse(product.text('scripts/receiving/fixtures/blender/reference/scene-snapshot.json')), file = (await product.load('worker/services/export/glb.ts'))['writeLayoutGlb'](scene) as Uint8Array;
