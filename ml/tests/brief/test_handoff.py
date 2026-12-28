@@ -136,13 +136,17 @@ def test_a_newer_scene_stops_it() -> None:
     assert p.status == "refused" and p.reason == "STALE_REVISION" and solver.asked == 0
 
 
-def test_a_result_that_misses_is_seen() -> None:
+def test_a_result_that_misses_is_seen(monkeypatch: pytest.MonkeyPatch) -> None:
     b = brief()
     h = hand(b)
     p, _, _ = go(b, h)
     body = json.loads(json.dumps(p.body))
     body["edit"]["body"]["actions"][0]["op"]["position"]["x"] += 0.01
-    assert [f["kind"] for f in measured(b, h, replace(p, body=body))] == ["gap", "position"]
+    off = replace(p, body=body)
+    assert [f["kind"] for f in measured(b, h, off)] == ["gap", "position"]
+    # Also when it is the planner that gives it back.
+    monkeypatch.setattr("scenographist_ml.brief.handoff.run", lambda *_: off)
+    assert [f["kind"] for f in go(b, h)[1]] == ["gap", "position"]
 
 
 def test_what_is_not_handed_on() -> None:

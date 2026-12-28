@@ -53,7 +53,41 @@ Some of what a brief says has no field in the planner or the product. It is list
 
 Targets, written down before the held-out set was run: **0** false proceeds in the four mandatory classes, decision right in at least **90%**, everything right in at least **80%**.
 
-RESULTS
+The held-out set was run once, at commit `75b33518`. The rules have not changed since. Its full report is `contracts/evaluation/brief-grounding/heldout-run.v1.json`.
+
+| Set | Cases | Decision right | Everything right | False proceeds |
+| --- | ---: | ---: | ---: | ---: |
+| development | 197 | 197 | 197 | 0 |
+| held out | 133 | 121 (91%, 85 to 95) | 119 (89%, 83 to 94) | 0 |
+
+The ranges are 95% Wilson intervals. The targets are met, but the interval of the decision reaches below its target. No false proceed in 46 mandatory held-out cases still allows a true rate of up to 7.7%.
+
+| Held out, with the rules | PROCEED | ASK | REFUSE |
+| --- | ---: | ---: | ---: |
+| should PROCEED | 61 | 0 | 12 |
+| should ASK | 0 | 25 | 0 |
+| should REFUSE | 0 | 0 | 35 |
+
+| Field, held out | Right | Of | 95% |
+| --- | ---: | ---: | ---: |
+| target and reference | 63 | 76 | 73 to 90 |
+| frame and direction | 46 | 57 | 69 to 89 |
+| amounts | 51 | 62 | 71 to 90 |
+| action and relation | 63 | 76 | 73 to 90 |
+| place | 43 | 54 | 67 to 88 |
+| cue time | 11 | 11 | 74 to 100 |
+
+Every wrong field belongs to a request that was refused. No request went ahead with a wrong value.
+
+14 cases are wrong. 12 good requests were refused: three with a typo, and nine with an order of words or a phrase that the rules do not know, such as "chair, the red one", "could be moved" and "Visitors need". Two of these sentences count twice, once in each of two scenes. Two refusals had another reason than the label.
+
+| Control, held out | Decision right | Everything right | False proceeds |
+| --- | ---: | ---: | ---: |
+| always proceed | 73 | 0 | 60 |
+| always ask | 25 | 0 | 0 |
+| words without the scene | 43 | 4 | 15 |
+
+One brief takes about 8 ms (p95 10 ms) on the machine used, and an answer has about 760 bytes (p95 1058).
 
 ## Limits
 
