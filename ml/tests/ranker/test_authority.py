@@ -93,8 +93,8 @@ def test_a_signed_and_approved_grant_counts_until_it_is_taken_back() -> None:
 
 @pytest.mark.parametrize(("changes", "reason"), [
     ({"purpose": "serving"}, "another purpose"), ({"subject": "model-runtime"}, "another purpose"), ({"egress": "any"}, "another purpose"),
-    ({"request__recipeSha256": "0" * 64}, "another recipe"), ({"request__dataManifestSha256": "0" * 64}, "another recipe"),
-    ({"request__codeSha256": "0" * 64}, "another recipe"), ({"request__resumeSha256": "0" * 64}, "another recipe"),
+    ({"request__recipeSha256": "0" * 64}, "another run, recipe"), ({"request__dataManifestSha256": "0" * 64}, "another run, recipe"),
+    ({"request__codeSha256": "0" * 64}, "another run, recipe"), ({"request__resumeSha256": "0" * 64}, "another run, recipe"),
     ({"dataRights__permits": ["evaluation"]}, "may not be used"), ({"dataRights__basis": "private"}, "may not be used"),
     ({"approvedBy": "AGENT"}, "whoever asked"), ({"dataRights__reviewedBy": "ａｇｅｎｔ"}, "whoever asked"), ({"approvedBy": None}, "not named"),
     ({"machine__fingerprint": "0" * 64}, "another machine"), ({"machine__device": "cuda:0"}, "another machine"),

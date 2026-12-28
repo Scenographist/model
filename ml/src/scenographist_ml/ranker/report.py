@@ -11,8 +11,9 @@ from ..canonical import Json, digest_of, parse_json
 from ..data.files import READS, Purpose, frozen, read_split
 from ..data.schema import Labels, Sample, Task
 from ..errors import need
+from ..evaluation.challenge import score
 from ..evaluation.compare import compare, latency, report, run
-from ..planner.score import BASELINES
+from ..planner.score import BASELINES, WISHES
 from ..runtime.artifacts import pretty, to_bytes, write_new
 from ..runtime.tensors import environment
 from .batch import inputs
@@ -133,9 +134,10 @@ def measure_checkpoint(directory: Path, sha256: str, root: Path, blind_reviews: 
     # Without a margin it may never answer. An infinite one says that, and its report shows what it costs.
     rows = run(pairs, scorer, scorer.name, learned=True, min_margin=float("inf") if margin is None else margin)
     runs = {**{n: run(pairs, b, n) for n, b in BASELINES.items()}, scorer.name: rows}
-    found: Any = compare(pairs, runs, "wishes/1")
+    found: Any = compare(pairs, runs, WISHES)
     time_taken: Any = latency(rows)
     return {
         "trained": True, "checkpointSha256": sha256, "split": "test", "margin": margin, "report": found, "latency": time_taken,
-        "promotion": promotion(found, "wishes/1", scorer.name, time_taken["p95Ms"], blind_reviews), **cost(scorer.model, [s.task for s, _ in pairs]),
+        "challenge": score(scorer, scorer.name),
+        "promotion": promotion(found, WISHES, scorer.name, time_taken["p95Ms"], blind_reviews), **cost(scorer.model, [s.task for s, _ in pairs]),
     }  # fmt: skip

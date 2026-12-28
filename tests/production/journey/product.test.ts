@@ -1,6 +1,7 @@
 // The same journey with the pinned product's own writers and its own return comparison.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { readIfc } from '../../../src/production/cad/ifc.ts';
 import { INDUSTRIES, type JourneyScene, type Take, type Thing } from '../../../src/production/journey/contract.ts';
@@ -11,6 +12,8 @@ import { fromCad } from '../../../src/production/receivers/read-cad.ts';
 import { readGlb } from '../../../src/production/receivers/read-glb.ts';
 import { readMvr } from '../../../src/production/receivers/read-mvr.ts';
 import { productFromEnvironment, type ProductSource } from '../../../src/spatial/geometry/product-modules.ts';
+import { rehearseHandoff } from '../../../src/production/journey/rehearse.ts';
+import { drawing, LOOK, python, VIEW } from './rehearse-support.ts';
 import { CONTROL, SCENE_A, change, complete, rehearsal } from './support.ts';
 
 const found = productFromEnvironment(), skip = 'unavailable' in found ? `candidate not run: ${found.unavailable}` : false, product = found as ProductSource;
@@ -57,6 +60,20 @@ describe('pinned product second revision', { skip }, () => {
     assert.equal(p.reports.architecture.decision, 'reject');
     assert.ok(p.reports.architecture.losses.mandatory.some((x) => /openings: .* is not related to/.test(x)));
     assert.deepEqual([p.reports.games.decision, p.reports.stage.decision], ['hold', 'hold']);
+  });
+
+  test('the whole rehearsal with the product\u2019s own files, twice the same, and nobody has accepted it', { timeout: 180_000 }, async () => {
+    const a = freeze(PLAIN, 'A'), b = applyChange(a, change(a), []), run = async () => {
+      const f = await files(b, true), d = (file: any) => ({ take: b.digest, writer: 'scenographist', file }), { kind: _, evidenceB: __, ...rest } = complete(a, b, { assets: [], idOf: f.idOf, reviewers: {}, deliveries: { glb: d(f.glb), mvr: d(f.mvr), ifc: d(f.ifc) }, evidenceA: { rehearsal: rehearsal(a), control: CONTROL } });
+      return rehearseHandoff({ ...rest, control: CONTROL, look: LOOK, view: VIEW, renderer: python ? drawing('sandbox') : null });
+    };
+    const [r, again] = [await run(), await run()], t = INDUSTRIES.map((i) => r.profiles[i].technical.state);
+    assert.equal(again.digest, r.digest);
+    // The product writes no USD here, so film has nothing to hand over. Its GLB and IFC also hold objects that the take does not list there, and nobody has said that they belong.
+    assert.ok((['games', 'architecture'] as const).every((i) => r.profiles[i].technical.missing.every((x) => x.endsWith('arrived and is not in the take') || (!python && x === 'no picture was drawn'))));
+    assert.deepEqual(t, ['incomplete', 'incomplete', python ? 'passed' : 'incomplete', 'incomplete'], JSON.stringify(r.profiles, null, 1));
+    assert.ok(INDUSTRIES.every((i) => r.profiles[i].professional.state === 'blocked'));
+    if (process.env.SCENO_HANDOFF_RECEIPT) writeFileSync(process.env.SCENO_HANDOFF_RECEIPT, `${JSON.stringify({ note: 'Written by tests/production/journey/product.test.ts from a made-up theatre. Digests of pictures hold for this kind of processor.', product: '0c376906', record: r }, null, 1)}\n`, { flag: 'wx' });
   });
 
   test('the product’s return comparison and this one agree on ready, unchanged, keep and conflict', async () => {

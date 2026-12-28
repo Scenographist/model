@@ -117,7 +117,13 @@ pub(crate) fn normal(a: &P3, b: &P3, c: &P3) -> [Sign; 3] {
 }
 /// The three corners are exactly on one line.
 pub(crate) fn collinear(a: &P3, b: &P3, c: &P3) -> bool {
-    normal(a, b, c) == [Sign::Zero; 3]
+    // Seen along one axis at least, nearly every triangle clearly has an area.
+    let clear = [[1, 2], [2, 0], [0, 1]].iter().any(|[i, j]| {
+        let left = (b[*i] - a[*i]) * (c[*j] - a[*j]);
+        let right = (b[*j] - a[*j]) * (c[*i] - a[*i]);
+        (left - right).abs() > CCW_BOUND_A * (left.abs() + right.abs()) + UNDERFLOW
+    });
+    !clear && normal(a, b, c) == [Sign::Zero; 3]
 }
 
 /// Whether two closed segments in the plane have a point in common.
@@ -152,4 +158,29 @@ pub fn segment_meets_triangle(p: &P3, q: &P3, [a, b, c]: [&P3; 3]) -> bool {
         return !mixed(turns) || (0..3).any(|i| segments_meet(p, q, t[i], t[(i + 1) % 3]));
     }
     !mixed([sign3(p, q, a, b), sign3(p, q, b, c), sign3(p, q, c, a)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Points o, o + 3d and o + 5d in whole numbers. Their differences need more bits than an `f64` has, so every
+    /// determinant comes out as some number other than zero.
+    #[test]
+    fn three_points_on_a_line_stay_there_when_their_differences_round() {
+        #[rustfmt::skip]
+        let lines: [[P3; 3]; 4] = [
+            [[-7175108826941596.0, -6339399281377192.0, -6879776816713490.0], [-1345779969506275.0, -605623413924901.0, -3274583859712670.0], [2540439268783939.0, 3216893831043293.0, -871121888378790.0]],
+            [[-6417264640483705.0, -8260983948865209.0, -6680514019666055.0], [-1041771642116260.0, -2670626709988434.0, -1208963726850926.0], [2541890356795370.0, 1056278115929416.0, 2438736468359160.0]],
+            [[-6046627572517678.0, -5342411181155532.0, -5875734672150908.0], [-1857900422064478.0, 159710804727033.0, -215832919079705.0], [934584344904322.0, 3827792128648743.0, 3557434916301097.0]],
+            [[-7160585402027080.0, -4679785369807955.0, -4580690461228544.0], [-776959330663471.0, 1104329954306140.0, -614595591390245.0], [3478791383578935.0, 4960406837048870.0, 2029467655168621.0]],
+        ];
+        for [a, b, c] in &lines {
+            for (i, j) in [(1, 2), (2, 0), (0, 1)] {
+                assert!((b[i] - a[i]) * (c[j] - a[j]) != (b[j] - a[j]) * (c[i] - a[i]));
+            }
+            assert!(collinear(a, b, c) && collinear(c, a, b));
+            assert!(!collinear(a, b, &[c[0], c[1], c[2].next_up()]));
+        }
+    }
 }

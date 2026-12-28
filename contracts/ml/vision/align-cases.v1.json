@@ -1,0 +1,387 @@
+{
+ "about": "Worked out by hand. src/multimodal and ml/src/scenographist_ml/vision both give these answers.",
+ "frames": [
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 1
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 10,
+    "y": 5
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 2
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 30,
+    "y": 5
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 3
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 30,
+    "y": 25
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 4
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 10,
+    "y": 25
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 5
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 5,
+    "y": 10
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 6
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 25,
+    "y": 10
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 7
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 25,
+    "y": 30
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "top-left",
+    "orientation": 8
+   },
+   "crops": [],
+   "point": {
+    "x": 10,
+    "y": 5
+   },
+   "upright": {
+    "x": 5,
+    "y": 30
+   }
+  },
+  {
+   "frame": {
+    "width": 40,
+    "height": 30,
+    "origin": "bottom-left",
+    "orientation": 1
+   },
+   "crops": [
+    {
+     "x": 10,
+     "y": 4,
+     "width": 20,
+     "height": 20
+    },
+    {
+     "x": 2,
+     "y": 3,
+     "width": 10,
+     "height": 10
+    }
+   ],
+   "point": {
+    "x": 1,
+    "y": 2
+   },
+   "upright": {
+    "x": 13,
+    "y": 21
+   }
+  }
+ ],
+ "cameras": [
+  {
+   "id": "front",
+   "fx": 1000,
+   "fy": 1000,
+   "cx": 960,
+   "cy": 540,
+   "position": {
+    "x": 0,
+    "y": 2,
+    "z": 5
+   },
+   "yawDeg": 0,
+   "pitchDeg": 0
+  },
+  {
+   "id": "side",
+   "fx": 1000,
+   "fy": 1000,
+   "cx": 960,
+   "cy": 540,
+   "position": {
+    "x": 0,
+    "y": 2,
+    "z": 0
+   },
+   "yawDeg": 90,
+   "pitchDeg": 0
+  },
+  {
+   "id": "top",
+   "fx": 1000,
+   "fy": 1000,
+   "cx": 960,
+   "cy": 540,
+   "position": {
+    "x": 0,
+    "y": 10,
+    "z": 0
+   },
+   "yawDeg": 0,
+   "pitchDeg": 90
+  }
+ ],
+ "projections": [
+  {
+   "camera": "front",
+   "point": {
+    "x": 1,
+    "y": 1,
+    "z": 0
+   },
+   "pixel": {
+    "x": 1160,
+    "y": 740
+   }
+  },
+  {
+   "camera": "front",
+   "point": {
+    "x": 0,
+    "y": 2,
+    "z": 6
+   },
+   "pixel": null
+  },
+  {
+   "camera": "side",
+   "point": {
+    "x": -5,
+    "y": 2,
+    "z": 1
+   },
+   "pixel": {
+    "x": 760,
+    "y": 540
+   }
+  },
+  {
+   "camera": "top",
+   "point": {
+    "x": 1,
+    "y": 0,
+    "z": 2
+   },
+   "pixel": {
+    "x": 1060,
+    "y": 740
+   }
+  }
+ ],
+ "claims": [
+  {
+   "name": "the front camera took it",
+   "cameras": [
+    "front",
+    "side"
+   ],
+   "sights": [
+    {
+     "name": "a",
+     "x": 1,
+     "y": 1,
+     "z": 0,
+     "px": 1160,
+     "py": 740
+    },
+    {
+     "name": "b",
+     "x": -1,
+     "y": 1,
+     "z": 0,
+     "px": 760,
+     "py": 740
+    },
+    {
+     "name": "c",
+     "x": 0,
+     "y": 2,
+     "z": 0,
+     "px": 960,
+     "py": 540
+    },
+    {
+     "name": "d",
+     "x": 2,
+     "y": 2,
+     "z": -5,
+     "px": 1160,
+     "py": 540
+    }
+   ],
+   "sigma": 1,
+   "reason": null,
+   "camera": "front"
+  },
+  {
+   "name": "no camera of the scene",
+   "cameras": [
+    "side",
+    "top"
+   ],
+   "sights": [
+    {
+     "name": "a",
+     "x": 1,
+     "y": 1,
+     "z": 0,
+     "px": 1160,
+     "py": 740
+    },
+    {
+     "name": "b",
+     "x": -1,
+     "y": 1,
+     "z": 0,
+     "px": 760,
+     "py": 740
+    },
+    {
+     "name": "c",
+     "x": 0,
+     "y": 2,
+     "z": 0,
+     "px": 960,
+     "py": 540
+    },
+    {
+     "name": "d",
+     "x": 2,
+     "y": 2,
+     "z": -5,
+     "px": 1160,
+     "py": 540
+    }
+   ],
+   "sigma": 1,
+   "reason": "camera-mismatch",
+   "camera": null
+  },
+  {
+   "name": "three places are too few",
+   "cameras": [
+    "front"
+   ],
+   "sights": [
+    {
+     "name": "a",
+     "x": 1,
+     "y": 1,
+     "z": 0,
+     "px": 1160,
+     "py": 740
+    },
+    {
+     "name": "b",
+     "x": -1,
+     "y": 1,
+     "z": 0,
+     "px": 760,
+     "py": 740
+    },
+    {
+     "name": "c",
+     "x": 0,
+     "y": 2,
+     "z": 0,
+     "px": 960,
+     "py": 540
+    }
+   ],
+   "sigma": 1,
+   "reason": "too-few-landmarks",
+   "camera": null
+  }
+ ]
+}

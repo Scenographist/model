@@ -55,6 +55,8 @@ FreeCAD run passes for a `build-sheet` and fails for a `named-assembly`.
 Orientation is conjugated with the same axes, C·R·Cᵀ. A USD camera or light looks along its own −Z also when Z is up, so the reader turns its
 own axes back. No conversion is applied to a format it was not declared for.
 
+A native reader for GLB that gives the same record is in [native/interop.md](native/interop.md). Nothing calls it yet.
+
 ### What each reader takes
 
 | Format | Specification | Read | Refused | Listed as unread |
