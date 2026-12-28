@@ -168,7 +168,7 @@ test('what was used longest ago is thrown out of a full process, and comes back 
   await session.ask(all[1]!, 'mesh.topology');
   assert.equal(session.counts.geometryBytes, 65 * all[0]!.bytes, 'the second one is still there');
   assert.deepEqual(counted(await session.ask(all[0]!, 'mesh.topology')), right(5, 1));
-  assert.equal(session.counts.geometryBytes, 66 * all[0]!.bytes);
+  assert.deepEqual([session.counts.sent, session.counts.sentAgain, session.counts.geometryBytes], [65, 1, 66 * all[0]!.bytes], 'and this is counted as sent again');
   assert.equal(await things(now.worker!), 64);
 });
 

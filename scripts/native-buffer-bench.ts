@@ -45,7 +45,18 @@ function mixed(m: MeshBuffers): MeshBuffers {
   faces.forEach((from, to) => { const turn = r(3); for (let k = 0; k < 3; k++) triangles[3 * to + k] = name[m.triangles[3 * from + ((k + turn) % 3)]!]!; });
   return { positions, triangles };
 }
-interface Case { readonly geometry: readonly Tensor[]; /** The questions of round `i`. */ question(i: number): readonly Tensor[]; right(tensors: readonly Tensor[], i: number): boolean; incumbent(i: number): boolean }
+/** Boxes by the cells of 4 m that they touch, for a caller who keeps an index in TypeScript too. */
+function grid(boxes: Float64Array): (asked: Float64Array) => number[][] {
+  const CELL = 4, cells = new Map<number, number[]>(), at = (x: number) => Math.floor(x / CELL) + 1, key = (x: number, y: number, z: number) => (x * 1024 + y) * 1024 + z;
+  const each = (b: Float64Array, i: number, f: (k: number) => void) => { for (let x = at(b[i]!); x <= at(b[i + 3]!); x++) for (let y = at(b[i + 1]!); y <= at(b[i + 4]!); y++) for (let z = at(b[i + 2]!); z <= at(b[i + 5]!); z++) f(key(x, y, z)); };
+  for (let i = 0; i < boxes.length; i += 6) each(boxes, i, (k) => { const c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); });
+  return (asked) => Array.from({ length: asked.length / 6 }, (_, q) => {
+    const hits = new Set<number>(), o = 6 * q;
+    each(asked, o, (k) => { for (const i of cells.get(k) ?? []) if (boxes[i]! <= asked[o + 3]! && boxes[i + 3]! >= asked[o]! && boxes[i + 1]! <= asked[o + 4]! && boxes[i + 4]! >= asked[o + 1]! && boxes[i + 2]! <= asked[o + 5]! && boxes[i + 5]! >= asked[o + 2]!) hits.add(i / 6); });
+    return [...hits].sort((a, b) => a - b);
+  });
+}
+interface Case { readonly geometry: readonly Tensor[]; /** The questions of round `i`. */ question(i: number): readonly Tensor[]; right(tensors: readonly Tensor[], i: number): boolean; incumbent(i: number): boolean; /** Not judged: a TypeScript index that is kept as well. */ keptIndex?(i: number): boolean }
 function made(w: ReuseWorkload): Case {
   if (w.kind === 'mesh') {
     const plain = frameMesh(w.outer!, w.inner!), m = w.order ? mixed(plain) : plain, { volume: _, ...want } = frameAnswer(w.outer!, w.inner!), said = JSON.stringify(want);
@@ -68,7 +79,9 @@ function made(w: ReuseWorkload): Case {
     }
     return q;
   };
+  const index = grid(numbers);
   return {
+    keptIndex: (i) => JSON.stringify(index(at(i).asked)) === at(i).want,
     geometry: [tensor('data_1', 'f64', [numbers.length], numbers), tensor('data_2', 'u32', [all.length], new Uint32Array(all.length).fill(1))], question: (i) => at(i).columns,
     right: (ts, i) => JSON.stringify(readFound(sectionsOf(ts)).map((q) => q.map((f) => f.item))) === at(i).want,
     incumbent: (i) => JSON.stringify(fastBoxes(numbers, at(i).asked)) === at(i).want,
@@ -95,6 +108,7 @@ const timed = async (f: () => unknown): Promise<number> => { const t = performan
 const p50 = (xs: readonly number[]): number => quantile(xs, 0.5)!;
 async function samples(f: () => unknown, n = ROUNDS): Promise<number> { const ms: number[] = []; for (let i = -WARMUP; i < n; i++) { const t = await timed(f); if (i >= 0) ms.push(t); } return p50(ms); }
 
+const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', cwd: root }).trim(), source = { commit: git('rev-parse', 'HEAD'), clean: git('status', '--porcelain') === '' };
 const folder = mkdtempSync(join(tmpdir(), 'buffer-reuse-')), results = [];
 try {
   writeFileSync(join(folder, 'counter.c'), COUNTER);
@@ -117,10 +131,11 @@ try {
       attempts++; if (!good) wrong++;
       if (i >= 0) ms[kind].push(t);
     }
+    const keptIndex = c.keptIndex ? await samples(() => { if (!c.keptIndex!(0)) wrong++; }) : null;
     // The whole way for 1, 10 and 100 questions: with a new geometry each time, and with the geometry sent once.
-    const series = [];
+    const series = []; let runs = 0;
     for (const q of manifest.queries) {
-      const once = async () => { const s = held.freeze(scope, w.kind, c.geometry); for (let i = 0; i < q; i++) await held.ask(s, op, c.question(i)); await held.release(s); };
+      const once = async () => { const s = held.freeze({ ...scope, purpose: `series ${runs++}` }, w.kind, c.geometry); for (let i = 0; i < q; i++) await held.ask(s, op, c.question(i)); await held.release(s); };
       const repeat = large ? 1 : 3, all: number[] = [];
       for (let i = 0; i < repeat; i++) all.push(await timed(once));
       // Many questions the slow way take minutes, so from ten on this is ten times the middle of the single ones.
@@ -128,7 +143,7 @@ try {
     }
     for (let i = 0; i < 100; i++) await held.ask(buffer, op, c.question(i % 20));
     ({ rss: rss.after100, peak: rss.peak } = memory(held.pid!));
-    const { counts } = held, sentAgain = counts.geometryBytes - (counts.sent * buffer.bytes);
+    const { counts } = held, sentAgain = counts.geometryBytes - (1 + runs) * buffer.bytes;
     // Two at once: the second one waits for the first one.
     const alone = p50(ms.warm), both = await Promise.all([timed(() => held.ask(buffer, op, c.question(0))), timed(() => held.ask(buffer, op, c.question(1)))]);
     await plain.close(); await held.close();
@@ -146,7 +161,7 @@ try {
     const plainRuns = async (n: number): Promise<[number, number]> => { const to = join(folder, 'counted'), spec = nativeSpec(program, '/'), p = await NativeWorker.start({ ...spec, env: { ...spec.env, LD_PRELOAD: join(folder, 'counter.so'), COUNTED: to } }); for (let i = 0; i < n; i++) await p.ask({ ...callAsk({ op, sections: [] }), tensors }); await p.close(); return readFileSync(to, 'utf8').split(' ').map(Number) as [number, number]; };
     const one = await plainRuns(1), eleventh = await plainRuns(11), each = (a: [number, number], b: [number, number]) => ({ calls: Math.round((b[0] - a[0]) / 10), bytes: Math.round((b[1] - a[1]) / 10) });
     const r = {
-      workload: w.id, ms, attempts, wrong, geometryBytes: buffer.bytes, questionBytes: c.question(0).reduce((n, t) => n + t.data.byteLength, 0), geometryBytesSentAgain: sentAgain, heldBytes: await kept(w, c), series,
+      workload: w.id, ms, attempts, wrong, keptTypeScriptIndexP50Ms: keptIndex, geometryBytes: buffer.bytes, questionBytes: c.question(0).reduce((n, t) => n + t.data.byteLength, 0), geometryBytesSentAgain: sentAgain, heldBytes: await kept(w, c), series,
       queueMs: Math.max(0, Math.max(...both) - alone), memory: rss, allocations: { sentAlong: each(one, eleventh), held: each(first, eleven) }, stagesP50Ms: { caller, process: inside, pipeAndWaking: left },
     };
     results.push(r);
@@ -158,9 +173,8 @@ async function kept(w: ReuseWorkload, c: Case): Promise<number> {
   const p = await NativeWorker.start(nativeSpec(program, '/')), text = JSON.stringify({ capabilities: [w.capability], epoch: 1, kind: w.kind, purpose: 'bench', steps: 0 }), base = callAsk({ op: w.capability, sections: [] });
   try { return (JSON.parse((await p.ask({ ...base, caller: { accountId: 'bench', projectId: 'bench' }, scene: scope.scene, capability: { name: 'buffers.hold', version: 1 }, input: { ...base.input, text }, tensors: c.geometry })).response.output!.text) as { bytes: number }).bytes; } finally { await p.close(); }
 }
-const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', cwd: root }).trim();
 const receipt = {
-  schema: 'scenographist-model.native-buffer-reuse-receipt/v1', manifestSha256: digestJson(manifest), commit: git('rev-parse', 'HEAD'), clean: git('status', '--porcelain') === '', at: new Date().toISOString(),
+  schema: 'scenographist-model.native-buffer-reuse-receipt/v1', manifestSha256: digestJson(manifest), commit: source.commit, clean: source.clean && git('status', '--porcelain') === '' && git('rev-parse', 'HEAD') === source.commit, at: new Date().toISOString(),
   host: { cpu: cpus()[0]!.model, cores: cpus().length, memoryBytes: totalmem(), kernel: release(), node: process.version, rustc: execFileSync('rustc', ['--version'], { encoding: 'utf8', cwd: `${root}native` }).trim() }, programSha256: sha, results,
 };
 writeFileSync(file, `${JSON.stringify(receipt)}\n`);

@@ -58,7 +58,7 @@ export class HeldBuffer {
     Object.freeze(this);
   }
 }
-interface Kept { readonly tensors: readonly Tensor[]; at: { readonly worker: NativeWorker; readonly epoch: number; readonly handle: string; readonly digest: string } | null }
+interface Kept { readonly tensors: readonly Tensor[]; sent: boolean; at: { readonly worker: NativeWorker; readonly epoch: number; readonly handle: string; readonly digest: string } | null }
 
 export class BufferSession {
   readonly #o: SessionOptions;
@@ -90,7 +90,7 @@ export class BufferSession {
     // Memory changes hands only when a tensor has all of it for itself. Otherwise somebody else would lose theirs.
     const whole = (t: Tensor): boolean => take && t.data.buffer instanceof ArrayBuffer && t.data.byteLength === t.data.buffer.byteLength && tensors.every((o) => o === t || o.data.buffer !== t.data.buffer);
     const copy = tensors.map((t): Tensor => ({ name: t.name, dtype: t.dtype, shape: [...t.shape], data: whole(t) ? new Uint8Array(structuredClone(t.data.buffer as ArrayBuffer, { transfer: [t.data.buffer as ArrayBuffer] })) : new Uint8Array(t.data) }));
-    this.#kept.set(buffer, { tensors: copy, at: null });
+    this.#kept.set(buffer, { tensors: copy, sent: false, at: null });
     this.#bytes += bytes;
     return buffer;
   }
@@ -194,7 +194,8 @@ export class BufferSession {
   async #hold(buffer: HeldBuffer, epoch: number, worker: NativeWorker, signal: AbortSignal): Promise<NonNullable<Kept['at']>> {
     const kept = this.#kept.get(buffer) as Kept, { scope, kind, capabilities, bytes } = buffer;
     if (kept.at?.worker === worker && kept.at.epoch === epoch) return kept.at;
-    this.#counts[kept.at ? 'sentAgain' : 'sent'] += 1;
+    this.#counts[kept.sent ? 'sentAgain' : 'sent'] += 1;
+    kept.sent = true;
     this.#counts.geometryBytes += bytes;
     const { response: r } = await worker.ask(this.#request(scope, { name: 'buffers.hold', version: 1 }, { capabilities, epoch, kind, purpose: scope.purpose, steps: 0 }, kept.tensors, signal));
     signal.throwIfAborted();
