@@ -1,6 +1,8 @@
-# Review of the connector, 27 December 2026
+# Review of the connector, 27 and 28 December 2026
 
-Every part ran three times that day: on the tree with all open branches in the morning (`1a1bebe6`) and in the evening (`1dc84532`), and on main in the evening (`dc25890d`). Everything is simulated: no account, no network, no credential. **Nothing here qualifies the connector for a real account.** It stays switched off.
+**Once more on 28 December,** on the tree with 66 open branches (`ed7ada3c`): 4,100 checks, 0 failed, 70 blocked, in both ways to run. 1,516 checks in the other suites, 0 failed. 2,115 tests, 2,109 passed, 0 failed, 6 skipped. 34 of 34 runbooks as written. The 7 new tests come from the branches. The 70 blocked checks are the same kinds as before: 23 permissions that only the provider can confirm, and 47 operations that the suite cannot drive.
+
+Every part ran three times on 27 December: on the tree with all open branches in the morning (`1a1bebe6`) and in the evening (`1dc84532`), and on main in the evening (`dc25890d`). Everything is simulated: no account, no network, no credential. **Nothing here qualifies the connector for a real account.** It stays switched off.
 
 | Part | Command | Result |
 | --- | --- | --- |
