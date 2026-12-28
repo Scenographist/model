@@ -77,6 +77,7 @@ With the real solver, `wishes/2` as ranker, and 3 m of reach for every object ([
 | Challenge rooms, 24 without one | before and now | 0 | 24 |
 
 - **No proposal breaks a rule**, in any set.
+- **Plans with a cue are counted here as proposals.** Since [#342](https://github.com/Scenographist/model/issues/342) they go to a person: 4 of the 71, 18 of the 77 and 12 of the 96, measured again on 28 December 2026 ([record](evidence/plan-check-2026-12-28.json)). The other numbers are the same.
 - **Why it gave no answer before:** 13 of the 32 needed sight of a person, who is no solid, or two stops moving together. 10 needed something hidden, and 4 a height. For the other 5 of 32 that stay, the written answer moves an object further than 3 m.
 - **The 10 that stay** (5 and 5) have no allowed layout among 20,000 random ones each. No answer is right for them.
 - **How it was made:** by looking at the validation tasks. The test tasks and the challenge rooms were run afterwards, and nothing was changed for them.
