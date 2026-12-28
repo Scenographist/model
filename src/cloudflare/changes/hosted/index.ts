@@ -4,3 +4,5 @@ export * from './jobs.ts';
 export * from './reasons.ts';
 export * from './leased.ts';
 export * from './view.ts';
+export * from './document-journal.ts';
+export * from './documents.ts';
