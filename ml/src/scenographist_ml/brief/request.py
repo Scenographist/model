@@ -17,6 +17,19 @@ from .world import World, exact
 _RULE: Mapping[str, Literal["sightline", "hidden"]] = {"sees": "sightline", "hides": "hidden"}
 
 
+def unsaid(reading: Reading) -> tuple[str, ...]:
+    """What was asked for and can't be told to the planner in full, for whoever shows its answer. In the order of the brief."""
+    out: list[str] = []
+    for w in reading.wants:
+        if w.kind == "gap" and w.frame == "exact":
+            out.append("exact-gap: the planner knows only the least clear space")
+        elif w.kind == "turn" and (w.frame or "").startswith("faces:"):
+            out.append("faces: the planner is told an angle, and not what has to be faced")
+        elif w.kind == "cue":
+            out.append("cue: the product's edit has no time, so all of it goes to a person")
+    return tuple(dict.fromkeys(out))
+
+
 def request(
     reading: Reading,
     world: World,

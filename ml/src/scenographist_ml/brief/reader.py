@@ -697,12 +697,16 @@ def _one_target(s: _State, c: _Clause, verb: Token) -> None:
     if len(behind) < len(names) and len(behind) > 1:
         raise _Open("not-understood", behind[1])
     if len(behind) == len(names) > 1:
-        a, b = behind[-2:]
-        if "," in s.text[a.end : b.start] or any(t.sign == "AND" and a.end <= t.start < b.start for t in c.tokens):
-            raise _Open("not-understood", b)
+        # "Aim the lamp and the camera at the door": all but the last one turn, so they are joined, and the last one isn't.
+        for a, b in itertools.pairwise(behind):
+            joined = "," in s.text[a.end : b.start] or any(t.sign == "AND" and a.end <= t.start < b.start for t in c.tokens)
+            if joined == (b is behind[-1]):
+                raise _Open("not-understood", b)
 
 
 def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
+    # First of all: it needs the word for facing, which is taken below.
+    _one_target(s, c, verb)
     c.tokens.remove(verb)
     face = verb if verb.sign == "FACE" else c.take("FACE")
     while face and c.has("FACE"):
@@ -711,7 +715,6 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     c.take("KEEP")
     if face is None and c.has("TOWARD"):
         face = verb
-    _one_target(s, c, verb)
     subjects = _subjects(s, c, verb)
     not_ = c.has("NOT")
     if len(subjects) > 1 and face and not c.has("NAME", "IT"):
@@ -817,7 +820,7 @@ def _keep(s: _State, c: _Clause, span: tuple[int, int]) -> None:
         if not abs(real - float(got[0])) <= SAME:
             # The two numbers don't agree. Both are the person's, so neither is dropped.
             raise _Open("contradiction", got[1], [f"{round(real, 3):g} m"] if real > SAME else ())
-    s.add(Want("gap", (ids[0], ids[1]), span, value=got[0], frame="floor", said=_said(got[1])), [(i, "at") for i in ids])
+    s.add(Want("gap", (ids[0], ids[1]), span, value=got[0], frame="exact" if c.stated else "floor", said=_said(got[1])), [(i, "at") for i in ids])
 
 
 def _view(s: _State, c: _Clause, span: tuple[int, int]) -> None:

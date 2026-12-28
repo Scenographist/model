@@ -14,7 +14,7 @@ from scenographist_ml.brief import check
 from scenographist_ml.brief.cases import load, worlds
 from scenographist_ml.brief.quantity import read
 from scenographist_ml.brief.reader import Reading, ground, reply
-from scenographist_ml.brief.request import request
+from scenographist_ml.brief.request import request, unsaid
 from scenographist_ml.brief.words import WORDS, fold
 from scenographist_ml.canonical import sha256_hex
 from scenographist_ml.data.scene import SceneObject
@@ -316,6 +316,48 @@ def test_an_afterthought_never_vanishes(head: str) -> None:
 @pytest.mark.parametrize("text", ["Face the statue and the display case.", "The statue faces the pillar and the display case."])
 def test_nothing_faces_two_things(text: str) -> None:
     assert ground(text, "en", G).status == "ask"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Turn the statue to face the small bench and the long bench.", "Turn the statue to face the small bench, the long bench.",
+        "Turn the statue towards the small bench and the long bench.", "Rotate the statue to face the small bench and the long bench.",
+        "Turn the statue so that it faces the small bench and the long bench.", "Aim the statue at the small bench from the long bench.",
+        "Aim the statue at the small bench to the pillar.", "Aim the statue at the small bench (the pillar).",
+        "Turn the small bench to face the statue and the display case.",
+    ],
+)  # fmt: skip
+def test_nothing_that_may_turn_is_turned_beside_the_one_that_faces(text: str) -> None:
+    """The second thing isn't locked here, so nothing but the reading itself can stop it."""
+    assert ground(text, "en", G).status == "ask"
+
+
+def test_two_things_can_face_one() -> None:
+    for text in ("Turn the statue and the small bench to face the pillar.", "Aim the statue and the small bench at the pillar."):
+        got = ground(text, "en", G)
+        assert got.status == "proceed" and got.meaning().keys() == {"turns"} and {w.ids[0] for w in got.wants} == {"o-statue", "o-bench-s"}
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("Move the display case 0.5 m away from the pillar so the gap is 1 m.", ["exact-gap"]),
+        ("Move the display case away from the pillar until the gap is 1.5 m.", ["exact-gap"]),
+        ("Keep 1 m between the statue and the pillar.", []),
+        ("Turn the statue to face the pillar.", ["faces"]),
+        ("Turn the statue 90 degrees clockwise.", []),
+        ("Move the display case 0.5 m along +x.", []),
+    ],
+)
+def test_what_the_planner_is_not_told_is_named(text: str, left: list[str]) -> None:
+    got = ground(text, "en", G)
+    assert got.status == "proceed" and [x.split(":")[0] for x in unsaid(got)] == left
+
+
+def test_a_brief_with_a_cue_says_that_it_goes_to_a_person() -> None:
+    got = ground("Move the blue chair 50 cm stage left and start the storm 4 s earlier.", "en", S)
+    assert unsaid(got) == ("cue: the product's edit has no time, so all of it goes to a person",)
 
 
 def test_a_stated_gap_has_to_be_the_one_that_the_move_leaves() -> None:
