@@ -27,7 +27,7 @@ CAN_GO_ON: tuple[State, ...] = ("cancelled", "timed-out", "failed", "paused")
 NAME = "run.jsonl"
 MAX_BYTES = 4 * 1024 * 1024
 _START = "0" * 64
-_FIELDS = {"sequence", "previous", "run", "state", "reason", "epoch", "step", "checkpoint", "request", "grant", "atMs"}
+_FIELDS = {"sequence", "previous", "run", "state", "reason", "epoch", "step", "checkpoint", "request", "grant", "atMs", "usedMs"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +39,8 @@ class Line:
     #: Digest of the checkpoint's manifest that this line is about.
     checkpoint: str | None
     reason: str | None
+    #: Milliseconds of its permitted time that the run had used, with those before a pause.
+    used_ms: int = 0
 
 
 def _whole_lines(data: bytes) -> list[bytes]:
@@ -51,8 +53,9 @@ def _read(data: bytes) -> tuple[list[Line], str]:
     for i, raw in enumerate(_whole_lines(data)):
         v: Any = parse_json(raw)
         ok = isinstance(v, dict) and set(v) == _FIELDS and v["sequence"] == i and v["previous"] == previous
+        ok = ok and type(v["usedMs"]) is int and v["usedMs"] >= 0
         need(ok and v["state"] in ("running", "saved", "publishing", *ENDS), "RUN_RECORD_REFUSED", f"line {i + 1} doesn't follow the one before it")
-        lines.append(Line(v["state"], v["run"], v["epoch"], v["step"], v["checkpoint"], v["reason"]))
+        lines.append(Line(v["state"], v["run"], v["epoch"], v["step"], v["checkpoint"], v["reason"], v["usedMs"]))
         previous = sha256_hex(raw)
     return lines, previous
 
@@ -69,6 +72,8 @@ class Record:
     """The only writer of the file. Whoever makes one holds the lock on the folder."""
 
     def __init__(self, out: Path, run: str, request_sha256: str, grant: str, now_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000) -> None:
+        #: Milliseconds of its permitted time that the run has used. Whoever runs it puts its clock here.
+        self.used: Callable[[], int] = lambda: 0
         self.path, self.run, self.request, self.grant, self.now = out / NAME, run, request_sha256, grant, now_ms
         data = self.path.read_bytes() if self.path.exists() else b""
         need(len(data) <= MAX_BYTES, "RUN_RECORD_REFUSED", "too long")
@@ -77,9 +82,11 @@ class Record:
         self.last = lines[-1] if lines else None
 
     def add(self, state: State, epoch: int = 0, step: int = 0, checkpoint: str | None = None, reason: str | None = None) -> None:
+        # It never gets less, so whoever only settles a record gives nothing back.
+        used = max(self.used(), self.last.used_ms if self.last else 0)
         body: dict[str, Json] = {
             "sequence": self.count, "previous": self.previous, "run": self.run, "state": state, "reason": reason, "epoch": epoch, "step": step,
-            "checkpoint": checkpoint, "request": self.request, "grant": self.grant, "atMs": self.now(),
+            "checkpoint": checkpoint, "request": self.request, "grant": self.grant, "atMs": self.now(), "usedMs": used,
         }  # fmt: skip
         raw = canonical(body).encode()
         with self.path.open("r+b" if self.path.exists() else "xb") as f:
@@ -89,7 +96,7 @@ class Record:
             f.flush()
             os.fsync(f.fileno())
         self.count, self.length, self.previous = self.count + 1, self.length + len(raw) + 1, sha256_hex(raw)
-        self.last = Line(state, self.run, epoch, step, checkpoint, reason)
+        self.last = Line(state, self.run, epoch, step, checkpoint, reason, used)
 
     def settle(self, best: str | None) -> Line | None:
         """What a killed run left open. A result that got its name was permitted right before, so it counts."""

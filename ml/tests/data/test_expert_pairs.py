@@ -196,6 +196,36 @@ def test_damaged_and_contradicting_records(made: Made) -> None:
     assert change(made, "chosen", lambda v: v.update(schema="scenographist-model.review-answer/v1")) == "EDIT_REFUSED"
 
 
+def test_one_state_written_in_two_ways_is_one_edit(made: Made) -> None:
+    """Accepted under one name and rejected under another, it would teach that an edit is better than itself."""
+
+    def other_way(v: dict[str, Any]) -> tuple[str, str]:
+        ops = [read_op(o) for o in v["accepted"][0]["ops"]]
+        still = next(o for o in read_scene(v["before"]).objects if not o.locked and o.id not in {p.target for p in ops})
+        # It also puts something where it is already.
+        same = make([*ops, Op("move", still.id, still.position)], v["accepted"][0]["cues"])
+        v["shown"].append(same.to_json())
+        return make(ops, v["accepted"][0]["cues"]).id, same.id
+
+    def reject(which: int) -> Callable[[dict[str, Any]], None]:
+        return lambda v: v.update(rejected=[other_way(v)[which]])
+
+    assert change(made, "chosen", reject(0)) == change(made, "chosen", reject(1)) == "EDIT_REFUSED"
+
+    def tie_with_itself(v: dict[str, Any]) -> None:
+        other_way(v)
+        same = v["shown"].pop()
+        v["shown"] = [c for c in v["shown"] if c["ops"] != v["accepted"][0]["ops"]]
+        v.update(outcome="tie", rejected=[], accepted=[v["accepted"][0], {k: same[k] for k in ("ops", "cues")}])
+
+    assert change(made, "chosen", tie_with_itself) == "EDIT_REFUSED"
+    # Nobody spoke about the second way, so it is in no pair and the first one keeps its name.
+    v = record(made, "chosen")
+    own, same = other_way(v)
+    one = judged(read_edit(v, source(made, "chosen")), source(made, "chosen"))
+    assert {a for a, _ in one.said} == {own} and same in one.unsaid
+
+
 def spots(v: Any, at: tuple[Any, ...] = ()) -> Iterator[tuple[Any, ...]]:
     """The way to everything in a record, with the first two of each list."""
     yield at
