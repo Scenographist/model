@@ -17,8 +17,8 @@ export interface RetiredDocuments { readonly dropped: number; readonly heldBy: s
 export interface DocumentRules<C extends { readonly kind: string }> {
   /** Names the journal in a refusal, such as `releases`. */
   readonly name: string;
-  /** Why this cannot come next, or null. The same rules hold when it is written and when it is read back. */
-  problem(change: C): string | null;
+  /** Why this cannot come next, or null. The same rules hold when it is written and when it is read back. `thinned`: older documents may have been dropped after this line was written. */
+  problem(change: C, thinned: boolean): string | null;
   /** Takes it in, and gives the ref of its document. */
   apply(change: C): string;
 }
@@ -50,14 +50,16 @@ export class DocumentJournal<C extends { readonly kind: string }> {
     const j = new DocumentJournal(store, header, rules);
     if (header.retired !== header.start.seq || (header.start.seq === 0 && header.start.previous !== first)) throw j.#damaged;
     let seen = !expect || (expect.seq === header.start.seq - 1 && expect.digest === header.start.previous), vouched: unknown = null;
-    for (const text of found?.lines ?? []) {
+    // Retiring always writes its line at the end, so every line after the last one was written with all that is here.
+    const lines = found?.lines ?? [], thinnedTo = lines.findLastIndex((t) => { try { return (JSON.parse(t) as { kind?: unknown } | null)?.kind === RETIRED; } catch { return false; } });
+    for (const [i, text] of lines.entries()) {
       let line: unknown;
       try { line = JSON.parse(text); } catch { throw j.#damaged; }
       if (!isPlainObject(line) || canonicalJson(line) !== text) throw j.#damaged;
       const { digest, ...body } = line, { seq, previous, ...change } = body;
       if (seq !== j.#seq || previous !== j.#last || typeof digest !== 'string' || digestJson(body) !== digest) throw j.#damaged;
       if (change['kind'] === RETIRED) { if (Object.keys(change).length !== 2 || typeof change['front'] !== 'string') throw j.#damaged; vouched = change['front']; j.#add(null, digest, text); } else {
-        if (rules.problem(change as unknown as C) !== null) throw j.#damaged;
+        if (rules.problem(change as unknown as C, i < thinnedTo) !== null) throw j.#damaged;
         j.#add(rules.apply(change as unknown as C), digest, text);
       }
       if (expect?.seq === seq && expect?.digest === digest) seen = true;
@@ -80,7 +82,7 @@ export class DocumentJournal<C extends { readonly kind: string }> {
     return this.#one(async () => {
       let c: C;
       try { c = structuredClone(given); } catch { throw new Refusal('DOCUMENT_REFUSED', 'it is not data'); }
-      const problem = this.#rules.problem(c) ?? more(c);
+      const problem = this.#rules.problem(c, false) ?? more(c);
       if (problem === THERE) return;
       if (problem !== null) throw new Refusal('DOCUMENT_REFUSED', problem);
       const { text, digest } = this.#line(c);
