@@ -1,0 +1,234 @@
+{
+ "curriculumSha256": "6fe32b65184de0fd99826ddce7eca1a79e63dd9b0cddce664693b13f72c6dde9",
+ "evidence": "synthetic",
+ "learnedScorers": 0,
+ "professional": false,
+ "schema": "scenographist-model.domain-curriculum-results/v1",
+ "scorers": {
+  "product-reference/1": {
+   "domains": {
+    "architecture": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.689961,
+      0.956557
+     ],
+     "ndcgAt3": 0.926531,
+     "right": 21,
+     "samples": 24
+    },
+    "exhibition": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.878812,
+      0.990151
+     ],
+     "ndcgAt3": 0.962788,
+     "right": 54,
+     "samples": 56
+    },
+    "film": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.801358,
+      0.974164
+     ],
+     "ndcgAt3": 0.934757,
+     "right": 37,
+     "samples": 40
+    },
+    "game": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.689961,
+      0.956557
+     ],
+     "ndcgAt3": 0.937801,
+     "right": 21,
+     "samples": 24
+    },
+    "theatre": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.763745,
+      0.938109
+     ],
+     "ndcgAt3": 0.931104,
+     "right": 49,
+     "samples": 56
+    }
+   },
+   "worstDomain": "architecture",
+   "worstShare": 0.875
+  },
+  "shuffled/1": {
+   "domains": {
+    "architecture": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.508323,
+      0.850854
+     ],
+     "ndcgAt3": 0.819749,
+     "right": 17,
+     "samples": 24
+    },
+    "exhibition": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.623074,
+      0.844829
+     ],
+     "ndcgAt3": 0.867578,
+     "right": 42,
+     "samples": 56
+    },
+    "film": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.495059,
+      0.778655
+     ],
+     "ndcgAt3": 0.800966,
+     "right": 26,
+     "samples": 40
+    },
+    "game": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.689961,
+      0.956557
+     ],
+     "ndcgAt3": 0.937668,
+     "right": 21,
+     "samples": 24
+    },
+    "theatre": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.585247,
+      0.815812
+     ],
+     "ndcgAt3": 0.865598,
+     "right": 40,
+     "samples": 56
+    }
+   },
+   "worstDomain": "film",
+   "worstShare": 0.65
+  },
+  "wishes/2": {
+   "domains": {
+    "architecture": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.862024,
+      1.0
+     ],
+     "ndcgAt3": 1.0,
+     "right": 24,
+     "samples": 24
+    },
+    "exhibition": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.935806,
+      1.0
+     ],
+     "ndcgAt3": 1.0,
+     "right": 56,
+     "samples": 56
+    },
+    "film": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.912378,
+      1.0
+     ],
+     "ndcgAt3": 1.0,
+     "right": 40,
+     "samples": 40
+    },
+    "game": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.862024,
+      1.0
+     ],
+     "ndcgAt3": 1.0,
+     "right": 24,
+     "samples": 24
+    },
+    "theatre": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.935806,
+      1.0
+     ],
+     "ndcgAt3": 1.0,
+     "right": 56,
+     "samples": 56
+    }
+   },
+   "worstDomain": "architecture",
+   "worstShare": 1.0
+  },
+  "worst-first/2": {
+   "domains": {
+    "architecture": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.467063,
+      0.820278
+     ],
+     "ndcgAt3": 0.747331,
+     "right": 16,
+     "samples": 24
+    },
+    "exhibition": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.407042,
+      0.659801
+     ],
+     "ndcgAt3": 0.744726,
+     "right": 30,
+     "samples": 56
+    },
+    "film": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.470324,
+      0.75777
+     ],
+     "ndcgAt3": 0.747205,
+     "right": 25,
+     "samples": 40
+    },
+    "game": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.467063,
+      0.820278
+     ],
+     "ndcgAt3": 0.802003,
+     "right": 16,
+     "samples": 24
+    },
+    "theatre": {
+     "acceptedHardViolations": 0,
+     "interval95": [
+      0.441376,
+      0.69231
+     ],
+     "ndcgAt3": 0.774959,
+     "right": 32,
+     "samples": 56
+    }
+   },
+   "worstDomain": "exhibition",
+   "worstShare": 0.535714
+  }
+ },
+ "split": "validation"
+}

@@ -29,12 +29,24 @@ def _dataset(root: Path, check: bool, out: Path | None) -> dict[str, object]:
         samples, labels, manifest = frozen()
         write_dataset(out, samples, labels, manifest)
         return {"written": str(out), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
+    return _keep(root / CONTRACTS, committed(), check, "dataset")
 
-    where = root / CONTRACTS
-    files = committed()
+
+def _curriculum(root: Path, check: bool, out: Path | None) -> dict[str, object]:
+    from .curriculum.build import CONTRACTS, committed, curriculum  # noqa: PLC0415
+    from .data.files import write_dataset  # noqa: PLC0415
+
+    if out:
+        c = curriculum()
+        write_dataset(out, c.samples(), c.labels(), c.dataset, rows_per_file=256)
+        return {"written": str(out), "manifestSha256": c.dataset["sha256"], "counts": c.dataset["counts"]}
+    return _keep(root / CONTRACTS, committed(), check, "curriculum")
+
+
+def _keep(where: Path, files: dict[str, bytes], check: bool, command: str) -> dict[str, object]:
     stale = [n for n, b in files.items() if not (where / n).is_file() or (where / n).read_bytes() != b]
     if check and stale:
-        raise Refusal("FIXTURE_STALE", f"{', '.join(stale)}: run `sceno-ml dataset` and review the difference")
+        raise Refusal("FIXTURE_STALE", f"{', '.join(stale)}: run `sceno-ml {command}` and review the difference")
     if not check:
         where.mkdir(parents=True, exist_ok=True)
         for n, b in files.items():
@@ -163,10 +175,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="what this machine can run")
     sub.add_parser("smoke", help="run real tensors on the CPU and compare with NumPy")
-    data = sub.add_parser("dataset", help="write the committed synthetic fixture, or check it")
-    data.add_argument("--root", type=Path, default=Path(), help="the repository")
-    data.add_argument("--check", action="store_true")
-    data.add_argument("--out", type=Path, help="write all samples and labels into this empty folder instead")
+    for name, text in (("dataset", "write the committed synthetic fixture, or check it"), ("curriculum", "the same for the rooms of five domains")):
+        data = sub.add_parser(name, help=text)
+        data.add_argument("--root", type=Path, default=Path(), help="the repository")
+        data.add_argument("--check", action="store_true")
+        data.add_argument("--out", type=Path, help="write all samples and labels into this empty folder instead")
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -185,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _times()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
+            case "curriculum":
+                out = _curriculum(args.root, args.check, args.out)
             case "rehearse":
                 out = _rehearse(args.recipe)
             case "request":
