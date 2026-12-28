@@ -81,7 +81,8 @@ function supply(job: Job, folder: string): { packages: Locked[]; licences: Map<s
 /** Programs and libraries that others load, by name. Two builds in two folders. */
 function build(folder: string, target: string): Record<string, string> {
   rmSync(target, { recursive: true, force: true });
-  const text = run('cargo', ['build', '--release', '--locked', '--workspace', '--bins', '--lib', '--examples', '--message-format=json'], at(folder), { CARGO_TARGET_DIR: target });
+  // Without a flag Cargo builds the libraries and programs that there are. With --lib it stops where a workspace has none.
+  const text = [[], ['--examples']].map((only) => run('cargo', ['build', '--release', '--locked', '--workspace', ...only, '--message-format=json'], at(folder), { CARGO_TARGET_DIR: target })).join('\n');
   const files = text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as { reason: string; filenames?: string[]; target?: { crate_types: string[] } })
     .filter((m) => m.reason === 'compiler-artifact' && m.target?.crate_types.some((t) => ['bin', 'cdylib', 'staticlib'].includes(t)))
     .flatMap((m) => m.filenames ?? []).filter((f) => !/\/build\/|\.(rlib|rmeta|d)$/.test(f));
