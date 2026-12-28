@@ -82,8 +82,10 @@ export class DocumentJournal<C extends { readonly kind: string }> {
     return this.#one(async () => {
       let c: C;
       try { c = structuredClone(given); } catch { throw new Refusal('DOCUMENT_REFUSED', 'it is not data'); }
-      const problem = this.#rules.problem(c, false) ?? more(c);
-      if (problem === THERE) return;
+      // Asked first: what is there already may rest on something that was dropped since.
+      const own = more(c);
+      if (own === THERE) return;
+      const problem = this.#rules.problem(c, false) ?? own;
       if (problem !== null) throw new Refusal('DOCUMENT_REFUSED', problem);
       const { text, digest } = this.#line(c);
       try { await this.#store.append(text, this.#last); } catch { this.#halted = true; throw this.#stopped; }
