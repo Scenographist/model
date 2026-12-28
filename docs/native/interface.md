@@ -65,11 +65,12 @@ The counts are 16 numbers of type u64: used vertices, edges, faces, components, 
 | 16, 17 | u32 × 2, f64 × 4 | per light: object, mount; full beam angle, focus |
 | 18, 19 | u32, f64 × 3 | per camera: object; width and height of the part of the sensor that its shape uses, focal length, all in mm |
 | 20, 21, 22 | u32 × 4, u64, u32 | per cue: id, order, 1 if it waits, end of its targets; its tick; all targets |
-| 23 | u32 × 3 | per question: kind, object, second object |
+| 23 | u32 × 3 | per question: kind, object or rule, second object |
+| 24, 25 | u32 × 4, f64 | per rule: id, 0 for a distance between middles or 1 for a width, its objects in their order (none for the second of a width); its metres. Both may be left out: then there are no rules |
 
-Kinds of question, from 1: world, local, relative, bounds, ancestors, children, centre distance, clear gap, relation, lit by, cues, in frame, on line.
+Kinds of question, from 1: world, local, relative, bounds, ancestors, children, centre distance, clear gap, relation, lit by, cues, in frame, on line, rule, rules.
 
-An answer is a row of five u32: kind, 1 if nothing was left out, and where its numbers, names and witnesses end. Kinds: 0 refused (code and sentence), 1 transform (three rows, origin), 2 box, 3 objects, 4 metres, 5 contact (1 if overlapping), 6 relation (0 apart, 1 touching, 2 overlapping; offset), 7 lights (per name 1 if inside, and degrees or -1), 8 cues (per name the tick or -1), 9 frame (0 outside, 1 partly, 2 whole, 3 undecided; metres in front of the lens), 10 line (per name 1 if it surely crosses, and metres).
+An answer is a row of five u32: kind, 1 if nothing was left out, and where its numbers, names and witnesses end. Kinds: 0 refused (code and sentence), 1 transform (three rows, origin), 2 box, 3 objects, 4 metres, 5 contact (1 if overlapping), 6 relation (0 apart, 1 touching, 2 overlapping; offset), 7 lights (per name 1 if inside, and degrees or -1), 8 cues (per name the tick or -1), 9 frame (0 outside, 1 partly, 2 whole, 3 undecided; metres in front of the lens), 10 line (per name 1 if it surely crosses, and metres), 11 rules (per name 0 not kept, 1 kept or 2 unknown; metres needed; metres found or -1).
 
 ### `boxes.ask`
 

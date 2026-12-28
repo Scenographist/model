@@ -57,6 +57,7 @@ fn input(space: Space, objects: Vec<Object>) -> SceneInput {
         lights: vec![],
         cameras: vec![],
         cues: vec![],
+        rules: vec![],
     }
 }
 fn build(i: SceneInput) -> Result<Scene> {
@@ -705,4 +706,70 @@ fn a_box_is_on_a_line_exactly_if_its_nearest_point_is() {
         }
     }
     assert!(met > 1000 && free > 5000, "{met} {free}");
+}
+#[test]
+fn rules_of_the_scene_are_facts_with_their_objects() {
+    let rule = |id: &str, need: Need, metres: f64| Rule { id: id.into(), need, metres };
+    let far = |a: &str, b: &str| Need::CentreDistance([to(a), to(b)]);
+    let boxes = || {
+        let turned = Placement { position: [3.0, 4.0, 0.0], rotation: [0.0, 37.0, 0.0], scale: [1.0; 3] };
+        vec![at("a", [0.0; 3]), Object { size: Some([1.2, 2.0, 0.5]), placement: Some(turned), ..at("b", [0.0; 3]) }]
+    };
+    let with = |rules: Vec<Rule>| build(SceneInput { rules, ..input(Space::World, boxes()) });
+    // The middles are 5 m apart (3, 4, 5), and b is 1.2 m wide, however it is turned.
+    let s = with(vec![
+        rule("wide", Need::Width(to("b")), 1.25),
+        rule("far", far("a", "b"), 5.0),
+        rule("nearly", far("b", "a"), 5.0 + 0.9e-7),
+        rule("not quite", far("a", "b"), 5.0 + 1.1e-7),
+        rule("gone", far("a", "removed"), 1.0),
+    ])
+    .unwrap();
+    let state = |id: &str| {
+        let a = ask(&s, Query::Rule(id)).unwrap();
+        let Fact::Rules(r) = a.fact else { panic!() };
+        (r[0].kept, r[0].needed, r[0].actual, a.witnesses.join(" "))
+    };
+    assert_eq!(state("wide"), (Kept::No, 1.25, Some(1.2), "b".into()));
+    assert_eq!(state("far"), (Kept::Yes, 5.0, Some(5.0), "a b".into()));
+    assert_eq!((state("nearly").0, state("not quite").0), (Kept::Yes, Kept::No));
+    // An object that was removed: not kept and not broken, and nothing is said to be missing for this reader.
+    assert_eq!(state("gone"), (Kept::Unknown, 1.0, None, "a".into()));
+    assert!(!s.partial());
+    let all = ask(&s, Query::Rules("b")).unwrap();
+    assert_eq!(all.witnesses, ["a", "b"]);
+    let Fact::Rules(of_b) = all.fact else { panic!() };
+    assert_eq!(of_b.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["far", "nearly", "not quite", "wide"]);
+    assert_eq!(code(ask(&s, Query::Rule("none"))), Code::NotFound);
+    assert_eq!(code(ask(&s, Query::Rules("removed"))), Code::NotFound);
+
+    // A reader who may not see an object, or its place, learns no distance to it.
+    let s = with(vec![rule("far", Need::CentreDistance([to("a"), Link::Withheld]), 5.0)]).unwrap();
+    let a = ask(&s, Query::Rule("far")).unwrap();
+    assert_eq!((a.complete, a.witnesses.join(" ")), (false, "a".into()));
+    assert!(matches!(&a.fact, Fact::Rules(r) if r[0].kept == Kept::Unknown && r[0].actual.is_none()));
+    let mut i = SceneInput { rules: vec![rule("far", far("a", "b"), 5.0)], ..input(Space::World, boxes()) };
+    i.objects[1].placement = None;
+    assert!(matches!(fact(&build(i).unwrap(), Query::Rule("far")), Fact::Rules(r) if r[0].kept == Kept::Unknown));
+    // Without a place its scale is not known, and so its width is not.
+    let mut i = SceneInput { rules: vec![rule("w", Need::Width(to("b")), 1.0)], ..input(Space::World, boxes()) };
+    i.objects[1].placement = None;
+    assert!(
+        matches!(fact(&build(i).unwrap(), Query::Rule("w")), Fact::Rules(r) if (r[0].kept, r[0].actual) == (Kept::Unknown, None))
+    );
+    // Where a format scales, the width is scaled.
+    let mut i = SceneInput { rules: vec![rule("w", Need::Width(to("b")), 2.4)], ..input(Space::Parent, boxes()) };
+    i.objects[1].placement.as_mut().unwrap().scale = [-2.0, 1.0, 1.0];
+    let Fact::Rules(r) = fact(&build(i).unwrap(), Query::Rule("w")) else { panic!() };
+    assert!(r[0].kept == Kept::Yes && (r[0].actual.unwrap() - 2.4).abs() < 1e-12);
+
+    for bad in [
+        vec![rule("x", far("a", "a"), 1.0)],
+        vec![rule("x", far("a", "b"), 0.0)],
+        vec![rule("x", far("a", "b"), f64::NAN)],
+        vec![rule("x", Need::Width(Link::None), 1.0)],
+        vec![rule("x", Need::Width(to("a")), 1.0), rule("x", Need::Width(to("b")), 1.0)],
+    ] {
+        assert_eq!(code(with(bad)), Code::MalformedInput);
+    }
 }
