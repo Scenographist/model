@@ -15,7 +15,11 @@ import { cases, KEY, setup } from './support.ts';
 
 installNetworkGuard('local-only', { relax: true });
 const CLIENT = 'worker/services/modelService.ts';
-const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie'];
+// The client loads the error log of the worker, and that cleans its text with a module that also belongs to a
+// program which writes files. It may load, with a file system that refuses every call.
+const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie', 'node:crypto', 'node:path', 'node:zlib'];
+const CLOSED = ['chmodSync', 'closeSync', 'constants', 'existsSync', 'fchmodSync', 'fstatSync', 'fsyncSync', 'linkSync', 'lstatSync', 'mkdirSync', 'openSync', 'readFileSync', 'readSync', 'readdirSync', 'realpathSync', 'renameSync', 'rmSync', 'statSync', 'unlinkSync', 'writeFileSync', 'writeSync'];
+const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}', 'node:fs': CLOSED.map((f) => `export const ${f} = () => { throw new Error('the client used ${f}'); };`).join('\n') };
 const root = process.env['SCENO_PRODUCT_MODULES'] ?? '', installed = root !== '' && existsSync(join(root, 'node_modules/hono/package.json'));
 if (installed) registerHooks({ resolve: (s, c, next) => next(s, PACKAGES.includes(s) && s !== 'zod' ? { ...c, parentURL: pathToFileURL(join(root, 'x.mjs')).href } : c) });
 const needsClient = 'skip' in needsProduct ? needsProduct : !installed ? { skip: 'blocked: set SCENO_PRODUCT_MODULES to an install of the product with hono' } : product().has(CLIENT) ? {} : { skip: 'the product has no client of the model service at this commit' };
@@ -28,7 +32,7 @@ const scene = JSON.parse(base.context[1]!.text) as { sceneId: string; revision: 
 const CALLS = { calls: [{ tool: 'move', input: { id: 'truss', position: { x: 0, y: 3, z: 0 } } }] };
 
 async function connect(t: TestContext, respond: Parameters<typeof setup>[0], over: Partial<Service> & { change?: (r: Response) => Promise<Response> | Response; wallMs?: number } = {}) {
-  const { firstPartyCommandModel, firstPartyBreakdownModel } = await productModules(product(), PACKAGES, undefined, { 'cloudflare:workers': 'export class DurableObject {}' }).load<Client>(CLIENT);
+  const { firstPartyCommandModel, firstPartyBreakdownModel } = await productModules(product(), PACKAGES, undefined, STAND_INS).load<Client>(CLIENT);
   // The client reads the real time, so the service has to stand there too.
   const s = await setup(respond, { now: Date.now() });
   const server = await listen(s.service, 'http://127.0.0.1:0');
