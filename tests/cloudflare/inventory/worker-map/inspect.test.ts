@@ -167,6 +167,35 @@ test('an assigned queue without a declared name is unknown, and another queue is
   assert.deepEqual([await jobs('app-production-jobs'), await jobs('somebody-elses')], ['unknown assigned', 'drifted not-assigned']);
 });
 
+test('in the graph a declared binding is absent only after every binding was read', async () => {
+  const room = async (...more: object[]) => {
+    const { ask, inventory } = setup({ 'worker.read-settings/default': { bindings: [{ type: 'd1', name: 'DB', database_id: DB }, ...more] } });
+    await ask('settings');
+    const g = inventory.graph();
+    return g.edges.filter((e) => e.label === 'DB' || e.label === 'ROOM').map((e) => `${e.label} ${e.state}`).sort();
+  };
+  assert.deepEqual(await room(), ['DB matched', 'ROOM absent']);
+  assert.deepEqual(await room({ type: 7 }), ['DB matched', 'ROOM unknown'], 'the one that could not be read may be it');
+});
+
+test('a Worker in a zone that went to another account cannot be inspected any more', async () => {
+  const scope: AssignedScope = { ...SCOPE, resources: SCOPE.resources.map((r) => (r.alias === 'api' ? { ...r, zone: 'site' } : r)) };
+  const s = setup({}, {}, scope);
+  assert.equal((await s.ask('settings')).status, 'ok');
+  const ref = s.ref('api'), before = s.w.attempts.length;
+  s.inventory.session.learn(scope, [{ kind: 'zone', account: 'main', subject: ZONE, coverage: { state: 'complete', reasons: [], calls: 1, observedAt: '2026-01-01T00:00:00.000Z' }, nodes: [{ kind: 'zone', providerId: ZONE, facts: {}, accountId: hex(0xbad) }] }]);
+  const r = await s.ask('settings', ref);
+  assert.deepEqual([r.status, r.data, s.w.attempts.length], ['denied', undefined, before], 'refused, and nothing was read');
+});
+
+test('of two Pages projects, the release is compared with the declared one', async () => {
+  const scope: AssignedScope = { ...SCOPE, resources: [{ alias: 'docs', kind: 'pages-project', account: 'main', providerId: 'docs' }, ...SCOPE.resources] };
+  const s = setup({}, {}, scope);
+  await s.ask('release');
+  const read = s.w.attempts.filter((a) => a.operation.startsWith('worker.read-pages-')).map((a) => a.scope.path?.['project_name']);
+  assert.deepEqual(read, ['app', 'app']);
+});
+
 test('a Worker that is gone is absent in the graph', async () => {
   const { ask, inventory, ref } = setup({ 'worker.read-settings/default': 'NOT_FOUND' });
   const r = await ask('settings');
