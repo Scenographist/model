@@ -282,6 +282,9 @@ test('a case is not verified by the receipt of another one, or before all its st
   for (const [done, receipt] of [[0, forged({}, {})], [0, forged(...fits)], [all, forged(...fits)]] as const) {
     await assert.rejects(docs.cases.save({ ...c, revision: 2, done, passed: done, status: 'verified', code: 'HEALTHY', receipt } as RecoveryCase), code('DOCUMENT_REFUSED'));
   }
+  // Nor in two saves: a step that nobody sent is not done.
+  await assert.rejects(docs.cases.save({ ...c, revision: 2, done: all, passed: all }), code('DOCUMENT_REFUSED'));
+  await assert.rejects(docs.cases.save({ ...c, revision: 2, done: 1, passed: 1 }), code('DOCUMENT_REFUSED'));
   assert.equal((await docs.cases.get(c.ref))!.status, 'open');
 });
 
@@ -299,6 +302,9 @@ test('a known release without its case is taken only from the part of a journal 
   await docs.retire(x.w.clock.now() - 31 * DAY, { clock: x.w.clock, ledger: x.h.ledger });
   const next = await ReleaseDocuments.open({ store: x.documents, ...where });
   assert.deepEqual([await next.cases.get(known.caseRef), (await next.knownGood.get(good))!.ref], [null, good]);
+  const { head } = next;
+  await next.knownGood.put(known);
+  assert.deepEqual(next.head, head, 'it is there already');
   // After that line nothing was thinned out, so the same words are refused again.
   await line(x.documents);
   await assert.rejects(ReleaseDocuments.open({ store: x.documents, ...where }), code('JOURNAL_DAMAGED'));
