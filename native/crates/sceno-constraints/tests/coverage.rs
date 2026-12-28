@@ -117,7 +117,9 @@ fn it_never_contradicts_the_complete_reference_and_misses_few() {
     let mut random = Random(341);
     let (mut there, mut found, mut proved, mut none, mut far) = (0, 0, 0, 0, 0.0f64);
     let mut missed = vec![];
-    for n in 0..1500 {
+    // A debug build is slow. It sees the first 400 of the same scenes.
+    let many = if cfg!(debug_assertions) { 400 } else { 1500 };
+    for n in 0..many {
         let case = random.case();
         let p = case.question(SEARCH);
         let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
@@ -143,8 +145,8 @@ fn it_never_contradicts_the_complete_reference_and_misses_few() {
     println!(
         "{found} of {there} found, at most {far:.3} m farther than needed, missed {missed:?}; {proved} of {none} proved"
     );
-    assert!(there > 400 && none > 400, "{there} and {none} are too few to say anything");
-    assert!(found * 100 >= there * 97, "{found} of {there}");
+    assert!(there * 4 > many && none * 4 > many, "{there} and {none} are too few to say anything");
+    assert!(found == there, "{found} of {there}");
     assert!(proved * 100 >= none * 80, "{proved} of {none}");
 }
 
@@ -271,4 +273,75 @@ fn a_shorter_list_is_the_beginning_of_a_longer_one() {
         assert_eq!(some.alternatives.iter().map(|a| a.layout.id.clone()).collect::<Vec<_>>(), ids[..keep]);
         assert_eq!(some.left_out as usize, ids.len() - keep);
     }
+}
+/// Where just one place is left, a grid and a search that look between the walls do not hit it.
+#[test]
+fn a_place_that_just_fits_is_found_and_counted_apart() {
+    // Two walls with a gap that is as wide as the box, behind which nothing else is free.
+    let mut case =
+        Case { mover: [0, 0, 4, 4], others: vec![[13, 0, 17, 40], [21, 0, 25, 40]], zone: [14, 0, 25, 40], reach: 30 };
+    let out = solve(&case.question(SEARCH), 64, &mut Work::unbounded()).unwrap();
+    let edges = out.edges.unwrap();
+    assert_eq!((out.status, out.baseline.permitted, out.search.permitted), (Status::Alternatives, 0, 0));
+    assert!(edges.permitted > 0 && edges.tried >= edges.permitted);
+    let Move::Slide { by, .. } = out.alternatives[0].layout.moves[0] else { panic!() };
+    assert_eq!((case.nearest(), by), (Some(17 * 17), [4.25, 0.0]));
+    // Narrower by a quarter: nothing, and only the grid and the search count what failed.
+    case.others[1][0] = 20;
+    let out = solve(&case.question(SEARCH), 64, &mut Work::unbounded()).unwrap();
+    assert_eq!((case.nearest(), out.status), (None, Status::Exhausted));
+    let edges = out.edges.unwrap();
+    assert!(edges.tried > 0 && edges.permitted == 0);
+    let most = out.failing.values().max().copied().unwrap();
+    assert!(most <= 1 + out.baseline.tried + out.search.tried, "{most}");
+}
+#[test]
+fn a_distance_that_just_fits_is_found() {
+    // The zone holds the box exactly at the distance that is asked for, in both directions of the pair.
+    for objects in [[0, 1], [1, 0]] {
+        let case = Case { mover: [0, 0, 4, 4], others: vec![[30, 0, 34, 40]], zone: [19, 0, 40, 40], reach: 30 };
+        let mut p = case.question(SEARCH);
+        p.limits.push(Limit { id: "apart".into(), kind: LimitKind::Separation { objects, min: 7.0 * Q } });
+        let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
+        assert_eq!((out.status, out.baseline.permitted + out.search.permitted), (Status::Alternatives, 0));
+        let Move::Slide { by, .. } = out.alternatives[0].layout.moves[0] else { panic!() };
+        assert_eq!(by, [4.75, 0.0]);
+    }
+}
+/// A cue of ten ticks that fits at one start only, among a million of them.
+#[test]
+fn a_start_that_just_fits_is_found() {
+    const FAR: u64 = 1_000_003;
+    let cue = |id: &str, start: u64, ticks: u64| Cue {
+        id: id.into(),
+        tracks: vec!["light".into()],
+        start: Some(start),
+        ticks,
+    };
+    let ask = |others: [[u64; 2]; 2], limits: Vec<LimitKind>| {
+        let mut p = Case { mover: [0, 0, 4, 4], others: vec![], zone: ROOM, reach: 4 }.question(SEARCH);
+        let mut input = Case { mover: [0, 0, 4, 4], others: vec![], zone: ROOM, reach: 4 }.input();
+        input.cues = vec![cue("free", 500_000, 10)];
+        input.cues.extend(others.iter().enumerate().map(|(i, [a, b])| cue(&format!("cue-{i}"), *a, b - a)));
+        p.plan = Plan::build(input, &Limits::MAX).unwrap().unwrap();
+        p.freedoms = vec![Freedom::Shift { cue: 0, earliest: 0, latest: 2 * FAR + 77 }];
+        let clash = LimitKind::NoClash { cues: vec![0, 1, 2] };
+        p.limits = std::iter::once(clash)
+            .chain(limits)
+            .enumerate()
+            .map(|(i, kind)| Limit { id: format!("l{i}"), kind })
+            .collect();
+        p.goals = vec![Goal { id: "still".into(), weight: 1.0, scale: 1.0, kind: GoalKind::Retiming }];
+        let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
+        assert_eq!((out.status, out.baseline.permitted + out.search.permitted), (Status::Alternatives, 0));
+        let Move::Shift { by, .. } = out.alternatives[0].layout.moves[0] else { panic!() };
+        by + 500_000
+    };
+    // Between two others on the same track.
+    assert_eq!(ask([[0, FAR], [FAR + 10, 3 * FAR]], vec![]), FAR as i64);
+    // Three ticks after the first one, and in a window that ends just then.
+    let after = |first, then| LimitKind::After { first, then, gap: 3 };
+    let window = |from, to| LimitKind::Window { cue: 0, from, to };
+    assert_eq!(ask([[0, FAR], [3 * FAR, 4 * FAR]], vec![after(1, 0), window(0, FAR + 13)]), FAR as i64 + 3);
+    assert_eq!(ask([[0, 10], [FAR, 4 * FAR]], vec![after(0, 2), window(FAR - 13, 4 * FAR)]), FAR as i64 - 13);
 }
