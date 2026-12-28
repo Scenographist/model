@@ -14,6 +14,10 @@ frozen scene → permission → context → layouts of the native solver, offere
 
 **Drafted places** (`planner/places.py`) are for what the solver has no word for: a height, an object that has to hide something, and stops of a route that move together. They are worked out from the task: where two wished distances cross, the line between two objects, the order of the stops. At most 600 are judged and 24 ranked. None leaves the area, distance or height that a person allowed, and a change of height needs a permission of its own (`lift`). The solver then judges the finished room, in which nothing may change. A proof by the solver that no layout can exist ends the request before any draft.
 
+**A wished cue time** is met exactly, or there is no proposal. Every layout and draft gets the wished times before it is judged. One that still leaves such a cue at another time is not ranked and is listed under `cueUnmet`, so neither a ranker nor a model can pick it. Before 28 December 2026 an edit of the room could win without the cue, and nothing said so ([#345](https://github.com/Scenographist/model/issues/345)).
+
+A cue that is only mentioned in the words of the brief is not seen here. Whoever turns a brief into wishes has to pass it on ([#340](https://github.com/Scenographist/model/issues/340)).
+
 ## What ends a request
 
 | What happens | Answer |
@@ -30,23 +34,25 @@ frozen scene → permission → context → layouts of the native solver, offere
 | The solver ran out of tries | `abstained: search-exhausted`. A layout may still exist |
 | Neither the solver nor a draft found an allowed place | `abstained: search-exhausted` |
 | A rule has no number yet | `abstained: unknown-requirement` |
+| A wished cue may not move, or not that far | `abstained: cue-not-met`. The room is not edited alone |
+| A plan has a cue in it, alone or with a move | `abstained: cue-needs-a-person`, with a `handoff` and no edit |
 | The learned ranker isn't sure | `abstained: not-confident` |
-| A cue has to move, alone or with something else | `abstained: cue-needs-a-person`, with a `handoff` and no edit |
 | The caller stops | `cancelled`, and the solver's process is ended |
 
 ## What a proposal holds
 
-`sceno.model.layout-proposal/v1` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. 
-**A cue is work for a person** ([#342](https://github.com/Scenographist/model/issues/342)), because the product has no operation that moves one. If the brief wishes for another cue time, or the best plan has one, there is no `edit` and no `candidateId`. `handoff` then has the whole request:
+`sceno.model.layout-proposal/v2` names the project, scene, revision and digests, the permission and its epoch, and the chosen candidate. `edit` is an `edit-request/v1` that the product's own proposer ([#22](https://github.com/Scenographist/model/issues/22)) reads and checks again. 
+**A cue is work for a person** ([#342](https://github.com/Scenographist/model/issues/342)), because the product has no operation that moves one. A plan with a cue has no `edit` and no `candidateId`, so nobody can apply half of it. `handoff` has the whole plan instead, and is `null` where no cue has to move:
 
 | Field | What it says |
 | --- | --- |
 | `brief` | The words of the request |
 | `cues` | Each cue with its present tick, every wished tick as it was given, the planned one, and whether it is muted or may move |
-| `breaks` | Which rules the finished room and timeline would break |
-| `candidateId`, `heldEdit` | The move that goes with it, checked twice. Applying it alone would do half of the request |
+| `candidateId`, `heldEdit` | The move that belongs to it, checked twice |
 
-Until this was added, the planner proposed the move alone and did not mention the cue ([#348](https://github.com/Scenographist/model/pull/348) found it). An end for another reason, such as `proved-infeasible`, has the `handoff` as well. A refusal has none: whoever lost the right to look learns nothing.
+An end for another reason, such as `cue-not-met` or `proved-infeasible`, has the `handoff` with the wished ticks and no plan. A refusal has none: whoever lost the right to look learns nothing.
+
+`wishes` lists every distance, height and cue time that was asked for: by how much it is missed now, by how much after the edit, and whether it is met. A distance or height may stay unmet in a proposal. Then `met` is `false`, and whoever shows the proposal shows that too. Version 1 had no such list.
 
 The evidence has the digests of the solver program, question, answer and confirmation, every candidate id, every refusal with its witness, the ranker with its weights, the context and the model's steps. One digest covers all of it. It shows that nothing was changed, not who wrote it.
 
@@ -77,7 +83,8 @@ With the real solver, `wishes/2` as ranker, and 3 m of reach for every object ([
 | Challenge rooms, 24 without one | before and now | 0 | 24 |
 
 - **No proposal breaks a rule**, in any set.
-- **Plans with a cue are counted here as proposals.** Since [#342](https://github.com/Scenographist/model/issues/342) they go to a person: 4 of the 71, 18 of the 77 and 12 of the 96, measured again on 28 December 2026 ([record](evidence/plan-check-2026-12-28.json)). The other numbers are the same.
+- **Plans with a cue are counted here as proposals.** Now they go to a person: 4 of the 71, 18 of the 77 and 12 of the 96 ([record](evidence/plan-check-2026-12-28.json)).
+- **The counts are the same with the rule for wished cues.** No task in these sets asks for a move and a cue together, which is why they never showed the fault.
 - **Why it gave no answer before:** 13 of the 32 needed sight of a person, who is no solid, or two stops moving together. 10 needed something hidden, and 4 a height. For the other 5 of 32 that stay, the written answer moves an object further than 3 m.
 - **The 10 that stay** (5 and 5) have no allowed layout among 20,000 random ones each. No answer is right for them.
 - **How it was made:** by looking at the validation tasks. The test tasks and the challenge rooms were run afterwards, and nothing was changed for them.

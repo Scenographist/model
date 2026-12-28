@@ -199,6 +199,7 @@
    ],
    "candidatesSha256": "3c79382756d8bc67591b4a6caff3ed6a020293609ff549a25ba277c38e93e478",
    "contextSha256": null,
+   "cueUnmet": [],
    "drafts": null,
    "model": null,
    "notAllowed": [],
@@ -799,6 +800,7 @@
     "status": "alternatives"
    }
   },
+  "handoff": null,
   "permission": "grant-1",
   "proposalOnly": true,
   "reason": null,
@@ -809,8 +811,22 @@
    "sceneId": "scene-1",
    "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
   },
-  "schema": "sceno.model.layout-proposal/v1",
+  "schema": "sceno.model.layout-proposal/v2",
   "status": "proposed",
-  "sha256": "0285978201af334c5812f828f43a96c08d32414acf2a6373b6f99770e428dcd3"
+  "wishes": [
+   {
+    "kind": "distance",
+    "met": true,
+    "missedBy": 2,
+    "missedByAfter": 0,
+    "refs": [
+     "bar",
+     "case"
+    ],
+    "unit": "m",
+    "value": 3.5
+   }
+  ],
+  "sha256": "ceed7dcba21d2bf271ae8599a4aa82ee96c5f4e0f6c19d512bd6e486c349dd1b"
  }
 }

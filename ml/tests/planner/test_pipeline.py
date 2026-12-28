@@ -85,10 +85,10 @@ RULES = (
     Constraint("min-clearance", ("case", "door"), 2.0),
     Constraint("route-order", ("bar", "case")),
 )
-TASK = Task(SCENE, "Give the case more room", RULES, (Objective("distance", ("bar", "case"), 3.5),), Timing(2000, {"dawn": 0, "dusk": 1500}), ())
-DUSK = Objective("cue", ("dusk",), 900)
-#: The same room, and a cue that has to come earlier. The product can't do the second half (#342).
-BOTH = replace(TASK, brief="Give the case more room and let dusk come at 900", objectives=(*TASK.objectives, DUSK))
+TASK = Task(SCENE, "Give the case more room", RULES, (Objective("distance", ("bar", "case"), 3.5),),
+            Timing(2000, {"dawn": 0, "dusk": 1500}), ())  # fmt: skip
+#: The same, and a cue at another time.
+BOTH = replace(TASK, objectives=(*TASK.objectives, Objective("cue", ("dusk",), 900)))
 
 
 def request(task: Task = TASK, **more: Any) -> Request:
@@ -211,53 +211,63 @@ def test_cues_move_in_their_window() -> None:
     assert wished(BOTH, {"dusk": (1000, 1999)}) == []
 
 
-@pytest.mark.parametrize("shifts", [{}, {"dusk": (0, 1999)}, {"dusk": (1000, 1999)}])
-def test_a_wish_for_a_cue_is_never_dropped(shifts: dict[str, tuple[int, int]]) -> None:
-    """The planner used to propose the move alone. The better half of a request is not the request."""
-    # Offered instead of solved, so that no answer of the solver has to be recorded for it.
-    task = replace(BOTH, candidates=(make([Op("move", "case", (0.5, 0.5, 0.0))]),))
-    p = World(task, solver=None).ask(request(task, slides={}, shifts=shifts))
+def test_a_layout_brings_the_wished_cue_along() -> None:
+    """It once came without the cue, and nothing said so (#345)."""
+    world = World(BOTH)
+    p = world.ask(request(BOTH, shifts={"dusk": (0, 1999)}))
+    # Whole, and for a person (#342): the product can move the case but not the cue, and half is not what was asked.
     assert (p["status"], p["reason"], p["candidateId"], p["edit"]) == ("abstained", "cue-needs-a-person", None, None)
     h = p["handoff"]
     assert (h["because"], h["brief"]) == ("CUE_HAS_NO_OPERATION", BOTH.brief)
-    (cue,) = h["cues"]
-    assert (cue["cueId"], cue["fromTick"], cue["wishedTicks"], cue["mayMove"]) == ("dusk", 1500, [900], bool(shifts))
-    # The plan is kept for the person, and nobody who reads `edit` can apply it.
-    ranked = [r["id"] for r in p["evidence"]["ranking"]["response"]["ranked"]]
-    assert h["candidateId"] == ranked[0] and h["breaks"] == []
+    assert h["heldEdit"]["body"]["actions"][0]["op"]["id"] == "case" and h["candidateId"] in p["evidence"]["candidates"]
+    assert p["cues"] == [{"cueId": "dusk", "fromTick": 1500, "toTick": 900}]
+    distance, cue = p["wishes"]
+    assert (cue["kind"], cue["unit"], cue["missedByAfter"], cue["met"]) == ("cue", "s", 0, True) and cue["missedBy"] > 0
+    assert distance["missedByAfter"] < distance["missedBy"] == 2
+    # The solver was not told the time, so its layouts alone don't count. It judges the finished room and its cues.
+    assert world.solver.asked == [SOLVE, SOLVE]
 
 
-def test_a_handoff_keeps_the_plan_and_says_what_the_cue_would_break() -> None:
-    p = World(BOTH).ask(request(BOTH))
-    alone = World().ask(request())
-    assert p["handoff"]["heldEdit"]["body"] == alone["edit"]["body"] and "handoff" not in alone
-    gap = replace(
-        BOTH, constraints=(*RULES, Constraint("cue-gap", ("dawn", "dusk"), ticks=1000)), candidates=(make([Op("move", "case", (0.5, 0.5, 0.0))]),)
-    )
-    assert [w["code"] for w in World(gap, solver=None).ask(request(gap, slides={}))["handoff"]["breaks"]] == ["cue-gap"]
+@pytest.mark.parametrize("shifts", [{}, {"dusk": (1000, 1999)}, {"dawn": (0, 1999)}])
+def test_without_the_wished_cue_there_is_no_edit_of_the_room(shifts: dict[str, tuple[int, int]]) -> None:
+    p = World(BOTH).ask(request(BOTH, shifts=shifts))
+    assert (p["status"], p["reason"], p["edit"], p["cues"]) == ("abstained", "cue-not-met", None, [])
+    assert p["evidence"]["cueUnmet"] and p["evidence"]["candidates"] == []
+    assert [w["met"] for w in p["wishes"]] == [None, None] and p["wishes"][1]["missedBy"] > 0
+    # What was asked for is kept for a person, with no plan for the room.
+    (cue,) = p["handoff"]["cues"]
+    assert (cue["cueId"], cue["wishedTicks"], cue["plannedTick"], cue["mayMove"]) == ("dusk", [900], None, "dusk" in shifts)
+    assert p["handoff"]["candidateId"] is p["handoff"]["heldEdit"] is None
+    # A cue that is on time already asks for nothing.
+    there = replace(BOTH, objectives=(*TASK.objectives, Objective("cue", ("dusk",), 1500)))
+    done = World(there).ask(request(there))
+    assert (done["status"], done["handoff"]) == ("proposed", None)
 
 
-def test_which_cues_need_a_person() -> None:
-    def cues(*wishes: Objective, **more: Any) -> Any:
-        task = replace(TASK, objectives=(*TASK.objectives, *wishes), **more)
-        return World(task).ask(request(task)).get("handoff")
-
-    # It is there already, so there is nothing to do for anybody.
-    assert cues(Objective("cue", ("dusk",), 1500)) is None
-    # Neither a part of a tick nor one of two times is chosen for the person.
-    assert cues(Objective("cue", ("dusk",), 900.5))["cues"][0]["wishedTicks"] == [900.5]
-    assert cues(DUSK, Objective("cue", ("dusk",), 1500))["cues"][0]["wishedTicks"] == [900, 1500]
-    muted = cues(DUSK, timing=replace(TASK.timing, muted=frozenset({"dusk"})))
-    assert muted["cues"][0]["muted"] is True and [w["code"] for w in muted["breaks"]] == ["cue-muted"]
+def test_an_offered_edit_that_leaves_the_cue_out_is_not_ranked() -> None:
+    at = Op("move", "case", (1.0, 0.5, 0.0))
+    alone, near, whole = make([at]), make([at], {"dusk": 901}), make([at], {"dusk": 900})
+    task = replace(BOTH, candidates=(alone, near, whole))
+    p = World(task).ask(request(task, slides={"case": Slide(1e-3)}, shifts={"dusk": (900, 1500)}))
+    assert p["handoff"]["candidateId"] == whole.id and {alone.id, near.id} <= {*p["evidence"]["cueUnmet"]}
+    # Nor can a model name one of them.
+    model = Script(canonical({"choose": alone.id}))
+    p = World(task, model=model).ask(request(task, slides={"case": Slide(1e-3)}, shifts={"dusk": (900, 1500)}))
+    assert (p["status"], p["reason"]) == ("refused", "UNKNOWN_CANDIDATE")
 
 
-def test_no_plan_and_a_cue_still_tell_of_the_cue() -> None:
-    far = replace(BOTH, constraints=(Constraint("min-clearance", ("bar", "lamp"), 9.0),))
-    p = World(far).ask(request(far))
-    assert (p["status"], p["reason"], p["handoff"]["candidateId"]) == ("abstained", "proved-infeasible", None)
+def test_a_cue_that_breaks_a_rule_is_not_left_out_either() -> None:
+    task = replace(BOTH, constraints=(*RULES, Constraint("cue-gap", ("dawn", "dusk"), None, 1200)))
+    p = World(task).ask(request(task, shifts={"dusk": (0, 1999)}))
+    assert (p["status"], p["reason"], p["edit"]) == ("abstained", "no-feasible-candidate", None)
+    witnesses = [w["code"] for r in p["evidence"]["ranking"]["response"]["refused"] for w in r["witnesses"]]
+    assert "cue-gap" in witnesses
     assert p["handoff"]["cues"][0]["cueId"] == "dusk"
-    # Who may not look at the scene any more learns nothing about it.
-    assert "handoff" not in World(BOTH, epochs=[4, 5]).ask(request(BOTH))
+
+
+def test_a_refusal_tells_nothing_about_the_cues() -> None:
+    p = World(BOTH, epochs=[4, 5]).ask(request(BOTH, shifts={"dusk": (0, 1999)}))
+    assert (p["status"], p["reason"], p["handoff"]) == ("refused", "PERMISSION_CHANGED", None)
 
 
 def test_no_answer_has_a_reason() -> None:
