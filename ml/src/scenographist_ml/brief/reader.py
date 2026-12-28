@@ -140,12 +140,12 @@ def _text(v: Fraction) -> str:
     return whole if Fraction(whole) == v else f"{v.numerator}/{v.denominator}"
 
 
-class _Open(Exception):  # noqa: N818 - it is a question and no error
+class _Open(Exception):
     def __init__(self, about: Ask, at: Token | tuple[int, int], options: Sequence[str] = ()) -> None:
         self.question = Question(about, (at.start, at.end) if isinstance(at, Token) else at, tuple(options))
 
 
-class _Denied(Exception):  # noqa: N818
+class _Denied(Exception):
     def __init__(self, why: Deny, ids: Iterable[str] = ()) -> None:
         self.why, self.ids = why, tuple(sorted(ids))
 
@@ -158,7 +158,7 @@ def tokens(text: str, locale: Locale, names: Mapping[str, tuple[set[str], bool]]
     at = 0
     while at < len(folded):
         c = folded[at]
-        if c.isspace() or c in "()\"'":
+        if c.isspace() or c in "()\"'«»":
             at += 1
             continue
         before = at and (folded[at - 1].isalnum())
@@ -175,7 +175,7 @@ def tokens(text: str, locale: Locale, names: Mapping[str, tuple[set[str], bool]]
             piece = folded[at:end]
             if (end < len(folded) and folded[end].isalnum() and piece[-1] != "'") or (piece not in names and piece not in table):
                 continue
-            if piece in names:
+            if piece in names and not (names[piece][1] and piece in table):
                 ids, part = names[piece]
                 best = Token("NAME", at, end, frozenset(ids), part)
             else:
@@ -199,6 +199,11 @@ class _Clause:
     tokens: list[Token]
     #: Who looks, said at the start of the sentence.
     leading: Token | None = None
+    span: tuple[int, int] = (0, 0)
+
+    def __post_init__(self) -> None:
+        if self.tokens:
+            self.span = min(t.start for t in self.tokens), max(t.end for t in self.tokens)
 
     def has(self, *signs: str) -> Token | None:
         return next((t for t in self.tokens if t.sign in signs), None)
@@ -217,10 +222,6 @@ class _Clause:
                 self.tokens.remove(b)
                 return a, b
         return None
-
-    @property
-    def span(self) -> tuple[int, int]:
-        return min(t.start for t in self.tokens), max(t.end for t in self.tokens)
 
 
 def _clauses(found: list[Token]) -> list[_Clause]:
@@ -253,7 +254,9 @@ def _clauses(found: list[Token]) -> list[_Clause]:
             continue
         hard = joint is not None and joint.sign not in (",", "AND")
         verb, had = any(t.sign in VERBS for t in part), any(t.sign in VERBS for t in now)
-        sides = any(t.sign in SIDES or t.sign in FIXED or t.sign in ("TOWARD", "AWAY", "LATER", "EARLIER", "CLOCKWISE", "COUNTER", "AT") for t in part)
+        sides = any(
+            t.sign in SIDES or t.sign in FIXED or t.sign in ("TOWARD", "AWAY", "LATER", "EARLIER", "CLOCKWISE", "COUNTER", "AT") for t in part
+        )
         if joint is not None and joint.sign == ".":
             close()
             leading = None
@@ -462,17 +465,27 @@ def _done(c: _Clause, *fine: str) -> None:
     left = [t for t in c.tokens if t.sign not in ("AND", "AT", "OF", "FROM", ",", *fine)]
     if left:
         t = left[0]
-        i = c.tokens.index(t)
-        near = [*c.tokens[max(0, i - 1) : i], *c.tokens[i + 1 : i + 2]]
-        thing = t.sign == "UNKNOWN" and any(n.part or n.sign in ("OF", "FROM", "TOWARD", "AWAY", "SEEN", "AFTER", "BEFORE", "WITH", "BETWEEN") for n in near)
-        raise _Open("unknown-object" if thing else "contradiction" if t.sign == "NOT" else "not-understood", t)
+        raise _Open(_unknown(c, t) if t.sign == "UNKNOWN" else "contradiction" if t.sign == "NOT" else "not-understood", t)
+
+
+def _unknown(c: _Clause, t: Token) -> Ask:
+    """A word that nobody knows is a thing if it stands where a thing has to stand."""
+    i = c.tokens.index(t)
+    near = [*c.tokens[max(0, i - 1) : i], *c.tokens[i + 1 : i + 2]]
+    return (
+        "unknown-object"
+        if any(n.part or n.sign in ("OF", "FROM", "TOWARD", "AWAY", "SEEN", "AFTER", "BEFORE", "WITH", "BETWEEN") for n in near)
+        else "not-understood"
+    )
 
 
 def _shifted(p: Exact, way: Sequence[Fraction], far: Fraction) -> Exact:
     return p[0] + way[0] * far, p[1] + way[1] * far, p[2] + way[2] * far
 
 
-def _placed(s: _State, i: str, to: Exact, span: tuple[int, int], frame: str | None, said: tuple[tuple[int, int], ...], reads: Iterable[tuple[str, str]]) -> None:
+def _placed(
+    s: _State, i: str, to: Exact, span: tuple[int, int], frame: str | None, said: tuple[tuple[int, int], ...], reads: Iterable[tuple[str, str]]
+) -> None:
     s.may(i, "position")
     was = s.at[i]
     s.add(Want("move", (i,), span, by=(to[0] - was[0], to[1] - was[1], to[2] - was[2]), frame=frame, said=said), [(i, "at"), *reads])
@@ -498,7 +511,7 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         s.add(Want("protect", tuple(ids), span), ())
         return
     if unknown := c.has("UNKNOWN"):
-        _done(_Clause([t for t in c.tokens if t in _around(c, unknown)]))
+        raise _Open(_unknown(c, unknown), unknown)
     if few := c.has("FEW"):
         raise _Open("missing-amount", few)
     toward = c.after("TOWARD", "AWAY")
@@ -533,15 +546,18 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     side = c.has(*SIDES, *FIXED)
     anchor: tuple[Token, Token] | None = None
     if side:
-        i = c.tokens.index(side)
-        rest = _Clause(c.tokens[i:])
-        anchor = rest.after("OF", "FROM")
-        if anchor is None and len(c.tokens) > i + 1 and c.tokens[i + 1].sign == "NAME" and side.sign in ("FRONT", "BACK", "UP", "DOWN"):
-            anchor = (side, c.tokens[i + 1])
+        n = c.tokens.index(side)
+        behind = _Clause(c.tokens[n:])
+        anchor = behind.after("OF", "FROM")
+        if anchor is None and len(c.tokens) > n + 1 and c.tokens[n + 1].sign == "NAME" and side.sign in ("FRONT", "BACK", "UP", "DOWN"):
+            anchor = (side, c.tokens[n + 1])
         if anchor and not (anchor[1].ids & objects):
             anchor = None if anchor[0].sign == "FROM" else anchor
         if anchor:
             c.tokens = [t for t in c.tokens if t is not anchor[1] and (t is not anchor[0] or t is side)]
+        elif (ref2 := c.after("OF", "FROM")) and ref2[1].ids & objects:
+            # "A 2 m du trone, cote face."
+            anchor = ref2
     elif ref2 := c.after("FROM", "OF"):
         s.object(ref2[1])
         raise _Open("whose-side", (amount.start, amount.end))
@@ -559,8 +575,10 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     for i in ids:
         if other is None:
             if frame.startswith("object:") and len(ids) > 1:
-                way3, frame = (*(turned(*map(Fraction, SIDES[word.sign]), s.yaw[i])),), f"object:{i}"  # type: ignore[assignment]
-                way3 = (way3[0], Fraction(0), way3[1])
+                # "Each to its own left."
+                x, z = SIDES[word.sign]
+                wx, wz = turned(Fraction(x), Fraction(z), s.yaw[i])
+                way3, frame = (wx, Fraction(0), wz), f"object:{i}"
             _placed(s, i, _shifted(s.at[i], way3, far), span, frame, _said(amount, word), [(i, "yaw")] if frame == f"object:{i}" else [])
             continue
         axis = [k for k in range(3) if abs(way3[k]) == 1]
@@ -568,15 +586,13 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
             raise _Open("not-understood", word)
         k, reach = axis[0], far
         if clear:
-            reach += sum((exact(round(half_extents(replace(s.world.scene.by_id()[o], rotation=(0.0, float(s.yaw[o]), 0.0)))[k], 9)) for o in (i, other)), Fraction(0))
+            reach += sum(
+                (exact(round(half_extents(replace(s.world.scene.by_id()[o], rotation=(0.0, float(s.yaw[o]), 0.0)))[k], 9)) for o in (i, other)),
+                Fraction(0),
+            )
         spot = list(s.at[i])
         spot[k] = s.at[other][k] + way3[k] * reach
         _placed(s, i, (spot[0], spot[1], spot[2]), span, frame, _said(amount, word, clear or middles), [(other, "at"), (other, "yaw")])
-
-
-def _around(c: _Clause, t: Token) -> list[Token]:
-    i = c.tokens.index(t)
-    return c.tokens[max(0, i - 1) : i + 2]
 
 
 def _size(dx: Fraction, dz: Fraction) -> Fraction:
@@ -598,6 +614,9 @@ def _point(s: _State, t: Token) -> Exact:
 def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     c.tokens.remove(verb)
     face = verb if verb.sign == "FACE" else c.take("FACE")
+    while face and c.has("FACE"):
+        # "Oriente la table face au trone" says it twice.
+        c.take("FACE")
     c.take("KEEP")
     if face is None and c.has("TOWARD"):
         face = verb
@@ -630,9 +649,11 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         _done(c)
         for i in ids:
             dx, dz = end[0] - s.at[i][0], end[2] - s.at[i][2]
-            if (dx, dz) == (0, 0):
+            if not dx and not dz:
                 raise _Open("contradiction", ref)
-            yaw = Fraction(math.degrees(math.atan2(dx, dz))) if dx and dz and abs(dx) != abs(dz) else Fraction(round(math.degrees(math.atan2(dx, dz))))
+            yaw = (
+                Fraction(math.degrees(math.atan2(dx, dz))) if dx and dz and abs(dx) != abs(dz) else Fraction(round(math.degrees(math.atan2(dx, dz))))
+            )
             _yawed(s, i, yaw, span, f"faces:{other or 'viewpoint'}", _said(ref), [(i, "at"), *([(other, "at")] if other else [])])
         return
     if few := c.has("FEW"):
@@ -641,6 +662,7 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     if got is None:
         raise _Open("missing-amount", (subjects[-1].end, subjects[-1].end))
     way = c.take("CLOCKWISE", "COUNTER")
+    c.take("FROMABOVE")
     _done(c)
     if way is None and got[0] != 180:
         words = ("clockwise", "counterclockwise") if s.locale == "en" else ("dans le sens horaire", "dans le sens antihoraire")
@@ -649,7 +671,9 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         _yawed(s, i, s.yaw[i] + (-got[0] if way and way.sign == "CLOCKWISE" else got[0]), span, "from above", _said(got[1], way), [(i, "yaw")])
 
 
-def _yawed(s: _State, i: str, yaw: Fraction, span: tuple[int, int], frame: str, said: tuple[tuple[int, int], ...], reads: Iterable[tuple[str, str]]) -> None:
+def _yawed(
+    s: _State, i: str, yaw: Fraction, span: tuple[int, int], frame: str, said: tuple[tuple[int, int], ...], reads: Iterable[tuple[str, str]]
+) -> None:
     if not upright(s.world.scene.by_id()[i]):
         raise _Open("not-understood", span)
     s.yaw[i] = yaw % 360
@@ -672,7 +696,7 @@ def _keep(s: _State, c: _Clause, span: tuple[int, int]) -> None:
         need_more = 2 - len(ids)
         if len(before) < need_more or (c.has("BETWEEN") and len(before) != 2):
             raise _Open("which-object", it)
-        ids += [s.subject and s.object(s.subject) or before[0]] if need_more == 1 else before[:2]
+        ids += [(s.subject and s.object(s.subject)) or before[0]] if need_more == 1 else before[:2]
     got = _amount(c, "length", span)
     if got is None:
         raise _Open("missing-amount", span)
@@ -704,7 +728,7 @@ def _view(s: _State, c: _Clause, span: tuple[int, int]) -> None:
         raise _Open("unknown-object" if unknown else "not-understood" if len(found) > 1 else "which-object", unknown or span)
     c.tokens = [t for t in c.tokens if t.sign not in ("NAME", "IT", "HIDE", "SEE", "NOT", "KEEP")]
     _done(c, "SEEN", "INPLACE")
-    if hide and denied > 1 or (hide and denied == 1 and s.locale == "en"):
+    if (hide and denied > 1) or (hide and denied == 1 and s.locale == "en"):
         raise _Open("not-understood", hide)
     kind: Literal["sees", "hides"] = "hides" if hide or denied % 2 or (denied and s.locale == "fr") else "sees"
     s.add(Want(kind, (looking[0], seen[0]), span, frame="line of sight", said=()), [(i, "at") for i in who])
@@ -752,7 +776,7 @@ def _cue(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         if (joined and got) or ref in ids or relative:
             raise _Open("not-understood", span)
         far = got[0] * (-1 if refs and refs[0].sign == "BEFORE" else 1) if got else Fraction(0)
-        times = {i: s.cues[ref] + far for i in ids}
+        times = dict.fromkeys(ids, s.cues[ref] + far)
         frame, reads = f"cue:{ref}", [(ref, "cue")]
     elif got is None:
         # Two that start together and no word on which of them moves.
@@ -771,6 +795,22 @@ def _cue(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         s.cues[i] = t
         s.add(Want("cue", (i,), span, value=t, frame=frame, said=said), reads)
         s.by[i, "cue"] = len(s.wants) - 1
+
+
+def _unsaid(c: _Clause) -> Token | None:
+    """ "The table: 80 cm upstage." An amount and a way with no verb at all is a move, and an angle is a turn."""
+    amount = c.has("AMOUNT")
+    if c.has(*VERBS) or amount is None or amount.amount is None:
+        return None
+    if amount.amount.kind == "time":
+        return Token("START", amount.start, amount.start)
+    if amount.amount.kind == "angle":
+        return Token("TURN", amount.start, amount.start)
+    moves = c.has(*SIDES, *FIXED, *AXES) and (amount.amount.kind == "length" or amount.amount.problem)
+    unknown = c.has("UNKNOWN")
+    if moves and unknown and not c.has("NAME"):
+        raise _Open("unknown-object", unknown)
+    return Token("MOVE", amount.start, amount.start) if moves else None
 
 
 def _comma(text: str, start: int, end: int) -> int:
@@ -795,10 +835,14 @@ def _clause(s: _State, c: _Clause) -> tuple[tuple[int, int], list[Token]] | None
             raise _Open("condition", (odd.start, _comma(s.text, odd.start, span[1])))
         if (odd := c.has("WHEN")) and not (is_cue and len([t for t in c.tokens if t.sign == "NAME"]) == 2):
             raise _Open("condition", (odd.start, _comma(s.text, odd.start, span[1])))
+        denied = [t for t in c.tokens if t.sign == "NOT"]
+        if denied and (c.has("WITHOUT") or len(denied) > (1 if s.locale == "en" else 2)):
+            # Two of them may cancel out, or may only be said twice.
+            raise _Open("not-understood", denied[-1])
         if c.has("ELSE") and c.has("NOT", "WITHOUT", "INPLACE", "KEEP"):
             _done(c, "ELSE", "NOT", "WITHOUT", "INPLACE", "KEEP", "TOUCH", "MOVE", "MOVING", "TURN", "TURNING")
             return span, []
-        if c.has("WITHOUT") or c.has("TOUCH") or c.has("INPLACE") and not c.has("SEE", "HIDE") and not c.has("AMOUNT"):
+        if c.has("WITHOUT") or c.has("TOUCH") or (c.has("INPLACE") and not c.has("SEE", "HIDE") and not c.has("AMOUNT")):
             if c.has("TOUCH") and not c.has("WITHOUT", "NOT"):
                 raise _Denied("unsupported-action")
             if c.has("INPLACE") and c.has("NOT") and not c.has("TOUCH", "MOVE"):
@@ -812,16 +856,19 @@ def _clause(s: _State, c: _Clause) -> tuple[tuple[int, int], list[Token]] | None
             s.add(Want("protect", tuple(ids), span), ())
             return None
         if is_cue:
-            verb = c.has("MOVE", "START", "DELAY", "HASTEN")
-            if verb is None:
+            verb = c.has("MOVE", "START", "DELAY", "HASTEN") or _unsaid(c)
+            if verb is None or verb.sign == "TURN":
                 raise _Open("not-understood", span)
             _cue(s, c, verb, span)
         elif c.has("HIDE", "SEE"):
             _view(s, c, span)
-        elif verb := c.has("FACE", "TURN"):
+        elif (verb := c.has("FACE", "TURN") or _unsaid(c)) and verb.sign != "MOVE":
+            if verb not in c.tokens:
+                c.tokens.insert(0, verb)
             _turn(s, c, verb, span)
-        elif verb := c.has("MOVE"):
-            c.tokens.remove(verb)
+        elif verb := c.has("MOVE", "START") or _unsaid(c):
+            if verb in c.tokens:
+                c.tokens.remove(verb)
             _move(s, c, verb, span)
         elif c.has("KEEP"):
             _keep(s, c, span)

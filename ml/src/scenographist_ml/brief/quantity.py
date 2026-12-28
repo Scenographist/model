@@ -81,7 +81,9 @@ def _words(text: str, at: int, locale: Locale) -> tuple[Fraction, int] | None:
     if not found:
         return None
     word = found["n"]
-    value = Fraction(1, 2) if "half" in word or "demi" in word else Fraction(1) if word in ("a", "an", "une") else Fraction(_SMALL[locale].index(word))
+    value = (
+        Fraction(1, 2) if "half" in word or "demi" in word else Fraction(1) if word in ("a", "an", "une") else Fraction(_SMALL[locale].index(word))
+    )
     return value + (Fraction(1, 2) if found["half"] else 0), found.end()
 
 

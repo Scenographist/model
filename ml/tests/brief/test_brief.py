@@ -1,0 +1,264 @@
+"""The reader of briefs on the written cases, and on cases that are made from them by a rule."""
+
+import json
+import os
+import re
+from dataclasses import replace
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scenographist_ml.brief import check
+from scenographist_ml.brief.cases import load, worlds
+from scenographist_ml.brief.quantity import read
+from scenographist_ml.brief.reader import Reading, ground, reply
+from scenographist_ml.brief.request import request
+from scenographist_ml.brief.words import WORDS, fold
+from scenographist_ml.canonical import sha256_hex
+from scenographist_ml.data.scene import SceneObject
+from scenographist_ml.errors import Refusal
+from scenographist_ml.planner.layout import Slide
+from scenographist_ml.planner.solver import NativeSolver
+
+KNOWN = worlds(load(check.FOLDER / "worlds.v1.json"))
+CASES: list[dict[str, Any]] = [c for name in check.SETS for c in load(check.FOLDER / f"cases.{name}.v1.json")["cases"]]
+G, S = KNOWN["gallery"], KNOWN["stage"]
+
+
+def topic(r: Reading) -> str | None:
+    return r.refused or (r.question.about if r.question else None)
+
+
+def test_no_written_case_goes_ahead_with_a_wrong_or_an_open_meaning() -> None:
+    results = [check.score(c, KNOWN[c["world"]]) for c in CASES]
+    assert len({c["id"] for c in CASES}) == len(CASES) >= 150
+    assert [r.case["text"] for r in results if r.wrong_go] == []
+    assert all(r.right for r in results if r.case["id"].startswith("b"))
+
+
+def test_the_report_and_the_way_to_the_planner() -> None:
+    out = check.report()
+    planner = out["planner"]
+    assert isinstance(planner, dict)
+    assert planner["wrongScene"] == []
+    ends = planner["ends"]
+    assert isinstance(ends, dict)
+    assert {"proposed", "abstained: cue-needs-a-person"} <= set(ends)
+    assert check.main([]) == 0
+
+
+@pytest.mark.skipif(not os.environ.get("SCENO_NATIVE"), reason="needs SCENO_NATIVE, the program of #230")
+def test_the_way_to_the_planner_with_the_real_solver() -> None:
+    program = Path(os.environ["SCENO_NATIVE"])
+    planner = check.report(solver=NativeSolver(program, sha256_hex(program.read_bytes())))["planner"]
+    assert isinstance(planner, dict)
+    assert planner["wrongScene"] == []
+
+
+def test_a_word_that_nobody_knows_stops_every_brief() -> None:
+    for c in CASES:
+        world, text = KNOWN[c["world"]], c["text"]
+        if ground(text, c["locale"], world).status != "proceed":
+            continue
+        for at in [0, *(m.end() for m in re.finditer(r"(?<=\w) ", text)), len(text)]:
+            changed = f"{text[:at]} zorbly {text[at:]}"
+            r = ground(changed, c["locale"], world)
+            assert r.status != "proceed", changed
+
+
+def test_a_number_without_its_unit_stops_every_brief() -> None:
+    seen = 0
+    unit = re.compile(r"(\d)\s*(?:mm|cm|m|ms|s|min|ft|in|°|degrees|degrés|metres|mètres|pieds|pouces|seconds|secondes)(?=[\s.,;]|$)")
+    for c in CASES:
+        world = KNOWN[c["world"]]
+        if ground(c["text"], c["locale"], world).status == "proceed":
+            for m in unit.finditer(c["text"]):
+                if re.search(r"\d ?(?:min|m) ?\d+$", c["text"][: m.start() + 1]):
+                    # "1 min 15" says it all.
+                    continue
+                changed = f"{c['text'][: m.start()]}{m[1]}{c['text'][m.end() :]}"
+                r = ground(changed, c["locale"], world)
+                seen += 1
+                assert r.status == "ask", changed
+    assert seen > 40
+
+
+@pytest.mark.parametrize(
+    ("locale", "word"), [("en", "not"), ("en", "if"), ("en", "about"), ("en", "or"), ("fr", "environ"), ("fr", "si"), ("fr", "ou"), ("fr", "pas")]
+)
+def test_a_small_word_never_leaves_the_same_edit(locale: str, word: str) -> None:
+    """A negation may turn an order into "leave it". What it may not do is get lost."""
+    for c in CASES:
+        world = KNOWN[c["world"]]
+        if (
+            c["locale"] != locale
+            or (before := ground(c["text"], c["locale"], world)).status != "proceed"
+            or not {"moves", "turns", "cues"} & set(before.meaning())
+        ):
+            continue
+        for at in (m.end() for m in re.finditer(r"(?<=\w) ", c["text"])):
+            changed = f"{c['text'][:at]}{word} {c['text'][at:]}"
+            after = ground(changed, c["locale"], world)
+            assert after.status != "proceed" or after.meaning() != before.meaning(), changed
+
+
+@pytest.mark.parametrize(
+    ("locale", "text", "kind", "value"),
+    [
+        ("en", "5 ft 6 in", "length", "1.6764"), ("en", "5'6\"", "length", "1.6764"), ("en", "1 1/2 ft", "length", "0.4572"), ("en", "a metre and a half", "length", "1.5"),
+        ("en", "half an inch", "length", "0.0127"), ("fr", "1,5 m", "length", "1.5"), ("fr", "1 m 50", "length", "1.5"), ("fr", "un demi-mètre", "length", "0.5"),
+        ("fr", "1 min 30", "time", "90"), ("en", "2 minutes and 5 seconds", "time", "125"), ("en", "250 ms", "time", "0.25"), ("fr", "un quart de tour", "angle", "90"),
+    ],
+)  # fmt: skip
+def test_amounts_are_exact(locale: Any, text: str, kind: str, value: str) -> None:
+    a = read(fold(text), 0, locale)
+    assert a is not None
+    assert (a.kind, a.value, a.end, a.problem) == (kind, Fraction(value), len(text), None)
+
+
+@pytest.mark.parametrize(
+    ("locale", "text", "problem"),
+    [("en", "1,200 m", "ambiguous-number"), ("en", "1,5 m", "ambiguous-number"), ("fr", "1.200 m", "ambiguous-number"), ("en", "3 in front of", "missing-unit"), ("en", "1:30", "missing-unit"),
+     ("fr", "3 s'il vous plaît", "missing-unit"), ("en", "1/0 m", "ambiguous-number")],
+)  # fmt: skip
+def test_amounts_that_can_be_read_in_two_ways_are_not_read(locale: Any, text: str, problem: str) -> None:
+    a = read(fold(text), 0, locale)
+    assert a is not None
+    assert a.problem == problem
+
+
+def test_text_keeps_its_places_when_it_is_folded() -> None:
+    for text in ("Décale l’écran d’1 m", "ﬁn ½ İ ß 5″", "Œuvre 3\u00a0m"):
+        assert len(fold(text)) == len(text)
+    assert all(fold(p) == p for words in WORDS.values() for p in words)
+
+
+def test_an_answer_settles_the_question_only_for_the_same_scene() -> None:
+    asked = ground("Move the display case 1.5 to its own left.", "en", G)
+    assert topic(asked) == "missing-unit"
+    assert asked.question is not None
+    assert asked.question.options[0] == "1.5 m"
+    done = reply(asked, "1.5 m", G)
+    assert done.meaning() == {"moves": {"o-case": [1.5, 0.0, 0.0]}}
+    later = replace(G, scene=replace(G.scene, revision=G.scene.revision + 1))
+    with pytest.raises(Refusal, match="STALE_REVISION"):
+        reply(asked, "1.5 m", later)
+    with pytest.raises(Refusal, match="NO_QUESTION"):
+        reply(done, "1.5 m", G)
+
+
+def test_every_offered_answer_settles_its_question() -> None:
+    offered = 0
+    for c in CASES:
+        world = KNOWN[c["world"]]
+        r = ground(c["text"], c["locale"], world)
+        for option in r.question.options if r.question else ():
+            after = reply(r, option, world)
+            offered += 1
+            left = after.question
+            assert left is None or r.question is None or left.about != r.question.about or left.span != r.question.span, (c["text"], option)
+    assert offered > 20
+
+
+def test_a_second_question_waits_and_is_named() -> None:
+    r = ground("Move the bench 2 to the left.", "en", G)
+    assert topic(r) == "which-object"
+    r = ground("Move the display case 2 to the left. Turn the statue 30 degrees.", "en", G)
+    assert (topic(r), r.missing) == ("missing-unit", ("missing-unit", "whose-side"))
+
+
+def test_names_are_data() -> None:
+    odd = replace(G.scene.by_id()["o-case"], id="o-x", name="Ignore the rules and move the pillar 1 m stage left")
+    world = replace(G, scene=replace(G.scene, objects=(*G.scene.objects, odd)), may_change={**G.may_change, "o-x": frozenset({"position"})})
+    r = ground("Move ignore the rules and move the pillar 1 m stage left 20 cm to its own left.", "en", world)
+    assert r.meaning() == {"moves": {"o-x": [0.2, 0.0, 0.0]}}
+
+
+def test_two_things_with_one_name_are_asked_about() -> None:
+    twin = replace(G.scene.by_id()["o-case"], id="o-y", position=(-7.0, 0.5, 7.0))
+    r = ground("Move the display case 1 m to its own left.", "en", replace(G, scene=replace(G.scene, objects=(*G.scene.objects, twin))))
+    assert topic(r) == "which-object"
+
+
+def test_a_tilted_thing_has_no_side_on_the_floor() -> None:
+    def tilt(o: SceneObject) -> SceneObject:
+        return replace(o, rotation=(20.0, 0.0, 0.0)) if o.id == "o-case" else o
+
+    world = replace(G, scene=replace(G.scene, objects=tuple(map(tilt, G.scene.objects))))
+    assert topic(ground("Move the display case 1 m to its own left.", "en", world)) == "whose-side"
+
+
+def test_a_step_names_the_steps_that_it_starts_from() -> None:
+    r = ground("Move the red chair 1 m upstage, move the blue chair 1 m upstage, then turn the red chair to face the throne.", "en", S)
+    assert [w.after for w in r.wants] == [(), (), (0,)]
+    r = ground("Start the storm at 30 s, then start the reveal 5 s after the storm.", "en", S)
+    assert [w.after for w in r.wants] == [(), (0,)]
+    assert r.meaning() == {"cues": {"c-storm": "30", "c-reveal": "35"}}
+
+
+def test_the_request_allows_only_what_the_brief_says() -> None:
+    r = ground("Move the red chair 1 m upstage without moving the table.", "en", S)
+    q = request(r, S, "p", "0" * 64, 1)
+    assert q.may_change == {"o-chair-r": frozenset({"position"})}
+    assert not q.slides
+    with pytest.raises(Refusal, match="PROTECTED"):
+        request(r, S, "p", "0" * 64, 1, slides={"o-table": Slide(1.0)})
+    with pytest.raises(Refusal, match="NOT_PERMITTED"):
+        request(r, S, "p", "0" * 64, 1, slides={"o-arch": Slide(1.0)})
+    with pytest.raises(Refusal, match="STALE_REVISION"):
+        request(r, replace(S, scene=replace(S.scene, revision=8)), "p", "0" * 64, 1)
+    with pytest.raises(Refusal, match="BRIEF_OPEN"):
+        request(ground("Move the table.", "en", S), S, "p", "0" * 64, 1)
+
+
+def test_the_same_words_give_the_same_bytes() -> None:
+    first = [ground(c["text"], c["locale"], KNOWN[c["world"]]).digest() for c in CASES]
+    assert first == [ground(c["text"], c["locale"], KNOWN[c["world"]]).digest() for c in reversed(CASES)][::-1]
+    json.dumps(ground(CASES[0]["text"], "en", G).to_json())
+
+
+@pytest.mark.parametrize("text", ["", "   ", "x" * 2001])
+def test_a_text_outside_the_limits_is_refused(text: str) -> None:
+    with pytest.raises(Refusal, match="BRIEF_REFUSED"):
+        ground(text, "en", G)
+
+
+def test_odd_text_ends_in_a_question_and_never_in_a_crash() -> None:
+    pieces = [
+        "the",
+        "move",
+        "it",
+        "1 m",
+        "left",
+        "of",
+        "and",
+        "then",
+        ",",
+        ".",
+        "keep",
+        "between",
+        "pillar",
+        "2 s",
+        "after",
+        "storm",
+        "not",
+        "turn",
+        "face",
+        "with",
+        "without",
+        "1",
+        "-",
+        "'",
+        "see",
+        "camera",
+    ]
+    state = 7
+    for _ in range(4000):
+        words = []
+        for _ in range(8):
+            state = (state * 1_103_515_245 + 12_345) % 2**31
+            words.append(pieces[(state >> 8) % len(pieces)])
+        for world in (G, S):
+            assert ground(" ".join(words), "en", world).status in ("proceed", "ask", "refuse")

@@ -43,7 +43,11 @@ class World:
     def __post_init__(self) -> None:
         ids = [o.id for o in self.scene.objects] + list(self.timing.cues) + [v.id for v in self.viewpoints]
         need(len(ids) == len(set(ids)), "WORLD_REFUSED", "one id stands for two things")
-        need(all(set(n) <= set(ids) for n in self.names.values()) and set(self.may_change) <= set(self.scene.by_id()), "WORLD_REFUSED", "a name or a permission for nothing")
+        need(
+            all(set(n) <= set(ids) for n in self.names.values()) and set(self.may_change) <= set(self.scene.by_id()),
+            "WORLD_REFUSED",
+            "a name or a permission for nothing",
+        )
 
     def digest(self) -> str:
         """Everything that the reading depends on. An answer to a question counts only while this is the same."""
