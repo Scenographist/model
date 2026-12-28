@@ -90,3 +90,7 @@ The broker decides again and keeps its own record. Its audit reference is in `ev
 ## Rollback
 
 Nothing starts this server by itself. Revert the commit, or delete the four `mcp/server` folders and this file.
+
+## Separate clients
+
+Each client starts a process of its own, which serves one profile. `tests/cloudflare/mcp/server/sessions.test.ts` runs two at once with their own clients: each sees its own tools and project, a reference or page cursor of the other gives nothing, and one that ends does not touch the other. The same file checks that the connector and the model runtime import nothing of each other's permissions: a grant for a model says nothing about Cloudflare, and the other way round.
