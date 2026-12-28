@@ -222,6 +222,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/cue-proposals/product-parity.test.ts",
+   "tests": [
+    "order, timecodes, firing and saving are the product’s own"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 342,
+   "status": "ran and passed at pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/readiness/readiness.test.ts",
    "tests": [
     "the recorded product state still matches the pinned document"
