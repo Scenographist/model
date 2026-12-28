@@ -1,0 +1,44 @@
+{
+ "alternative": {
+  "adopted": false,
+  "runner": "unchanged"
+ },
+ "candidate": {
+  "checkpointSha256": null,
+  "features": "scene-cue-features/3",
+  "learned": false,
+  "note": "The owned scorer stands in until a ranker has been trained with permission.",
+  "runner": "wishes/2"
+ },
+ "comparators": {
+  "rules": {
+   "decision": null,
+   "reason": null,
+   "runner": "product-reference/1",
+   "state": "available"
+  },
+  "second": {
+   "decision": "Scenographist/scenographist#439 D6",
+   "reason": "hosted inference was withdrawn, so its answers cannot be recorded",
+   "runner": "Workers AI",
+   "state": "withdrawn"
+  }
+ },
+ "data": {
+  "challengeSha256": "9c60df250de434c4bd8608a8f8b0db75e2b680737c71706e250f935bd17176d2",
+  "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+  "seed": "scene-cue-2026-12-27",
+  "split": "test"
+ },
+ "product": {
+  "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "specification": "shared/ranker/spec.ts",
+  "specificationSha256": "a0f91f3e8ffb63338d2b127185aff88bf670b77561f22de7a6333bf911916beb",
+  "thresholds": "evals/ranker/thresholds.v1.json",
+  "thresholdsSha256": "99c349a4efca2bb98d4b2a8006b7e585195eb81fe4cd18d1461e6bb6b8432b68",
+  "thresholdsVersion": "1"
+ },
+ "schema": "scenographist-model.comparison-plan/v1",
+ "task": "rank-editable-operations/1",
+ "vocabulary": "scene-ops/2026-12-11"
+}
