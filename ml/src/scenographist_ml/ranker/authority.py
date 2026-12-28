@@ -1,0 +1,167 @@
+"""A signed permission for one training run (#219), checked here and issued elsewhere.
+
+The product's admission and `native-grant/v1` allow no training: an inference runtime refuses that purpose always. This
+is the same kind of document for the other side, signed in the same way: Ed25519 over a line that names the schema and
+then canonical JSON, by a key that is known by the digest of its public part. This repository can check one. Whether an
+authority counts is a reviewed change to `REVIEWED_AUTHORITY`, and no option or variable stands in for it.
+"""
+
+import base64
+import os
+import platform
+import time
+import unicodedata
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from ..canonical import Json, canonical, digest_of, sha256_hex
+from ..errors import Refusal, need
+from .config import Recipe
+from .grant import Grant, Request, Verifier
+
+GRANT_SCHEMA = "sceno.model.training-grant/v1"
+SIGNED_SCHEMA = "sceno.model.signed-training-grant/v1"
+MAX_GRANT_MS = 90 * 86_400_000
+
+
+@dataclass(frozen=True, slots=True)
+class Authority:
+    """Who issues grants, and what it says now. Every answer is read again for every check."""
+
+    #: Key id to the public key, as SPKI in DER.
+    keys: Mapping[str, bytes]
+    #: Any revocation raises it, which retires every older grant.
+    epoch: Callable[[], int]
+    #: Whether the owner approved this exact grant, by its digest.
+    approved: Callable[[str], bool]
+    #: The kill switch. Anything but `False` stops everything.
+    stopped: Callable[[], bool]
+
+
+#: Nobody has reviewed an authority for training. Changing this line needs the owner and an independent review.
+REVIEWED_AUTHORITY: Authority | None = None
+
+
+def machine_fingerprint() -> str:
+    """What the numbers depend on: the kind of processor, how many, and the versions. No name of a host or a person."""
+    import torch  # noqa: PLC0415
+
+    facts: dict[str, Json] = {
+        "machine": platform.machine(), "system": platform.system(), "processors": os.cpu_count(),
+        "python": platform.python_version(), "torch": str(torch.__version__),
+    }  # fmt: skip
+    return digest_of(facts)
+
+
+def _closed(value: object, keys: tuple[str, ...]) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping) or set(value) != {*keys}:
+        raise Refusal("TRAINING_NOT_AUTHORIZED", "this is not a closed training-grant/v1 document")
+    return value
+
+
+def _hex(value: object, length: int = 64) -> bool:
+    return isinstance(value, str) and len(value) == length and set(value) <= set("0123456789abcdef")
+
+
+def _person(value: object) -> str:
+    need(isinstance(value, str) and 0 < len(value) <= 128, "TRAINING_NOT_AUTHORIZED", "a person is not named")
+    return unicodedata.normalize("NFKC", str(value)).lower()
+
+
+def request_json(request: Request) -> dict[str, Json]:
+    return {
+        "recipeSha256": request.recipe_sha256, "dataManifestSha256": request.manifest_sha256, "codeRevision": request.code_revision,
+        "codeSha256": request.code_sha256, "resumeSha256": request.resume_sha256,
+    }  # fmt: skip
+
+
+def draft(request: Request, recipe: Recipe) -> dict[str, Json]:
+    """Everything of a grant that the run decides. What people decide is null, so this can't be signed by mistake."""
+    return {
+        "schema": GRANT_SCHEMA, "subject": "training-run", "purpose": request.purpose, "request": request_json(request),
+        "dataRights": {"basis": "authored-synthetic", "permits": ["training"], "reviewedBy": None},
+        "machine": {"fingerprint": machine_fingerprint(), "device": "cpu"},
+        "budgets": {"steps": recipe.maxSteps, "seconds": recipe.maxSeconds, "parametersAtMost": 100_000}, "egress": "none",
+        "requestedBy": None, "approvedBy": None, "epoch": None, "notBefore": None, "expiresAt": None,
+    }  # fmt: skip
+
+
+def grant_message(grant: Mapping[str, Any]) -> bytes:
+    """The exact bytes that are signed. The first line keeps a signature from counting for another kind of document."""
+    return f"{GRANT_SCHEMA}\n{canonical(grant)}".encode()
+
+
+def key_id(spki_der: bytes) -> str:
+    return sha256_hex(spki_der)
+
+
+def _genuine(authority: Authority, key: object, grant: Mapping[str, Any], signature: object) -> bool:
+    from cryptography.exceptions import InvalidSignature  # noqa: PLC0415 - only a permission needs it
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey  # noqa: PLC0415
+    from cryptography.hazmat.primitives.serialization import load_der_public_key  # noqa: PLC0415
+
+    der = authority.keys.get(key) if isinstance(key, str) else None
+    if der is None or key_id(der) != key or not isinstance(signature, str):
+        return False
+    public = load_der_public_key(der)
+    if not isinstance(public, Ed25519PublicKey):
+        return False
+    try:
+        public.verify(base64.b64decode(signature, validate=True), grant_message(grant))
+    except (InvalidSignature, ValueError):
+        return False
+    return True
+
+
+def signed(
+    document: object, recipe: Recipe, authority: Authority | None, *,
+    parameters: int, fingerprint: str | None = None, now_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000,
+) -> Verifier:  # fmt: skip
+    """A verifier for `train`. It checks everything again each time it is asked, so a withdrawal counts at once."""
+
+    def no(reason: str) -> Refusal:
+        return Refusal("TRAINING_NOT_AUTHORIZED", reason)
+
+    def check(request: Request) -> Grant:
+        if authority is None:
+            raise no("nobody has reviewed an authority for training (#219)")
+        if authority.stopped() is not False:
+            raise no("the kill switch is on")
+        d = _closed(document, ("schema", "keyId", "grant", "signature"))
+        g = _closed(d["grant"], (
+            "schema", "subject", "purpose", "request", "dataRights", "machine", "budgets", "egress", "requestedBy", "approvedBy", "epoch",
+            "notBefore", "expiresAt",
+        ))  # fmt: skip
+        # Nothing in it means anything before this.
+        if d["schema"] != SIGNED_SCHEMA or not _genuine(authority, d["keyId"], g, d["signature"]):
+            raise no("the authority did not sign this grant")
+        kind = (g["schema"], g["subject"], g["purpose"], g["egress"])
+        if kind != (GRANT_SCHEMA, "training-run", "training", "none") or request.purpose != "training":
+            raise no("a grant for another purpose")
+        if g["request"] != request_json(request) or recipe.digest() != request.recipe_sha256:
+            raise no("a grant for another recipe, data set, code or paused run")
+        rights = _closed(g["dataRights"], ("basis", "permits", "reviewedBy"))
+        if rights["basis"] != "authored-synthetic" or rights["permits"] != ["training"]:
+            raise no("the data may not be used for training")
+        asked = _person(g["requestedBy"])
+        if asked in (_person(g["approvedBy"]), _person(rights["reviewedBy"])):
+            raise no("whoever asked cannot approve or review")
+        here = {"fingerprint": fingerprint or machine_fingerprint(), "device": "cpu"}
+        if g["machine"] != here:
+            raise no("a grant for another machine")
+        limits = _closed(g["budgets"], ("steps", "seconds", "parametersAtMost"))
+        needed = {"steps": recipe.maxSteps, "seconds": recipe.maxSeconds, "parametersAtMost": parameters}
+        if not all(type(limits[k]) is int and v <= limits[k] for k, v in needed.items()):
+            raise no("the recipe wants more than the grant allows")
+        start, end = g["notBefore"], g["expiresAt"]
+        if type(start) is not int or type(end) is not int or not 0 < end - start <= MAX_GRANT_MS or not start <= now_ms() < end:
+            raise no("the grant is not valid now")
+        digest = digest_of(dict(g))
+        if authority.approved(digest) is not True:
+            raise no("the owner has not approved this exact grant")
+        if type(g["epoch"]) is not int or g["epoch"] != authority.epoch():
+            raise no("the grant was revoked")
+        return Grant(digest, request)
+
+    return check

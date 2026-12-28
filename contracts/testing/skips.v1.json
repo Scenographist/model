@@ -56,6 +56,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/bench/hardware/serving.test.ts",
+   "tests": [
+    "the driver measures all three stand-ins as real processes"
+   ],
+   "groups": [],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 247,
+   "status": "ran and passed with Bubblewrap 0.9.0 and Python 3.13 on Linux x86-64, 27 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
    "file": "tests/ci/bundle.test.ts",
    "tests": [],
    "groups": [
@@ -188,6 +204,22 @@
    "remedy": "none: scripts/product-tests.ts sets it"
   },
   {
+   "file": "tests/commercial/handoff.test.ts",
+   "tests": [
+    "the supported product commit has packages but no receipts"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 425,
+   "status": "ran and passed with everything there, at 525c19b and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/commercial/pilot.test.ts",
    "tests": [
     "the supported product commit cannot run the event journey"
@@ -218,6 +250,22 @@
    "issue": 40,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/evaluation/commissioning/first-run.test.ts",
+   "tests": [
+    "the whole life of a first run, with a real process and no model"
+   ],
+   "groups": [],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 42,
+   "status": "ran and passed with Bubblewrap 0.9.0, 27 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
   },
   {
    "file": "tests/evaluation/contracts/product-parity.test.ts",
@@ -354,6 +402,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/index/native.test.ts",
+   "tests": [
+    "the native index over a synthetic repository"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-index)"
+   ],
+   "needs": [
+    "native/target/release/sceno-index, or SCENO_INDEX_BIN: the native index, built from this commit"
+   ],
+   "issue": 228,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
+  },
+  {
    "file": "tests/index/product.test.ts",
    "tests": [
     "index of the locked revision"
@@ -370,6 +434,92 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/integration/withdrawal/chain.test.ts",
+   "tests": [
+    "a text that is withdrawn from the search takes its weight along",
+    "a withdrawal while a plan is made leaves no plan",
+    "one withdrawn file leaves the worker, survives its restart, and takes nothing else along"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-retrieval",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "docs/ml/ingest.md has the command; no workflow has Python, Rust and the product together"
+  },
+  {
+   "file": "tests/integration/withdrawal/restart.test.ts",
+   "tests": [
+    "one file is withdrawn at every step, way: restart",
+    "the same bytes, allowed again, start a new life and end no old refusal"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
+   "file": "tests/integration/withdrawal/size.test.ts",
+   "tests": [
+    "a withdrawal among 10 records",
+    "a withdrawal among 1000 records"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
+   "file": "tests/integration/withdrawal/whole.test.ts",
+   "tests": [
+    "one file is withdrawn at every step, way: epoch",
+    "one file is withdrawn at every step, way: silent",
+    "one file is withdrawn at every step, way: told"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_ML_PYTHON: Python with the packages of ml/uv.lock",
+    "sceno-index and sceno-retrieval, built from native/"
+   ],
+   "issue": 293,
+   "status": "ran and passed with everything there, 27 December 2026: node bin/run.mjs scripts/withdrawal-chain.ts",
+   "remedy": "none for the code; run scripts/withdrawal-chain.ts when a part of the chain changes, because the normal check has not all three programs"
+  },
+  {
    "file": "tests/memory/product.test.ts",
    "tests": [
     "against the real product modules at the pin: sign, install, read, recall, revoke"
@@ -384,6 +534,23 @@
    ],
    "issue": 15,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/ml/scene-cue-parity.test.ts",
+   "tests": [
+    "the product agrees with the Python rules on ids, checks, features and splits"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: its installed packages"
+   ],
+   "issue": 226,
+   "status": "ran and passed with everything there, on the branch of issue 226 and pin 0c37690, 27 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
@@ -420,6 +587,25 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/native/boxes.test.ts",
+   "tests": [
+    "damaged and impossible requests are refused",
+    "it passes the check that this repository has for every accelerator",
+    "moving boxes meet what the exact reference says, in its order",
+    "overlaps and layers are those of a loop with the reference"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 223,
+   "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/kernel.test.ts",
    "tests": [
     "the program gives the digest, the counts, the verdict and the volume of the reference",
@@ -451,6 +637,69 @@
    "issue": 248,
    "status": "ran and passed with the program built, at e8ae0e3, 27 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
+   "file": "tests/native/scene.test.ts",
+   "tests": [
+    "a loop, a lost parent and damaged columns are refused",
+    "an older revision, changed rights and another project get no answer at all",
+    "cues and their ticks are read from the score",
+    "distances, gaps, hierarchy, light and frames are those of the scene query",
+    "every golden scene goes through, and its boxes contain the corners the product gives",
+    "nothing that is sent out names a hidden thing",
+    "what a reader may not see is refused or marked, and cannot be told apart from what is not there"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 224,
+   "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/orchestration/native-tools.test.ts",
+   "tests": [
+    "the real programs answer through the desk",
+    "the supervisor decides who may call, and a second writer or a revoked agent may not"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release)",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "native/target/release: sceno-index, sceno-retrieval and sceno-native, built from this commit"
+   ],
+   "issue": 245,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
+  },
+  {
+   "file": "tests/orchestration/native-workflow.test.ts",
+   "tests": [
+    "a result that is old, foreign or withdrawn ends the run, and a missing program does not",
+    "a stand-in is shown as one, and nothing is learned from it",
+    "an issue, a native lookup, a verified patch, a person, and a note that names the program"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-index)",
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "native/target/release/sceno-index, built from this commit"
+   ],
+   "issue": 245,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
   },
   {
    "file": "tests/orchestration/qualify.test.ts",
@@ -891,6 +1140,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/retrieval/native.test.ts",
+   "tests": [
+    "the native search over a synthetic corpus"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: build native/ first (cargo build --release -p sceno-retrieval)"
+   ],
+   "needs": [
+    "native/target/release/sceno-retrieval, or SCENO_RETRIEVAL_BIN: the native search, built from this commit"
+   ],
+   "issue": 240,
+   "status": "ran and passed with everything there, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests (#220)"
+  },
+  {
    "file": "tests/review/outbox.test.ts",
    "tests": [],
    "groups": [
@@ -909,6 +1174,86 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/runtime/backends/llama-cpp/native.test.ts",
+   "tests": [],
+   "groups": [
+    "the contract server as a confined process"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 232,
+   "status": "ran and passed with Bubblewrap 0.9.0 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/backends/mlx/mlx.test.ts",
+   "tests": [],
+   "groups": [
+    "the real worker over a stand-in for MLX"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 234,
+   "status": "ran and passed with Bubblewrap 0.9.0 and Python 3.13 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/backends/vllm/vllm.test.ts",
+   "tests": [],
+   "groups": [
+    "the real starter over a stand-in for vLLM"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 235,
+   "status": "ran and passed with Bubblewrap 0.9.0 and Python 3.13 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/supervisor/capability.test.ts",
+   "tests": [
+    "the command shows the machine and runs the worker"
+   ],
+   "groups": [],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 225,
+   "status": "ran and passed with Bubblewrap 0.9.0 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
+   "file": "tests/runtime/supervisor/process.test.ts",
+   "tests": [],
+   "groups": [
+    "a real process with no model"
+   ],
+   "reasons": [
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 225,
+   "status": "ran and passed with Bubblewrap 0.9.0 on Linux x86-64, 26 December 2026",
+   "remedy": "none for the code; install Bubblewrap, or read the product workflow, which does"
+  },
+  {
    "file": "tests/scene/assist/assist.test.ts",
    "tests": [
     "scene questions through the gateway and the retrieval engine"
@@ -923,6 +1268,64 @@
    "issue": 25,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/context/context.test.ts",
+   "tests": [
+    "a dispute with a side held back does not come, and one of three sides is not enough to cite",
+    "a fact that did not fit leaves the question open",
+    "a fact that leaves something open answers nothing",
+    "a hidden object is as if it did not exist, a deleted one is named, and another revision gives nothing",
+    "a measurement comes from the scene, and never from a text that states one",
+    "a quoted order stays a string, and nothing found is no answer",
+    "a right that ends while the context is made voids it",
+    "an id that names another thing now makes another state, also under the same revision number",
+    "code goes to engineers only, and weak hits to nobody",
+    "disputed research comes whole or not at all, and one text comes once",
+    "each item says whether it was supplied, computed or inferred, and what is unavailable is no item",
+    "geometry, frames, light, cameras, cues, files and hierarchy all come as computed facts",
+    "names that people gave are never part of a computed fact",
+    "places and fields count as well as texts",
+    "rights are asked per use, and a withdrawal on the way voids everything",
+    "that a file stands in the scene gives nobody a right to it",
+    "the Python side reads the same context",
+    "what the scene could not say stays open, whatever a text says"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 242,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/context/native.test.ts",
+   "tests": [
+    "a cruel name in the native facts stays a name",
+    "a hidden object is one that does not exist, and a list that hides something says so",
+    "everything the scene knows about an object comes as background, and what it does not know is named",
+    "facts about another state of the scene void the context",
+    "the native scene settles what the scene query cannot, with its witnesses",
+    "two programs that disagree about a distance leave none of it",
+    "without a witness, a program or a finite number there is no fact"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision",
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 242,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "build the program with \"cargo build --locked\" in native/, and run scripts/product-tests.ts when this part or the pin changes"
   },
   {
    "file": "tests/scene/contract/contract.test.ts",

@@ -60,6 +60,14 @@ impl Aabb {
     pub fn size(&self) -> P3 {
         [0, 1, 2].map(|k| self.max[k] - self.min[k])
     }
+    /// The square of the shortest distance. It never becomes larger when either box grows, rounding included.
+    #[inline]
+    pub fn distance_squared(&self, o: &Aabb) -> f64 {
+        (0..3).fold(0.0, |s, k| {
+            let d = (self.min[k] - o.max[k]).max(o.min[k] - self.max[k]).max(0.0);
+            s + d * d
+        })
+    }
     /// Larger by `by` on every side, and never smaller than that by rounding.
     pub fn grow(&self, by: f64) -> Aabb {
         Aabb { min: self.min.map(|x| (x - by).next_down()), max: self.max.map(|x| (x + by).next_up()) }

@@ -211,6 +211,8 @@ def serve(worker: Worker, source: BinaryIO | None = None, sink: BinaryIO | None 
         try:
             while (frame := reader.read()) is not None:
                 take(frame)
+                # What was sent may be private, and the next frame may be hours away.
+                del frame
         except ProtocolError as error:
             print(f"channel closed: {error}", file=sys.stderr, flush=True)
             code = 3
@@ -271,3 +273,5 @@ def serve(worker: Worker, source: BinaryIO | None = None, sink: BinaryIO | None 
             large = error.code == "FRAME_TOO_LARGE" or len((control["output"] or {}).get("text", "")) > MAX_TEXT
             code = "OUTPUT_TOO_LARGE" if large else "INTERNAL_ERROR"
             channel.send(_refusal(worker, frame, code, "the answer does not fit into a frame", "failed"))
+        # Neither the question nor the answer stays while the process waits.
+        del frame, event, control, tensors
