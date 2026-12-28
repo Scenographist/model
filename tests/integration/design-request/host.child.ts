@@ -87,9 +87,9 @@ async function work(w: Work, signal: AbortSignal): Promise<string> {
     const worker = live, counted = { ask: (q) => { appendFileSync(file('asked'), `${request.requestId}\n`); return worker.ask(q); } } as Pick<NativeWorker, 'ask'> as NativeWorker;
     const plan: Planned = await planEdit(counted, planner, question, context, { accountId: request.caller.accountId, now, budget: { maxWallMs: 20_000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 20 }, signal });
     lap('plan');
+    // The product has no operation for a cue, so the whole request goes to a person, with the move that belongs to it (#342).
+    if (plan.handoff) { observe({ request: request.requestId, stage: 'plan', status: plan.status, reason: 'CUE_NEEDS_A_PERSON', handoff: plan.handoff }); return JSON.stringify({ refused: 'CUE_NEEDS_A_PERSON', handoff: JSON.stringify(plan.handoff) }); }
     if (plan.status !== 'proposed') { observe({ request: request.requestId, stage: 'plan', status: plan.status, reason: plan.reason }); return JSON.stringify({ refused: plan.reason ?? plan.status }); }
-    // The planner may drop a wish for a cue and say nothing about it. So the question counts here, and not only the plan.
-    if (cue || plan.cues.length) { observe({ request: request.requestId, stage: 'plan', status: 'refused', reason: 'CUE_NEEDS_A_PERSON', cues: plan.cues }); return JSON.stringify({ refused: 'CUE_NEEDS_A_PERSON' }); }
     const ops = plan.edit!.body.actions.map((a) => a.op as MoveOp), witnesses = digestJson([asked.documentSha256, context.digest, ...context.items.map((i) => i.id).sort()]);
     const link: Link = { project: context.scene.projectId, scene: context.scene.sceneId, revision: context.scene.revision, documentSha256: context.scene.sha256, opsSha256: opsDigest(ops), witnesses };
     // The ranker in Python reads the context itself and checks the edit once more. Its stage is shadow, so its order counts for nobody.
