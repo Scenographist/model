@@ -1,0 +1,550 @@
+{
+ "schema": "sceno.model.layout-coverage-receipt/v1",
+ "commit": "83b85c439d53360d26290ca48f7f46c78c7704a2",
+ "date": "2026-12-28",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "manifestSha256": "6456bde1b4f012a34287d52374684bcb238d353a8766f20972a725942970d6a9",
+ "programSha256": "1d854ef286a6de378eb6c5705ba4bc864d1bedf6524292f34729bbc638df5fb0",
+ "python": "3.13.18",
+ "machine": "x86_64",
+ "reported": [
+  {
+   "id": "w2e014cead705.v0",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "w2e014cead705.v1",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "w57da82c88b23.v1",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "w7599a08d401f.v0",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "wca37b3b2e4b0.v1",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "w42190cf66919.v0",
+   "class": "incorrect-expected-label",
+   "proof": "hidden",
+   "solverBefore": "alternatives",
+   "solverNow": "alternatives",
+   "conflicts": []
+  },
+  {
+   "id": "w42190cf66919.v1",
+   "class": "incorrect-expected-label",
+   "proof": "hidden",
+   "solverBefore": "alternatives",
+   "solverNow": "alternatives",
+   "conflicts": []
+  },
+  {
+   "id": "w653d9d560dd0.v0",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "w7f48ae5fe34d.v0",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  },
+  {
+   "id": "w7f48ae5fe34d.v1",
+   "class": "incorrect-expected-label",
+   "proof": "route-order",
+   "solverBefore": "exhausted",
+   "solverNow": "infeasible",
+   "conflicts": [
+    [
+     "rule-0/1",
+     "LEAVES_ZONE"
+    ]
+   ]
+  }
+ ],
+ "rooms": {
+  "aligned": {
+   "rooms": 60,
+   "questionsSha256": "092133ce0841b987a86129fd9bf3438995439350151080b5a2b7962543787df3",
+   "withAnAnswer": 60,
+   "bestChoices": 495,
+   "kept": {
+    "planner": 188,
+    "plannerAll": 479,
+    "wholeGrid": 495
+   },
+   "answered": {
+    "planner": 60,
+    "plannerAll": 60,
+    "wholeGrid": 60
+   },
+   "broken": 0,
+   "denied": 0,
+   "proved": 0,
+   "missedRooms": [],
+   "confirmed": 60,
+   "asked": 60,
+   "regretM": {
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 1.16157
+   },
+   "msWithANewProcess": {
+    "p50": 13.65,
+    "p95": 31.07
+   }
+  },
+  "narrow": {
+   "rooms": 60,
+   "questionsSha256": "5e9a37e8b02b34f83d89a9503a007edfd4a37e6ca3dd18fa1556acfd6581e2ca",
+   "withAnAnswer": 24,
+   "bestChoices": 81,
+   "kept": {
+    "planner": 24,
+    "plannerAll": 44,
+    "wholeGrid": 45
+   },
+   "answered": {
+    "planner": 24,
+    "plannerAll": 24,
+    "wholeGrid": 24
+   },
+   "broken": 0,
+   "denied": 0,
+   "proved": 16,
+   "missedRooms": [],
+   "confirmed": 24,
+   "asked": 24,
+   "regretM": {
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "msWithANewProcess": {
+    "p50": 12.19,
+    "p95": 15.15
+   }
+  }
+ },
+ "lists": [
+  {
+   "size": 1,
+   "allowed": 1,
+   "v1": "answers",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 20,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "shortlist": {
+    "kept": 20,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "of": 20,
+   "onePassMs": {
+    "p50": 0.12,
+    "p95": 0.14
+   },
+   "twoPassesMs": {
+    "p50": 0.84,
+    "p95": 0.96
+   },
+   "twoPassesPeakBytes": 21627,
+   "listBytes": 115
+  },
+  {
+   "size": 16,
+   "allowed": 7,
+   "v1": "answers",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "shortlist": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "of": 60,
+   "onePassMs": {
+    "p50": 0.72,
+    "p95": 0.77
+   },
+   "twoPassesMs": {
+    "p50": 2.53,
+    "p95": 2.93
+   },
+   "twoPassesPeakBytes": 53699,
+   "listBytes": 1844
+  },
+  {
+   "size": 63,
+   "allowed": 25,
+   "v1": "answers",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "shortlist": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "of": 60,
+   "onePassMs": {
+    "p50": 2.51,
+    "p95": 2.88
+   },
+   "twoPassesMs": {
+    "p50": 8.14,
+    "p95": 8.39
+   },
+   "twoPassesPeakBytes": 169134,
+   "listBytes": 7275
+  },
+  {
+   "size": 64,
+   "allowed": 29,
+   "v1": "answers",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "shortlist": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "of": 60,
+   "onePassMs": {
+    "p50": 2.87,
+    "p95": 3.2
+   },
+   "twoPassesMs": {
+    "p50": 8.31,
+    "p95": 8.62
+   },
+   "twoPassesPeakBytes": 172625,
+   "listBytes": 7393
+  },
+  {
+   "size": 65,
+   "allowed": 29,
+   "v1": "LIMIT_REFUSED",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "shortlist": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "of": 60,
+   "onePassMs": {
+    "p50": 2.86,
+    "p95": 2.94
+   },
+   "twoPassesMs": {
+    "p50": 8.22,
+    "p95": 8.66
+   },
+   "twoPassesPeakBytes": 170229,
+   "listBytes": 7514
+  },
+  {
+   "size": 128,
+   "allowed": 50,
+   "v1": "LIMIT_REFUSED",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 50,
+    "first": 15,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.00362
+    }
+   },
+   "shortlist": {
+    "kept": 60,
+    "first": 20,
+    "regret": {
+     "p50": 0.0,
+     "max": 0.0
+    }
+   },
+   "of": 60,
+   "onePassMs": {
+    "p50": 4.89,
+    "p95": 5.28
+   },
+   "twoPassesMs": {
+    "p50": 14.64,
+    "p95": 15.59
+   },
+   "twoPassesPeakBytes": 327481,
+   "listBytes": 14786
+  },
+  {
+   "size": 1024,
+   "allowed": 447,
+   "v1": "LIMIT_REFUSED",
+   "differentScores": 0,
+   "chunkWinners": {
+    "kept": 20,
+    "first": 6,
+    "regret": {
+     "p50": 0.001241,
+     "max": 0.024521
+    }
+   },
+   "shortlist": {
+    "kept": 21,
+    "first": 6,
+    "regret": {
+     "p50": 0.011365,
+     "max": 0.143259
+    }
+   },
+   "of": 60,
+   "onePassMs": {
+    "p50": 44.44,
+    "p95": 45.53
+   },
+   "twoPassesMs": {
+    "p50": 123.5,
+    "p95": 126.55
+   },
+   "twoPassesPeakBytes": 2478944,
+   "listBytes": 118203
+  }
+ ],
+ "edges": {
+  "invalidPlacesAreNeverRead": true,
+  "tiesGoById": true,
+  "refusedBetweenThePasses": [
+   "STALE_REVISION",
+   "STALE_REVISION",
+   "STALE_REVISION",
+   "STALE_REVISION"
+  ],
+  "v1": "takes 64 and refuses 65"
+ },
+ "limitsHeld": {
+  "brokenLayouts": true,
+  "deniedPlaces": true,
+  "alignedRecallFullBudget": true,
+  "twoPassDifferentScores": true
+ },
+ "withTorch": {
+  "torch": "2.16.0+cpu",
+  "lists": [
+   {
+    "size": 1,
+    "largestDifference": 0.0,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 1.0,
+    "wholeMs": {
+     "p50": 0.229,
+     "p95": 0.412
+    },
+    "twoPassesMs": {
+     "p50": 0.179,
+     "p95": 0.272
+    }
+   },
+   {
+    "size": 16,
+    "largestDifference": 1.7881393432617188e-07,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 1.0,
+    "wholeMs": {
+     "p50": 0.271,
+     "p95": 0.475
+    },
+    "twoPassesMs": {
+     "p50": 0.214,
+     "p95": 0.437
+    }
+   },
+   {
+    "size": 63,
+    "largestDifference": 1.1920928955078125e-07,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 1.0,
+    "wholeMs": {
+     "p50": 0.284,
+     "p95": 0.501
+    },
+    "twoPassesMs": {
+     "p50": 0.225,
+     "p95": 0.432
+    }
+   },
+   {
+    "size": 64,
+    "largestDifference": 1.1920928955078125e-07,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 1.0,
+    "wholeMs": {
+     "p50": 0.281,
+     "p95": 0.481
+    },
+    "twoPassesMs": {
+     "p50": 0.232,
+     "p95": 0.433
+    }
+   },
+   {
+    "size": 65,
+    "largestDifference": 1.1920928955078125e-07,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 0.8,
+    "wholeMs": {
+     "p50": 0.275,
+     "p95": 0.463
+    },
+    "twoPassesMs": {
+     "p50": 0.334,
+     "p95": 0.45
+    }
+   },
+   {
+    "size": 128,
+    "largestDifference": 1.4156103134155273e-07,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 0.9333333333333333,
+    "wholeMs": {
+     "p50": 0.32,
+     "p95": 0.516
+    },
+    "twoPassesMs": {
+     "p50": 0.382,
+     "p95": 0.507
+    }
+   },
+   {
+    "size": 1024,
+    "largestDifference": 1.4901161193847656e-07,
+    "topKeptByTwoPasses": 1.0,
+    "topKeptByChunkWinners": 0.7833333333333331,
+    "wholeMs": {
+     "p50": 0.83,
+     "p95": 0.977
+    },
+    "twoPassesMs": {
+     "p50": 2.694,
+     "p95": 2.92
+    }
+   }
+  ],
+  "over64": "BATCH_REFUSED"
+ }
+}
