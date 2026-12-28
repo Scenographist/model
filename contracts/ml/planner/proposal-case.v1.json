@@ -800,6 +800,7 @@
     "status": "alternatives"
    }
   },
+  "handoff": null,
   "permission": "grant-1",
   "proposalOnly": true,
   "reason": null,
@@ -826,6 +827,6 @@
     "value": 3.5
    }
   ],
-  "sha256": "14ef633e44d9a01595ab6fe4848bffe14c53c87fef9b8b20d67460974880d2b0"
+  "sha256": "163501d75ec234c0b99917926fe375ba5dd015563b9001a75812008883a5ffef"
  }
 }
