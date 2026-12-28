@@ -66,6 +66,8 @@ Analytics mark a step as open until one hour after its end. A baseline sets `max
 
 `logs.query` is disabled because #92 found only a write permission for it. The description pinned here now names
 `Workers Observability Read` for the same call, next to the write group. Both spellings are in `official.v1.json`.
+On 21 December 2026 Cloudflare also announced an account permission [`Observability Read`](https://developers.cloudflare.com/changelog/post/2026-12-21-observability-and-dashboards-roles/),
+which reads Workers Observability and cannot write. It reaches further than one Worker: all analytics, dashboards and Logpush jobs of the account and its zones.
 Nothing was changed: whether the read group is enough has to be tried by a person with a real token, and
 enabling it is a decision about policy.
 
@@ -83,6 +85,12 @@ enabling it is a decision about policy.
 | D1 to its migrations, bucket to its public addresses | Views of `state.inspect`, not relations |
 
 An edge needs an equal provider identity, or a link that the assignment states. Equal names never make one.
+
+## A second source
+
+On 28 December 2026 the 68 REST calls were compared with Cloudflare's own SDK for TypeScript, the npm package `cloudflare` 7.5.0. It has 65 of them
+with the same method and path. The three calls of Workers Builds (`/builds/…`) are only in the pinned description. The SDK is made by the same
+provider, so this shows that the calls are still current. It does not show that they work for a real account.
 
 ## Update
 

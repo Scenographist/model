@@ -31,6 +31,9 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   { test: 'a golden scene drawn wrong in one way at a time', unless: 'SCENO_PLAYWRIGHT', why: 'It needs a browser.' },
   { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
   { test: 'the native index over a synthetic repository', unless: 'native/target/release/sceno-index', reason: 'blocked: build native/ first (cargo build --release -p sceno-index)', why: 'It needs the index program, and this job builds none yet (#220).' },
+  ...['the program gives the digest, the counts, the verdict and the volume of the reference', 'the program refuses with the codes of the reference and goes on']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
+  { test: 'the Rust process gives the counted answers for every known mesh', unless: 'native/target/release/sceno-compute', why: 'It needs the built Rust program. The workflow Native builds it and runs this.' },
   ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
 ];
 

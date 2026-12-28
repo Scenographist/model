@@ -33,6 +33,11 @@ test("the viewport facts are what the product's source says at the pin", needsPr
   assert.ok(shapes.includes("new THREE.SpotLight(new THREE.Color(p.colour), 40, 0, THREE.MathUtils.degToRad(p.beamAngle / 2), 0.3, 1.5)"));
   assert.ok(!/toneMapping|outputColorSpace|\.environment\b/.test(studio + shapes), "the viewport now sets one of the defaults"); assert.ok(!/spot\.castShadow/.test(shapes));
   assert.equal(JSON.parse(read("package.json")).dependencies.three, VIEWPORT.version);
+  // Three angles give another position in another order. The viewport names the order each time it turns something.
+  const turns = (source: string) => [...source.matchAll(/rotation\.set\(([^;]*)\);/g)].map((m) => /"ZYX"/.test(m[1]!));
+  assert.deepEqual(turns(studio), [true, true]);
+  // A known fault of the product: the dashed preview of a suggested change leaves the order out. When this fails, take it out of docs/look.md.
+  assert.deepEqual(turns(read("client/src/components/studio/command-rail.tsx")), [false]);
 });
 
 test("white on top is too bright, and a metal has nothing to reflect", needsProduct, async () => {
