@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-28T09:45:26.804Z",
+  "at": "2026-12-28T10:12:19.287Z",
   "main": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
   "issues": [
    {
@@ -844,10 +844,10 @@
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "01dc1b6783d46257d012cc4c4a3d4d91b852966c",
+    "head": "15d0f8c9125248e84cc4ebda2abeabf15777508f",
     "base": "main",
     "branch": "s06/stage-refresh",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 212,
@@ -1079,7 +1079,7 @@
     "head": "dd06ffe52f9f9bc2244826b5409406c5944eb053",
     "base": "main",
     "branch": "s06/integration",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 297,
@@ -1087,7 +1087,7 @@
     "head": "27c8bb64b4ff5d71bc553726db1759132b03f415",
     "base": "s06/integration",
     "branch": "s06/one-protocol",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 298,
@@ -1119,7 +1119,7 @@
     "head": "6f8a135b5a7608ee5e6a65dc7a40ec9aab60e446",
     "base": "s06/one-protocol",
     "branch": "s06/service-wiring",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 302,
@@ -1159,7 +1159,7 @@
     "head": "3d2fd43b8390b9bd95721d5a09b3a90410f452d9",
     "base": "s06/service-wiring",
     "branch": "s06/bench-classes",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 309,
@@ -1180,7 +1180,7 @@
    {
     "number": 311,
     "title": "Rehearse the merge of all native branches in a throwaway repository",
-    "head": "cd6577d154c05b009da5c2f9c6fa374d4388f58f",
+    "head": "3d84bb01cf8d0f44324ed4961892e2aa84ebb39c",
     "base": "main",
     "branch": "s06/stack-rehearsal",
     "checks": "waiting"
@@ -1324,10 +1324,10 @@
    {
     "number": 348,
     "title": "Replay one design request through every process (#345)",
-    "head": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f",
+    "head": "7aaa351efb28c752f46019fef466d80a56fd4895",
     "base": "native/294-eligibility",
     "branch": "s06/design-request",
-    "checks": "failed"
+    "checks": "waiting"
    },
    {
     "number": 349,
@@ -1359,7 +1359,7 @@
     "head": "ac80414df1dadc64c47c368d536183d97704183c",
     "base": "s06/bench-classes",
     "branch": "s06/outcome-arms",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 353,
@@ -1623,12 +1623,12 @@
     "head": "71cdf4d0b29e6a597dac9af7301855593b7adcba",
     "base": "s06/native-ci",
     "branch": "s06/dependency-review",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 407,
     "title": "Keep releases and recovery cases across a restart (#96, #99)",
-    "head": "bfbec33129edb5ff49aea69ec8c9580126caae69",
+    "head": "91fbc294ef1b5401775c54cc233d14daa4382d71",
     "base": "main",
     "branch": "cf/release-journal",
     "checks": "waiting"
@@ -1636,7 +1636,7 @@
    {
     "number": 408,
     "title": "Compare the product's reading of a request with ours (#399)",
-    "head": "d7413b10eea302ba246fee6ff66ed12cfa326be3",
+    "head": "bf799dd96f37df765c7c1bbf88ca9c033cef9563",
     "base": "s06/design-request",
     "branch": "s06/request-routing",
     "checks": "waiting"
@@ -1644,7 +1644,7 @@
    {
     "number": 409,
     "title": "Run all four change executors as MCP jobs (#100)",
-    "head": "466e00049d2a386070b64de5cbc6c0405bd768f2",
+    "head": "359d730fe643f593474c2799e2dc961c4c7fc912",
     "base": "cf/release-journal",
     "branch": "cf/executor-jobs",
     "checks": "waiting"
@@ -1655,6 +1655,30 @@
     "head": "3c96d9e6234b4b9016412ffbe518c02eee981ed2",
     "base": "main",
     "branch": "claude/eager-dijkstra-d74moj-spatial-status",
+    "checks": "waiting"
+   },
+   {
+    "number": 411,
+    "title": "Keep incidents across a restart, with evidence from the ledger and metrics (#107)",
+    "head": "f235262aa9ef89602086832e1c8fa847c990f5e3",
+    "base": "cf/executor-jobs",
+    "branch": "cf/incident-restart",
+    "checks": "waiting"
+   },
+   {
+    "number": 412,
+    "title": "Search the product's documents, workflows and settings (#9, #10)",
+    "head": "e45dc2516c2bfaa034aa53766731457c57c60a8d",
+    "base": "main",
+    "branch": "claude/10-document-search",
+    "checks": "waiting"
+   },
+   {
+    "number": 413,
+    "title": "Never forget the epoch of a project (#326)",
+    "head": "6164160a0d3372b7123b7a65feb8b8141fd3c51f",
+    "base": "native/326-buffers",
+    "branch": "s02/326-epochs",
     "checks": "waiting"
    }
   ]
@@ -1667,9 +1691,9 @@
    "failing": []
   },
   "stack": {
-   "commit": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f",
+   "commit": "7aaa351efb28c752f46019fef466d80a56fd4895",
    "verdict": "failed",
-   "text": "72 pull requests are in it, with the three choices of the owner. 31 of 32 checks pass. The licence of cffi fails, because the owner declined it. No test failed: TypeScript 3,825 passed, with the product at the pin 4,341, Rust 473, Python 1,841.",
+   "text": "72 pull requests are in it, with the three choices of the owner. At 7fcedd91, 31 of 32 checks passed. The licence of cffi fails, because the owner declined it. TypeScript 3,825 passed, with the product at the pin 4,341, Rust 473, Python 1,841. The replay of one whole request was not in that run and failed on GitHub over the code of one refusal. It is repaired at the commit named here, and passes there.",
    "heads": [
     {
      "pull": 259,
@@ -1961,7 +1985,7 @@
     },
     {
      "pull": 348,
-     "head": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f"
+     "head": "7aaa351efb28c752f46019fef466d80a56fd4895"
     },
     {
      "pull": 308,
@@ -2217,7 +2241,8 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    256
+    256,
+    412
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -2248,7 +2273,8 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    270
+    270,
+    412
    ],
    "agentReview": "No finding is known. The part from #166 has no review of any kind.",
    "personReview": null,
@@ -2642,7 +2668,8 @@
    "onMain": "850433b",
    "pulls": [
     263,
-    283
+    283,
+    410
    ],
    "agentReview": "The defects that agent reviews found are repaired in #203, which is on `main`.",
    "personReview": null,
@@ -2679,7 +2706,8 @@
    ],
    "onMain": "48bf4a5",
    "pulls": [
-    267
+    267,
+    410
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -2740,7 +2768,8 @@
    "onMain": "48bf4a5",
    "pulls": [
     384,
-    385
+    385,
+    410
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -2779,7 +2808,8 @@
    "onMain": "058935a",
    "pulls": [
     267,
-    266
+    266,
+    410
    ],
    "agentReview": "No finding is known.",
    "personReview": null,
@@ -3634,7 +3664,7 @@
    "pulls": [
     407
    ],
-   "agentReview": "No finding is known.",
+   "agentReview": "An agent of another session read pull requests 407 and 409 on 28 December. In 407 it found that clearing out old records can remove the last known good release that an incident repair still needs, and three smaller gaps. None writes twice or reaches another project. The author repaired all four the same morning.",
    "personReview": null,
    "blocker": null,
    "note": "A real release also needs to know what the version etag of the provider is."
@@ -3715,7 +3745,7 @@
    "pulls": [
     407
    ],
-   "agentReview": "No finding is known.",
+   "agentReview": "An agent of another session read pull requests 407 and 409 on 28 December. In 407 it found that clearing out old records can remove the last known good release that an incident repair still needs, and three smaller gaps. None writes twice or reaches another project. The author repaired all four the same morning.",
    "personReview": null,
    "blocker": null,
    "note": ""
@@ -3741,8 +3771,10 @@
     "tests/cloudflare/changes/hosted/jobs.test.ts"
    ],
    "onMain": "48bf4a5",
-   "pulls": [],
-   "agentReview": "No finding is known.",
+   "pulls": [
+    409
+   ],
+   "agentReview": "An agent of another session read pull request 409 on 28 December and found nothing. It ran 27 tests and a crash at each of 9 lines.",
    "personReview": null,
    "blocker": null,
    "note": "The HTTP contract is off."
@@ -3929,7 +3961,9 @@
     "tests/cloudflare/governance/supervised/*.test.ts"
    ],
    "onMain": "dc25890d",
-   "pulls": [],
+   "pulls": [
+    411
+   ],
    "agentReview": "An audit of 27 December found six defects on `main`. They are repaired on `main` since pull request 303, and only the author of the repairs has looked at that.",
    "personReview": null,
    "blocker": null,
@@ -5717,7 +5751,8 @@
    "onMain": null,
    "pulls": [
     353,
-    356
+    356,
+    413
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
