@@ -26,7 +26,7 @@ def unsaid(reading: Reading) -> tuple[str, ...]:
         elif w.kind == "turn" and (w.frame or "").startswith("faces:"):
             out.append("faces: the planner is told an angle, and not what has to be faced")
         elif w.kind == "cue":
-            out.append("cue: the product's edit has no time, so it goes to a person beside the edit")
+            out.append("cue: the product's edit has no time, so all of it goes to a person")
     return tuple(dict.fromkeys(out))
 
 
