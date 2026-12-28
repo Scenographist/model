@@ -41,6 +41,23 @@ test('list, search and get show assigned resources only', async () => {
   for (const hidden of ['unrelated', CANARY, ACCOUNT, 'etag-']) assert.ok(!all.includes(hidden), hidden);
 });
 
+test('a zone or an account with many resources still shows what else it is connected to', async () => {
+  const names = Array.from({ length: 120 }, (_, i) => `w${String(i).padStart(3, '0')}`);
+  const w = world(scopeOf({ resources: names.map((n) => worker(n)) }));
+  w.answer = provider(names);
+  const inv = inventory(w);
+  const account = items(await ask(inv, 'inventory.list', { kind: 'account' }))[0]!.ref;
+  // A kind that sorts after `owns`, so that only the rule puts it first.
+  const [first, last] = [names[0]!, names.at(-1)!].map((providerId) => ({ kind: 'worker', providerId }) as const);
+  const scope = { kind: 'account', providerId: ACCOUNT } as const;
+  inv.session.learn(w.scope!, [{
+    kind: 'worker', account: 'main', subject: first!.providerId, nodes: [], edgesOnly: true, coverage: { state: 'complete', reasons: [], calls: 1, observedAt: '2026-01-01T00:00:00.000Z' },
+    edges: [{ kind: 'routesTo', from: last!, to: scope }],
+  }]);
+  const got = (await inv.call('inventory.get', { v: 1, requestId: REQUEST_ID, target: account })).data as { edges: { kind: string }[]; moreEdges: boolean };
+  assert.deepEqual([got.edges.length, got.moreEdges, got.edges[0]!.kind, new Set(got.edges.slice(1).map((e) => e.kind))], [100, true, 'routesTo', new Set(['owns'])]);
+});
+
 test('the answer does not change with the number of unrelated resources', async () => {
   const answers = [];
   for (const extra of [0, 500]) {

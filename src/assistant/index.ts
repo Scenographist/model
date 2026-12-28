@@ -13,6 +13,7 @@ import { Gatherer, type EvidenceBudget, type Excerpt } from "./evidence.ts";
 import { RUNTIME_STATE, unanswerable } from "./question.ts";
 import type { InferencePort, RetrievalPort } from "./ports.ts";
 
+export { documentsFrom, type Page } from "./documents.ts";
 export { exactSources } from "./exact-sources.ts";
 export { unanswerable, type Unanswerable } from "./question.ts";
 export { namesIn, type EvidenceBudget, type Excerpt } from "./evidence.ts";

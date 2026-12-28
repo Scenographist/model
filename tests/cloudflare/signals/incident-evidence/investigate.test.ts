@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { digestJson } from '../../../../src/core/digest.ts';
 import { timeline, type EvidenceEvent } from '../../../../src/cloudflare/signals/incident-evidence/events.ts';
 import { at, buckets, deployment, drift, event, facts, NOW, PAIR, read, REFS, refOf, STORY, WINDOW } from '../../../../src/cloudflare/signals/incident-evidence/fixtures.ts';
-import { PAIR_REASONS, type Facts } from '../../../../src/cloudflare/signals/incident-evidence/facts.ts';
+import { PAIR_REASONS, parseBucket, type Facts } from '../../../../src/cloudflare/signals/incident-evidence/facts.ts';
 import { compare, compareWithin, investigate, order, type Cause, type Investigation } from '../../../../src/cloudflare/signals/incident-evidence/investigate.ts';
 
 const run = (o: Partial<Facts> = {}, now = NOW): Investigation => investigate(facts(o), WINDOW, now);
@@ -341,4 +341,52 @@ test('what is kept of too many events does not depend on their order', () => {
   assert.ok(digestJson(a) === digestJson(b) && a.events.length === 10_000 && a.notes.includes('events-cut'));
   const once = timeline([...many.slice(0, 9_999), ...many.slice(0, 9_999)], WINDOW, NOW);
   assert.deepEqual([once.events.length, once.notes], [9_999, ['repeats-dropped']], 'repeats take no room');
+});
+
+test('a list without a time that it reaches to, or that is no list, was not read', () => {
+  // Without `through` nobody knows how late the numbers are.
+  for (const broken of [{ state: 'read', items: buckets(), more: false }, { state: 'read', items: buckets(), more: false, through: NaN }, { state: 'read', items: 'none', more: false, through: NOW }]) {
+    const r = investigate({ ...facts(), buckets: broken as never }, WINDOW, NOW);
+    assert.ok(r.missingEvidence.includes('metrics-unreadable'), JSON.stringify(r.missingEvidence));
+    assert.ok(r.componentStates.every((c) => c.state !== 'healthy'));
+  }
+});
+
+test('one broken measurement is left out, whatever is broken in it', () => {
+  const good = buckets()[1]!;
+  for (const odd of [{ from: 'noon' }, { from: 0 }, { to: NaN }, { to: good.from }, { to: good.from - 1 }, { requests: -1 }, { errors: 1.5 }, { errors: 201 }, { backlog: '3' }, { oldestAgeSeconds: -1 }, { versionRef: 'v1' }, { resourceRef: 'worker' }])
+    assert.equal(parseBucket({ ...good, ...odd }), null, JSON.stringify(odd));
+  assert.deepEqual(parseBucket(good), good);
+});
+
+test('a change before the window or at its end explains nothing in it', () => {
+  for (const minute of [-10, 120]) {
+    const r = run({ buckets: read(rising(70)), changes: read([deployment(minute)]) });
+    assert.deepEqual([r.notes.includes('changes-outside'), cause(r, 'release')], [true, undefined], String(minute));
+  }
+  assert.ok(cause(run({ buckets: read(rising(70)), changes: read([deployment(0)]) }), 'release'), 'the first moment belongs to the window');
+});
+
+test('versions are asked for only where a deployment of the failing part changed one', () => {
+  const missing = (...changes: ReturnType<typeof deployment>[]) => run({ buckets: read(rising(70)), changes: read(changes) }).missingEvidence.includes('no-version-comparison');
+  assert.deepEqual([missing(deployment(58)), missing(drift(58)), missing(drift(58, { versionRef: REFS.v2 })), missing(deployment(58, { versionRef: null })), missing(deployment(58, { resourceRef: REFS.pages }))], [true, false, false, false, false]);
+});
+
+test('the version that differs is shown for the time that both ran, with the errors of the new one', () => {
+  // The errors begin at minute 70. The old version runs all the time, and the new one has traffic only from minute 80.
+  const r = run({ buckets: read(buckets({ errors: (m) => (m >= 70 ? 250 : 5), versions: (m) => (m >= 80 ? { [REFS.v1]: { requests: 500, errors: 1 }, [REFS.v2]: { requests: 500, errors: 249 } } : m >= 60 ? { [REFS.v1]: { requests: 1_000, errors: 5 } } : {}) })), changes: read([deployment(58)]) });
+  const shown = r.signals.find((s) => s.code === 'version-differs')!;
+  assert.deepEqual([shown.from, shown.to, shown.count, cause(r, 'release')!.level], [at(80), at(120), 249 * 8, 'hypothesis']);
+});
+
+test('the release that made the pair does not count as what ended the errors', () => {
+  // Released in the first minutes of the errors, so the order is not clear. That they ended is a fact against the pair.
+  const r = run({ buckets: read(buckets({ errors: (m) => (m >= 30 && m < 50 ? 250 : 5) })), changes: read([deployment(32)]), pair: read([INCOMPATIBLE]) });
+  const ended = r.signals.find((s) => s.code === 'ended-by-itself')!;
+  assert.ok(cause(r, 'release-pair')!.contrary.includes(ended.ref));
+});
+
+test('of two delays the longer queue comes first, and of two equal ones the earlier', () => {
+  const effects = (early: number, late: number) => { const r = run({ buckets: read(buckets({ backlog: (m) => (m >= 20 && m < 35 ? early : m >= 70 && m < 85 ? late : 3) })), changes: read([drift(5)]) }); return [...new Set(r.possibleCauses.map((c) => c.effectRef))].map((ref) => r.signals.find((s) => s.ref === ref)!.from); };
+  assert.deepEqual([effects(2_000, 9_000), effects(9_000, 2_000), effects(5_000, 5_000)], [[at(70), at(20)], [at(20), at(70)], [at(20), at(70)]]);
 });

@@ -131,7 +131,8 @@ test('a stop, drift or a broken journal sends nothing', async () => {
     await w.approve(1);
     await change(w);
     const posts = w.posts(), r = await w.call('worker.upload', 1);
-    assert.deepEqual([r.status, w.posts()], [what === 'journal' ? 'unavailable' : 'denied', posts], what);
+    // Only a target that moved on is worth another look by the caller.
+    assert.deepEqual([r.status, r.error!.code, w.posts()], [...({ stop: ['denied', 'DENIED'], drift: ['denied', 'STALE'], journal: ['unavailable', 'UNAVAILABLE'] })[what]!, posts], what);
   }
 });
 
@@ -173,4 +174,17 @@ test('an approval is for one input, and a lookup that fails is a refusal', async
   mine.input.target = 'ref_somebody-elses-0';
   const r = await w.sim.settle(running);
   assert.deepEqual([r.status, sent()], ['ok', 1], JSON.stringify(r));
+});
+
+test('an answer whose end could not be recorded is not given as an answer', async () => {
+  for (const [tool, want] of [['worker.names', ['unavailable', 'UNAVAILABLE']], ['worker.upload', ['unknown', 'UNKNOWN']]] as const) {
+    const w = await world();
+    if (tool === 'worker.upload') await w.approve(1);
+    const operation = `${tool}/default`, sent = () => w.sim.attempts.filter((a) => a.operationId === operation).length, before = sent();
+    // The disk fails once the provider has answered the call itself.
+    w.store.before = () => { if (tool === 'worker.upload' ? w.posts() > 0 : sent() > before) throw new Error('disk'); };
+    const r = await w.call(tool, 1);
+    assert.deepEqual([r.status, r.error?.code, r.data, r.warnings.includes('audit-unavailable')], [...want, undefined, true], tool);
+    assert.equal(w.posts(), tool === 'worker.upload' ? 1 : 0);
+  }
 });
