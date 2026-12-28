@@ -1,5 +1,5 @@
 {
- "about": "sceno-ml plan-check --tasks for each set, after plans with a cue went to a person (#342). Run on a local merge of this branch into d0fb6a55 (pull request 348), whose native programs were built with cargo build --release --locked. 'by hand' is a plan that a person has to carry out, because a cue has to move.",
+ "about": "sceno-ml plan-check --tasks for each set, after plans with a cue went to a person (#342). Run at f997ee29, which holds 25ab0aa3 of this branch and d0fb6a55 of pull request 348, whose native programs were built with cargo build --release --locked. 'by hand' is a plan that a person has to carry out, because a cue has to move.",
  "now": {
   "validation": {
    "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
@@ -81,9 +81,9 @@
    "proposalsThatBreakARule": 0,
    "proposalsWhereAbstentionWasExpected": 0,
    "latency": {
-    "p50Ms": 45.294915999988916,
-    "p95Ms": 64.21922700008054,
-    "maxMs": 81.10374199998205
+    "p50Ms": 41.26270899996598,
+    "p95Ms": 60.07012300005954,
+    "maxMs": 66.90396400017562
    }
   },
   "test": {
@@ -170,9 +170,9 @@
    "proposalsThatBreakARule": 0,
    "proposalsWhereAbstentionWasExpected": 0,
    "latency": {
-    "p50Ms": 40.420014999995146,
-    "p95Ms": 66.18050199995196,
-    "maxMs": 86.21753199997784
+    "p50Ms": 37.250925000080315,
+    "p95Ms": 62.70061700001861,
+    "maxMs": 77.59669799997937
    }
   },
   "challenge": {
@@ -234,9 +234,9 @@
    "proposalsThatBreakARule": 0,
    "proposalsWhereAbstentionWasExpected": 0,
    "latency": {
-    "p50Ms": 41.5792879999799,
-    "p95Ms": 58.222182000008615,
-    "maxMs": 98.65119599999161
+    "p50Ms": 33.23299099997712,
+    "p95Ms": 41.43777199988108,
+    "maxMs": 49.07320299980711
    }
   }
  }
