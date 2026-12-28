@@ -10,6 +10,7 @@ import { compileRegistry } from '../../../../src/cloudflare/mcp/server/registry.
 import type { Result, TrustedSession } from '../../../../src/cloudflare/mcp/server/contract.ts';
 import { CHARGES, DAY, FACTS, hour, HOURLY, METERS, PERIOD, REFS, rule, usageWorld } from '../../../../src/cloudflare/signals/usage/fixtures.ts';
 import { SOURCES, USAGE_DATA, USAGE_OPERATION, type Facts, type Kind, type UsageData } from '../../../../src/cloudflare/signals/usage/inspect.ts';
+import { RATES } from '../../../../src/cloudflare/signals/usage/rates.ts';
 import type { Charge } from '../../../../src/cloudflare/signals/usage/usage.ts';
 import { contractFiles } from '../../../../src/cloudflare/signals/usage/publish.ts';
 
@@ -262,4 +263,32 @@ test('a window over the end of a billing period names none', async () => {
 test('a correction downwards raises no new budget alert, and a higher step does', async () => {
   const s = setup(), at = async (amount: string, revision: number) => { s.source.chargeList = [{ ...CHARGES[0]!, resourceRef: REFS.stageApi, amount, revision }]; const a = (await s.inspect('history')).data.alerts[0]!; return [a.percent, a.delivery]; };
   assert.deepEqual([await at('1.70', 1), await at('1.10', 2), await at('1.70', 3), await at('2.00', 4)], [[80, 'new'], [50, 'repeat'], [80, 'repeat'], [100, 'new']]);
+});
+
+test('a charge that cannot be read makes the whole metric unknown, in either order', async () => {
+  const good: Charge = { ...CHARGES[0]!, resourceRef: REFS.stageApi, amount: '2.00' }, odd: Charge = { ...good, id: 'odd', currency: '$' };
+  const run = async (...charges: Charge[]) => { const s = setup(); s.source.chargeList = charges; const { data, warnings } = await s.inspect('history'); return [data.amount, data.bound, data.unknownLines, warnings.includes('some-prices-unknown')]; };
+  for (const order of [[good, odd], [odd, good]]) { const r = await run(...order); assert.notEqual(r[1], 'exact'); assert.equal(r[2], 1); }
+  // It concerns whoever owns the resource that it names, also without any usage of theirs.
+  const only = (resourceRef: string) => run({ ...odd, metric: null, resourceRef });
+  assert.deepEqual([(await only(REFS.stageApi)).slice(2), (await only(REFS.galleryApi)).slice(2)], [[1, false], [0, true]]);
+});
+
+test('an estimate uses the prices that the host gives', async () => {
+  const double = RATES.map((r) => ({ ...r, price: r.metric === 'workers.requests' ? '0.60' : r.price }));
+  const of = async (facts: Partial<Facts>) => (await setup(facts).inspect('estimate')).data.lines.map((l) => [l.metric, l.amount]);
+  // Requests: 9 of 15 million of 5 × $0.60 = $1.80.
+  assert.deepEqual([await of({}), await of({ rates: double })], [[['workers.cpu-ms', '0.9000'], ['workers.requests', '0.9000']], [['workers.cpu-ms', '0.9000'], ['workers.requests', '1.8000']]]);
+});
+
+test('a disputed meter spoils only the windows that it touches', async () => {
+  const state = async (i: number): Promise<unknown> => {
+    const s = setup(), h = HOURLY[2]!;
+    // Hour 2 has two contradicting readings.
+    s.source.meterList = [...HOURLY, { ...h, quantity: '7' }];
+    const a = (await s.inspect('anomaly', 'stage', hour(i))).data.alerts.find((x) => x.metric === 'workers.requests')!;
+    return [a.state, a.reason];
+  };
+  assert.equal(((await state(2)) as unknown[])[0], 'unknown');
+  assert.deepEqual(await state(10), ['raised', undefined]);
 });

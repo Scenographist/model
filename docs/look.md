@@ -19,6 +19,17 @@ these with the source, so a product change fails it.
 | Lights | sky 2, one direction 2. The second goes off while a sun, 3, is chosen |
 | Shadows | from the sun only, 2,048 × 2,048 cells |
 | Stage lights | all 40 cd, decay 1.5, no shadow |
+| Turns | about X, then Y, then Z: `"ZYX"` in three.js |
+
+**A fault of the product at the pin, and still on its main at `f8e349a0`:** the dashed preview of a suggested change
+(`client/src/components/studio/command-rail.tsx`) does not name the order, and three.js then takes the opposite one. A
+2 × 1 × 0.1 m panel turned by 20°, 30° and 40° is previewed with corners up to 0.50 m from where it will stand. A turn
+about one axis is right. The change itself is stored and drawn correctly.
+
+**A newer product draws lamps differently.** At product main `f8e349a0` of 28 December 2026 a lamp has its own light
+output and field angle, may project a gobo, and some lamps cast shadows. At the pin every lamp has 40 candela and
+casts none. So `light-shadows` and the lamp figures here hold for the pin only, and a move of the pin has to renew them.
+`tests/scene/look/look.test.ts` fails there, as it should.
 
 ## Checks
 
