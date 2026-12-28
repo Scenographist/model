@@ -157,6 +157,9 @@ Observed: 31 tests, all pass. They include 3,600 damaged copies, 400 of each of 
 record or a refusal. 698 still give a record and 2,902 are refused by name. Nearly all damaged archives stop at the checksum, so the inner texts of MVR and GDTF are damaged on
 their own as well.
 
+`three.test.ts`, run like `product.test.ts`, reads 800 random GLB node trees with turned, stretched and mirrored parents. Every node and vertex is
+where three.js puts it.
+
 ## Limits
 
 - The applications opened small fixtures, not product exports: [receiver-qualification.md](receiver-qualification.md). Stored records of real exports are the product's own, made on the dates in their names.
