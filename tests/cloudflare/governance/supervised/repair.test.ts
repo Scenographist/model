@@ -89,7 +89,7 @@ test('nothing runs out of order, late, or after the resource changed', async () 
   const x = await incident(), r = await x.work.report(x.s, x.input()), id = r.incident.id;
   await assert.rejects(x.work.prepare(x.s, id), refused('WRONG_STATE'), 'nobody has published it');
   await assert.rejects(x.work.run(x.s, id, 'grant_x', requestId(1)), refused('WRONG_STATE'));
-  assert.throws(() => x.work.published(id), refused('NOT_PUBLISHED'));
+  await assert.rejects(x.work.published(id), refused('NOT_PUBLISHED'));
   await x.publish(r);
   Object.assign(x.settings(), { delivery_delay: 7 });
   await assert.rejects(x.work.prepare(x.s, id), refused('STALE'));
@@ -201,7 +201,7 @@ test('an expired proposal is not prepared, and one that its issue does not show 
   const again = await x.work.report(x.s, x.input());
   assert.notEqual(again.plan!.ref, plan!.ref);
   assert.equal((await x.desk.publish(again.packet!, x.desk.allow(again.packet!, 'person:reviewer', x.w.clock.now()), x.w.clock.now())).upToDate, false);
-  assert.throws(() => x.work.published(i.id), refused('NOT_PUBLISHED'));
+  await assert.rejects(x.work.published(i.id), refused('NOT_PUBLISHED'));
 });
 
 test('a plan that breaks the rules, or is for another environment or another earlier state, is not prepared', async () => {

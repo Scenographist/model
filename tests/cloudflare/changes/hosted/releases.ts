@@ -31,18 +31,24 @@ export async function openReleases({ documents = new MemoryJournal() }: { readon
   const restart = async (): Promise<HostedWorld> => { const next = await h.restart(); kept.set(next, await journal()); return next; };
   const over = (host: HostedWorld, s: TrustedSession): ReleasePorts => ({ ...w.ports, releases: docsOf(host).releases, catalogue, ...host.hosted.for(s) });
   const reading = <T>(host: HostedWorld, s: TrustedSession, work: () => Promise<T>): Promise<T> => host.hosted.reading(s, target, work);
-  /** One look, or one approved step. */
-  const step = async (host: HostedWorld, s: TrustedSession, ref: string): Promise<Advance> => {
-    const now = await docsOf(host).releases.get(ref) as Release, write = now.steps.some((x) => x.outcome === 'open') ? null : nextWrite(now), ports = over(host, s);
-    if (!write) return reading(host, s, () => advance(ref, null, ports));
+  const ports = (host: HostedWorld, s: TrustedSession): ReleasePorts & { projectRef: string; actorRef: string } => ({ ...over(host, s), projectRef: host.project, actorRef: host.hosted.for(s).actorRef });
+  const look = (host: HostedWorld, s: TrustedSession, ref: string): Promise<Advance> => reading(host, s, () => advance(ref, null, over(host, s)));
+  /** A plan for the next writing step, and the approval that a person signed. */
+  const approved = async (host: HostedWorld, s: TrustedSession, write: NonNullable<ReturnType<typeof nextWrite>>) => {
     const { plan } = await reading(host, s, () => w.approved(write.kind, write.value));
     // The plan of the lab, made again with the published catalogue.
     const snapshot = await reading(host, s, () => w.adapter.read(plan.target.ref, plan.target.kind));
     w.world.addSnapshot(snapshot);
-    const mine = await planChange({ action: plan.action, kind: plan.target.kind, targetRef: plan.target.ref, desiredRef: plan.desiredRef, snapshotRef: snapshot.ref, ownerRef: plan.owner.ref }, { ...w.world, ownership: w.ports.ownership, catalogue, projectRef: ports.host ? host.project : '', actorRef: host.hosted.for(s).actorRef } as never);
+    const mine = await planChange({ action: plan.action, kind: plan.target.kind, targetRef: plan.target.ref, desiredRef: plan.desiredRef, snapshotRef: snapshot.ref, ownerRef: plan.owner.ref }, { ...w.world, ownership: w.ports.ownership, catalogue, projectRef: host.project, actorRef: host.hosted.for(s).actorRef } as never);
     await host.plans.put(mine);
-    const grantRef = await host.approve(s, mine);
-    return reading(host, s, () => advance(ref, { requestId: requestId(++n), projectRef: host.project, actorRef: host.hosted.for(s).actorRef, planRef: mine.ref, grantRef }, ports));
+    return { plan: mine, grantRef: await host.approve(s, mine) };
+  };
+  /** One look, or one approved step. */
+  const step = async (host: HostedWorld, s: TrustedSession, ref: string): Promise<Advance> => {
+    const now = await docsOf(host).releases.get(ref) as Release, write = now.steps.some((x) => x.outcome === 'open') ? null : nextWrite(now);
+    if (!write) return look(host, s, ref);
+    const { plan, grantRef } = await approved(host, s, write);
+    return reading(host, s, () => advance(ref, { requestId: requestId(++n), projectRef: host.project, actorRef: host.hosted.for(s).actorRef, planRef: plan.ref, grantRef }, over(host, s)));
   };
   const finish = async (host: HostedWorld, s: TrustedSession, ref: string): Promise<Release> => {
     for (let i = 0; i < 40; i++) {
@@ -53,5 +59,5 @@ export async function openReleases({ documents = new MemoryJournal() }: { readon
     return await docsOf(host).releases.get(ref) as Release;
   };
   const begin = (s: TrustedSession) => reading(h, s, () => prepare(w.input(), over(h, s)));
-  return { w, h, documents, docsOf, restart, over, step, finish, begin };
+  return { w, h, documents, docsOf, restart, ports, look, approved, over, step, finish, begin };
 }
