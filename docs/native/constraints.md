@@ -104,7 +104,7 @@ With 7 m of reach all ten get a layout. The two counts do not change: 71 of 76 a
 
 **A zone that is out of reach is now proved.** An object that has to get into a zone, and also has to be in its own, needs at least the way to the box around both, and to each side of a convex one.
 
-**Places where something just fits.** The grid and the search look at places without a reason for them. If both find nothing, the solver now tries the places where an object is flush with a zone or another object, or at the distance that a limit asks for, and where a cue starts right after another one. For one object among things that are square to the axes, the nearest permitted place is one of these. The answer counts them apart, as `effort.edges`, with a budget of their own. An answer that had a layout before is the same as before.
+**Places where something just fits.** The grid and the search look at places without a reason for them. If both find nothing, the solver now tries the places where an object is flush with a zone or another object, or at the distance that a limit asks for, and where a cue starts right after another one. For one object among things that are square to the axes, the nearest permitted place is one of these. The answer counts them apart, as `effort.edges`, with a budget of their own. The field is left out when they were not tried, so every answer that had a layout before is the same to the byte.
 
 | Reference | Has a layout | Found before | Found now | Wrongly proved |
 |---|---|---|---|---|
