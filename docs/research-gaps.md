@@ -47,6 +47,17 @@ Nobody has confirmed these, so none is a request yet. They come from the limits 
 | Error of a measurement taken from a photograph with a known scale | #34 | An independent set with measured objects |
 | What a model gets wrong with the tools it has | #39, #40 | An admitted model and sealed tasks |
 
+### Search failures of 28 December 2026
+
+They come from the two question sets on documents ([retrieval](retrieval.md#measured-on-documents)). An agent wrote the labels and nobody has confirmed them, so none is a request. All go to an engineer or to a check, not to research.
+
+| Failure | Seen | Goes to |
+| --- | --- | --- |
+| No answer exists, and the search returns pages as if one did | 17 of 50 | An engineer: declining needs more than the share of words found |
+| The answer exists and isn't among the first five | 55 of 110 | An engineer, #10 |
+| The answer was found and refused, or refused without being found | 18 of 110 | An engineer, #10 |
+| A document names a file that isn't there | 1 of 1,254 names | The owner: the product is read-only here |
+
 ## The request
 
 Each draft states the expertise, primary source, decision to settle, counterexample, who may not review, allowed use, stop rule, evaluation and promotion criteria. The wording comes from a catalogue that a person wrote, never from the failures. If the failures cite different editions of a standard, the first question is which one applies.
