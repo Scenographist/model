@@ -8,7 +8,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from ..canonical import MAX_SAFE_INTEGER, Json, canonical, digest_of, parse_json
 from ..errors import need
@@ -32,6 +32,16 @@ KINDS: Final[Mapping[str, tuple[str, str, str]]] = {
     "research": ("R", "untrusted-text", "use-record"),
     "code": ("C", "untrusted-text", "repository-access"),
 }
+
+# As in `basisOf` of src/scene/context/index.ts, which says what the words mean.
+SUPPLIED: Final = frozenset({"position", "dimension", "hierarchy", "surface", "asset", "world", "ancestors", "children"})
+COMPUTED: Final = frozenset(
+    {
+        "distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval",
+        "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues", "rule",
+        "rules", "on-line",
+    }
+)  # fmt: skip
 
 _HEX64: Final = re.compile(r"[0-9a-f]{64}")
 _HALF: Final = re.compile("[\ud800-\udfff]")
@@ -71,6 +81,14 @@ class Item:
     dispute: str | None
     """Items with the same name here contradict each other, and all of them are here."""
     also_at: tuple[str, ...]
+
+    @property
+    def basis(self) -> Literal["supplied", "computed", "inferred"]:
+        """What stands behind it. A query that nobody has put in a list counts as inferred. What is unavailable is under `missing`."""
+        query = self.ref.removeprefix("scene:").removeprefix("native:")
+        if self.kind != "scene-fact" or query in SUPPLIED:
+            return "supplied"
+        return "computed" if query in COMPUTED else "inferred"
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +262,8 @@ def read_context(raw: bytes, *, project: str, scene: str, revision: int, scene_s
 def as_data(context: SceneContext) -> str:
     """One line of JSON for a prompt. A quoted order inside it stays a string."""
     items: list[Json] = [
-        {"id": i.id, "kind": i.kind, "computed": i.computed, "text": i.text, "wording": i.wording, "dispute": i.dispute} for i in context.items
+        {"id": i.id, "kind": i.kind, "computed": i.computed, "basis": i.basis, "text": i.text, "wording": i.wording, "dispute": i.dispute}
+        for i in context.items
     ]
     missing: list[Json] = [{"code": m.code, "subject": m.subject, "choices": list(m.choices), "count": m.count} for m in context.missing]
     line = canonical({"items": items, "missing": missing, "answerable": context.answerable})

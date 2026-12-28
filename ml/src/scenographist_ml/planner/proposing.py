@@ -19,6 +19,7 @@ from ..errors import Refusal, need
 from .baseline import Revision
 from .layout import Search, Slide
 from .pipeline import FIELDS, SCHEMA, Live, Outside, Request, run
+from .score import WISHES
 from .solver import Solver
 from .tools import Budget
 
@@ -58,7 +59,10 @@ def write_question(q: Request, permission: str) -> str:
         "scene": t.scene.to_json(), "brief": t.brief, "constraints": [c.to_json() for c in t.constraints],
         "objectives": [o.to_json() for o in t.objectives], "timing": t.timing.to_json(), "candidates": [c.to_json() for c in t.candidates],
         "mayChange": {i: sorted(f) for i, f in q.may_change.items()},
-        "slides": {i: {"metres": s.metres, "area": list(s.area) if s.area else None} for i, s in q.slides.items()},
+        "slides": {
+            i: {"metres": s.metres, "area": list(s.area) if s.area else None, **({"lift": list(s.lift)} if s.lift else {})}
+            for i, s in q.slides.items()
+        },
         "shifts": {i: list(s) for i, s in q.shifts.items()},
         "search": {k: getattr(q.search, k) for k in _SEARCH},
     })  # fmt: skip
@@ -92,11 +96,13 @@ def question(text: str) -> tuple[Request, str]:
     need(set(v["shifts"]) <= set(timing.cues), "QUESTION_REFUSED", "a cue that isn't there")
     slides = {}
     for i, s in v["slides"].items():
-        s = closed(s, ("metres", "area"), "a slide")  # noqa: PLW2901
-        area = s["area"]
+        # `lift` came later. Without it nothing is raised, so a question from before still reads the same.
+        s = closed({"lift": None, **s} if isinstance(s, dict) else s, ("metres", "area", "lift"), "a slide")  # noqa: PLW2901
+        area, lift = s["area"], s["lift"]
         need(_number(s["metres"]) and 0 < s["metres"] <= 10_000, "QUESTION_REFUSED", "a distance")
         need(area is None or (isinstance(area, list) and len(area) == 4 and all(map(_number, area))), "QUESTION_REFUSED", "an area")
-        slides[i] = Slide(s["metres"], None if area is None else (area[0], area[1], area[2], area[3]))
+        need(lift is None or (isinstance(lift, list) and len(lift) == 2 and all(map(_number, lift))), "QUESTION_REFUSED", "a lift")
+        slides[i] = Slide(s["metres"], None if area is None else (area[0], area[1], area[2], area[3]), None if lift is None else (lift[0], lift[1]))
     for s in v["shifts"].values():
         need(isinstance(s, list) and len(s) == 2 and all(type(n) is int for n in s) and s[0] <= s[1], "QUESTION_REFUSED", "a range of ticks")
     search = closed(v["search"], _SEARCH, "a search")
@@ -139,7 +145,7 @@ def profile(solver: Solver) -> dict[str, Json]:
         "input": dict(INPUT),
         "output": dict(OUTPUT),
         "solverSha256": solver.sha256,
-        "scorer": "wishes/1",
+        "scorer": WISHES,
         "weights": None,
     }
 

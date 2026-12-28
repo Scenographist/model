@@ -13,6 +13,7 @@ A model can run here only when a signed grant names it exactly and the owner has
 | Runtime | name, version, build digest, launch digest |
 | Licence | SPDX id, digest of the text, who read it, and the purposes that reading permits |
 | Use | one purpose, one tenant and project, one machine and device |
+| Tools | the names a model may ask for. Any other one is refused before the prompt leaves (`TOOL_NOT_GRANTED`). A name here runs nothing: whoever offers the tool still decides |
 | Limits | memory, context, output, time, number of requests, no network |
 | Validity | who asked, who approved, epoch, start and end (90 days at most) |
 | Product | the product commit and the digest of the product's own admission document, which must be given, approved and about the same thing |

@@ -15,7 +15,7 @@ from torch import Tensor, nn
 from ..errors import need
 from .config import Recipe
 
-type Stop = Literal["epochs", "patience", "steps", "seconds", "cancelled"]
+type Stop = Literal["epochs", "patience", "steps", "seconds", "cancelled", "paused"]
 
 
 def make_optimizer(model: nn.Module, recipe: Recipe) -> torch.optim.AdamW:
@@ -74,9 +74,15 @@ def fit(
     best_state: dict[str, Tensor] | None = None,
     after_epoch: Callable[[Progress, dict[str, Tensor]], None] | None = None,
     cancelled: Callable[[], bool] = lambda: False,
+    paused: Callable[[], bool] = lambda: False,
+    guard: Callable[[], None] = lambda: None,
     clock: Callable[[], float] = time.monotonic,
 ) -> Outcome:
-    """`batches(epoch)` gives losses to minimise. Ends at the first limit reached and returns the best state seen."""
+    """`batches(epoch)` gives losses to minimise. Ends at the first limit reached and returns the best state seen.
+
+    `guard` refuses when the permission is gone. It is asked before a batch is read, before a weight changes and before
+    the validation. `paused` is asked after a whole epoch, because only such a one can go on.
+    """
     optimizer = optimizer or make_optimizer(model, recipe)
     at = progress or Progress()
     best = best_state or copy_state(model)
@@ -85,17 +91,23 @@ def fit(
     start, before = clock(), at.seconds
     stop: Stop = "epochs"
     while at.epoch < recipe.epochs:
+        # Here and not at the end of an epoch, so that a run that goes on stops where it would have.
+        if at.epoch - 1 - at.best_epoch >= recipe.patience:
+            stop = "patience"
+            break
         losses: list[float] = []
         halted: Stop | None = None
         for compute in batches(at.epoch):
             at.seconds = before + clock() - start
-            halted = "cancelled" if cancelled() else "steps" if at.step >= recipe.maxSteps else "seconds" if at.seconds >= recipe.maxSeconds else None
+            halted = "cancelled" if cancelled() else "seconds" if at.seconds >= recipe.maxSeconds else "steps" if at.step >= recipe.maxSteps else None
             if halted:
                 break
+            guard()
             loss = compute()
             backward(model, loss, recipe.clip)
             for group in optimizer.param_groups:
                 group["lr"] = recipe.learningRate * rate(at.step, recipe, total)
+            guard()
             optimizer.step()
             at.step += 1
             losses.append(float(loss.detach()))
@@ -103,6 +115,7 @@ def fit(
             # Part of an epoch was never validated, so it can't become the best state.
             stop = halted
             break
+        guard()
         with torch.no_grad():
             score = validate()
         at.seconds = before + clock() - start
@@ -113,7 +126,8 @@ def fit(
         at.epoch += 1
         if after_epoch:
             after_epoch(at, best)
-        if at.epoch - 1 - at.best_epoch >= recipe.patience:
-            stop = "patience"
+        if paused():
+            # A stronger end that came in the same moment counts, in the order of `lifecycle.ENDS`.
+            stop = "cancelled" if cancelled() else "seconds" if before + clock() - start >= recipe.maxSeconds else "paused"
             break
     return Outcome(stop, at, tuple(history), best)

@@ -70,6 +70,22 @@ export interface ContextItem {
   /** Further places with exactly this text. The first ten. */
   readonly alsoAt: readonly string[];
 }
+/**
+ * What stands behind an item. It follows from its kind and query, so no text can claim it. What is `unavailable` is
+ * under `missing` and never an item.
+ * - `supplied`: somebody entered it: a text, a licence, or a value of the scene, at most with its unit changed.
+ * - `computed`: worked out from what the scene holds.
+ * - `inferred`: worked out, and true only if something holds that the scene doesn't say: how wide a visitor is,
+ *   where the eyes are, that nothing stands in the light, that nobody stops the show. The wording names it. No model has inferred anything here.
+ */
+export type Basis = "supplied" | "computed" | "inferred";
+const SUPPLIED: ReadonlySet<string> = new Set(["position", "dimension", "hierarchy", "surface", "asset", "world", "ancestors", "children"]);
+const COMPUTED: ReadonlySet<string> = new Set(["distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval", "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues", "rule", "rules", "on-line"]);
+/** A query that nobody has put in a list counts as inferred. */
+export function basisOf(i: Pick<ContextItem, "kind" | "source">): Basis {
+  const query = i.source.ref.replace(/^(?:scene|native):/, "");
+  return i.kind !== "scene-fact" || SUPPLIED.has(query) ? "supplied" : COMPUTED.has(query) ? "computed" : "inferred";
+}
 export interface Missing { readonly code: string; /** What it is about, in words of the contract and never of a source. */ readonly subject: string; /** The first ten. */ readonly choices: readonly string[]; readonly count: number }
 export interface SceneContext {
   readonly schema: typeof CONTEXT_SCHEMA;
@@ -282,4 +298,4 @@ export function checkCitations(context: SceneContext, claims: readonly { readonl
 }
 
 /** The context as one line of data for a prompt. Inside JSON a quoted order stays a string. */
-export const contextLine = (context: SceneContext): string => JSON.stringify({ items: context.items.map(({ id, kind, trust, text, wording, dispute }) => ({ id, kind, trust, text, wording, dispute })), missing: context.missing, answerable: context.answerable }).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+export const contextLine = (context: SceneContext): string => JSON.stringify({ items: context.items.map((i) => ({ id: i.id, kind: i.kind, trust: i.trust, basis: basisOf(i), text: i.text, wording: i.wording, dispute: i.dispute })), missing: context.missing, answerable: context.answerable }).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);

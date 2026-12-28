@@ -27,7 +27,7 @@ const SAYS: Readonly<Record<SceneQuestion["ask"], string>> = {
   rule: "a rule that an author wrote down, with what it needs and what is there, metres", rules: "rules that an author wrote down about it, with what each needs and what is there, metres",
 };
 const PAIRS: ReadonlySet<string> = new Set(["relative", "centre-distance", "clear-gap", "relation", "in-frame", "on-line"]);
-const idsOf = (f: NativeFact): readonly string[] => (f.is === "objects" ? f.ids : f.is === "lights" ? f.lights.map((l) => l.id) : f.is === "cues" ? f.cues.map((c) => c.id) : f.is === "line" ? f.boxes.map((b) => b.id) : []);
+const idsOf = (f: NativeFact): readonly string[] => (f.is === "objects" ? f.ids : f.is === "lights" ? f.lights.map((l) => l.id) : f.is === "cues" ? f.cues.map((c) => c.id) : f.is === "line" ? f.boxes.map((b) => b.id) : f.is === "rules" ? f.rules.map((r) => r.id) : []);
 const numbers = (v: unknown): boolean => (typeof v === "number" ? Number.isFinite(v) : typeof v !== "object" || v === null || Object.values(v).every(numbers));
 
 export async function aboutNative(port: NativePort | undefined, questions: readonly SceneQuestion[], source: Source): Promise<NativeFacts> {
@@ -43,8 +43,9 @@ export async function aboutNative(port: NativePort | undefined, questions: reado
     const q = questions[i]!, subject = `spatial.${i}:${q.ask}`, about = q.ask === "rule" ? witnesses : [q.of, ...(q.to === undefined ? [] : [q.to])];
     if (fact.is === "refused") return void missing.push([`native-${fact.code.toLowerCase().replace(/[^a-z]+/g, "-")}`, subject]);
     // A number without the records it rests on is no evidence.
-    // A rule is no record itself, so what it is about has to be there.
-    if (!about.length || !about.every((id) => witnesses.includes(id))) return void missing.push(["witness-missing", subject]);
+    // A rule is no object: it rests on the objects that it names, and the answer has to be about that rule alone.
+    const right = q.ask !== "rule" || (fact.is === "rules" && fact.rules.length === 1 && fact.rules[0]!.id === q.of);
+    if (!right || !about.length || !about.every((id) => witnesses.includes(id))) return void missing.push(["witness-missing", subject]);
     if (!numbers(fact)) return void missing.push(["native-answer-not-finite", subject]);
     // A list may be short because something was left out for this reader. A distance between two seen things may not.
     if (!complete && ["objects", "lights", "cues", "line", "rules"].includes(fact.is)) missing.push(["partial-view", subject]);

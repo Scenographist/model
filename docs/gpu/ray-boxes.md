@@ -92,6 +92,21 @@ Another session wrote a box index in Rust for [#223](https://github.com/Scenogra
 
 The program writes the times of the index to the file that `bench_rays` reads.
 
+**Building and asking apart.** Five kinds of rays, 10,000 rays against 2,000 boxes each, median of 7 in milliseconds, the index at `911392c3` ([program](../../native/crates/sceno-gpu/evidence/index_by_case.rs), [record](evidence/ray-boxes-by-case.json)). All methods gave the same box and the same `t`, bit for bit.
+
+| Rays | Build the index, once | Ask it, 1 thread | Every pair, 4 threads | Software device, all | Corrected in f64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| coherent | 0.4 | 5.8 | 20 | 35 | 0.1% |
+| random | 0.4 | 9.1 | 22 | 34 | 0.0% |
+| grazing | 0.3 | 6.8 | 11 | 42 | 35.3% |
+| nearly coincident | 0.4 | 9.1 | 21 | 55 | 26.7% |
+| 9 km from the origin | 0.4 | 9.1 | 20 | 42 | 10.4% |
+
+- **Coherent** rays come from one camera. **Grazing** ones run in the plane of a face or one step of f64 beside it. For **nearly coincident** boxes, every second one is a copy moved by less than a nanometre.
+- Building takes about a twentieth of the time of the questions, so asking a scene again gains little and building it costs little.
+- Hard cases cost the device most: up to 35% of the rays go back to f64, and the index does not slow down.
+- **One difference:** a ray with a direction of zero is refused by this kernel. The index takes it as a point that stands still and says which box it is in. Send such rays to neither.
+
 ## Limits
 
 - At most 4,194,304 rays and boxes, coordinates up to 2⁴⁰. One submission covers about 67 million pairs, or 64 rays if there are more boxes than that allows. Cancelling takes effect between submissions.

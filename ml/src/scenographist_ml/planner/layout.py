@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from ..canonical import Json, canonical, sha256_hex
 from ..data.candidates import Candidate, make
 from ..data.scene import KINDS, TICKS_PER_SECOND, Constraint, Op, Scene, SceneObject, eye, half_extents
-from ..data.schema import MAX_CANDIDATES, Task
+from ..data.schema import MAX_CANDIDATES, Objective, Task
 from ..errors import need
 from .solver import Alternative
 
@@ -27,6 +27,8 @@ class Slide:
 
     metres: float
     area: tuple[float, float, float, float] | None = None
+    #: Lowest and highest place of its centre in metres. None keeps its height. The solver never changes a height.
+    lift: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,8 @@ class Question:
     asked: Mapping[str, Constraint]
     #: Rules that the solver was not asked about.
     left: tuple[Constraint, ...]
+    #: Wishes that it was not told about.
+    unsaid: tuple[Objective, ...] = ()
 
 
 def _rectangle(x0: float, z0: float, x1: float, z1: float) -> list[Json]:
@@ -80,6 +84,20 @@ def _mark(o: SceneObject, above: float) -> dict[str, Json]:
     """An opening or a person is no solid, and a distance to it still counts. Its outline is hung above the scene, where
     it meets nobody and hides nothing: the solver measures distances on the plan."""
     return {**_solid(o), "base": above, "top": above + 1, "locked": True}
+
+
+def _seen(o: SceneObject) -> dict[str, Json]:
+    """The point of an object that has to be in sight, as a box of 2 cm. The solver wants the point on a solid. The hard
+    checks look at the same point, and a person is no solid there either."""
+    x, y, z = eye(o)
+    return {
+        "id": _eye_of(o.id), "role": "object", "outline": _rectangle(x - 0.01, z - 0.01, x + 0.01, z + 0.01), "base": y - 0.01, "top": y + 0.01,
+        "opaque": False, "locked": True,
+    }  # fmt: skip
+
+
+def _eye_of(i: str) -> str:
+    return f"{i}:seen"
 
 
 def _order(c: Constraint, scene: Scene, free: Mapping[str, Slide]) -> list[dict[str, Json]] | None:
@@ -114,24 +132,42 @@ def _limits(c: Constraint, scene: Scene, free: Mapping[str, Slide], solids: set[
         return _order(c, scene, free)
     if c.kind == "inside-zone" and one[1] in solids and one[0] not in free:
         return [{"kind": "zone", "object": one[1], "zone": _outline(by[one[0]])}]
-    # The solver's eye stands still, and the rule has to be about something that it knows as a solid.
-    if c.kind == "sightline" and one[0] not in free and one[0] not in solids and one[1] in solids:
-        return [{"kind": "visible", "eye": [*eye(by[one[0]])], "target": {"id": one[1], "points": [[*eye(by[one[1]])]]}}]
+    # The solver's eye and what it looks at stand still.
+    if c.kind == "sightline" and one[0] not in free and one[0] not in solids and one[1] not in free:
+        return [
+            {
+                "kind": "visible",
+                "eye": [*eye(by[one[0]])],
+                "target": {"id": one[1] if one[1] in solids else _eye_of(one[1]), "points": [[*eye(by[one[1]])]]},
+            }
+        ]
     return None
+
+
+def ask_again(task: Task, search: Search) -> Question:
+    """The same rules about a finished room, in which nothing may change. The solver then has one layout to judge."""
+    return _question(task, {}, {}, search)
 
 
 def ask_about(task: Task, slides: Mapping[str, Slide], shifts: Mapping[str, tuple[int, int]], search: Search) -> Question:
     """`slides` and `shifts` are all that may change. Nothing else is a freedom, whatever a brief says."""
-    scene, by = task.scene, task.scene.by_id()
+    by = task.scene.by_id()
     need(1 <= len(slides) + len(shifts) <= MAX_FREEDOMS, "FREEDOM_REFUSED", f"1 to {MAX_FREEDOMS} things may change at once")
     for i, slide in slides.items():
         need(i in by, "FOREIGN_ID", "an object is not in this scene")
         need(not by[i].locked, "OBJECT_LOCKED", "a locked object may not move")
         need(math.isfinite(slide.metres) and slide.metres > 0, "FREEDOM_REFUSED", "a slide needs a length")
+        ok = slide.lift is None or (all(map(math.isfinite, slide.lift)) and 0 <= slide.lift[0] <= slide.lift[1] <= task.scene.bounds[2])
+        need(ok, "FREEDOM_REFUSED", "a lift stays between the floor and the ceiling")
     for i, (first, last) in shifts.items():
         need(i in task.timing.cues, "FOREIGN_ID", "a cue is not in this piece")
         need(i not in task.timing.muted, "CUE_MUTED", "a muted cue may not move")
         need(0 <= first <= last < task.timing.duration, "FREEDOM_REFUSED", "a cue stays inside the piece")
+    return _question(task, slides, shifts, search)
+
+
+def _question(task: Task, slides: Mapping[str, Slide], shifts: Mapping[str, tuple[int, int]], search: Search) -> Question:
+    scene, by = task.scene, task.scene.by_id()
     w, d = scene.bounds[0] / 2, scene.bounds[1] / 2
     solids = [o for o in scene.objects if KINDS[o.kind][0] or o.id in slides]
     names = {o.id for o in solids}
@@ -148,20 +184,23 @@ def ask_about(task: Task, slides: Mapping[str, Slide], shifts: Mapping[str, tupl
             asked[f"rule-{n}"] = c
             limits.extend({"id": f"rule-{n}" if k == 0 else f"rule-{n}/{k}", **limit} for k, limit in enumerate(found))
     near = {i for c in asked.values() if c.kind == "min-clearance" for i in c.objects} - names
-    marks = [_mark(by[i], scene.bounds[2] + 1) for i in sorted(near)]
+    seen = {c.objects[1] for c in asked.values() if c.kind == "sightline"} - names
+    marks = [_mark(by[i], scene.bounds[2] + 1) for i in sorted(near)] + [_seen(by[i]) for i in sorted(seen)]
     goals: list[Json] = []
+    told = set()
     for n, wish in enumerate(task.objectives):
         if wish.kind != "distance" or wish.value <= 0:
             continue
         movable, fixed = [r for r in wish.refs if r in slides], [r for r in wish.refs if r not in slides]
         if len(movable) == len(fixed) == 1:
             p = by[fixed[0]].position
+            told.add(n)
             goals.append({
                 "id": f"wish-{n}", "kind": "viewing-distance", "object": movable[0], "eye": [p[0], p[2]], "preferredM": wish.value,
                 "weight": 1, "scale": 1,
             })  # fmt: skip
     # Among equals, the layout that changes less.
-    if slides:
+    if slides or not shifts:
         goals.append({"id": "still", "kind": "movement", "weight": 0.1, "scale": 1})
     if shifts:
         goals.append({"id": "steady", "kind": "retiming", "weight": 0.1, "scale": TICKS_PER_SECOND})
@@ -181,7 +220,7 @@ def ask_about(task: Task, slides: Mapping[str, Slide], shifts: Mapping[str, tupl
     }  # fmt: skip
     # In the one canonical form, so that 4 and 4.0 give one question and one digest.
     raw = canonical(question).encode()
-    return Question(raw, sha256_hex(raw), asked, tuple(left))
+    return Question(raw, sha256_hex(raw), asked, tuple(left), tuple(w for n, w in enumerate(task.objectives) if n not in told and w.kind != "cue"))
 
 
 def as_candidate(task: Task, found: Alternative) -> Candidate:

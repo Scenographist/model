@@ -152,7 +152,7 @@ const TRIGGER_FOR: Readonly<Record<string, Trigger>> = {
   INSUFFICIENT_MEMORY: 'memory-pressure', MEMORY_UNKNOWN: 'memory-pressure', OUT_OF_MEMORY: 'memory-pressure',
   ADMISSION_STALE: 'revoked-rights', ADMISSION_MISSING: 'missing-approval', ADMISSION_MISMATCH: 'missing-approval', ADMISSION_INVALID: 'missing-approval',
   REAL_MODEL_DISABLED: 'missing-approval', LIVE_BACKEND_DISABLED: 'missing-approval', GENERATION_REFUSED: 'revoked-rights',
-  RUNTIME_UNAVAILABLE: 'runtime-failure', RUNTIME_UNREACHABLE: 'runtime-failure', LOAD_FAILED: 'runtime-failure', LOAD_TIMEOUT: 'runtime-failure', WRONG_STATE: 'runtime-failure',
+  RUNTIME_UNAVAILABLE: 'runtime-failure', START_TIMEOUT: 'runtime-failure', RUNTIME_UNREACHABLE: 'runtime-failure', LOAD_FAILED: 'runtime-failure', LOAD_TIMEOUT: 'runtime-failure', WRONG_STATE: 'runtime-failure',
 };
 /** An unexplained failure is treated as unsafe, which stops and quarantines. */
 const stopFor = (code: string): Stop => new Stop(TRIGGER_FOR[code] ?? 'unsafe-output', code);

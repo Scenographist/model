@@ -9,6 +9,9 @@
  *   Separation: an object stays inside its zone, and distance to a convex
  *   obstacle is largest at a corner of the zone. It also grows by no more than
  *   the way moved, less the way out if the two overlap.
+ *   Zones: an object that is not inside has to move at least as far as its
+ *   outermost sides stand out. If that is more than it may move, or its own
+ *   zone never lets it in, no place is right.
  */
 import { containment, isConvex, polygonDefect, signedArea } from '../geometry/polygon.ts';
 import { routeClearance, wayClearance } from '../routes/clearance.ts';
@@ -43,6 +46,15 @@ export function depth(a: Freedom['zone'], b: Freedom['zone']): number {
   };
   return Math.max(0, Math.min(across(a, b), across(b, a)));
 }
+/** The least way until an outline can be inside of all these zones, or a little less; Infinity if there is none. A zone counts as the box around it, and if it is convex also by each side. */
+export function leastWay(o: Freedom['zone'], zones: readonly Freedom['zone'][]): number {
+  const way = ([0, 1] as const).map((k) => {
+    const at = o.map((v) => v[k]), from = Math.max(...zones.map((z) => Math.min(...z.map((v) => v[k])) - Math.min(...at))), to = Math.min(...zones.map((z) => Math.max(...z.map((v) => v[k])) - Math.max(...at)));
+    return from > to + ROUNDING_M ? Infinity : Math.max(0, from, -to);
+  });
+  const sides = zones.filter(isConvex).flatMap((z) => { const turn = signedArea(z).toNumber() > 0 ? 1 : -1; return z.map((a, i) => { const b = z[(i + 1) % z.length]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]); return Math.max(...o.map((p) => (turn * ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]))) / l)); }); });
+  return Math.max(Math.hypot(...way), ...sides);
+}
 export function conflicts(problem: Problem, scene: RouteScene): Conflict[] {
   const out: Conflict[] = [], solids = new Map(scene.solids.map((s) => [s.id, s])), free = new Map(problem.freedoms.filter((f) => !solids.get(f.object)!.locked && !stuck(solids.get(f.object)!.outline, f)).map((f) => [f.object, f]));
   const say = (limit: string, ids: readonly string[], proof: string) => out.push({ limit, ids: [...new Set(ids)].sort(), proof });
@@ -59,6 +71,11 @@ export function conflicts(problem: Problem, scene: RouteScene): Conflict[] {
       const s = solids.get(l.object)!;
       if (!free.has(l.object) && !within(containment(s.outline, l.zone))) say(l.id, [l.object], `${l.object} cannot move and is not inside the zone`);
       else if ([0, 1].some((k) => size(s.outline, k as 0 | 1) > size(l.zone, k as 0 | 1) + 1e-9)) say(l.id, [l.object], `${l.object} is larger than the zone`);
+      else if (free.has(l.object) && !within(containment(s.outline, l.zone))) {
+        // It cannot stay where it is, and wherever it goes it has to be in its own zone too.
+        const way = leastWay(s.outline, [l.zone, free.get(l.object)!.zone]);
+        if (way > far(l.object) + ROUNDING_M) say(l.id, [l.object], way === Infinity ? `no place of ${l.object} is in this zone and in the one that it may move in` : `${l.object} may move ${far(l.object)} m and has to move ${way} m to be inside the zone`);
+      }
     } else if (l.kind === 'separation') {
       const [a, b] = l.objects.map((id) => solids.get(id)!) as [typeof scene.solids[number], typeof scene.solids[number]], moving = [a, b].filter((s) => free.has(s.id));
       if (!moving.length) { const g = polygonGap(a.outline, b.outline); if (g < l.minM - 1e-9) say(l.id, l.objects, `neither can move and they are ${g} m apart, ${l.minM} m needed`); }

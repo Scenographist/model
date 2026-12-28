@@ -49,6 +49,29 @@ fn light_equals_the_reference() {
     assert!(dark > 50, "only {dark} shadows were tested");
 }
 
+/// `seam.json` holds rays whose answer was worked out in fractions, by `make_seam.py`.
+#[test]
+fn a_wall_of_two_triangles_has_no_seam_in_any_order_of_its_corners() {
+    let seam: Value = serde_json::from_str(include_str!("seam.json")).unwrap();
+    let orders = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [1, 0, 2], [0, 2, 1], [2, 1, 0]];
+    let mut asked = 0;
+    for wall in seam["walls"].as_array().unwrap() {
+        let c: Vec<V3> = wall["corners"].as_array().unwrap().iter().map(v3).collect();
+        for (one, two) in orders.iter().flat_map(|a| orders.map(|b| (a, b))) {
+            let solid = [one.map(|k| [c[0], c[1], c[2]][k]), two.map(|k| [c[0], c[2], c[3]][k])];
+            for ray in wall["rays"].as_array().unwrap() {
+                let (from, to) = (v3(&ray["from"]), v3(&ray["to"]));
+                let facing = [0, 1, 2].map(|k| to[k] - from[k]);
+                let lux =
+                    illuminance(&[from], &[facing], &[Light { at: to, intensity: 1.0 }], &solid, 1, &GO).unwrap()[0];
+                assert_eq!(lux == 0.0, ray["blocked"].as_bool().unwrap(), "{one:?} {two:?} {ray}");
+                asked += 1;
+            }
+        }
+    }
+    assert_eq!(asked, 7_488);
+}
+
 #[test]
 fn only_what_stands_between_the_point_and_the_lamp_makes_a_shadow() {
     let lamp = [Light { at: [0.0, 3.0, 0.0], intensity: 90.0 }];

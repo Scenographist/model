@@ -2,41 +2,30 @@
 // The corpus is every declaration outside tests in shared, worker, gpu, scripts and migrations, in all languages.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
-import { mergeRecords, NativeIndex, NativeIndexProcess } from "../src/index/native.ts";
-import { openIndex, retrievalSymbols } from "../src/index/index.ts";
-import { buildInventory, openProduct, readLock } from "../src/product/index.ts";
 import { digestOf } from "../src/research/canonical.ts";
 import { unanswerable } from "../src/assistant/question.ts";
 import { type Arm, RetrievalEngine } from "../src/retrieval/engine.ts";
-import { symbolChunks, type Locator } from "../src/retrieval/corpus.ts";
+import type { Locator } from "../src/retrieval/corpus.ts";
 import { NativeRetrieval, startRetrieval, type NativeAnswer } from "../src/retrieval/native.ts";
+import { built, productChunks } from "./retrieval-corpus.ts";
 
 interface Question { id: string; kind: string; domain?: string; text: string; anyOf: string[]; allOf: string[] }
 interface Found { hits: readonly { text: string; places: readonly Locator[] }[]; refused: boolean; ms: number; native?: NativeAnswer }
 const [repo, ...rest] = process.argv.slice(2), files = rest.filter((r) => !r.startsWith("--"));
 if (!repo || !files.length) throw new Error("usage: measure-native-retrieval.ts <product> <questions.json>... [--ids | --features]");
 const questions = files.flatMap((f) => (JSON.parse(readFileSync(f, "utf8")) as Question[]).map((q) => (files.length > 1 ? { ...q, id: `${f.split(".").at(-2)}/${q.id}` } : q)));
-const built = (name: string) => process.env["SCENO_NATIVE_BIN"] ? `${process.env["SCENO_NATIVE_BIN"]}/${name}` : new URL(`../native/target/release/${name}`, import.meta.url).pathname;
-const inScope = (p: string) => /^(shared|worker|gpu|scripts|migrations)\//.test(p) && !/^worker\/test\/|\.test\.tsx?$|(^|\/)tests?\/|(^|\/)test_[^/]*\.py$/.test(p);
-
-const reader = openProduct(repo, readLock(new URL("../contracts/product-lock.json", import.meta.url)));
-const compiler = await openIndex(reader, (await buildInventory(reader)).inventory);
-const indexer = await NativeIndexProcess.start(built("sceno-index"));
-const other = await (await NativeIndex.open(indexer, reader, { project: "p", principal: "measure", epoch: () => 1, allowed: () => true })).records(inScope);
-indexer.close();
-const records = mergeRecords(retrievalSymbols(compiler, inScope).records, other.records);
-const chunks = symbolChunks(records, { project: "p", license: null, classification: ["public"], context: true });
+const { chunks, commit } = await productChunks(repo);
 const policy = { decide: () => ({ allow: true, reason: "measurement" }) }, admission = { epoch: () => 1, check: () => ({ granted: true, epoch: 1, reason: "measurement" }) }, now = () => 0;
 
 const nameAt = new Map<string, string[]>();
 for (const c of chunks) { const at = `${c.locator.source}:${c.locator.startLine}:${c.locator.endLine}`; nameAt.set(at, [...(nameAt.get(at) ?? []), c.keys[2] as string]); }
 const keysOf = (l: Locator) => nameAt.get(`${l.source}:${l.startLine}:${l.endLine}`) ?? [];
-// A label may name a class where the index has its method, or the other way round.
-const same = (label: string, key: string) => key === label || key.startsWith(`${label}.`);
+// A label may name a class where the index has its method, or a column without its table.
+const same = (label: string, key: string) => key === label || key.startsWith(`${label}.`) || (/\.sql#[^.]+$/.test(label) && key.startsWith(`${label.split("#")[0]}#`) && key.endsWith(`.${label.split("#")[1]}`));
 // The cited lines are read by Git itself, not through an index.
 const lines = new Map<string, string[]>();
 const cited = ({ source, startLine, endLine }: Locator): string => {
-  const all = lines.get(source) ?? execFileSync("git", ["-C", repo, "show", `${reader.commit}:${source}`], { encoding: "utf8", maxBuffer: 1 << 26 }).split(/\r?\n/);
+  const all = lines.get(source) ?? execFileSync("git", ["-C", repo, "show", `${commit}:${source}`], { encoding: "utf8", maxBuffer: 1 << 26 }).split(/\r?\n/);
   lines.set(source, all);
   return all.slice((startLine as number) - 1, endLine as number).join("\n");
 };
@@ -68,7 +57,7 @@ function table(found: readonly Found[]) {
   };
 }
 function engine(arms: readonly Arm[]): { found: Found[]; buildMs: number } {
-  const e = new RetrievalEngine({ chunks, arms, now, policy, admission }), ask = (text: string) => e.query({ principal: "measure", project: "p", purpose: "retrieval", commit: reader.commit, text, limit: 20 });
+  const e = new RetrievalEngine({ chunks, arms, now, policy, admission }), ask = (text: string) => e.query({ principal: "measure", project: "p", purpose: "retrieval", commit: commit, text, limit: 20 });
   const t = performance.now(); ask("warm the index");
   const buildMs = performance.now() - t;
   return { buildMs, found: questions.map((q) => { const s = performance.now(), a = ask(q.text), ms = performance.now() - s; return { ms, refused: a.status !== "found" || a.support !== "sufficient", hits: a.hits.map((h) => ({ text: h.text, places: [h.locator, ...h.alsoAt] })) }; }) };
@@ -88,7 +77,7 @@ const RULE = { recallAt5Gain: 0.15, architectureRecallAt5: 0.25, declined: 0.8, 
 
 const searcher = await startRetrieval(built("sceno-retrieval"));
 const started = performance.now();
-const native = await NativeRetrieval.open(searcher, chunks, { principal: "measure", project: "p", commit: reader.commit, policy, admission, now });
+const native = await NativeRetrieval.open(searcher, chunks, { principal: "measure", project: "p", commit: commit, policy, admission, now });
 const buildMs = performance.now() - started, answers: Found[] = [];
 for (const q of questions) { const s = performance.now(), a = await native.search(q.text, { limit: 20 }), ms = performance.now() - s; answers.push({ ms, native: a, refused: a.support !== "sufficient", hits: a.hits.map((h) => ({ text: h.text, places: [h.locator] })) }); }
 const peakMegabytes = Math.round(Number(/VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${pidOf(built("sceno-retrieval"))}/status`, "utf8"))?.[1]) / 1024);
@@ -105,7 +94,7 @@ const met = {
 };
 const notWorse = { declined: share(after.noAnswer) >= share(before.noAnswer), declinedOfDeployedAndHostile: kinds(after) >= kinds(before), passedWithoutSource: sourceless(after) <= sourceless(before), wrongCitations: after.citations.wrong <= before.citations.wrong };
 console.log(JSON.stringify({
-  commit: reader.commit, questions: digestOf(questions), declarations: chunks.length, build,
+  commit: commit, questions: digestOf(questions), declarations: chunks.length, build,
   baseline: { buildMs: Math.round(old.buildMs), ...before }, code: { buildMs: Math.round(code.buildMs), ...table(code.found) }, native: { buildMs: Math.round(buildMs), peakMegabytes, ...after },
   rule: RULE, met, notWorse, promote: [...Object.values(met), ...Object.values(notWorse)].every(Boolean),
 }, null, 1));

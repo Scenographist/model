@@ -1,0 +1,209 @@
+{
+ "schema": "sceno.model.layout-coverage/v1",
+ "programSha256": "c0c32ffbbc9ddbd6c633120dcec7abee692d26a0dc15bcbb6ebe34b59ad068f7",
+ "ten": [
+  {
+   "case": "wca37b3b2e4b0.v1",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.0 or more",
+   "reachNeededMetres": 3.0,
+   "shortestWrittenMetres": 4.0,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w7599a08d401f.v0",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.02 or more",
+   "reachNeededMetres": 4.02,
+   "shortestWrittenMetres": 4.494,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w57da82c88b23.v1",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.0 or more",
+   "reachNeededMetres": 4.0,
+   "shortestWrittenMetres": 5.33,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w2e014cead705.v0",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.33 or more",
+   "reachNeededMetres": 3.33,
+   "shortestWrittenMetres": 4.44,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w2e014cead705.v1",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.33 or more",
+   "reachNeededMetres": 3.33,
+   "shortestWrittenMetres": 4.44,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w7f48ae5fe34d.v0",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.41 or more",
+   "reachNeededMetres": 4.41,
+   "shortestWrittenMetres": 5.88,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w7f48ae5fe34d.v1",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.41 or more",
+   "reachNeededMetres": 4.41,
+   "shortestWrittenMetres": 5.88,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w653d9d560dd0.v0",
+   "solver": "proved-infeasible",
+   "proof": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.81 or more",
+   "reachNeededMetres": 3.81,
+   "shortestWrittenMetres": 4.895,
+   "withSevenMetres": "proved-feasible"
+  },
+  {
+   "case": "w42190cf66919.v0",
+   "solver": "unsupported",
+   "proof": "nothing that may move gets into the line from o1 to o2",
+   "reachNeededMetres": 3.17,
+   "shortestWrittenMetres": 4.211,
+   "withSevenMetres": "unsupported"
+  },
+  {
+   "case": "w42190cf66919.v1",
+   "solver": "unsupported",
+   "proof": "nothing that may move gets into the line from o1 to o2",
+   "reachNeededMetres": 3.17,
+   "shortestWrittenMetres": 4.047,
+   "withSevenMetres": "unsupported"
+  }
+ ],
+ "small": {
+  "one box": {
+   "scenes": 600,
+   "withALayout": 383,
+   "found": 383,
+   "withoutOne": 217,
+   "proved": 205,
+   "notDecidedByTheReference": 0,
+   "wrong": 0,
+   "msPerQuestion": 6.02,
+   "fartherThanNeededMetres": {
+    "p50": 0.007,
+    "p95": 0.047,
+    "most": 1.073,
+    "over25cm": 4
+   },
+   "foundWithTenTimesTheTries": 383
+  },
+  "two boxes": {
+   "scenes": 150,
+   "withALayout": 98,
+   "found": 94,
+   "withoutOne": 0,
+   "proved": 0,
+   "notDecidedByTheReference": 52,
+   "wrong": 0,
+   "msPerQuestion": 17.19,
+   "foundWithTenTimesTheTries": 98
+  }
+ },
+ "stages": {
+  "front": 631,
+  "layouts": 7245,
+  "afterTheSearch": 624,
+  "after64": 454,
+  "after24": 282,
+  "after64Spread": 593,
+  "after24Spread": 432,
+  "scenes": 30,
+  "mostLayouts": 424,
+  "nearMetres": 0.1
+ },
+ "lists": [
+  {
+   "candidates": 1,
+   "lists": 20,
+   "p50Ms": 0.18,
+   "p95Ms": 0.21,
+   "peakBytes": 8951,
+   "bytesOfNumbers": 224,
+   "winnersOfPartsAreRight": 20,
+   "topOfTheFirst64": 1.0,
+   "regretOfTheFirst64": 0.0
+  },
+  {
+   "candidates": 16,
+   "lists": 20,
+   "p50Ms": 2.11,
+   "p95Ms": 2.3,
+   "peakBytes": 11070,
+   "bytesOfNumbers": 3584,
+   "winnersOfPartsAreRight": 20,
+   "topOfTheFirst64": 1.0,
+   "regretOfTheFirst64": 0.0
+  },
+  {
+   "candidates": 63,
+   "lists": 20,
+   "p50Ms": 7.88,
+   "p95Ms": 8.41,
+   "peakBytes": 15329,
+   "bytesOfNumbers": 14112,
+   "winnersOfPartsAreRight": 20,
+   "topOfTheFirst64": 1.0,
+   "regretOfTheFirst64": 0.0
+  },
+  {
+   "candidates": 64,
+   "lists": 20,
+   "p50Ms": 8.11,
+   "p95Ms": 8.47,
+   "peakBytes": 15362,
+   "bytesOfNumbers": 14336,
+   "winnersOfPartsAreRight": 20,
+   "topOfTheFirst64": 1.0,
+   "regretOfTheFirst64": 0.0
+  },
+  {
+   "candidates": 65,
+   "lists": 20,
+   "p50Ms": 8.2,
+   "p95Ms": 8.5,
+   "peakBytes": 15382,
+   "bytesOfNumbers": 14560,
+   "winnersOfPartsAreRight": 8,
+   "topOfTheFirst64": 0.98,
+   "regretOfTheFirst64": 0.0005
+  },
+  {
+   "candidates": 128,
+   "lists": 20,
+   "p50Ms": 15.8,
+   "p95Ms": 16.54,
+   "peakBytes": 24654,
+   "bytesOfNumbers": 28672,
+   "winnersOfPartsAreRight": 4,
+   "topOfTheFirst64": 0.47,
+   "regretOfTheFirst64": 0.0117
+  },
+  {
+   "candidates": 4096,
+   "lists": 3,
+   "p50Ms": 511.1,
+   "p95Ms": null,
+   "peakBytes": 342074,
+   "bytesOfNumbers": 917504,
+   "winnersOfPartsAreRight": 0,
+   "topOfTheFirst64": 0.0,
+   "regretOfTheFirst64": 0.1049
+  }
+ ],
+ "plannerLimit": 64,
+ "mostDifferenceToTheModel": 3.3306690738754696e-16
+}

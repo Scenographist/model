@@ -199,6 +199,7 @@
    ],
    "candidatesSha256": "3c79382756d8bc67591b4a6caff3ed6a020293609ff549a25ba277c38e93e478",
    "contextSha256": null,
+   "drafts": null,
    "model": null,
    "notAllowed": [],
    "ranking": {
@@ -769,19 +770,23 @@
      },
      "schema": "scenographist-model.rank-response/v1",
      "scorer": {
-      "id": "wishes/1",
+      "id": "wishes/2",
       "learned": false
      },
      "uncertainty": {
       "margin": 0.0016750217386215238,
-      "tie": false
+      "tie": false,
+      "unbeaten": [
+       "cand-f2da1c072dfd7c1d"
+      ],
+      "wishesConflict": false
      }
     },
-    "scorer": "wishes/1",
+    "scorer": "wishes/2",
     "weights": null
    },
    "solver": {
-    "answerSha256": "2511dc52735e6b70f9a5679ae7ac18b3c8470d99c9f2b3782fd854a4d24b04a2",
+    "answerSha256": "a4927498448f7f61215a0b5b94e10a53b65302045cc3b4323418ee3f6c2d481e",
     "asked": {
      "rule-0": {
       "between": [
@@ -812,7 +817,7 @@
     "leftToHardChecks": [],
     "program": {
      "id": "sceno-native",
-     "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+     "sha256": "b4064039c60e50319b20a2738fb4a19e32b09630a4cc1530b474f6cab93155a8"
     },
     "questionSha256": "66bc4bb5436c17d756d86eae310a26bea0d71a40b0b49cdc14663ace574b5a3a",
     "status": "alternatives"
@@ -830,6 +835,6 @@
   },
   "schema": "sceno.model.layout-proposal/v1",
   "status": "proposed",
-  "sha256": "9146c79fd4d6872640237cc20e064e49a1352e7476662ba6ad9fce68f839175c"
+  "sha256": "fa4e6d494ca54eeb7b9a55b8b729fde06a10827ba4ac34db79a1067798ba5af0"
  }
 }
