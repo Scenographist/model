@@ -32,5 +32,5 @@ for (const [files, each] of [[2, 5], [20, 50]] as const) test(`a withdrawal amon
     checks.sort((a, b) => a - b);
     const ms = (n: number) => Math.round(n * 100) / 100;
     t.diagnostic(`measured ${JSON.stringify({ records: files * each, wholeRunMs: ms(ran), fallen, refusedAfterMs: ms(refused), workersForgotAfterMs: ms(forgotten), checkP50Ms: ms(checks[100]!), checkP95Ms: ms(checks[190]!), journalKB: ms(size / 1024), reopenMs: ms(reopened), peakMB: { control: peak('self'), python: peak(p.worker.pid) } })}`);
-  } finally { p.close(); rmSync(scratch, { recursive: true, force: true }); }
+  } finally { await p.close(); rmSync(scratch, { recursive: true, force: true }); }
 });

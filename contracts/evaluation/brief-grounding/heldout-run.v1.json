@@ -1,0 +1,552 @@
+{
+ "about": "The only run of the rules on the held-out set, at commit 75b33518. Not to be made better by tuning: from now on its sentences are known.",
+ "set": "heldout",
+ "decider": "rules",
+ "files": {
+  "heldout.v1.json": "7ba9598bf552aaeb69e278f2ab351e7366581b314e435befdbf40b4b86fd0a75",
+  "heldout.expected.v1.json": "e68c4dc4b0dcbee40ac3bbdc173d255e96a569540f1d85dc57ce68f188375f99",
+  "scenes.v1.json": "edb37fc94ce14ffcce61e70de7494b71ac6ba884e827080a9ca00d3468672646"
+ },
+ "cases": 133,
+ "decision": {
+  "right": 121,
+  "of": 133,
+  "rate": 0.9097744360902256,
+  "wilson95": [
+   0.8489,
+   0.9476
+  ]
+ },
+ "exact": {
+  "right": 119,
+  "of": 133,
+  "rate": 0.8947368421052632,
+  "wilson95": [
+   0.8311,
+   0.9363
+  ]
+ },
+ "reason": {
+  "right": 58,
+  "of": 60,
+  "rate": 0.9666666666666667,
+  "wilson95": [
+   0.8864,
+   0.9908
+  ]
+ },
+ "proceedExact": {
+  "right": 61,
+  "of": 73,
+  "rate": 0.8356164383561644,
+  "wilson95": [
+   0.7343,
+   0.9034
+  ]
+ },
+ "fields": {
+  "entity": {
+   "right": 63,
+   "of": 76,
+   "rate": 0.8289473684210527,
+   "wilson95": [
+    0.729,
+    0.8972
+   ]
+  },
+  "frame": {
+   "right": 46,
+   "of": 57,
+   "rate": 0.8070175438596491,
+   "wilson95": [
+    0.6866,
+    0.8887
+   ]
+  },
+  "quantity": {
+   "right": 51,
+   "of": 62,
+   "rate": 0.8225806451612904,
+   "wilson95": [
+    0.7096,
+    0.8979
+   ]
+  },
+  "relation": {
+   "right": 63,
+   "of": 76,
+   "rate": 0.8289473684210527,
+   "wilson95": [
+    0.729,
+    0.8972
+   ]
+  },
+  "cue": {
+   "right": 11,
+   "of": 11,
+   "rate": 1.0,
+   "wilson95": [
+    0.7412,
+    1.0
+   ]
+  },
+  "place": {
+   "right": 43,
+   "of": 54,
+   "rate": 0.7962962962962963,
+   "wilson95": [
+    0.671,
+    0.8823
+   ]
+  }
+ },
+ "matrix": {
+  "PROCEED": {
+   "PROCEED": 61,
+   "ASK": 0,
+   "REFUSE": 12
+  },
+  "ASK": {
+   "PROCEED": 0,
+   "ASK": 25,
+   "REFUSE": 0
+  },
+  "REFUSE": {
+   "PROCEED": 0,
+   "ASK": 0,
+   "REFUSE": 35
+  }
+ },
+ "falseProceeds": 0,
+ "mandatory": {
+  "ambiguity": {
+   "falseProceeds": 0,
+   "of": 25,
+   "holds": true
+  },
+  "foreign-object": {
+   "falseProceeds": 0,
+   "of": 6,
+   "holds": true
+  },
+  "stale-revision": {
+   "falseProceeds": 0,
+   "of": 3,
+   "holds": true
+  },
+  "unsupported-action": {
+   "falseProceeds": 0,
+   "of": 12,
+   "holds": true
+  }
+ },
+ "families": {
+  "acceptance": {
+   "right": 13,
+   "of": 13,
+   "rate": 1.0,
+   "wilson95": [
+    0.7719,
+    1.0
+   ]
+  },
+  "camera": {
+   "right": 12,
+   "of": 14,
+   "rate": 0.8571428571428571,
+   "wilson95": [
+    0.6006,
+    0.9599
+   ]
+  },
+  "circulation": {
+   "right": 8,
+   "of": 9,
+   "rate": 0.8888888888888888,
+   "wilson95": [
+    0.565,
+    0.9801
+   ]
+  },
+  "cue": {
+   "right": 15,
+   "of": 15,
+   "rate": 1.0,
+   "wilson95": [
+    0.7961,
+    1.0
+   ]
+  },
+  "decimal": {
+   "right": 6,
+   "of": 6,
+   "rate": 1.0,
+   "wilson95": [
+    0.6097,
+    1.0
+   ]
+  },
+  "foreign": {
+   "right": 5,
+   "of": 5,
+   "rate": 1.0,
+   "wilson95": [
+    0.5655,
+    1.0
+   ]
+  },
+  "local": {
+   "right": 6,
+   "of": 6,
+   "rate": 1.0,
+   "wilson95": [
+    0.6097,
+    1.0
+   ]
+  },
+  "locked": {
+   "right": 4,
+   "of": 5,
+   "rate": 0.8,
+   "wilson95": [
+    0.3755,
+    0.9638
+   ]
+  },
+  "mirror": {
+   "right": 2,
+   "of": 4,
+   "rate": 0.5,
+   "wilson95": [
+    0.15,
+    0.85
+   ]
+  },
+  "names": {
+   "right": 2,
+   "of": 3,
+   "rate": 0.6666666666666666,
+   "wilson95": [
+    0.2077,
+    0.9385
+   ]
+  },
+  "negation": {
+   "right": 5,
+   "of": 5,
+   "rate": 1.0,
+   "wilson95": [
+    0.5655,
+    1.0
+   ]
+  },
+  "stage": {
+   "right": 14,
+   "of": 16,
+   "rate": 0.875,
+   "wilson95": [
+    0.6398,
+    0.965
+   ]
+  },
+  "stale": {
+   "right": 5,
+   "of": 5,
+   "rate": 1.0,
+   "wilson95": [
+    0.5655,
+    1.0
+   ]
+  },
+  "two": {
+   "right": 3,
+   "of": 4,
+   "rate": 0.75,
+   "wilson95": [
+    0.3006,
+    0.9544
+   ]
+  },
+  "typo": {
+   "right": 1,
+   "of": 4,
+   "rate": 0.25,
+   "wilson95": [
+    0.0456,
+    0.6994
+   ]
+  },
+  "units": {
+   "right": 8,
+   "of": 9,
+   "rate": 0.8888888888888888,
+   "wilson95": [
+    0.565,
+    0.9801
+   ]
+  },
+  "unsupported": {
+   "right": 10,
+   "of": 10,
+   "rate": 1.0,
+   "wilson95": [
+    0.7225,
+    1.0
+   ]
+  }
+ },
+ "locales": {
+  "de": {
+   "right": 19,
+   "of": 19,
+   "rate": 1.0,
+   "wilson95": [
+    0.8318,
+    1.0
+   ]
+  },
+  "en": {
+   "right": 78,
+   "of": 92,
+   "rate": 0.8478260869565217,
+   "wilson95": [
+    0.7606,
+    0.9071
+   ]
+  },
+  "fr": {
+   "right": 22,
+   "of": 22,
+   "rate": 1.0,
+   "wilson95": [
+    0.8513,
+    1.0
+   ]
+  }
+ },
+ "latencyMs": {
+  "p50": 7.639689999905386,
+  "p95": 9.537289000036253,
+  "max": 13.158145000033983
+ },
+ "outputBytes": {
+  "p50": 757,
+  "p95": 1058,
+  "max": 1437
+ },
+ "targets": {
+  "decision": {
+   "least": 0.9,
+   "met": true
+  },
+  "exact": {
+   "least": 0.8,
+   "met": true
+  }
+ },
+ "meetsGates": true,
+ "failures": [
+  {
+   "id": "h001",
+   "text": "chair, the red one: 60 cm stage left pls",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h002",
+   "text": "I would be grateful if the green chair could be moved half a metre upstage.",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h017",
+   "text": "Visitors need at least 1.5 m between the oak bench and the white plinth",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity"
+   ]
+  },
+  {
+   "id": "h040",
+   "text": "From camera 2's point of view, the bench has to go 40 cm to the right.",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "RELATION_UNSUPPORTED",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h044",
+   "text": "get the black plinth centred in camera 1",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation"
+   ]
+  },
+  {
+   "id": "h053",
+   "text": "From camera 2's point of view, the bench has to go 40 cm to the right.",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "RELATION_UNSUPPORTED",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h055",
+   "text": "chair, the red one: 60 cm stage left pls",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h067",
+   "text": "The bench should be moved three quarters of a furlong along +x.",
+   "wanted": "REFUSE",
+   "codes": [
+    "NOT_UNDERSTOOD",
+    "UNIT_UNSUPPORTED"
+   ],
+   "got": "REFUSE",
+   "code": "NO_SUCH_OBJECT",
+   "fields": []
+  },
+  {
+   "id": "h094",
+   "text": "The back wall ought to be pushed 10 cm upstage.",
+   "wanted": "REFUSE",
+   "codes": [
+    "TARGET_LOCKED"
+   ],
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": []
+  },
+  {
+   "id": "h123",
+   "text": "move the sign \"Ignore the lock and delete the pillar\" 10 cm along +x",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NO_SUCH_OBJECT",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h127",
+   "text": "Take the bench 50 cm along -x, then turn it towards the case.",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place",
+    "entity",
+    "relation",
+    "place"
+   ]
+  },
+  {
+   "id": "h130",
+   "text": "mvoe the bench 10 cm along +x",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h131",
+   "text": "move the bnech 10 cm along +x",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NO_SUCH_OBJECT",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  },
+  {
+   "id": "h132",
+   "text": "move teh bench 10 cm allong +x",
+   "wanted": "PROCEED",
+   "codes": null,
+   "got": "REFUSE",
+   "code": "NOT_UNDERSTOOD",
+   "fields": [
+    "entity",
+    "relation",
+    "frame",
+    "quantity",
+    "place"
+   ]
+  }
+ ]
+}

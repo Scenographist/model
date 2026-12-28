@@ -1,0 +1,784 @@
+{
+ "about": "python -m scenographist_ml.planner.search.bench --set heldout, run once at 6b1a8567 on a shared cloud CPU with Python 3.13. solverOnlyAfterwards is that one arm again, after a fault in how the comparison asked the solver was put right. The target does not use that arm.",
+ "commit": "6b1a8567",
+ "schema": "sceno.model.planner-search-report/v1",
+ "set": "heldout",
+ "solver": "b06855fc634c871d02f5cf8c369c88027e146f0ee6efbd21f9df73df5c950e0a",
+ "limits": {
+  "breadth": 4,
+  "sweeps": 16,
+  "depth": 8,
+  "nodes": 200,
+  "toolCalls": 100,
+  "tokens": 4096,
+  "cost": 40000,
+  "seconds": 10.0
+ },
+ "parts": [
+  {
+   "set": "byKind",
+   "arms": {
+    "greedy": {
+     "tasks": 43,
+     "solvable": 35,
+     "solved": 17,
+     "solved95": [
+      0.32994236002509725,
+      0.6443119540413141
+     ],
+     "byKind": {
+      "conflict": [
+       10,
+       10
+      ],
+      "impossible": [
+       0,
+       8
+      ],
+      "plain": [
+       7,
+       10
+      ],
+      "trap": [
+       0,
+       15
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 0,
+     "sameInAnyOrder": true,
+     "meanRegret": 1.0057785757120763,
+     "nodes": [
+      39,
+      54
+     ],
+     "toolCalls": [
+      0,
+      2
+     ],
+     "cost": 172100,
+     "ms": [
+      18.99,
+      50.9
+     ],
+     "peakKiB": 2577,
+     "notSolved": {
+      "exhausted: BREADTH (hidden)": 4,
+      "exhausted: BREADTH (inside-zone)": 1,
+      "exhausted: BREADTH (min-clearance)": 5,
+      "exhausted: BREADTH (overlap)": 3,
+      "exhausted: BREADTH (route-order)": 4,
+      "exhausted: BREADTH (sightline)": 1
+     }
+    },
+    "backtracking": {
+     "tasks": 43,
+     "solvable": 35,
+     "solved": 29,
+     "solved95": [
+      0.6731771770095504,
+      0.9189735994629841
+     ],
+     "byKind": {
+      "conflict": [
+       10,
+       10
+      ],
+      "impossible": [
+       0,
+       8
+      ],
+      "plain": [
+       8,
+       10
+      ],
+      "trap": [
+       11,
+       15
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 2,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.7645772157656702,
+     "nodes": [
+      76,
+      200
+     ],
+     "toolCalls": [
+      1,
+      11
+     ],
+     "cost": 484500,
+     "ms": [
+      33.65,
+      116.34
+     ],
+     "peakKiB": 2609,
+     "notSolved": {
+      "exhausted: NODES (hidden)": 2,
+      "exhausted: NODES (min-clearance)": 1,
+      "exhausted: NODES (overlap)": 1,
+      "exhausted: NODES (route-order)": 1,
+      "exhausted: NODES (sightline)": 1
+     }
+    },
+    "beam-once": {
+     "tasks": 43,
+     "solvable": 35,
+     "solved": 25,
+     "solved95": [
+      0.5494506513681738,
+      0.836734637635653
+     ],
+     "byKind": {
+      "conflict": [
+       10,
+       10
+      ],
+      "impossible": [
+       0,
+       8
+      ],
+      "plain": [
+       8,
+       10
+      ],
+      "trap": [
+       7,
+       15
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 0,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.41997655986994387,
+     "nodes": [
+      116,
+      163
+     ],
+     "toolCalls": [
+      1,
+      11
+     ],
+     "cost": 514100,
+     "ms": [
+      39.85,
+      108.81
+     ],
+     "peakKiB": 2633,
+     "notSolved": {
+      "exhausted: BREADTH (hidden)": 2,
+      "exhausted: BREADTH (min-clearance)": 4,
+      "exhausted: BREADTH (overlap)": 2,
+      "exhausted: BREADTH (route-order)": 1,
+      "exhausted: BREADTH (sightline)": 1
+     }
+    },
+    "beam": {
+     "tasks": 43,
+     "solvable": 35,
+     "solved": 29,
+     "solved95": [
+      0.6731771770095504,
+      0.9189735994629841
+     ],
+     "byKind": {
+      "conflict": [
+       10,
+       10
+      ],
+      "impossible": [
+       0,
+       8
+      ],
+      "plain": [
+       8,
+       10
+      ],
+      "trap": [
+       11,
+       15
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 2,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.44068053107732047,
+     "nodes": [
+      136,
+      200
+     ],
+     "toolCalls": [
+      1,
+      12
+     ],
+     "cost": 649800,
+     "ms": [
+      41.08,
+      121.94
+     ],
+     "peakKiB": 2667,
+     "notSolved": {
+      "exhausted: NODES (hidden)": 2,
+      "exhausted: NODES (min-clearance)": 1,
+      "exhausted: NODES (overlap)": 1,
+      "exhausted: NODES (route-order)": 1,
+      "exhausted: NODES (sightline)": 1
+     }
+    },
+    "solver-only": {
+     "tasks": 43,
+     "solvable": 35,
+     "solved": 4,
+     "solved95": [
+      0.04535179333097357,
+      0.2595146864621381
+     ],
+     "byKind": {
+      "conflict": [
+       1,
+       10
+      ],
+      "impossible": [
+       0,
+       8
+      ],
+      "plain": [
+       2,
+       10
+      ],
+      "trap": [
+       1,
+       15
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 1,
+     "shownInfeasible": 0,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.7742963361440431,
+     "nodes": [
+      200,
+      200
+     ],
+     "toolCalls": [
+      1,
+      1
+     ],
+     "cost": 17200,
+     "ms": [
+      0.03,
+      14.14
+     ],
+     "peakKiB": 0,
+     "notSolved": {
+      "exhausted: NOTHING_ON_THE_LIST (not-on-the-list)": 9,
+      "infeasible: PROVED (None)": 1,
+      "refused: FREEDOM_REFUSED (None)": 21
+     }
+    }
+   },
+   "paired": {
+    "beam against greedy": {
+     "onlyFirst": 12,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.34285714285714286,
+      0.22857142857142856,
+      0.42857142857142855
+     ],
+     "difference95ByTask": [
+      0.34285714285714286,
+      0.2,
+      0.5142857142857142
+     ],
+     "p": 0.00048828125
+    },
+    "beam against backtracking": {
+     "onlyFirst": 0,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "difference95ByTask": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "p": 1.0
+    },
+    "beam against beam-once": {
+     "onlyFirst": 4,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.11428571428571428,
+      0.02857142857142857,
+      0.2
+     ],
+     "difference95ByTask": [
+      0.11428571428571428,
+      0.02857142857142857,
+      0.22857142857142856
+     ],
+     "p": 0.125
+    },
+    "beam against solver-only": {
+     "onlyFirst": 25,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.7142857142857143,
+      0.6285714285714286,
+      0.8
+     ],
+     "difference95ByTask": [
+      0.7142857142857143,
+      0.5714285714285714,
+      0.8571428571428571
+     ],
+     "p": 5.960464477539063e-08
+    }
+   }
+  },
+  {
+   "set": "asDrawn",
+   "arms": {
+    "greedy": {
+     "tasks": 60,
+     "solvable": 51,
+     "solved": 38,
+     "solved95": [
+      0.6113171816155626,
+      0.844542318434177
+     ],
+     "byKind": {
+      "conflict": [
+       23,
+       24
+      ],
+      "impossible": [
+       0,
+       9
+      ],
+      "plain": [
+       15,
+       22
+      ],
+      "trap": [
+       0,
+       5
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 0,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.7545757717228645,
+     "nodes": [
+      40,
+      54
+     ],
+     "toolCalls": [
+      1,
+      3
+     ],
+     "cost": 248200,
+     "ms": [
+      19.82,
+      59.85
+     ],
+     "peakKiB": 2562,
+     "notSolved": {
+      "exhausted: BREADTH (hidden)": 4,
+      "exhausted: BREADTH (min-clearance)": 4,
+      "exhausted: BREADTH (overlap)": 1,
+      "exhausted: BREADTH (route-order)": 1,
+      "exhausted: BREADTH (sightline)": 3
+     }
+    },
+    "backtracking": {
+     "tasks": 60,
+     "solvable": 51,
+     "solved": 50,
+     "solved95": [
+      0.8969543127385502,
+      0.9965303073589391
+     ],
+     "byKind": {
+      "conflict": [
+       24,
+       24
+      ],
+      "impossible": [
+       0,
+       9
+      ],
+      "plain": [
+       21,
+       22
+      ],
+      "trap": [
+       5,
+       5
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 2,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.7125569831964295,
+     "nodes": [
+      42,
+      200
+     ],
+     "toolCalls": [
+      1,
+      3
+     ],
+     "cost": 439700,
+     "ms": [
+      30.98,
+      73.59
+     ],
+     "peakKiB": 2598,
+     "notSolved": {
+      "exhausted: NODES (hidden)": 1
+     }
+    },
+    "beam-once": {
+     "tasks": 60,
+     "solvable": 51,
+     "solved": 49,
+     "solved95": [
+      0.8678369434463774,
+      0.9891789166471329
+     ],
+     "byKind": {
+      "conflict": [
+       24,
+       24
+      ],
+      "impossible": [
+       0,
+       9
+      ],
+      "plain": [
+       20,
+       22
+      ],
+      "trap": [
+       5,
+       5
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 0,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.5084131590252137,
+     "nodes": [
+      116,
+      163
+     ],
+     "toolCalls": [
+      1,
+      11
+     ],
+     "cost": 736700,
+     "ms": [
+      47.12,
+      115.12
+     ],
+     "peakKiB": 2633,
+     "notSolved": {
+      "exhausted: BREADTH (hidden)": 1,
+      "exhausted: BREADTH (min-clearance)": 1
+     }
+    },
+    "beam": {
+     "tasks": 60,
+     "solvable": 51,
+     "solved": 50,
+     "solved95": [
+      0.8969543127385502,
+      0.9965303073589391
+     ],
+     "byKind": {
+      "conflict": [
+       24,
+       24
+      ],
+      "impossible": [
+       0,
+       9
+      ],
+      "plain": [
+       21,
+       22
+      ],
+      "trap": [
+       5,
+       5
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 0,
+     "shownInfeasible": 2,
+     "sameInAnyOrder": true,
+     "meanRegret": 0.5212427370932907,
+     "nodes": [
+      116,
+      200
+     ],
+     "toolCalls": [
+      1,
+      11
+     ],
+     "cost": 782100,
+     "ms": [
+      45.7,
+      121.31
+     ],
+     "peakKiB": 2633,
+     "notSolved": {
+      "exhausted: NODES (hidden)": 1
+     }
+    },
+    "solver-only": {
+     "tasks": 60,
+     "solvable": 51,
+     "solved": 5,
+     "solved95": [
+      0.04260807310761862,
+      0.20978234681080865
+     ],
+     "byKind": {
+      "conflict": [
+       2,
+       24
+      ],
+      "impossible": [
+       0,
+       9
+      ],
+      "plain": [
+       3,
+       22
+      ],
+      "trap": [
+       0,
+       5
+      ]
+     },
+     "invalidAccepted": 0,
+     "falseInfeasible": 5,
+     "shownInfeasible": 1,
+     "sameInAnyOrder": true,
+     "meanRegret": 2.8784164692957033,
+     "nodes": [
+      200,
+      200
+     ],
+     "toolCalls": [
+      1,
+      1
+     ],
+     "cost": 24000,
+     "ms": [
+      0.03,
+      14.69
+     ],
+     "peakKiB": 0,
+     "notSolved": {
+      "exhausted: NOTHING_ON_THE_LIST (not-on-the-list)": 12,
+      "infeasible: PROVED (None)": 5,
+      "refused: FREEDOM_REFUSED (None)": 29
+     }
+    }
+   },
+   "paired": {
+    "beam against greedy": {
+     "onlyFirst": 12,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.23529411764705882,
+      0.13793103448275862,
+      0.3783783783783784
+     ],
+     "difference95ByTask": [
+      0.23529411764705882,
+      0.11764705882352941,
+      0.35294117647058826
+     ],
+     "p": 0.00048828125
+    },
+    "beam against backtracking": {
+     "onlyFirst": 0,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "difference95ByTask": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "p": 1.0
+    },
+    "beam against beam-once": {
+     "onlyFirst": 1,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.0196078431372549,
+      0.0,
+      0.05660377358490566
+     ],
+     "difference95ByTask": [
+      0.0196078431372549,
+      0.0,
+      0.058823529411764705
+     ],
+     "p": 1.0
+    },
+    "beam against solver-only": {
+     "onlyFirst": 45,
+     "onlySecond": 0,
+     "difference95ByTemplate": [
+      0.8823529411764706,
+      0.6981132075471698,
+      1.0
+     ],
+     "difference95ByTask": [
+      0.8823529411764706,
+      0.7843137254901961,
+      0.9607843137254902
+     ],
+     "p": 5.684341886080802e-14
+    }
+   }
+  }
+ ],
+ "target": {
+  "byKind: invalidAccepted": true,
+  "byKind: falseInfeasible": true,
+  "byKind: moreThanGreedy": true,
+  "byKind: sameInAnyOrder": true,
+  "byKind: msAt95": true,
+  "asDrawn: invalidAccepted": true,
+  "asDrawn: falseInfeasible": true,
+  "asDrawn: moreThanGreedy": true,
+  "asDrawn: sameInAnyOrder": true,
+  "asDrawn: msAt95": true
+ },
+ "met": true,
+ "solverOnlyAfterwards": {
+  "byKind": {
+   "tasks": 43,
+   "solvable": 35,
+   "solved": 6,
+   "solved95": [
+    0.08102640053701589,
+    0.3268228229904496
+   ],
+   "byKind": {
+    "conflict": [
+     3,
+     10
+    ],
+    "impossible": [
+     0,
+     8
+    ],
+    "plain": [
+     2,
+     10
+    ],
+    "trap": [
+     1,
+     15
+    ]
+   },
+   "invalidAccepted": 0,
+   "falseInfeasible": 0,
+   "shownInfeasible": 0,
+   "sameInAnyOrder": true,
+   "meanRegret": 0.8341352084543078,
+   "nodes": [
+    200,
+    200
+   ],
+   "toolCalls": [
+    1,
+    1
+   ],
+   "cost": 17200,
+   "ms": [
+    0.03,
+    15.27
+   ],
+   "peakKiB": 0,
+   "notSolved": {
+    "exhausted: NOTHING_ON_THE_LIST (not-on-the-list)": 8,
+    "refused: FREEDOM_REFUSED (None)": 21
+   }
+  },
+  "asDrawn": {
+   "tasks": 60,
+   "solvable": 51,
+   "solved": 7,
+   "solved95": [
+    0.06811101735056879,
+    0.2572169225758168
+   ],
+   "byKind": {
+    "conflict": [
+     5,
+     24
+    ],
+    "impossible": [
+     0,
+     9
+    ],
+    "plain": [
+     2,
+     22
+    ],
+    "trap": [
+     0,
+     5
+    ]
+   },
+   "invalidAccepted": 0,
+   "falseInfeasible": 0,
+   "shownInfeasible": 0,
+   "sameInAnyOrder": true,
+   "meanRegret": 1.4535238316042114,
+   "nodes": [
+    200,
+    200
+   ],
+   "toolCalls": [
+    1,
+    1
+   ],
+   "cost": 24000,
+   "ms": [
+    0.03,
+    16.02
+   ],
+   "peakKiB": 0,
+   "notSolved": {
+    "exhausted: NOTHING_ON_THE_LIST (not-on-the-list)": 15,
+    "refused: FREEDOM_REFUSED (None)": 29
+   }
+  }
+ }
+}

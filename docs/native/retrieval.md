@@ -4,6 +4,8 @@
 
 **It is off.** Nothing in the product path imports it. On new questions it finds far more than the search that is on by default. It declines too many questions that have an answer and too few that have none, so it misses the rule for turning it on.
 
+[ml/retrieval-calibration.md](../ml/retrieval-calibration.md) names why each question is lost and what was tried since (#327). It stays off.
+
 ## Order of work
 
 ```text

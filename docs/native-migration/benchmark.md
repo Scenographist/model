@@ -43,6 +43,17 @@ This is a second kind of receipt next to `src/bench/hardware` and `src/evaluatio
 
 A receipt is a file, and somebody who can write files can write a false one. The checks find mistakes and old programs, not a person who wants to deceive. So whoever approves a stage runs the benchmark again. `approvalProblem` says whether a receipt can carry an approval: every workload of the operation is met, with the approved program.
 
+## Once more on 28 December 2026
+
+At `ad42afae`, with more branches in it. `benchmarks/native/receipts/2026-12-28-all-branches.json` has every run. **Every verdict is the one of the day before,** with the same inputs and limits, and all 20 attempts of every workload that ran were right. Against the run at `9f8a31fe` most times are up to 22% shorter, and the search over declarations and the light are 10 and 14% longer. That is what this machine varies by. What misses its limit:
+
+| Workload | Result | Limit |
+| --- | --- | --- |
+| Topology of 10,000 and 100,000 faces | 0.72 and 1.52 times as fast as TypeScript | 1 and 3 |
+| Binary frames instead of JSON | 2.9 times as fast | 5 |
+| Gradient, p95 | 147 ms | 100 ms |
+| Search over declarations | 0.32 times as fast | 1 |
+
 ## What came out on 27 December 2026
 
 The table below is from commit `babde84b`. A later run at `9f8a31fe`, with the work of all branches in it, gave the same verdict for every workload: `benchmarks/native/receipts/2026-12-27-all-classes-combined.json`. All 20 attempts of every workload that ran were right again.
