@@ -197,8 +197,8 @@ def read_edit(value: object, source: Source) -> Edit:
             "an edit",
         )
         accepted.append(make([read_op(o) for o in a["ops"]], a["cues"]))
-    need(all(isinstance(i, str) for i in v["rejected"]), "EDIT_REFUSED", "a rejection without a name")
     count, rejected = len(accepted), tuple(v["rejected"])
+    need(all(isinstance(i, str) for i in rejected), "EDIT_REFUSED", "a rejection names an alternative")
     need({"accepted": count == 1, "tie": count >= 2}.get(v["outcome"], count == 0), "EDIT_REFUSED", "the outcome and the edits disagree")
     need(
         len(set(rejected)) == len(rejected) and set(rejected) <= {c.id for c in shown}, "EDIT_REFUSED", "a rejection of something that was not shown"
@@ -305,27 +305,30 @@ def _generated(edit: Edit, taken: set[str], seed: str) -> list[Candidate]:
 def judged(edit: Edit, source: Source, *, negatives: bool = True) -> Judged:
     """Pairs that somebody really decided. The rules of the task come first: a forbidden edit is in no pair."""
     task, changes = edit.task, 0
-    leaves = {c.id: _effect(edit, c) or c.id for c in task.candidates}
-    shown = {state: i for i, state in leaves.items()}
+    #: What an edit leaves behind, to every shown edit that leaves it.
+    shown: dict[str, list[str]] = defaultdict(list)
+    for c in task.candidates:
+        shown[_effect(edit, c) or c.id].append(c.id)
     chosen: list[str] = []
+    done: set[str] = set()
     extra: list[Candidate] = []
-    states: list[str] = []
     for n, one in enumerate(edit.accepted):
         if n == 0:
             changes = len(replay(edit, one)) + len({i for i, t in one.cues.items() if t != task.timing.cues[i]})
             need(changes, "EDIT_EMPTY", "the accepted edit changes nothing")
+        need(not conflicts(one.ops), "REPLAY_CONFLICT", "the edit gives one object two values")
         # The same edit written in another way is the one that was shown.
-        state = _effect(edit, one) or one.id
-        found = one.id if one.id in leaves else shown.get(state)
-        if found is None:
+        effect = _effect(edit, one) or one.id
+        need(effect not in done, "EDIT_REFUSED", "a tie of one edit with itself")
+        done.add(effect)
+        twins = shown.get(effect, [])
+        need(not set(twins) & set(edit.rejected), "EDIT_REFUSED", "an edit was accepted and rejected")
+        if not twins:
             extra.append(one)
-        states.append(state)
-        chosen.append(found or one.id)
-    # By what an edit leaves behind and not by its name: one state can be written in two ways.
-    need(len(set(states)) == len(states), "EDIT_REFUSED", "a tie of one edit with itself")
-    need(not set(states) & {leaves[i] for i in edit.rejected}, "EDIT_REFUSED", "an edit was accepted and rejected")
+        chosen.append(one.id if one.id in twins or not twins else twins[0])
     whole = replace(task, candidates=(*task.candidates, *extra))
-    allowed = {c.id for c in whole.candidates if judge(whole, c).feasible and not open_questions(whole, c)}
+    # What the planner's gate lets through, and nothing else.
+    allowed = {c.id for c in whole.candidates if not conflicts(c.ops) and judge(whole, c).feasible and not open_questions(whole, c)}
     need(set(chosen) <= allowed, "ACCEPTED_BREAKS_A_RULE", "the accepted edit breaks a rule of its own task, or a requirement is open")
     rejected = [i for i in edit.rejected if i in allowed]
     said = tuple((a, b) for a in chosen for b in rejected)
@@ -593,13 +596,21 @@ def _read_list(value: object) -> List:
         tuple(map(read_candidate, v["candidates"])),
     )  # fmt: skip
     ids = {c.id for c in task.candidates}
+    need(len(ids) == len(task.candidates), "SAMPLE_REFUSED", "a candidate appears twice")
     pairs = [tuple((str(a), str(b)) for a, b in v[k]) for k in ("said", "generated")]
     need(all({a, b} <= ids and a != b for one in pairs for a, b in one), "SAMPLE_REFUSED", "a pair of something that is not here")
     return List(v["list"], task, pairs[0], pairs[1])
 
 
 def read_lists(root: Path, split: str, manifest_sha256: str, rights: Rights) -> Iterator[List]:
-    """The lists of one split. Every source of a shard has to be permitted now, or the shard is not opened."""
+    """The lists of one split. Every source of a shard has to be permitted now, or the shard is not opened.
+
+    The source of a list is asked for once more right before the list is given, because time passes between two lists."""
+
+    def still(own: Mapping[str, Any]) -> None:
+        found = rights.reference(own["source"], own["sourceSha256"], "training")
+        need(found == own["permission"], "RIGHTS_WITHDRAWN", "a source of this shard may not be used any more")
+
     need(split in ("train", "validation"), "PURPOSE_REFUSED", "train or validation")
     manifest = read_manifest(root)
     need(manifest["sha256"] == manifest_sha256, "DATASET_CHANGED", "not the set that was named")
@@ -607,13 +618,14 @@ def read_lists(root: Path, split: str, manifest_sha256: str, rights: Rights) -> 
         if shard["split"] != split:
             continue
         for own in shard["lists"]:
-            found = rights.reference(own["source"], own["sourceSha256"], "training")
-            need(found == own["permission"], "RIGHTS_WITHDRAWN", "a source of this shard may not be used any more")
+            still(own)
         raw = (root / "shards" / f"{shard['sha256']}.jsonl").read_bytes()
         need(sha256_hex(raw) == shard["sha256"], "DATASET_CHANGED", "a shard was changed")
         rows = [_read_list(parse_json(line)) for line in raw.splitlines()]
         need([r.id for r in rows] == [own["list"] for own in shard["lists"]], "DATASET_CHANGED", "other lists than the manifest names")
-        yield from rows
+        for own, row in zip(shard["lists"], rows, strict=True):
+            still(own)
+            yield row
 
 
 def withdraw(root: Path, sources: Sequence[str]) -> dict[str, Json]:

@@ -1,8 +1,10 @@
 """Expert edits from the intake to lists for a ranker. Every edit, judgment and right here is made up."""
 
+import contextlib
 import copy
 import json
-from collections.abc import Callable
+import shutil
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -224,15 +226,76 @@ def test_one_state_written_in_two_ways_is_one_edit(made: Made) -> None:
     assert {a for a, _ in one.said} == {own} and same in one.unsaid
 
 
-def test_a_rejection_without_a_name_does_not_stop_the_others(tmp_path: Path) -> None:
-    folder = tmp_path / "in"
-    intake, rights = write(folder)
-    raw = canonical(json.loads((folder / "chosen.json").read_text()) | {"rejected": [{}]}).encode()
-    (folder / "chosen.json").write_bytes(raw)
-    digest = rights.clear["chosen"] = sha256_hex(raw)
-    intake = replace(intake, sources=tuple(replace(s, sha256=digest, size=len(raw)) if s.id == "chosen" else s for s in intake.sources))
-    found = gather(folder, intake, rights)
-    assert found.refused == REFUSED | {"chosen": "EDIT_REFUSED"} and {one.source.id for _, one in found.lists} == set(WANT) - {"chosen"}
+def spots(v: Any, at: tuple[Any, ...] = ()) -> Iterator[tuple[Any, ...]]:
+    """The way to everything in a record, with the first two of each list."""
+    yield at
+    for k in v if isinstance(v, dict) else range(min(len(v), 2)) if isinstance(v, list) else ():
+        yield from spots(v[k], (*at, k))
+
+
+@pytest.mark.parametrize("name", ["tie", "cue"])
+def test_a_wrong_value_anywhere_is_a_refusal_and_no_crash(made: Made, name: str) -> None:
+    v, own = record(made, name), source(made, name)
+    ways = list(spots(v))
+    assert len(ways) > 100
+    broken: tuple[Any, ...] = ({}, [{}], [[]], None, True, -1, "x")
+    for way in ways:
+        for wrong in broken:
+            changed: Any = copy.deepcopy(v) if way else wrong
+            at = changed
+            for k in way[:-1]:
+                at = at[k]
+            if way:
+                at[way[-1]] = wrong
+            with contextlib.suppress(Refusal):
+                judged(read_edit(changed, own), own, negatives=False)
+
+
+def rewritten(made: Made, folder: Path, name: str, work: Callable[[dict[str, Any]], Any]) -> tuple[Intake, MadeUpRights]:
+    """The set with one other record that was cleared as it is now."""
+    shutil.copytree(made[0], folder)
+    v = json.loads((folder / f"{name}.json").read_text())
+    work(v)
+    raw = canonical(v).encode()
+    (folder / f"{name}.json").write_bytes(raw)
+
+    def cleared(intake: dict[str, Any]) -> None:
+        next(s for s in intake["sources"] if s["id"] == name).update(sha256=sha256_hex(raw), bytes=len(raw))
+
+    return intake_of(made, cleared), MadeUpRights({**made[2].clear, name: sha256_hex(raw)})
+
+
+def test_one_malformed_record_is_counted_and_the_others_go_on(made: Made, tmp_path: Path) -> None:
+    intake, rights = rewritten(made, tmp_path / "in", "chosen", lambda v: v.update(rejected=[{}]))
+    found = gather(tmp_path / "in", intake, rights)
+    assert found.refused == {**REFUSED, "chosen": "EDIT_REFUSED"} and len(found.lists) == len(WANT) - 1
+
+
+def test_twins_of_an_accepted_edit(made: Made) -> None:
+    """Two shown edits that leave the same scene are one edit, in whichever order they were shown."""
+    v = record(made, "chosen")
+    one = v["accepted"][0]
+    still = {o["id"]: o["notes"] for o in v["before"]["objects"]}[one["ops"][0]["id"]]
+    twin = make([*(read_op(o) for o in one["ops"]), Op("set notes", one["ops"][0]["id"], still)], one["cues"])
+    own = source(made, "chosen")
+    others = v["shown"]
+    for shown in ([*others, twin.to_json()], [twin.to_json(), *others]):
+        found = judged(read_edit({**v, "shown": shown}, own), own)
+        assert found.said == judged(read_edit(v, own), own).said and twin.id in found.unsaid
+        # Accepted and rejected at once is no preference.
+        with refused("EDIT_REFUSED"):
+            judged(read_edit({**v, "shown": shown, "rejected": [*v["rejected"], twin.id]}, own), own)
+
+
+def test_an_edit_with_two_values_for_one_thing_is_in_no_pair(made: Made) -> None:
+    v = record(made, "tie")
+    target = v["accepted"][1]["ops"][0]["id"]
+    two = [{"type": "set notes", "id": target, "notes": n} for n in ("left", "right")]
+    assert change(made, "tie", lambda w: w["accepted"][1]["ops"].extend(two)) == "REPLAY_CONFLICT"
+    clash = make([read_op(o) for o in two])
+    own = source(made, "tie")
+    found = judged(read_edit({**v, "shown": [*v["shown"], clash.to_json()], "rejected": [*v["rejected"], clash.id]}, own), own)
+    assert found.said == judged(read_edit(v, own), own).said and not {clash.id} & {i for p in found.said for i in p}
 
 
 def test_an_answer_of_a_blind_review_is_no_edit(made: Made) -> None:
@@ -378,6 +441,15 @@ def test_a_withdrawal_takes_the_shard_and_all_that_names_the_old_set(made: Made,
     with refused("RIGHTS_WITHDRAWN"):
         list(read_lists(root, lost["split"], old, rights))
     assert eligible(root, old, rights) == ["1 of 6 sources may not be used any more"]
+    # And in the middle of a shard, for each list that did not come yet.
+    late = fresh(given)
+    big = max(shards, key=lambda s: len(s["lists"]))
+    lists = read_lists(root, big["split"], old, late)
+    next(lists)
+    assert len(big["lists"]) > 1
+    late.withdraw(big["lists"][1]["source"])
+    with refused("RIGHTS_WITHDRAWN"):
+        next(lists)
     done = withdraw(root, ["tie"])
     assert done["shardsRemoved"] == [lost["sha256"]] and done["listsRemoved"] == len(lost["lists"]) and done["replaces"] == old
     assert not (root / "shards" / f"{lost['sha256']}.jsonl").exists()
