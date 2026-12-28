@@ -119,6 +119,7 @@ Regression sets, read while the router was changed, so no evidence for new reque
 - **Native tools:** optional. Their results can be cited like code, and have to stand until the end. See [native tools](native-agents.md).
 - **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
 - **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
+- **Documents:** sections of documents and settings are evidence of their own kind. They come last, are marked as possibly out of date, and a plan that cites nothing else is declined.
 - **Files:** a patch that changes a file the issue names neither under `paths` nor `tests` ends the run, even if it works.
 - **Memory:** the planner sees what was checked apart from the author's words, and is told of disputed records and wrong documents. It is read once for each run, so a record withdrawn meanwhile can still have been used.
 - **Result:** a patch for a person. Nothing is applied, committed or remembered.
