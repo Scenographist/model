@@ -143,12 +143,12 @@ def compare(pairs: Pairs, runs: Mapping[str, Sequence[Row]], reference: str) -> 
     return {"schema": REPORT_SCHEMA, "evidence": "synthetic", "reference": reference, "samples": len(pairs), "scorers": out}
 
 
-def times() -> dict[str, Json]:
+def times(more: Mapping[str, Scorer] | None = None) -> dict[str, Json]:
     """How long each scorer took for every frozen task, on this machine and at this moment."""
     from ..data.files import frozen  # noqa: PLC0415
     from ..runtime.tensors import environment  # noqa: PLC0415
 
     samples, labels, manifest = frozen()
     pairs = [(s, labels[s.id]) for s in samples]
-    found: dict[str, Json] = {name: latency(run(pairs, scorer, name)) for name, scorer in BASELINES.items()}
+    found: dict[str, Json] = {name: latency(run(pairs, scorer, name)) for name, scorer in {**BASELINES, **(more or {})}.items()}
     return {"evidence": "measured", "data": "synthetic", "manifestSha256": manifest["sha256"], "environment": environment(), "scorers": found}

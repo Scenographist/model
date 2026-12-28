@@ -1,0 +1,45 @@
+{
+ "note": "Made up for tests. The key was thrown away, and nobody may train with this.",
+ "publicKey": "MCowBQYDK2VwAyEAmXaEa0RajezkXATkgvY7IDD9F4u83uY0d4iGxFpm2TY=",
+ "grantSha256": "e85dffcf90c9914a19223592987f338658e59bf2d34b3335829233816a0fb016",
+ "signed": {
+  "schema": "sceno.model.signed-training-grant/v1",
+  "keyId": "8b3ebbf5eafdbdb9cf7c2be00dfb2662de3d16f93fa29e0d88341800f91883e6",
+  "grant": {
+   "schema": "sceno.model.training-grant/v1",
+   "subject": "training-run",
+   "purpose": "training",
+   "request": {
+    "recipeSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "dataManifestSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "codeRevision": "cccccccccccccccccccccccccccccccccccccccc",
+    "codeSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "resumeSha256": null,
+    "run": "rrrrrr"
+   },
+   "dataRights": {
+    "basis": "authored-synthetic",
+    "permits": [
+     "training"
+    ],
+    "reviewedBy": "reviewer"
+   },
+   "machine": {
+    "fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "device": "cpu"
+   },
+   "budgets": {
+    "steps": 2000,
+    "seconds": 300,
+    "parametersAtMost": 100000
+   },
+   "egress": "none",
+   "requestedBy": "Zoë",
+   "approvedBy": "owner",
+   "epoch": 3,
+   "notBefore": 1000000,
+   "expiresAt": 2000000
+  },
+  "signature": "2h6l61nwIQaaYBgcndfmqV+wRbhxnMA8OEu3u5cfF8SAxWAnZJsDh02Tu38y4D/NWLBA/fJWSIs2RRt3G1aSCg=="
+ }
+}
