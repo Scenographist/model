@@ -3,7 +3,8 @@
 `python3 -m scenographist_ml.planner.ranking_worker` serves `planner.rank`: a frozen sample goes in, and the ranked
 edits come out, or a reason for having none. A scene context may come along. Then the request also says which
 scene and which rights the context has to belong to, and one that does not fit ends the request. No weights are
-loaded here, so the evidence is `computed`.
+loaded here, so the evidence is `computed`. Learned weights run in another process (`ranker/serving.py`), and nothing
+in a request to this one can ask for them.
 """
 
 import hashlib
@@ -17,7 +18,8 @@ from ..data.schema import read_sample
 from ..errors import Refusal, need
 from ..protocol import Answer, Failure, Job, Worker, serve
 from .baseline import plan, revision_of
-from .score import explain_wishes, wishes
+from .receipt import receipt
+from .score import WISHES, explain_wishes, wishes
 
 NAME: Final = "scenographist-planner"
 VERSION: Final = "1"
@@ -31,6 +33,10 @@ def build() -> str:
     for path in sorted(root.rglob("*.py")):
         digest.update(f"{path.relative_to(root).as_posix()}\0".encode() + hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
+
+
+#: Read once, at the start: what a process runs is what it loaded, not what lies on the disk later.
+BUILD: Final = build()
 
 
 def _buffer(job: Job, name: str) -> bytes | None:
@@ -67,14 +73,15 @@ def rank(job: Job) -> Answer:
         # A context that is old or foreign ends the request before anything is ranked.
         context = _context(job)
         job.check()
-        response = plan(task, revision_of(task), wishes, "wishes/1", explain=explain_wishes)
-        return Answer(canonical({"response": response.to_json(), "context": context}))
+        response = plan(task, revision_of(task), wishes, WISHES, explain=explain_wishes)
+        own = receipt(task, response, evidence="computed", runtime=NAME, version=VERSION, source_sha256=BUILD)
+        return Answer(canonical({"response": response.to_json(), "context": context, "receipt": own}))
     except Refusal as refusal:
         raise Failure(refusal.code, str(refusal)) from None
 
 
 def worker() -> Worker:
-    return Worker(NAME, VERSION, build(), "computed", {("planner.rank", 1): rank})
+    return Worker(NAME, VERSION, BUILD, "computed", {("planner.rank", 1): rank})
 
 
 if __name__ == "__main__":

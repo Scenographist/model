@@ -19,8 +19,8 @@ from scenographist_ml.ranker.authority import (
     REVIEWED_AUTHORITY,
     SIGNED_SCHEMA,
     Authority,
-    _genuine,
     draft,
+    genuine,
     grant_message,
     key_id,
     machine_fingerprint,
@@ -102,7 +102,7 @@ def test_a_signed_and_approved_grant_counts_until_it_is_taken_back() -> None:
     ({"budgets__steps": True}, "more than"), ({"notBefore": NOW + 1}, "not valid now"), ({"expiresAt": NOW}, "not valid now"),
     ({"expiresAt": NOW + MAX_GRANT_MS}, "not valid now"), ({"epoch": True}, "revoked"), ({"note": "x"}, "not a closed"),
 ])  # fmt: skip
-def test_a_genuine_grant_for_something_else(changes: dict[str, Any], reason: str) -> None:
+def test_agenuine_grant_for_something_else(changes: dict[str, Any], reason: str) -> None:
     issuer = Issuer()
     with refused(reason):
         issuer.ask(issuer.sign(issuer.grant(**changes)))
@@ -144,6 +144,6 @@ def test_the_case_that_node_signed() -> None:
     case = json.loads((ROOT / "contracts/ml/training/grant-case.v1.json").read_text())
     s, der = case["signed"], base64.b64decode(case["publicKey"])
     who = Authority({key_id(der): der}, lambda: 3, lambda _: True, lambda: False)
-    assert digest_of(s["grant"]) == case["grantSha256"] and _genuine(who, s["keyId"], s["grant"], s["signature"])
-    assert not _genuine(who, s["keyId"], {**s["grant"], "epoch": 4}, s["signature"])
+    assert digest_of(s["grant"]) == case["grantSha256"] and genuine(who, s["keyId"], s["grant"], s["signature"])
+    assert not genuine(who, s["keyId"], {**s["grant"], "epoch": 4}, s["signature"])
     assert not hasattr(module, "issue") and not hasattr(module, "sign")
