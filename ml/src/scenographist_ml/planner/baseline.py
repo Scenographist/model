@@ -92,6 +92,8 @@ class Gate:
 
 def gate(task: Task, verify: Verify = judge) -> Gate:
     """Sorts candidates into allowed, refused with reasons, and waiting for an answer."""
+    # Everything after this names a candidate by its id. Two with one id would share one answer.
+    need(len({c.id for c in task.candidates}) == len(task.candidates), "CANDIDATES_REFUSED", "two candidates have one id")
     passed: list[Candidate] = []
     refused: list[tuple[str, tuple[Witness, ...]]] = []
     questions: list[tuple[str, tuple[str, ...]]] = []

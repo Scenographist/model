@@ -1,5 +1,5 @@
 {
- "about": "sceno-ml relational on 28 December 2026. Random weights: nothing is trained.",
+ "about": "sceno-ml relational on 28 December 2026. Random weights: nothing is trained. The second run: it replaces one in which things of a relation that was left out stayed in the graph, so the counts without a relation were too low.",
  "trained": false,
  "gate": {
   "schema": "scenographist-model.relational-gate/v1",
@@ -28,32 +28,32 @@
    "rankers": {
     "pairwise-linear/1": {
      "parameters": 8,
-     "p50Ms": 1.4187,
-     "p95Ms": 2.2659,
-     "networkP50Ms": 0.1212,
-     "networkP95Ms": 0.1871,
+     "p50Ms": 0.9196,
+     "p95Ms": 1.5905,
+     "networkP50Ms": 0.0754,
+     "networkP95Ms": 0.1463,
      "activationBytes": 1274
     },
     "compact-set/1": {
      "parameters": 5857,
-     "p50Ms": 1.7062,
-     "p95Ms": 2.1084,
-     "networkP50Ms": 0.3073,
-     "networkP95Ms": 0.4231,
+     "p50Ms": 1.1289,
+     "p95Ms": 1.6713,
+     "networkP50Ms": 0.1967,
+     "networkP95Ms": 0.2875,
      "activationBytes": 34370
     },
     "relational-set/1": {
      "parameters": 5521,
-     "p50Ms": 1.6049,
-     "p95Ms": 3.4087,
-     "networkP50Ms": 0.4559,
-     "networkP95Ms": 0.6132,
+     "p50Ms": 1.1927,
+     "p95Ms": 2.2588,
+     "networkP50Ms": 0.3028,
+     "networkP95Ms": 0.4915,
      "activationBytes": 112232
     },
     "rules and wishes, no network": {
      "parameters": 0,
-     "p50Ms": 1.6857,
-     "p95Ms": 2.2323
+     "p50Ms": 1.2059,
+     "p95Ms": 2.1827
     }
    },
    "largestGraph": {
@@ -68,32 +68,32 @@
    "rankers": {
     "pairwise-linear/1": {
      "parameters": 8,
-     "p50Ms": 19.5896,
-     "p95Ms": 20.5884,
-     "networkP50Ms": 0.1241,
-     "networkP95Ms": 0.2169,
+     "p50Ms": 12.8681,
+     "p95Ms": 20.1758,
+     "networkP50Ms": 0.0955,
+     "networkP95Ms": 0.2528,
      "activationBytes": 1628
     },
     "compact-set/1": {
      "parameters": 5857,
-     "p50Ms": 20.1907,
-     "p95Ms": 21.6865,
-     "networkP50Ms": 0.3889,
-     "networkP95Ms": 0.5609,
+     "p50Ms": 13.2684,
+     "p95Ms": 15.4789,
+     "networkP50Ms": 0.2527,
+     "networkP95Ms": 0.3856,
      "activationBytes": 38984
     },
     "relational-set/1": {
      "parameters": 5521,
-     "p50Ms": 11.8811,
-     "p95Ms": 18.8186,
-     "networkP50Ms": 0.5633,
-     "networkP95Ms": 0.8672,
+     "p50Ms": 9.5649,
+     "p95Ms": 12.8568,
+     "networkP50Ms": 0.3653,
+     "networkP95Ms": 0.6067,
      "activationBytes": 229968
     },
     "rules and wishes, no network": {
      "parameters": 0,
-     "p50Ms": 19.2235,
-     "p95Ms": 26.637
+     "p50Ms": 18.186,
+     "p95Ms": 21.2717
     }
    },
    "largestGraph": {
@@ -199,14 +199,14 @@
    "samePairs": 0,
    "lists": 144,
    "listsTouched": 0,
-   "choicesWithTwoAnswers": 4
+   "choicesWithTwoAnswers": 24
   },
   "relational-set/1 without any": {
    "pairs": 515,
    "samePairs": 0,
    "lists": 144,
    "listsTouched": 0,
-   "choicesWithTwoAnswers": 21
+   "choicesWithTwoAnswers": 24
   }
  },
  "threads": 1,
