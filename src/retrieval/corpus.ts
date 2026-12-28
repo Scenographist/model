@@ -1,10 +1,12 @@
-// Chunks are one source symbol or one research claim, never a window of text, so
-// that a citation always points at something with a name and a revision.
+// Chunks are one source symbol, one section of a document or settings file, or one
+// research claim, never a window of text, so that a citation always points at
+// something with a name and a revision.
 import { digestOf, sha256 } from "../research/canonical.ts";
 import { requireThat, type Classification } from "../research/ports.ts";
 import type { Report } from "../research/reconcile.ts";
 
-export type ChunkKind = "symbol" | "claim";
+/** A `section` says something about the code and proves nothing about it, so a query gets one only by asking for that kind. */
+export type ChunkKind = "symbol" | "claim" | "section";
 export interface Locator {
   /** Path for code, catalogue and ID for research. */
   source: string;
@@ -65,6 +67,15 @@ export function symbolChunks(records: readonly SymbolRecord[], { context = false
     ...scope, kind: "symbol", domain: r.path.split("/")[0] as string, keys: [r.symbol, r.path, `${r.path}#${r.symbol}`], text: r.text,
     locator: { source: r.path, startLine: r.startLine, endLine: r.endLine, revision: r.blob }, version: r.commit, commit: r.commit, conflictGroup: null,
     ...(!context ? {} : { context: { kind: r.kind, note: r.note ?? "", header: r.header ?? "" } }),
+  }));
+}
+
+/** What the index supplies for one section of a file that declares nothing (`sectionRecords`, #9). */
+export interface SectionRecord { title: string; path: string; startLine: number; endLine: number; blob: string; commit: string; text: string }
+export function sectionChunks(records: readonly SectionRecord[], scope: { project: string; license: string | null; classification: readonly Classification[] }): Chunk[] {
+  return records.map((r) => chunk({
+    ...scope, kind: "section", domain: r.path.includes("/") ? r.path.split("/")[0] as string : "root", keys: [...new Set([r.title || r.path, r.path, `${r.path}#${r.title}`])], text: r.text,
+    locator: { source: r.path, startLine: r.startLine, endLine: r.endLine, revision: r.blob }, version: r.commit, commit: r.commit, conflictGroup: null,
   }));
 }
 
