@@ -1,0 +1,19 @@
+{
+ "schema": "sceno.model.native-runtime/v1",
+ "runtime": "llama-server",
+ "source": { "repository": "https://github.com/ggml-org/llama.cpp", "tag": "v1.2.0", "commit": "7b923e60af99239b876f33c192b736623ab573cf" },
+ "license": { "spdx": "MIT", "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d" },
+ "buildInfo": "The number of commits in the clone and the commit: b1-7b923e6 for a clone of depth 1. /props reports it, and the profile must name it.",
+ "options": {
+  "all": ["CMAKE_BUILD_TYPE=Release", "BUILD_SHARED_LIBS=OFF", "GGML_NATIVE=OFF", "GGML_BACKEND_DL=OFF", "GGML_RPC=OFF", "GGML_OPENMP=OFF", "GGML_CCACHE=OFF", "LLAMA_OPENSSL=OFF", "LLAMA_SUBPROCESS=OFF", "LLAMA_CONNECT=OFF", "LLAMA_BUILD_UI=OFF", "LLAMA_USE_PREBUILT_UI=OFF", "LLAMA_BUILD_APP=OFF", "LLAMA_BUILD_MTMD=OFF", "LLAMA_BUILD_TESTS=OFF", "LLAMA_BUILD_EXAMPLES=OFF"],
+  "cpu": ["GGML_METAL=OFF"],
+  "metal": ["GGML_METAL=ON", "GGML_METAL_EMBED_LIBRARY=ON"],
+  "cuda": ["GGML_CUDA=ON"]
+ },
+ "why": {
+  "LLAMA_OPENSSL": "It cannot open an encrypted connection, so it cannot fetch a model from a hub.",
+  "LLAMA_SUBPROCESS": "It cannot start other programs, and so cannot become a router for several models.",
+  "GGML_BACKEND_DL": "It loads no library that was put next to it.",
+  "GGML_NATIVE": "One build runs on every machine of its kind."
+ }
+}
