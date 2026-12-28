@@ -2,18 +2,40 @@
 
 import hashlib
 import json
+import threading
 import unittest
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
+
+import numpy as np
 
 from scenographist_ml.canonical import canonical
 from scenographist_ml.errors import Refusal
 from scenographist_ml.ingest import ProjectionStore, read_projection
 from scenographist_ml.retrieval import HashEncoder, embed
 from scenographist_ml.retrieval.capability import EmbedCapability
+from scenographist_ml.retrieval.rerank import OverlapScorer, rerank
 
 CASES = Path(__file__).parents[3] / "contracts/native-compute/capabilities/retrieval-embed.cases.v1.json"
+
+
+class Meanwhile(dict[Any, Any]):
+    """Runs something in another thread at the moment a value is written, and waits for it as long as a lock may take."""
+
+    def __init__(self, act: Callable[[], object]) -> None:
+        super().__init__()
+        self._act = act
+        self.thread: threading.Thread | None = None
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        if self.thread is None:
+            self.thread = threading.Thread(target=self._act)
+            self.thread.start()
+            self.thread.join(0.2)
+        super().__setitem__(key, value)
 
 
 class ReleaseTests(unittest.TestCase):
@@ -91,6 +113,77 @@ class ReleaseTests(unittest.TestCase):
             self.assertGreater(calls, 0)
             self.assertEqual(first, encoder.tokenize("distinctivefixture"))
             self.assertEqual(digest.call_count, 2 * calls)
+
+    def test_a_withdrawal_from_another_thread_while_records_are_taken(self) -> None:
+        """It comes after the store looked for earlier withdrawals and before it holds the records."""
+        latest = Meanwhile(lambda: self.store.drop("synthetic", self.projection.digest))
+        self.store._latest = latest
+
+        def wait() -> None:
+            if latest.thread is not None:
+                latest.thread.join()
+
+        with self.assertRaisesRegex(Refusal, "NOT_HELD|ACCESS_WITHDRAWN"):
+            self.worker.handle("synthetic", self.ask, self.buffers, wait)
+        self.assertEqual(self.store.held(), 0)
+
+    def test_a_withdrawal_from_another_thread_while_vectors_are_kept(self) -> None:
+        """The computed vectors may not stay behind after the withdrawal that should have removed them."""
+        self.store.receive(self.projection)
+        derived = Meanwhile(lambda: self.store.drop("synthetic", self.projection.digest))
+        self.store._derived = derived
+        items = self.store.items("synthetic", "embed", epoch=self.projection.epoch, now_ms=self.now)
+        self.store.derive("synthetic", "embed", items, "r", lambda some: [1 for _ in some], epoch=self.projection.epoch, now_ms=self.now)
+        assert derived.thread is not None
+        derived.thread.join()
+        self.assertEqual(self.store.held(), 0)
+
+    def test_a_question_alone_is_refused_when_the_epoch_rises_meanwhile(self) -> None:
+        calls = 0
+
+        def rise() -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                self.store.revoke("synthetic", self.projection.epoch + 1)
+
+        with self.assertRaisesRegex(Refusal, "STALE_EPOCH"):
+            self.worker.handle("synthetic", self.ask, {}, rise)
+
+    def test_a_question_alone_does_not_depend_on_other_records(self) -> None:
+        self.worker.handle("synthetic", self.ask, self.buffers)
+        self.store.revoke("other", 9)
+
+        def withdraw() -> None:
+            self.store.drop("synthetic", self.projection.digest)
+
+        reply = self.worker.handle("synthetic", self.ask, {}, withdraw)[0]
+        self.assertEqual(json.loads(reply)["question"], "embedded")
+
+    def test_expired_text_goes_with_the_next_request_of_anybody(self) -> None:
+        self.worker.handle("synthetic", self.ask, self.buffers)
+        self.assertGreater(self.store.held(), 0)
+        self.now = self.projection.expires_at
+        self.worker.handle("other", self.ask, {})
+        self.assertEqual(self.store.held(), 0)
+        with self.assertRaisesRegex(Refusal, "NOT_HELD"):
+            self.store.items("synthetic", "embed", epoch=self.projection.epoch, now_ms=self.projection.issued_at)
+
+    def test_scores_of_the_last_batch_are_not_returned_after_a_withdrawal(self) -> None:
+        scored = False
+
+        class Scorer(OverlapScorer):
+            def score(self, question: str, texts: Any) -> Any:
+                nonlocal scored
+                scored = True
+                return np.zeros(len(texts), np.float32)
+
+        def check() -> None:
+            if scored:
+                raise Refusal("ACCESS_WITHDRAWN", "the source was withdrawn")
+
+        with self.assertRaisesRegex(Refusal, "ACCESS_WITHDRAWN"):
+            rerank(Scorer(), "lamp", ["a lamp"], project="synthetic", epoch=4, now_ms=lambda: self.now, check=check)
 
     def test_no_text_stays_after_an_answer_or_a_refusal(self) -> None:
         def held() -> str:
