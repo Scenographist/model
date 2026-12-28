@@ -6,8 +6,8 @@ that failed. The answer is a proposal: it names operations that somebody else ma
 apply, and says so in every response.
 """
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Literal
 
 from ..canonical import Json, digest_of
@@ -86,6 +86,8 @@ class Gate:
     passed: tuple[Candidate, ...]
     refused: tuple[tuple[str, tuple[Witness, ...]], ...]
     questions: tuple[tuple[str, tuple[str, ...]], ...]
+    #: What the verifier said about each candidate, by id.
+    verdicts: Mapping[str, Verdict] = field(default_factory=dict, repr=False)
 
 
 def gate(task: Task, verify: Verify = judge) -> Gate:
@@ -93,9 +95,10 @@ def gate(task: Task, verify: Verify = judge) -> Gate:
     passed: list[Candidate] = []
     refused: list[tuple[str, tuple[Witness, ...]]] = []
     questions: list[tuple[str, tuple[str, ...]]] = []
+    verdicts: dict[str, Verdict] = {}
     for c in task.candidates:
         clash = conflicts(c.ops)
-        verdict = verify(task, c)
+        verdict = verdicts[c.id] = verify(task, c)
         found = verdict.witnesses + tuple({"code": "conflicting-operations", "objects": [i], "metres": None} for i in clash)
         if found or not verdict.feasible:
             refused.append((c.id, found or ({"code": "refused-by-verifier", "objects": [], "metres": None},)))
@@ -103,12 +106,12 @@ def gate(task: Task, verify: Verify = judge) -> Gate:
             questions.append((c.id, tuple(asks)))
         else:
             passed.append(c)
-    return Gate(tuple(passed), tuple(refused), tuple(questions))
+    return Gate(tuple(passed), tuple(refused), tuple(questions), verdicts)
 
 
-def trade(task: Task, candidates: Sequence[Candidate]) -> tuple[tuple[str, ...], bool]:
+def trade(task: Task, candidates: Sequence[Candidate], verdicts: Mapping[str, Verdict] | None = None) -> tuple[tuple[str, ...], bool]:
     """Which edits are a real choice between the wishes of the brief. It reads what is measured, and no score."""
-    rows = [[round(m, 6) for m in wish_misses(task, c)] for c in candidates]
+    rows = [[round(m, 6) for m in wish_misses(task, c, (verdicts or {}).get(c.id))] for c in candidates]
     unbeaten = tuple(
         c.id for c, row in zip(candidates, rows, strict=True)
         if not any(other != row and all(a <= b for a, b in zip(other, row, strict=True)) for other in rows)
@@ -151,5 +154,7 @@ def plan(
     margin = order[0][1] - order[1][1] if len(order) > 1 else None
     if margin is not None and margin < min_margin:
         return abstain("not-confident", g, margin)
+    # Another verifier may measure in another way. The wishes are always read from this one.
+    own = g.verdicts if verify is judge else None
     ranked = tuple(Ranked(c, float(s), tuple(explain(task, c)) if explain else ()) for c, s in order[:limit])
-    return Response(current, scorer_id, learned, ranked, g.refused, g.questions, None, margin, *trade(task, [c for c, _ in order]))
+    return Response(current, scorer_id, learned, ranked, g.refused, g.questions, None, margin, *trade(task, [c for c, _ in order], own))
