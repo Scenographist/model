@@ -93,12 +93,12 @@ test('ways, routes and sight never say the opposite of the exact reference', { s
 test('where a short move is proved to be too little, none of many places helps', { skip }, async () => {
   seed = 235;
   const short = (i: number): number => (i % 3 ? place(0.02, 0.5, false) : place(0.5, 1.5, false));
-  const ps = Array.from({ length: 200 }, (_, i): Problem => {
-    const { scene, ids } = some(i, 4 + (i % 3)), foot = { diameterM: pick([0.6, 0.9]), marginM: 0, heightM: 1.8 };
+  const ps = Array.from({ length: 250 }, (_, i): Problem => {
+    const { scene, ids } = some(i, 4 + (i % 3)), x = (i % 13) / 2, z = (i % 5) / 2, foot = { diameterM: pick([0.6, 0.9]), marginM: 0, heightM: 1.8 };
     const s: RouteScene = { ...scene, solids: scene.solids.map((x, k) => (k < 2 ? { ...x, locked: false } : x)), routes: [{ id: 'r', name: 'r', points: [[0.6, 2], [7.4, 2]] }] };
     const free = ids.slice(0, 1 + (i % 2)).map((object): Freedom => ({ object, zone: rect(0, 0, 8, 4), maxMoveM: short(i) }));
     const one = [{ id: 'l', kind: 'separation', objects: [ids[0]!, ids[1]!], minM: place(0.3, 2, true) }, { id: 'l', kind: 'route', routeId: 'r', footprint: foot }, { id: 'l', kind: 'visible', eye: eye(), target: { id: ids.at(-1)!, points: [onTop(s.solids.at(-1)!)] } }, { id: 'l', kind: 'passage', from: FROM, to: TO, footprint: foot }][i % 4] as Limit;
-    return { scene: s, revision: 3, freedoms: free, limits: [one], goals: [{ id: 'keep', kind: 'movement', weight: 1, scale: 1 }], outputs: {}, seed: i, budget: 1 };
+    return { scene: s, revision: 3, freedoms: free, limits: [i < 200 ? one : { id: 'l', kind: 'zone', object: ids[0]!, zone: i % 2 ? rect(x, z, x + 2, z + 2) : [[x, z], [x + 2.5, z], [x + 1, z + 2]] }], goals: [{ id: 'keep', kind: 'movement', weight: 1, scale: 1 }], outputs: {}, seed: i, budget: 1 };
   });
   assert.ok(ps.every((p) => p.scene.solids.length > 2 && p.freedoms.length > 0));
   const got = await solve(ps), proved: Record<string, number> = {}, both: Record<string, number> = {};
@@ -114,7 +114,7 @@ test('where a short move is proved to be too little, none of many places helps',
       assert.ok(check(p, p.scene, moves).failures.some((f) => f.limit === 'l' && f.answer === 'no'), `question ${i}, ${kind}, ${JSON.stringify(moves)}`);
     }
   });
-  for (const k of ['separation', 'route', 'visible', 'passage']) assert.ok((both[k] ?? 0) >= 5, JSON.stringify([proved, both]));
+  for (const k of ['separation', 'route', 'visible', 'passage', 'zone']) assert.ok((both[k] ?? 0) >= 5, JSON.stringify([proved, both]));
 });
 
 /** A door of 1.2 m, and a plinth of 1 m that stands before it. */

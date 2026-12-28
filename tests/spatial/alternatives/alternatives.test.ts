@@ -102,13 +102,20 @@ test('an object that does not fit its zone stays where it is, and that is no con
 });
 
 test('a budget that runs out is not a proof', () => {
-  // A strip that is met only while the plinth's corner is within 1 mm of one point: possible, and not found in 5 tries.
-  const zone = rect(0.4, 2.7, 1.401, 3.701), tight = (x: number) => problem({ budget: x, limits: [{ id: 'spot', kind: 'zone', object: 'plinth', zone }] }), r = findAlternatives(tight(5));
+  // Two thin strips and a bay between them. It is met only while the plinth's corner is within 1 mm of one point: possible, and not found in 5 tries.
+  const zone: P2[] = [[0, 2.7], [6, 2.7], [6, 2.9], [1.401, 2.9], [1.401, 3.701], [0.4, 3.701], [0.4, 2.9], [0, 2.9]], tight = (x: number) => problem({ budget: x, limits: [{ id: 'spot', kind: 'zone', object: 'plinth', zone }] }), r = findAlternatives(tight(5));
   assert.deepEqual([r.status, r.conflicts, r.alternatives], ['exhausted', [], []]);
   assert.equal(r.failing['spot'], 1 + r.effort!.baseline.tried + r.effort!.search.tried);
   // The layout does exist.
   const p = tight(5);
   assert.deepEqual(check(p, p.scene, [{ object: 'plinth', by: [-2.0995, 1.2005] }]).failures, []);
+});
+
+test('no try is spent outside the box around a zone that is asked for', () => {
+  // The bay alone, 1 mm larger than the plinth. One of the first places is in it.
+  const p = problem({ budget: 5, limits: [{ id: 'spot', kind: 'zone', object: 'plinth', zone: rect(0.4, 2.7, 1.401, 3.701) }] }), r = findAlternatives(p);
+  assert.equal(r.status, 'alternatives');
+  for (const a of r.alternatives) assert.deepEqual(check(p, p.scene, a.moves).failures, []);
 });
 
 test('missing scale, stale revision and unknown sizes are not filled in', () => {

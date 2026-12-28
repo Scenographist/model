@@ -423,7 +423,10 @@ def long_list(task, size, r):
 
 def lists():
     spec, out = MANIFEST['lists'], []
-    task = next(s.task for s in frozen()[0] if s.task.scene.bounds[0] > 12 and len(s.task.scene.objects) > 4 and any(o.kind == 'distance' for o in s.task.objectives) and len([o for o in s.task.scene.objects if not o.locked and KINDS[o.kind][0]]) > 1 and all(c.kind == 'min-clearance' and c.metres is not None for c in s.task.constraints))
+    samples, _, manifest = frozen()
+    # A room of the training part, so that no list here says anything about a held-out task.
+    train = {e['id'] for e in manifest['entries'] if e['split'] == 'train'}
+    task = next(s.task for s in samples if s.id in train and len(s.task.objectives) == 2 and [c.kind for c in s.task.constraints] == ['min-clearance'] and sum(not o.locked and KINDS[o.kind][0] for o in s.task.scene.objects) == 3)
     top, r = spec['top'], random.Random(MANIFEST['seed'])
     for size in spec['sizes']:
         while True:

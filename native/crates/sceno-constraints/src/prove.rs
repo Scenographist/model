@@ -7,13 +7,14 @@
 //! - Separation: an object stays in its zone, and the distance to a convex shape is
 //!   largest at a corner of the zone. It also grows by no more than the way moved,
 //!   less the way out if the two overlap.
+//! - Zones: the way into a zone is at least the way into the box around it.
 //! - Cues: a cue starts between its first and its last tick.
 
 use crate::check::{Checker, MAX_OCCLUDERS, Of, TOLERANCE_M, Why, pairs, share_track};
 use crate::plan::{Answer, Name, Witness};
 use crate::problem::{Freedom, LimitKind, Problem};
 use crate::sight::visibility;
-use sceno_geometry::Polygon;
+use sceno_geometry::{Polygon, polygon::distance};
 use sceno_types::{Result, Work};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +33,12 @@ const ROUNDING_M: f64 = 1e-6;
 
 fn larger(o: &Polygon, zone: &Polygon) -> bool {
     (0..2).any(|k| o.size(k) > zone.size(k) + TOLERANCE_M)
+}
+
+/// No shorter move brings the outline into the box around the zone, and so none brings it into the zone.
+fn way_into(o: &Polygon, zone: &Polygon) -> f64 {
+    let [x, z] = [0, 1].map(|k| (zone.min[k] - o.min[k]).max(o.max[k] - zone.max[k]).max(0.0));
+    distance([x, z], [0.0; 2])
 }
 
 pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> Result<Vec<Conflict>> {
@@ -104,6 +111,11 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
                         Some([zone.size(0).min(zone.size(1)), o.size(0).max(o.size(1))]),
                         vec![],
                     );
+                } else {
+                    let need = way_into(o, zone);
+                    if need > reach(*object) + ROUNDING_M {
+                        say(of, Why::LeavesZone, me, Some([reach(*object), need]), vec![]);
+                    }
                 }
             }
             LimitKind::Separation { objects: [a, b], min } if known(&[*a, *b]) => {

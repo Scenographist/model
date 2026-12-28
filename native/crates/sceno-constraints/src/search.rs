@@ -1,6 +1,6 @@
 use crate::check::{Checked, Checker, Failure, Of, TOLERANCE_M, Why};
 use crate::plan::Name;
-use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
+use crate::problem::{Freedom, Goal, GoalKind, LimitKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
 use sceno_geometry::polygon::distance;
 use sceno_types::{Code, Digest, Error, Limits, P2, Result, Work};
@@ -131,8 +131,17 @@ impl Range {
                 let o = &problem.plan.bodies[*object as usize].outline;
                 let c = o.centre();
                 let half = [0, 1].map(|k| o.points().iter().fold(0.0f64, |m, p| m.max((p[k] - c[k]).abs())));
-                let lo = [0, 1].map(|k| (zone.min[k] + half[k]).max(c[k] - max_move));
-                let hi = [0, 1].map(|k| (zone.max[k] - half[k]).min(c[k] + max_move));
+                let mut lo = [0, 1].map(|k| (zone.min[k] + half[k]).max(c[k] - max_move));
+                let mut hi = [0, 1].map(|k| (zone.max[k] - half[k]).min(c[k] + max_move));
+                // A place outside the box around a zone that is asked for is never permitted, so no try is spent there.
+                for l in &problem.limits {
+                    let LimitKind::Zone { object: o2, zone } = &l.kind else { continue };
+                    let [a, b] = [0, 1].map(|k| (zone.min[k] - (o.min[k] - c[k]), zone.max[k] - (o.max[k] - c[k])));
+                    let (l2, h2) = ([lo[0].max(a.0), lo[1].max(b.0)], [hi[0].min(a.1), hi[1].min(b.1)]);
+                    if o2 == object && l2[0] <= h2[0] && l2[1] <= h2[1] {
+                        (lo, hi) = (l2, h2);
+                    }
+                }
                 Some(Range::Slide { object: *object, lo, hi, reach: *max_move, from: c })
             }
             Freedom::Shift { cue, earliest, latest } => {
