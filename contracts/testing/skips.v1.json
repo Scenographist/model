@@ -675,11 +675,13 @@
    "file": "tests/native/scene.test.ts",
    "tests": [
     "a loop, a lost parent and damaged columns are refused",
+    "after a removal the old revision is stale, the new one does not know the thing, and nothing may still hang on it",
     "an older revision, changed rights and another project get no answer at all",
     "cues and their ticks are read from the score",
     "distances, gaps, hierarchy, light and frames are those of the scene query",
     "every golden scene goes through, and its boxes contain the corners the product gives",
     "nothing that is sent out names a hidden thing",
+    "the rules of the scene stand as the product says, kept, broken or without their object",
     "what a camera frames is what the scene query says, for every place and shape of its frame",
     "what a reader may not see is refused or marked, and cannot be told apart from what is not there",
     "what stands on the line from a camera is listed, and what is hidden from the reader is not"
