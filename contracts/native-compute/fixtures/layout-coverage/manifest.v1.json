@@ -1,0 +1,18 @@
+{
+ "schema": "sceno.model.layout-coverage/v1",
+ "about": "Written before the first run on these rooms and lists. The rooms are new and made up. The ten reported cases are diagnostics and are not part of any score here.",
+ "seed": 341,
+ "solver": { "budget": 2000, "keep": 24, "grid": 15, "why": "what planner/layout.py asks for" },
+ "rooms": {
+  "aligned": { "count": 60, "gridPlaces": 11, "movers": [1, 1, 2], "why": "The reference tries the same places as the grid of the solver, and staying put, so every place that is lost can be named." },
+  "narrow": { "count": 60, "latticeMm": 50, "movers": [1], "why": "Rooms where little is permitted. The reference tries every 50 mm. The grid of the solver has other places." }
+ },
+ "lists": { "sizes": [1, 16, 63, 64, 65, 128, 1024], "seeds": 20, "top": 3, "width": 32, "chunk": 64, "shortlist": 64, "timingRepeats": 5 },
+ "limits": {
+  "brokenLayouts": { "value": 0, "why": "No layout that is given breaks a rule of the reference." },
+  "deniedPlaces": { "value": 0, "why": "No proof of the solver denies a place that the reference finds." },
+  "alignedRecallFullBudget": { "value": 1, "why": "With tries for the whole grid, every best choice of the reference is given, or one that is as good." },
+  "twoPassDifferentScores": { "value": 0, "why": "Two passes give the numbers of one pass, bit for bit, in any order and any split." }
+ },
+ "reported": ["recall with the budget of the planner", "best choices that are lost at each step", "regret", "top 3 kept by chunk winners and by a shortlist", "p50, p95, memory and bytes"]
+}
