@@ -9,6 +9,20 @@
     "epoch": "The rights change and the epoch rises.",
     "restart": "The rights change, the withdrawal is interrupted, and every program and the lineage start again."
   },
+  "stops": {
+    "projection": ["projection", "access-withdrawn"],
+    "embedding": ["vectors", "access-withdrawn"],
+    "vectors": ["vectors", "access-withdrawn"],
+    "search": ["search", "access-withdrawn"],
+    "result": ["reranking", "ACCESS_WITHDRAWN"],
+    "reranking": ["reranking", "ACCESS_WITHDRAWN"],
+    "context": ["proposal", "CONTEXT_WITHDRAWN"],
+    "thinking": ["proposal", "CONTEXT_WITHDRAWN"],
+    "proposal": ["proposal", "access-withdrawn"],
+    "routing": ["routing", "access-withdrawn"],
+    "receipt": ["receipt", "evidence-withdrawn"],
+    "note": ["note", "insufficient-evidence"]
+  },
   "refusals": ["access-withdrawn", "ACCESS_WITHDRAWN", "CONTEXT_WITHDRAWN", "context-outdated", "evidence-withdrawn", "insufficient-evidence", "lineage-broken", "NOT_HELD"],
   "whenProgramsStop": ["native-stopped", "native-closed", "native-not-running", "tool:native-stopped", "tool:native-closed", "worker-gone"]
 }

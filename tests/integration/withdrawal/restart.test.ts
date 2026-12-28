@@ -33,7 +33,8 @@ test('the same bytes, allowed again, start a new life and end no old refusal', n
     assert.deepEqual([second.refused, second.step, JSON.stringify(second).includes(MARK)], [null, 'note', true]);
     assert.equal(decided.some((o) => chain.live(o)), false);
     // News of the first withdrawal comes at last. It ends what was made since, and a new run is possible.
-    lineage.withdraw({ kind: 'asset', project: 'project-1', digest: ONE.digest, withdrawn: true });
+    // The worker may hold new vectors by then. It ends all the same, so the next run waits until it has.
+    await lineage.withdraw({ kind: 'asset', project: 'project-1', digest: ONE.digest, withdrawn: true }).evicted;
     rights.now += 1_000;
     assert.equal((await chain.run()).refused, null);
     lineage.close();

@@ -7,7 +7,7 @@ import { after, type TestContext } from 'node:test';
 import { Lineage } from '../../../src/research/lineage.ts';
 import { BARRIERS, Chain, ledgerOptions, MARK, programs, Rights, source, type Barrier, type Given, type Programs } from './support.ts';
 
-export const CASES = JSON.parse(readFileSync(new URL('../../../contracts/research/withdrawal-cases.v1.json', import.meta.url), 'utf8')) as { barriers: Barrier[]; ways: Record<string, string>; refusals: string[]; whenProgramsStop: string[] };
+export const CASES = JSON.parse(readFileSync(new URL('../../../contracts/research/withdrawal-cases.v1.json', import.meta.url), 'utf8')) as { barriers: Barrier[]; ways: Record<string, string>; refusals: string[]; whenProgramsStop: string[]; /** Where a run stops, and with which refusal, while the programs keep running. */ stops: Record<Barrier, [string, string]> };
 const scratch = mkdtempSync(join(tmpdir(), 'sceno-withdrawal-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 let journals = 0;
@@ -58,6 +58,8 @@ export const every = async (t: TestContext, way: string): Promise<void> => {
       });
       const allowed = way === 'restart' ? [...CASES.refusals, ...CASES.whenProgramsStop] : CASES.refusals;
       assert.ok(got.refused !== null && allowed.includes(got.refused), `${got.step}: ${got.refused}`);
+      // At the first check after the withdrawal, and not only at a later one that would catch it too.
+      assert.deepEqual([got.step, way === 'restart' ? null : got.refused], [CASES.stops[barrier][0], way === 'restart' ? null : CASES.stops[barrier][1]]);
       // The withdrawal comes before the next release, so nothing more has left.
       assert.deepEqual(Object.keys(got.out), given, 'given out after the withdrawal');
       if (way === 'restart') {
