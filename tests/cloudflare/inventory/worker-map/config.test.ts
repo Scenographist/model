@@ -176,6 +176,13 @@ migrations_table = "own_table"
   assert.throws(() => workerConfig('name = "x"\n[ai]\nbinding = "my-ai"', 'development'), /INVALID_CONFIG/);
 });
 
+test('two bindings are one namespace only if they have the same id', () => {
+  const kv = (binding: string, id: string | null) => `[[kv_namespaces]]\nbinding = "${binding}"\n${id === null ? '' : `id = "${id}"\n`}`;
+  const [one, two] = ['1'.repeat(32), '2'.repeat(32)];
+  const w = workerConfig(`name = "app"\n${kv('A', one)}${kv('B', two)}${kv('C', two)}${kv('D', null)}${kv('E', null)}`, 'development');
+  assert.deepEqual(w.bindings.map((b) => `${b.name} ${b.target?.name}`), ['A A', 'B B', 'C B', 'D D', 'E E']);
+});
+
 test('only the same Worker of another environment is the wrong environment', () => {
   const worker = workerConfig(SOURCE, 'preview');
   assert.deepEqual(worker.otherNames, ['app', 'app-live']);

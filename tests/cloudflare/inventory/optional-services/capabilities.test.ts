@@ -167,6 +167,13 @@ test('what one service is entitled to says nothing about another', async () => {
   }
 });
 
+test('only an account that holds an assigned one is asked', async () => {
+  const two: typeof SCOPE = { ...SCOPE, accounts: [...SCOPE.accounts, { alias: 'second', accountId: hex(0xa2), grants: GRANTS }] };
+  const s = setup({}, PROFILE, two);
+  await s.look('vectorize');
+  assert.deepEqual(s.w.attempts.map((a) => a.scope.accountId), [hex(0xa1)]);
+});
+
 test('nothing assigned means nothing to look for', async () => {
   const none = { ...SCOPE, resources: [] };
   const { look, w } = setup({}, { ...PROFILE, declared: ['vectorize'] }, none);
