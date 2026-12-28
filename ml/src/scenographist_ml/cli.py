@@ -3,11 +3,12 @@
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .errors import Refusal
+from .errors import Refusal, need
 
 
 def _doctor() -> dict[str, object]:
@@ -42,6 +43,116 @@ def _dataset(root: Path, check: bool, out: Path | None) -> dict[str, object]:
     return {"files": {n: len(b) for n, b in files.items()}, "changed": [] if check else stale}
 
 
+def _kept(where: Path, documents: Mapping[str, Mapping[str, Any]], check: bool) -> str:
+    """Writes documents that the code makes, or refuses when one of the committed ones is another."""
+    files = {}
+    for name, v in documents.items():
+        # Hundreds of entries take one line each.
+        many = {**v, "entries": 0} if "entries" in v else v
+        text = json.dumps(many, indent=1) + "\n"
+        if many is not v:
+            lines = ",\n  ".join(json.dumps(e, separators=(",", ":")) for e in v["entries"])
+            text = text.replace('"entries": 0', f'"entries": [\n  {lines}\n ]')
+        files[name] = text
+    if check:
+        changed = [n for n, text in files.items() if not (where / n).is_file() or (where / n).read_text() != text]
+        need(not changed, "CONTRACT_CHANGED", f"{', '.join(changed)} is not what the code makes")
+        return "checked"
+    where.mkdir(parents=True, exist_ok=True)
+    for n, text in files.items():
+        (where / n).write_text(text)
+    return "written"
+
+
+def _in_repository(root: Path) -> Path:
+    """Nothing is made or compared in a folder that has no contracts. Asked before any work."""
+    if not (root / "contracts/ml/scene-cue").is_dir():
+        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    return root
+
+
+def _expert(root: Path, check: bool) -> dict[str, object]:
+    """Compiles the made-up expert edits and keeps what it gives, or compares."""
+    import tempfile  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .data.expert_fixture import write  # noqa: PLC0415
+    from .data.expert_pairs import export  # noqa: PLC0415
+
+    where = _in_repository(root) / "contracts/ml/expert-pairs"
+    with tempfile.TemporaryDirectory() as scratch:
+        intake, rights = write(Path(scratch) / "in")
+        manifest, receipt = export(Path(scratch) / "in", Path(scratch) / "out", intake, rights)
+        listed = parse_json((Path(scratch) / "in/intake.json").read_bytes())
+    files = {"intake.v1.json": listed, "manifest.v1.json": manifest, "receipt.v1.json": receipt}
+    done = _kept(where, files, check)
+    return {done: sorted(files), "synthetic": True, "totals": receipt["totals"], "refused": receipt["refused"]}
+
+
+def _curriculum(root: Path, check: bool) -> dict[str, object]:
+    """Makes the rooms of all six fields and keeps the manifest and the report, or compares."""
+    from .curriculum import build  # noqa: PLC0415
+
+    where = _in_repository(root) / "contracts/evaluation/domain-curriculum"
+    found = build.everything()
+    manifest = build.manifest(found)
+    files = {"manifest.v1.json": manifest, "report.v1.json": build.report(found, str(manifest["sha256"]))}
+    done = _kept(where, files, check)
+    return {done: sorted(files), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
+
+
+def _relational(root: Path) -> dict[str, object]:
+    """Lists for learning of the curriculum, and for the cost the frozen validation split and rooms full of things."""
+    from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+
+    import torch  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .curriculum import build, domains, twins  # noqa: PLC0415
+    from .data.files import frozen  # noqa: PLC0415
+    from .relational import study  # noqa: PLC0415
+
+    _in_repository(root)
+    torch.set_num_threads(1)
+    rooms = [(d, w) for d in domains.DOMAINS for w in range(build.WORLDS) if build.split(d, w) == "train"]
+    with ProcessPoolExecutor(4) as pool:
+        found = [c for cs in pool.map(twins.cases, *zip(*rooms, strict=True)) for c in cs]
+    lists = [
+        (c.sample.task, {i: int(i in c.decision.best) for i in c.by_rules})
+        for c in found if c.change not in build.NOT_IN_THE_RULES and c.decision.expected == "rank"
+    ]  # fmt: skip
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    chosen = {e["id"] for e in entries if e["split"] == "validation"}
+    small = [s.task for s in samples if s.id in chosen and labels[s.id].expected == "rank"]
+    large = [c.sample.task for c in found if c.scale == "large"]
+    limits = parse_json((root / "contracts/ml/relational/gate.v1.json").read_bytes())
+    return dict(study.study(lists, {"small": small, "large": large}, limits))
+
+
+def _optimize(root: Path, against: Path | None, turns: int) -> dict[str, object]:
+    """The network in other arithmetic, one gradient through another process, and with `against` old code and new."""
+    import torch  # noqa: PLC0415
+
+    from .canonical import parse_json  # noqa: PLC0415
+    from .data.files import frozen  # noqa: PLC0415
+    from .optimization import handover, measure, variants  # noqa: PLC0415
+
+    _in_repository(root)
+    out: dict[str, object] = {}
+    if against:
+        out["decisions"] = measure.compare(root, against.resolve(), Path(__file__).resolve().parents[1], turns)
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    chosen = {e["id"] for e in entries if e["split"] == "validation"}
+    pairs = [(s.task, labels[s.id]) for s in samples if s.id in chosen and labels[s.id].expected == "rank"]
+    torch.set_num_threads(1)
+    out["network"] = variants.study(pairs, parse_json((root / measure.GATE).read_bytes()))
+    out["threads"] = variants.threads_and_sizes()
+    out["oneGradient"] = [handover.handover(threads=n) for n in (1, 4)]
+    return out
+
+
 def _times() -> dict[str, object]:
     from .evaluation.compare import times  # noqa: PLC0415
     from .ranker.model import build  # noqa: PLC0415
@@ -57,9 +168,7 @@ def _evaluate(root: Path, check: bool) -> dict[str, object]:
     from .evaluation.compare import baselines  # noqa: PLC0415
     from .runtime.artifacts import pretty  # noqa: PLC0415
 
-    where = root / "contracts/ml/scene-cue"
-    if not where.is_dir():
-        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    where = _in_repository(root) / "contracts/ml/scene-cue"
     results = {"baseline-results.v1.json": baselines(), "challenge-results.v1.json": report()}
     for name, out in results.items():
         if not check:
@@ -167,12 +276,28 @@ def main(argv: list[str] | None = None) -> int:
     data.add_argument("--root", type=Path, default=Path(), help="the repository")
     data.add_argument("--check", action="store_true")
     data.add_argument("--out", type=Path, help="write all samples and labels into this empty folder instead")
+    expert = sub.add_parser("expert-pairs", help="compile the made-up expert edits into the committed contract, or check it")
+    expert.add_argument("--root", type=Path, default=Path(), help="the repository")
+    expert.add_argument("--check", action="store_true")
+    rooms = sub.add_parser("curriculum", help="make the rooms of six fields of work and their twins, or check the committed manifest")
+    rooms.add_argument("--root", type=Path, default=Path(), help="the repository")
+    rooms.add_argument("--check", action="store_true")
+    related = sub.add_parser("relational", help="cost and limits of the relational prototype with random weights. Nothing is trained")
+    related.add_argument("--root", type=Path, default=Path(), help="the repository")
+    faster = sub.add_parser("optimize", help="measure faster ways against the fixed gate. Random weights: nothing is trained")
+    faster.add_argument("--root", type=Path, default=Path(), help="the repository")
+    faster.add_argument("--against", type=Path, help="the `ml/src` folder of an older checkout")
+    faster.add_argument("--turns", type=int, default=2)
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
     scores.add_argument("--check", action="store_true")
     practice = sub.add_parser("rehearse", help="one epoch of forward and backward passes on random weights, without a step")
     practice.add_argument("recipe", type=Path)
+    load = sub.add_parser("bench-data", help="time and memory of reading row by row against reading all at once, on copies of synthetic rows")
+    load.add_argument("recipe", type=Path)
+    load.add_argument("--scales", type=int, nargs="+", default=[1, 10])
+    load.add_argument("--modes", choices=("eager", "streamed"), nargs="+", default=["eager", "streamed"])
     _ranker_commands(sub)
     args = parser.parse_args(argv)
     try:
@@ -181,12 +306,24 @@ def main(argv: list[str] | None = None) -> int:
                 out = _doctor()
             case "smoke":
                 out = _smoke()
+            case "expert-pairs":
+                out = _expert(args.root, args.check)
+            case "curriculum":
+                out = _curriculum(args.root, args.check)
+            case "relational":
+                out = _relational(args.root)
+            case "optimize":
+                out = _optimize(args.root, args.against, args.turns)
             case "times":
                 out = _times()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
             case "rehearse":
                 out = _rehearse(args.recipe)
+            case "bench-data":
+                from .ranker.bench import bench  # noqa: PLC0415
+
+                out = dict(bench(_recipe(args.recipe), tuple(args.scales), tuple(args.modes)))
             case "request":
                 out = _request(args)
             case "train":

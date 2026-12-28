@@ -6,7 +6,7 @@ from random import Random
 
 from ..canonical import sha256_hex
 from ..data.candidates import Candidate
-from ..data.features import CANDIDATE_FEATURES, candidate_features, product_features
+from ..data.features import CANDIDATE_FEATURES, before, candidate_features, product_features
 from ..data.schema import Task
 
 type Scorer = Callable[[Task, Sequence[Candidate]], Sequence[float]]
@@ -14,9 +14,9 @@ type Scorer = Callable[[Task, Sequence[Candidate]], Sequence[float]]
 
 def product_reference(task: Task, candidates: Sequence[Candidate]) -> list[float]:
     """The product's `referenceScore`: fewer broken rules, fewer operations, less movement."""
-    out = []
+    out, known = [], before(task)
     for c in candidates:
-        f = product_features(task, c)
+        f = product_features(task, c, None, known)
         good = f.valid and not f.unsupported_ops
         score = -10 * f.constraint_failures - 2 * f.failure_delta - 0.5 * f.op_count - 0.1 * f.moved
         out.append(score if good else -1000.0)
@@ -31,7 +31,8 @@ WISH_WEIGHTS: Mapping[str, float] = {
 
 def wishes(task: Task, candidates: Sequence[Candidate]) -> list[float]:
     """Meets the brief's distances, heights and cue times best, and changes little."""
-    rows = [dict(zip(CANDIDATE_FEATURES, candidate_features(task, c), strict=True)) for c in candidates]
+    known = before(task)
+    rows = [dict(zip(CANDIDATE_FEATURES, candidate_features(task, c, None, known), strict=True)) for c in candidates]
     return [-sum(weight * row[name] for name, weight in WISH_WEIGHTS.items()) for row in rows]
 
 
