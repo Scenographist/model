@@ -18,7 +18,7 @@ pub mod tree;
 pub mod volume;
 
 pub use bounds::Aabb;
-pub use mesh::Mesh;
+pub use mesh::{FrozenMesh, Mesh};
 pub use obb::Obb;
 pub use polygon::{Location, Polygon};
 pub use predicates::{Sign, orient2d, orient3d};
