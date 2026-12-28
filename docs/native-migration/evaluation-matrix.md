@@ -35,6 +35,7 @@ Four requests that can be met are too few to compare planners. One more or less 
 | And at the product of today? | 25 of 4,317 fail, all for known causes. None is a defect of the model or the product | Real product code | [259](https://github.com/Scenographist/model/pull/259) |
 | Do both sides read the contract of the service alike? | 1,278 altered messages: the same 1,194 refused | Real code of both | [301](https://github.com/Scenographist/model/pull/301) |
 | Does one request reach the right edit? | Yes, at the pin and at the product of today. 20 bad requests and 14 bad cases of the command rail show nothing | Real processes, the model is a script | [348](https://github.com/Scenographist/model/pull/348) |
+| And with the product's own accounts, database and credits? | 25 of 26 cases at product main, 26 of 26 with its pull request 1636. The one: an undo that is interrupted right after its claim is lost. At the pin it is blocked, because the client is missing there | Real product code in its test Worker, the model is a script. Run by its author, and again here | [383](https://github.com/Scenographist/model/pull/383) |
 | Is a cue ever dropped? | The planner could drop one. Now such a plan goes to a person as a whole | Made up | [349](https://github.com/Scenographist/model/pull/349), [350](https://github.com/Scenographist/model/pull/350), [351](https://github.com/Scenographist/model/pull/351) |
 | Do the hard rules know glass? | **No.** Clear glass counts as a wall. 48 right places are refused. That errs on the safe side | Made up | [361](https://github.com/Scenographist/model/pull/361) |
 
@@ -44,9 +45,9 @@ One machine with four cores and no GPU.
 
 | Question | Result | Limit, set before | Where |
 | --- | --- | --- | --- |
-| One request, from the message to the edit | 65 to 74 ms in the middle, p95 73 to 90 ms | none set | [348](https://github.com/Scenographist/model/pull/348) |
-| The same from a cold start | 2,197 to 2,397 ms, p95 2,219 to 2,558 ms | none set | the same |
-| Memory of each process | service 266 MiB, planner 28, ranker 22, solver 4.5, check in Rust 4.4 | none set | the same |
+| One request, from the message to the edit | 63 to 67 ms in the middle, p95 72 to 87 ms | none set | [348](https://github.com/Scenographist/model/pull/348) |
+| The same from a cold start | 2,030 to 2,264 ms, p95 2,038 to 2,497 ms | none set | the same |
+| Memory of each process | service 263 MiB, planner 28, ranker 22, solver 4.3, check in Rust 4.1 | none set | the same |
 | Contacts between boxes, layouts, planner, attention, light | met | see there | [308](https://github.com/Scenographist/model/pull/308) |
 | Gradient, search over declarations, binary frames, mesh topology | **not met**, so they are off or stay in TypeScript | the same | the same |
 | Large meshes that are kept in the process | 4.5 to 7 times as fast as TypeScript. Small ones gain nothing | 3 times | [356](https://github.com/Scenographist/model/pull/356), [353](https://github.com/Scenographist/model/pull/353) |

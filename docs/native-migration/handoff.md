@@ -1,14 +1,14 @@
 # Handoff of the native programme, 28 December 2026
 
-**Five native pull requests are on main, and since then nothing was merged. Nothing is deployed or trained.** The specialised model exists as code and rehearsals. No model with weights has run, and no GPU was there. All 66 open branches below it pass their tests together, with the product at its pin. One check of licences fails, and only the owner can settle it. Nothing of that is a result about a model.
+**Five native pull requests are on main, and since then nothing was merged. Nothing is deployed or trained.** The specialised model exists as code and rehearsals. No model with weights has run, and no GPU was there. All 69 open branches below it pass their tests together, with the product at its pin. One check of licences fails, and only the owner can settle it. Nothing of that is a result about a model.
 
 | What | Exactly |
 | --- | --- |
 | Main | `ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f` |
-| All branches together | [296](https://github.com/Scenographist/model/pull/296), `148a6183` |
-| The tested commit, with the one protocol, the service, the benchmark and one whole request on top | [348](https://github.com/Scenographist/model/pull/348), `ed7ada3c0330ba057cdad4b2cdddffe6e9171a22` |
+| All branches together | [296](https://github.com/Scenographist/model/pull/296), `929c91f9` |
+| The tested commit, with the one protocol, the service, the benchmark and one whole request on top | [348](https://github.com/Scenographist/model/pull/348), `97adef343cae99aa0ff5be01d1ab97739704176a` |
 | Product, pinned and tested | `0c3769060f444938eb1e9a7a3e7d8a85b444665f` |
-| Product main, compared | `5cdf6cce46ac7e08556ed784ea062e3fcc579c99` with all tests, and `2825de33d1200c0917f35a40f1b0e3ce670b8d1f` with one whole request |
+| Product main, compared | `5cdf6cce46ac7e08556ed784ea062e3fcc579c99` with all tests, and `26f1d46eecd064ecb430ec13683cbd7def299d95` with one whole request through its own database |
 
 **Start here:** pick one of each pair of pull requests that do the same, see [integration.md](integration.md). Four issues have two.
 
@@ -36,26 +36,31 @@ flowchart LR
   256 --> 270 --> 285
   283 --> 285
   283 --> 358
+  374 --> 378
+  286 --> 385
   285 --> 366
   285 --> 376
   212 --> 368
   266 --> 351
   313 --> 370
   271 --> 347
-  323 & 305 & 362 & 346 & 343 & 374 & 318 & 357 & 369 & 276 & 366 & 376 & 358 & 368 & 351 & 370 & 347 --> 296
-  alone["210 252 257 259 260 267 306 314 315 322 373 377"] --> 296
+  323 & 385 & 305 & 362 & 346 & 343 & 378 & 318 & 357 & 369 & 276 & 366 & 376 & 358 & 368 & 351 & 370 & 347 --> 296
+  alone["210 252 257 259 260 267 306 314 315 322 373 377 384"] --> 296
   296 --> 297 --> 301 --> 308 --> 319 --> 348
   314 --> 319
   347 --> 348
-  301 --> 312 --> 321 --> 375
+  301 --> 312 --> 321 --> 375 --> 381
+  321 --> 379 --> 382
+  321 --> 380
   308 --> 320 --> 356
   308 --> 352
   319 --> 363
   300 --> 349 --> 350
   348 --> 350
+  348 --> 383
 ```
 
-[312](https://github.com/Scenographist/model/pull/312), [320](https://github.com/Scenographist/model/pull/320), [350](https://github.com/Scenographist/model/pull/350), [352](https://github.com/Scenographist/model/pull/352), [356](https://github.com/Scenographist/model/pull/356), [363](https://github.com/Scenographist/model/pull/363), [375](https://github.com/Scenographist/model/pull/375) were tried together on top of [348](https://github.com/Scenographist/model/pull/348), see [integration.md](integration.md). [324](https://github.com/Scenographist/model/pull/324) is an integration branch like [296](https://github.com/Scenographist/model/pull/296): never merge it.
+[312](https://github.com/Scenographist/model/pull/312), [320](https://github.com/Scenographist/model/pull/320), [350](https://github.com/Scenographist/model/pull/350), [352](https://github.com/Scenographist/model/pull/352), [356](https://github.com/Scenographist/model/pull/356), [363](https://github.com/Scenographist/model/pull/363), [375](https://github.com/Scenographist/model/pull/375) and [379](https://github.com/Scenographist/model/pull/379) to [383](https://github.com/Scenographist/model/pull/383) were tried together on top of [348](https://github.com/Scenographist/model/pull/348), see [integration.md](integration.md). [324](https://github.com/Scenographist/model/pull/324) is an integration branch like [296](https://github.com/Scenographist/model/pull/296): never merge it.
 
 ## Order to review and merge
 
@@ -63,20 +68,20 @@ One line after the other. Within a line, from left to right. **[296](https://git
 
 | | Pull requests |
 | --- | --- |
-| First. Any order | [260](https://github.com/Scenographist/model/pull/260), [259](https://github.com/Scenographist/model/pull/259), [210](https://github.com/Scenographist/model/pull/210), [212](https://github.com/Scenographist/model/pull/212), [368](https://github.com/Scenographist/model/pull/368), [322](https://github.com/Scenographist/model/pull/322), [306](https://github.com/Scenographist/model/pull/306), [373](https://github.com/Scenographist/model/pull/373), [377](https://github.com/Scenographist/model/pull/377) |
-| Rust geometry, one after the other | [255](https://github.com/Scenographist/model/pull/255), [263](https://github.com/Scenographist/model/pull/263), [278](https://github.com/Scenographist/model/pull/278), [284](https://github.com/Scenographist/model/pull/284), [286](https://github.com/Scenographist/model/pull/286), [298](https://github.com/Scenographist/model/pull/298), [299](https://github.com/Scenographist/model/pull/299), [302](https://github.com/Scenographist/model/pull/302), [304](https://github.com/Scenographist/model/pull/304), [309](https://github.com/Scenographist/model/pull/309), [310](https://github.com/Scenographist/model/pull/310), [316](https://github.com/Scenographist/model/pull/316), [317](https://github.com/Scenographist/model/pull/317), [323](https://github.com/Scenographist/model/pull/323) |
+| First. Any order | [260](https://github.com/Scenographist/model/pull/260), [259](https://github.com/Scenographist/model/pull/259), [210](https://github.com/Scenographist/model/pull/210), [212](https://github.com/Scenographist/model/pull/212), [368](https://github.com/Scenographist/model/pull/368), [322](https://github.com/Scenographist/model/pull/322), [306](https://github.com/Scenographist/model/pull/306), [373](https://github.com/Scenographist/model/pull/373), [377](https://github.com/Scenographist/model/pull/377), [384](https://github.com/Scenographist/model/pull/384) |
+| Rust geometry, one after the other. [385](https://github.com/Scenographist/model/pull/385) after [286](https://github.com/Scenographist/model/pull/286) | [255](https://github.com/Scenographist/model/pull/255), [263](https://github.com/Scenographist/model/pull/263), [278](https://github.com/Scenographist/model/pull/278), [284](https://github.com/Scenographist/model/pull/284), [286](https://github.com/Scenographist/model/pull/286), [298](https://github.com/Scenographist/model/pull/298), [299](https://github.com/Scenographist/model/pull/299), [302](https://github.com/Scenographist/model/pull/302), [304](https://github.com/Scenographist/model/pull/304), [309](https://github.com/Scenographist/model/pull/309), [310](https://github.com/Scenographist/model/pull/310), [316](https://github.com/Scenographist/model/pull/316), [317](https://github.com/Scenographist/model/pull/317), [323](https://github.com/Scenographist/model/pull/323), [385](https://github.com/Scenographist/model/pull/385) |
 | Service. [346](https://github.com/Scenographist/model/pull/346) after [255](https://github.com/Scenographist/model/pull/255) | [314](https://github.com/Scenographist/model/pull/314), [346](https://github.com/Scenographist/model/pull/346) |
 | Model runtimes, one after the other | [250](https://github.com/Scenographist/model/pull/250), [258](https://github.com/Scenographist/model/pull/258), [264](https://github.com/Scenographist/model/pull/264), [268](https://github.com/Scenographist/model/pull/268), [280](https://github.com/Scenographist/model/pull/280), [281](https://github.com/Scenographist/model/pull/281), [305](https://github.com/Scenographist/model/pull/305), [362](https://github.com/Scenographist/model/pull/362) |
 | GPU, simulation and pictures. [351](https://github.com/Scenographist/model/pull/351) after [266](https://github.com/Scenographist/model/pull/266), and [370](https://github.com/Scenographist/model/pull/370) after [313](https://github.com/Scenographist/model/pull/313) | [252](https://github.com/Scenographist/model/pull/252), [257](https://github.com/Scenographist/model/pull/257), [266](https://github.com/Scenographist/model/pull/266), [351](https://github.com/Scenographist/model/pull/351), [267](https://github.com/Scenographist/model/pull/267), [313](https://github.com/Scenographist/model/pull/313), [370](https://github.com/Scenographist/model/pull/370) |
-| Python. [359](https://github.com/Scenographist/model/pull/359) to [374](https://github.com/Scenographist/model/pull/374) one after the other | [271](https://github.com/Scenographist/model/pull/271), [272](https://github.com/Scenographist/model/pull/272), [273](https://github.com/Scenographist/model/pull/273), [274](https://github.com/Scenographist/model/pull/274), [275](https://github.com/Scenographist/model/pull/275), [300](https://github.com/Scenographist/model/pull/300), [349](https://github.com/Scenographist/model/pull/349), [357](https://github.com/Scenographist/model/pull/357), [276](https://github.com/Scenographist/model/pull/276), [318](https://github.com/Scenographist/model/pull/318), [315](https://github.com/Scenographist/model/pull/315), [347](https://github.com/Scenographist/model/pull/347), [335](https://github.com/Scenographist/model/pull/335), [343](https://github.com/Scenographist/model/pull/343), [359](https://github.com/Scenographist/model/pull/359), [360](https://github.com/Scenographist/model/pull/360), [361](https://github.com/Scenographist/model/pull/361), [367](https://github.com/Scenographist/model/pull/367), [374](https://github.com/Scenographist/model/pull/374) |
+| Python. [359](https://github.com/Scenographist/model/pull/359) to [378](https://github.com/Scenographist/model/pull/378) one after the other | [271](https://github.com/Scenographist/model/pull/271), [272](https://github.com/Scenographist/model/pull/272), [273](https://github.com/Scenographist/model/pull/273), [274](https://github.com/Scenographist/model/pull/274), [275](https://github.com/Scenographist/model/pull/275), [300](https://github.com/Scenographist/model/pull/300), [349](https://github.com/Scenographist/model/pull/349), [357](https://github.com/Scenographist/model/pull/357), [276](https://github.com/Scenographist/model/pull/276), [318](https://github.com/Scenographist/model/pull/318), [315](https://github.com/Scenographist/model/pull/315), [347](https://github.com/Scenographist/model/pull/347), [335](https://github.com/Scenographist/model/pull/335), [343](https://github.com/Scenographist/model/pull/343), [359](https://github.com/Scenographist/model/pull/359), [360](https://github.com/Scenographist/model/pull/360), [361](https://github.com/Scenographist/model/pull/361), [367](https://github.com/Scenographist/model/pull/367), [374](https://github.com/Scenographist/model/pull/374), [378](https://github.com/Scenographist/model/pull/378) |
 | Written briefs, after [349](https://github.com/Scenographist/model/pull/349) | [365](https://github.com/Scenographist/model/pull/365) or [369](https://github.com/Scenographist/model/pull/369) |
 | Search and agents | [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283), [285](https://github.com/Scenographist/model/pull/285), [366](https://github.com/Scenographist/model/pull/366), [376](https://github.com/Scenographist/model/pull/376), and [364](https://github.com/Scenographist/model/pull/364) or [358](https://github.com/Scenographist/model/pull/358) |
-| On top of all | [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301), [308](https://github.com/Scenographist/model/pull/308), [312](https://github.com/Scenographist/model/pull/312), [321](https://github.com/Scenographist/model/pull/321), [375](https://github.com/Scenographist/model/pull/375), [320](https://github.com/Scenographist/model/pull/320), [356](https://github.com/Scenographist/model/pull/356), [319](https://github.com/Scenographist/model/pull/319), [363](https://github.com/Scenographist/model/pull/363), [352](https://github.com/Scenographist/model/pull/352), [348](https://github.com/Scenographist/model/pull/348), [350](https://github.com/Scenographist/model/pull/350), [311](https://github.com/Scenographist/model/pull/311) |
+| On top of all | [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301), [308](https://github.com/Scenographist/model/pull/308), [312](https://github.com/Scenographist/model/pull/312), [321](https://github.com/Scenographist/model/pull/321), [375](https://github.com/Scenographist/model/pull/375), [381](https://github.com/Scenographist/model/pull/381), [379](https://github.com/Scenographist/model/pull/379), [382](https://github.com/Scenographist/model/pull/382), [380](https://github.com/Scenographist/model/pull/380), [320](https://github.com/Scenographist/model/pull/320), [356](https://github.com/Scenographist/model/pull/356), [319](https://github.com/Scenographist/model/pull/319), [363](https://github.com/Scenographist/model/pull/363), [352](https://github.com/Scenographist/model/pull/352), [348](https://github.com/Scenographist/model/pull/348), [350](https://github.com/Scenographist/model/pull/350), [383](https://github.com/Scenographist/model/pull/383), [311](https://github.com/Scenographist/model/pull/311) |
 
 - **Merge [260](https://github.com/Scenographist/model/pull/260) before all others.** The job Product tests takes 18 to 19 minutes on GitHub, and main ends it at 20. One run was cancelled that way without a failed test. [260](https://github.com/Scenographist/model/pull/260) gives it 40. A branch that still has the old file gets the new limit with a merge of main.
 - **A stacked pull request points at the branch below it.** Before that one is merged, set its base to main. Then GitHub shows its own changes only.
-- **Eight branches conflict with main or with each other**, all in lists, records or the list of commands. [integration.md](integration.md) names each, its owner and how it is solved.
-- **Five repairs belong to no branch below [297](https://github.com/Scenographist/model/pull/297).** They are on [296](https://github.com/Scenographist/model/pull/296): the words of [283](https://github.com/Scenographist/model/pull/283) for four questions of [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317), the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314) in the module map, and the options that [314](https://github.com/Scenographist/model/pull/314) and [346](https://github.com/Scenographist/model/pull/346) both give the service. The fourth is `contracts/ml/planner/solver-answers.v1.json` with its `proposal-case.v1.json`: the solver of [302](https://github.com/Scenographist/model/pull/302) and later writes one more field than the answers that the Python line recorded. The fifth is the same for the records of [369](https://github.com/Scenographist/model/pull/369). Take each along with the second of its two pull requests.
+- **Nine branches conflict with main or with each other**, all in lists, records or the list of commands. [integration.md](integration.md) names each, its owner and how it is solved.
+- **Six repairs belong to no branch below [297](https://github.com/Scenographist/model/pull/297).** They are on [296](https://github.com/Scenographist/model/pull/296): the words of [283](https://github.com/Scenographist/model/pull/283) for four questions of [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317), the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314) in the module map, and the options that [314](https://github.com/Scenographist/model/pull/314) and [346](https://github.com/Scenographist/model/pull/346) both give the service. The fourth is `contracts/ml/planner/solver-answers.v1.json` with its `proposal-case.v1.json`: the solver of [302](https://github.com/Scenographist/model/pull/302) and later writes one more field than the answers that the Python line recorded. The fifth is the same for the records of [369](https://github.com/Scenographist/model/pull/369). The sixth lets a context say that the rules of an author are computed: [283](https://github.com/Scenographist/model/pull/283) brought the questions and [317](https://github.com/Scenographist/model/pull/317) the lists. Take each along with the second of its two pull requests.
 
 ## The way back
 
@@ -96,10 +101,13 @@ Never use a forced push or a reset on main. Before a revert of a merge that othe
 
 ## Checks on GitHub
 
-At 01:29 UTC every check has passed on the present head of 42 of the 89 open pull requests, and on main. 45 still wait or run, because GitHub starts one or two jobs at a time. **A waiting check is not a passed one.** Two fail:
+At 04:20 UTC every check had passed on the head of 70 of the 95 open pull requests, and on main. 23 waited or ran, because GitHub starts few jobs at a time. **A waiting check is not a passed one.** Two failed on their present head: [353](https://github.com/Scenographist/model/pull/353) and [372](https://github.com/Scenographist/model/pull/372). Before their last push [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [321](https://github.com/Scenographist/model/pull/321), [356](https://github.com/Scenographist/model/pull/356) and [363](https://github.com/Scenographist/model/pull/363) failed as well. There were three causes:
 
-- [324](https://github.com/Scenographist/model/pull/324), the older integration branch. Seven skipped tests are missing on the list. The Rust job needs [260](https://github.com/Scenographist/model/pull/260). The Python job stops at `cffi`, whose licence nobody has decided on. Session 02 has the details.
-- [350](https://github.com/Scenographist/model/pull/350): one skipped test is missing on the list. Its session could not be reached from here, so the owner may have to pass this on.
+- **`cffi`.** The Python job stops there on every branch that stands on [296](https://github.com/Scenographist/model/pull/296). Its tests pass before that. Decision 11 settles it.
+- **Two steps for Rust,** the licences of packages and the second build. [260](https://github.com/Scenographist/model/pull/260) repairs both. A branch gets it with its next merge of [296](https://github.com/Scenographist/model/pull/296) or [297](https://github.com/Scenographist/model/pull/297). [353](https://github.com/Scenographist/model/pull/353) and [372](https://github.com/Scenographist/model/pull/372) still need that.
+- **[372](https://github.com/Scenographist/model/pull/372) alone:** 28 Python tests, because the recorded answers of the planner are older than its change of the solver. Its session could not be reached from here.
+
+The Python job will fail again on every branch above [296](https://github.com/Scenographist/model/pull/296), until decision 11.
 
 The same commands ran here on the tree with all branches. That is evidence for the tree and not for each branch alone.
 
@@ -122,6 +130,7 @@ Somebody else than the author has to repeat the runs.
 
 - [240](https://github.com/Scenographist/model/issues/240), [327](https://github.com/Scenographist/model/issues/327): a search that refuses unanswerable questions as well as it should. The best version refuses 32 of 100 answerable ones, where 20 are allowed, and stays off. A trained encoder is missing, and it needs a decision.
 - [345](https://github.com/Scenographist/model/issues/345): the whole request with a learned order and with free text. Both parts have pull requests, [363](https://github.com/Scenographist/model/pull/363) and [365](https://github.com/Scenographist/model/pull/365), [369](https://github.com/Scenographist/model/pull/369), and are not connected.
+- **The product can lose an undo.** If it stops right after it has claimed the undo, the undo never happens, and every later one answers "already undone". [383](https://github.com/Scenographist/model/pull/383) found it, and it failed the same way twice here, at product `1aa05fee` and at its main `26f1d46e`. The product's pull request 1636 repairs it: 26 of 26 cases pass there.
 - The rail of the product has no field for a whole scene and none for a refusal. That is a change of the product.
 
 The 19 issues that the owner opened on 27 December all have a pull request now. Nobody but agents has reviewed them. [evaluation-matrix.md](evaluation-matrix.md) says what is measured and what that does not show.

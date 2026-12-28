@@ -11,9 +11,14 @@
  },
  "candidate": {
   "pullRequest": 348,
-  "head": "ed7ada3c0330ba057cdad4b2cdddffe6e9171a22"
+  "head": "97adef343cae99aa0ff5be01d1ab97739704176a"
  },
  "samePatch": [
+  [
+   "539cc1922b62196ba0d45fec4689a4c3c6dcb8d8",
+   "aec55df75b984ed1d8108d4cd6e002c2788fc3ed",
+   "49f1bbfd6233ba129223cab1d5ab6d65db463981"
+  ],
   [
    "a9330df2c5eb7040b9081e557a34806c1ab413b6",
    "95eec76ecc2c04fb0d29fbf6fcaf2ddaeec0af61"
@@ -36,7 +41,7 @@
   {
    "number": 260,
    "branch": "s06/native-ci",
-   "head": "d544128ab847ca8bef146a8cd16ec9db9728132d",
+   "head": "1753221ebef7d41df92592c711ce92160bf8e48b",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -63,7 +68,7 @@
   {
    "number": 322,
    "branch": "cf/64-one-replay",
-   "head": "5f9e0b601526c66b53606df93e2b68edd6edf9e8",
+   "head": "b62c5cee5487420c4e9b1aad04571b21a9bf85dd",
    "baseBranch": "main",
    "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
    "dependsOn": [],
@@ -319,9 +324,9 @@
   {
    "number": 314,
    "branch": "native/289-replay",
-   "head": "aa36288427a02ed1bf533bafa1e383e429439305",
+   "head": "b44eae1c9f1c1002455bf49943670f13694d6e59",
    "baseBranch": "main",
-   "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
    "packages": []
   },
@@ -375,7 +380,7 @@
   {
    "number": 300,
    "branch": "claude/246-scene-pipeline",
-   "head": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
+   "head": "539cc1922b62196ba0d45fec4689a4c3c6dcb8d8",
    "baseBranch": "claude/246-tool-grounded-planner",
    "base": "19b4da7ad1ac1cec91cb2d9e3277edb63b0a5fe4",
    "dependsOn": [
@@ -476,7 +481,7 @@
   {
    "number": 285,
    "branch": "claude/eager-dijkstra-d74moj-agents",
-   "head": "d2765bcd61cdef6c6c04414a38f68fce5a141e32",
+   "head": "3fbe66a0b0391d4fea25aa08cc2915613a9bc4cf",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -503,7 +508,7 @@
   {
    "number": 318,
    "branch": "claude/291-preference-evaluation",
-   "head": "dfe8befbda2d91965992cbec3812921129be834f",
+   "head": "1c23a086d7a859141666f9c8d086ba7fcd95f032",
    "baseBranch": "claude/233-baseline-planner",
    "base": "9a5c5c73f78dbcf2cdf31929ac9ac7dd8af2e261",
    "dependsOn": [
@@ -523,9 +528,9 @@
   {
    "number": 343,
    "branch": "feat/336-embedding-channel",
-   "head": "3fe58f004741076d486d2a195f9d5a5124c02fee",
+   "head": "23cd4c032bd29dd04e59ce657d4456f6ca209d30",
    "baseBranch": "fix/325-embedding-release",
-   "base": "1c5780237ae61b33002465d3349bd0ae4b6c1d4b",
+   "base": "e99b4525bd35f65eb7c5a6e97b308b8038b9b97e",
    "dependsOn": [
     335
    ],
@@ -554,9 +559,9 @@
   {
    "number": 357,
    "branch": "claude/eager-dijkstra-d74moj-search",
-   "head": "7fbf772e2c8b4a90a407b827c7a6fad3d504a22d",
+   "head": "aec55df75b984ed1d8108d4cd6e002c2788fc3ed",
    "baseBranch": "claude/246-scene-pipeline",
-   "base": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
+   "base": "89ebc88189c05e94bfaeacb207d65802bd31fefd",
    "dependsOn": [
     300
    ],
@@ -576,7 +581,7 @@
   {
    "number": 359,
    "branch": "claude/338-streaming",
-   "head": "e527f16ba98a6b9a8adfe2ba1a707f0d8c32c2ea",
+   "head": "2f0e8cc90170ade7e9e1f72d2ab0ff952058aaa2",
    "baseBranch": "claude/243-compact-ranker",
    "base": "da2a4521a825c11eb12acf63796df832cccfba57",
    "dependsOn": [
@@ -587,9 +592,9 @@
   {
    "number": 360,
    "branch": "claude/337-expert-pairs",
-   "head": "1c663d8388c6cc54b2ee6b55e182ff2eeb5940e1",
+   "head": "4a402ea73526ec299a5353946ef84bd2c145bc55",
    "baseBranch": "claude/338-streaming",
-   "base": "e527f16ba98a6b9a8adfe2ba1a707f0d8c32c2ea",
+   "base": "2f0e8cc90170ade7e9e1f72d2ab0ff952058aaa2",
    "dependsOn": [
     359
    ],
@@ -598,9 +603,9 @@
   {
    "number": 361,
    "branch": "claude/331-domain-curriculum",
-   "head": "8b16808b3687378bdd0ce69348fa1642e13c05a2",
+   "head": "2abff3e0010ccf9367148e6e32839b93e41a9c6a",
    "baseBranch": "claude/337-expert-pairs",
-   "base": "1c663d8388c6cc54b2ee6b55e182ff2eeb5940e1",
+   "base": "4a402ea73526ec299a5353946ef84bd2c145bc55",
    "dependsOn": [
     360
    ],
@@ -631,9 +636,9 @@
   {
    "number": 367,
    "branch": "claude/333-ranker-optimization",
-   "head": "5c493a2f4e296ea2bf9273941a47255a3eb7317f",
+   "head": "05597c0ce0e341539d967327c6afb6a6724ffbf4",
    "baseBranch": "claude/331-domain-curriculum",
-   "base": "8b16808b3687378bdd0ce69348fa1642e13c05a2",
+   "base": "2abff3e0010ccf9367148e6e32839b93e41a9c6a",
    "dependsOn": [
     361
    ],
@@ -653,9 +658,9 @@
   {
    "number": 369,
    "branch": "claude/eager-dijkstra-d74moj-brief",
-   "head": "cbd80c2d87958ffe5922c92bacf3122fc125f0cb",
+   "head": "49f1bbfd6233ba129223cab1d5ab6d65db463981",
    "baseBranch": "claude/246-scene-pipeline",
-   "base": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
+   "base": "89ebc88189c05e94bfaeacb207d65802bd31fefd",
    "dependsOn": [
     300
    ],
@@ -682,9 +687,9 @@
   {
    "number": 374,
    "branch": "claude/330-relational-ranker",
-   "head": "42a28241b2a42ba09b895e1057237b8f2dbb6fd1",
+   "head": "b08eeac3d57d1011f61291d5d0111ee4bebd0266",
    "baseBranch": "claude/333-ranker-optimization",
-   "base": "5c493a2f4e296ea2bf9273941a47255a3eb7317f",
+   "base": "05597c0ce0e341539d967327c6afb6a6724ffbf4",
    "dependsOn": [
     367
    ],
@@ -708,6 +713,37 @@
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 378,
+   "branch": "claude/337-review-fixes",
+   "head": "64c5bbf70e8fa09044a92748eb7bfbf3b9dcb313",
+   "baseBranch": "claude/330-relational-ranker",
+   "base": "b08eeac3d57d1011f61291d5d0111ee4bebd0266",
+   "dependsOn": [
+    374
+   ],
+   "packages": []
+  },
+  {
+   "number": 384,
+   "branch": "native/28-loss-rules",
+   "head": "62424cb18a69727204b4a919a4696f4547513272",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 385,
+   "branch": "native/231-glb-rules",
+   "head": "16511638d317a29d74fa78d5869b00b63e9de345",
+   "baseBranch": "native/231-interop",
+   "base": "4f0b6b12d8515ea31af8be4bfa7318c7aff0df85",
+   "dependsOn": [
+    286
+   ],
    "packages": []
   }
  ],
@@ -934,6 +970,24 @@
     "native-reports"
    ],
    "timeoutMs": 600000
+  },
+  {
+   "id": "rust-repeat",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "repeat",
+    "rust",
+    "native-reports"
+   ],
+   "env": {
+    "CARGO_NET_OFFLINE": "true"
+   },
+   "timeoutMs": 1200000
   },
   {
    "id": "supply-software-gpu",
