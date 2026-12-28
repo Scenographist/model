@@ -125,7 +125,7 @@
   "gap: the product has a least clearance and no exact one"
  ],
  "proposal": {
-  "schema": "sceno.model.layout-proposal/v1",
+  "schema": "sceno.model.layout-proposal/v2",
   "proposalOnly": true,
   "status": "proposed",
   "reason": null,
@@ -175,6 +175,7 @@
    }
   },
   "cues": [],
+  "wishes": [],
   "evidence": {
    "candidates": [
     "cand-79158c64f774ae2a",
@@ -188,6 +189,7 @@
    ],
    "candidatesSha256": "c21a1aef6362e89720e23faab7a61c0f8d917f8146010b19f092ed08b9dc855d",
    "notAllowed": [],
+   "cueUnmet": [],
    "solver": {
     "program": {
      "id": "sceno-native",
@@ -267,6 +269,6 @@
    "contextSha256": null,
    "model": null
   },
-  "sha256": "16adee29c823112023aa28c041b3746012151bbbf4204dcc120aa5fcb747df4f"
+  "sha256": "71ebb1c046828ad883f01c3ca4b07e2cc4e6a2d90db57d77c0c8628009c39e8f"
  }
 }
