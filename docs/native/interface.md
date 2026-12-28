@@ -48,6 +48,9 @@ The checks find damage. They do not prove who sent something.
 | 7 | `layout.solve` | 1 the question, JSON text | 1 the answer, JSON text |
 | 8 | `layout.confirm` | 1 the same question; 2 `{problem, order: [{id, moves}]}`, JSON text | 1 the checked layouts in that order, JSON text |
 | 9 | `glb.read` | 1 the file, bytes; 2 one u32: 0 data only, 1 with topology (if left out), 2 with solid and volume | 1 the answer, JSON text; 2 positions, f64 in threes; 3 triangles, u32 in threes |
+| 13 | `scene.changes` | 10 to 22, 24 and 25 for the earlier revision, and the same numbers and 100 for the later one | 1 the answer, JSON text |
+
+10 to 12 are not used here; #326 has asked for them.
 
 The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
 
@@ -71,6 +74,10 @@ The counts are 16 numbers of type u64: used vertices, edges, faces, components, 
 Kinds of question, from 1: world, local, relative, bounds, ancestors, children, centre distance, clear gap, relation, lit by, cues, in frame, on line, rule, rules.
 
 An answer is a row of five u32: kind, 1 if nothing was left out, and where its numbers, names and witnesses end. Kinds: 0 refused (code and sentence), 1 transform (three rows, origin), 2 box, 3 objects, 4 metres, 5 contact (1 if overlapping), 6 relation (0 apart, 1 touching, 2 overlapping; offset), 7 lights (per name 1 if inside, and degrees or -1), 8 cues (per name the tick or -1), 9 frame (0 outside, 1 partly, 2 whole, 3 undecided; metres in front of the lens), 10 line (per name 1 if it surely crosses, and metres), 11 rules (per name 0 not kept, 1 kept or 2 unknown; metres needed; metres found or -1).
+
+### `scene.changes`
+
+`src/scene/query/changes.ts` writes and reads this. The contract is `sceno.model.scene-changes/v1`. The sections of each revision are those of `scene.ask` without questions. Both revisions together may have as many objects as one alone. The answer names both revisions, the digests of both documents and of both views, and says `complete`. See [scene.md](scene.md#what-changed).
 
 ### `boxes.ask`
 
