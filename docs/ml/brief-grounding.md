@@ -53,7 +53,7 @@ Some of what a brief says has no field in the planner or the product. It is list
 
 Targets, written down before the held-out set was run: **0** false proceeds in the four mandatory classes, decision right in at least **90%**, everything right in at least **80%**.
 
-The held-out set was run once, at commit `75b33518`. The rules have not changed since. Its full report is `contracts/evaluation/brief-grounding/heldout-run.v1.json`.
+The held-out set was run once, at commit `75b33518`. Its full report is `contracts/evaluation/brief-grounding/heldout-run.v1.json`.
 
 | Set | Cases | Decision right | Everything right | False proceeds |
 | --- | ---: | ---: | ---: | ---: |
@@ -88,6 +88,10 @@ Every wrong field belongs to a request that was refused. No request went ahead w
 | words without the scene | 43 | 4 | 15 |
 
 One brief takes about 8 ms (p95 10 ms) on the machine used, and an answer has about 760 bytes (p95 1058).
+
+### After the run
+
+A review with 384 new sentences then found **two kinds of false PROCEED** that neither set has: "Move the bench 0.5 m along +x **and the case**" and "…, **no, the case**" moved only the bench. Both are refused now, and `tests/brief/test_afterthoughts.py` holds seven requests with 39 afterthoughts each. No held-out answer changed. The zero in the tables above therefore holds for those sentences and not for language as a whole, and a clean measurement needs new sentences by somebody else.
 
 ## Limits
 

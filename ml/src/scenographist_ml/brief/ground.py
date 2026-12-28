@@ -535,7 +535,13 @@ class _Grounder:
             n = c.main.index(axis) + 1
             while n < len(c.main) and (c.main[n].has("fill") or c.main[n].has("the") or c.main[n].has("rel", "from")):
                 n += 1
-            return c.main[n] if n < len(c.main) and c.main[n].thing and n > c.main.index(axis) + 1 else None
+            if n >= len(c.main) or not c.main[n].thing:
+                return None
+            # "along +x and the case" names a second thing and no owner, so the word for "of" has to be there.
+            between = fold(self.text[axis.end : c.main[n].start])
+            return (
+                c.main[n] if re.fullmatch(r"\W*(axis |achse )?(of|de|du|des|d'|de la|de l'|von|vom|von der|von dem|der)\b[^,;:]*", between) else None
+            )
         if not local or not c.find("dir"):
             return None
         before = [t for t in things if t.end <= local[0].start and "'s" in fold(self.text[t.end : local[0].start])]
@@ -1014,6 +1020,9 @@ class _Grounder:
                 "NEGATED",
                 "only leaving one thing where it is can be read here",
             )
+            # "Move the bench, no, the case" takes something back. It doesn't say what to leave alone.
+            taken_back = any(t.has("not") and fold(self.text[t.start : t.end]) in ("no", "non") for t in whole)
+            need(not taken_back, "NEGATED", "a correction inside a request is not read here")
             left_alone.append((c, things[0]))
         need(wanted, "NEGATED", "the sentence only says what should not happen")
         still = {self.pick(c, t, "target")[0] for c, t in left_alone if t.thing and t.thing.objects}
