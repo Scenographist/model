@@ -1,0 +1,15 @@
+{
+ "schema": "scenographist-model.relational-gate/v1",
+ "frozen": "2026-12-28, before the network was measured and before any training",
+ "against": "compact-set/1",
+ "budget": {"parametersWithin": 0.1, "p95MsAtMost": 50, "p95OverReferenceAtMost": 1.25, "activationBytesOverReferenceAtMost": 8},
+ "quality": {
+  "needs": "a signed permission to train, and answers of people for any claim about design",
+  "data": "contracts/evaluation/domain-curriculum/manifest.v1.json, the split for choosing, then once the held-out one",
+  "pairsGainLow95": 0.05,
+  "worstDomainLossAtMost": 0.02,
+  "largerRoomsLossAtMost": 0.05,
+  "notAllowedProposed": 0
+ },
+ "otherwise": "compact-set/1 stays, and nothing of this is offered to anybody"
+}
