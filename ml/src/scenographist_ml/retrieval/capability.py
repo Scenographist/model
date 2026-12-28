@@ -59,6 +59,8 @@ class EmbedCapability:
         need(buffers.keys() <= {"projection"}, "EMBED_REQUEST_REFUSED", "an unknown buffer")
         need(question is not None or "projection" in buffers, "EMBED_REQUEST_REFUSED", "there is nothing to embed")
         dtype: Dtype = "float32" if wanted == "float32" else "float16"
+        # Text whose right ran out goes with any request, not only with one for the same records.
+        self._store.expire(self._now())
         # A newer epoch counts at once, also when nothing else comes with it.
         self._store.revoke(project, epoch)
 
@@ -68,7 +70,9 @@ class EmbedCapability:
             check()
             now = self._now()
             self._encoder.allow(project, epoch, now)
-            if projection is not None:
+            if projection is None:
+                self._store.check_epoch(project, epoch)
+            else:
                 self._store.check_current(projection, now_ms=now)
 
         go_on()
@@ -105,5 +109,6 @@ class EmbedCapability:
             out["question"] = one.matrix
         answer = canonical(reply)
         buffers_out: dict[str, Floats | Halves] = {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}
+        # Last of all, when nothing is left to do but to hand it over.
         go_on()
         return answer, buffers_out
