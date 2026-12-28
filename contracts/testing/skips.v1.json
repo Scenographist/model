@@ -188,6 +188,22 @@
    "remedy": "none: scripts/product-tests.ts sets it"
   },
   {
+   "file": "tests/commercial/pilot.test.ts",
+   "tests": [
+    "the supported product commit cannot run the event journey"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 424,
+   "status": "ran and passed with everything there, at b65d340 and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/adaptation/decision.test.ts",
    "tests": [
     "the pinned product still denies training as a constant"
