@@ -80,7 +80,7 @@ export interface ContextItem {
  */
 export type Basis = "supplied" | "computed" | "inferred";
 const SUPPLIED: ReadonlySet<string> = new Set(["position", "dimension", "hierarchy", "surface", "asset", "world", "ancestors", "children"]);
-const COMPUTED: ReadonlySet<string> = new Set(["distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval", "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues"]);
+const COMPUTED: ReadonlySet<string> = new Set(["distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval", "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues", "rule", "rules", "on-line"]);
 /** A query that nobody has put in a list counts as inferred. */
 export function basisOf(i: Pick<ContextItem, "kind" | "source">): Basis {
   const query = i.source.ref.replace(/^(?:scene|native):/, "");
@@ -108,7 +108,7 @@ const NEEDS_WITNESS = new RegExp("\\b(?:(?:where|how (?:far|wide|deep|tall|high|
 /** Kinds of query that measure, place or time something. A material or a file name settles no such question. */
 const MEASURES: ReadonlySet<SceneQuery["kind"]> = new Set(["position", "dimension", "distance", "relation", "passage", "visibility", "lighting", "camera", "in-frame", "cue", "cue-state"]);
 /** Every word that the scene query itself gives as a value. Any other text in a value was written by a person. */
-const VERDICTS: ReadonlySet<string> = new Set(["yes", "no", "unknown", "partial", "level", "affected", "removed", "added", "matches", "recheck", "conflicting", "approved", "changes-requested", "none", "marked", "satisfied", "violated", "disjoint", "touching", "overlapping", "undecided", "transform", "box", "objects", "metres", "contact", "relation", "lights", "cues"]);
+const VERDICTS: ReadonlySet<string> = new Set(["yes", "no", "unknown", "partial", "level", "affected", "removed", "added", "matches", "recheck", "conflicting", "approved", "changes-requested", "none", "marked", "satisfied", "violated", "disjoint", "touching", "overlapping", "undecided", "transform", "box", "objects", "metres", "contact", "relation", "lights", "cues", "outside", "partly", "whole"]);
 /** An id has no space and no line, so it can't hold a sentence. */
 const PLAIN = /^[\p{L}\p{N}_.:#/@-]{1,200}$/u;
 const leaves = (v: unknown): unknown[] => (Array.isArray(v) ? (v.length ? v.flatMap(leaves) : [null]) : typeof v === "object" && v !== null ? Object.values(v).flatMap(leaves) : [v]);

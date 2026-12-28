@@ -72,7 +72,7 @@ def _person(value: object) -> str:
 def request_json(request: Request) -> dict[str, Json]:
     return {
         "recipeSha256": request.recipe_sha256, "dataManifestSha256": request.manifest_sha256, "codeRevision": request.code_revision,
-        "codeSha256": request.code_sha256, "resumeSha256": request.resume_sha256,
+        "codeSha256": request.code_sha256, "resumeSha256": request.resume_sha256, "run": request.run,
     }  # fmt: skip
 
 
@@ -140,7 +140,7 @@ def signed(
         if kind != (GRANT_SCHEMA, "training-run", "training", "none") or request.purpose != "training":
             raise no("a grant for another purpose")
         if g["request"] != request_json(request) or recipe.digest() != request.recipe_sha256:
-            raise no("a grant for another recipe, data set, code or paused run")
+            raise no("a grant for another run, recipe, data set, code or paused run")
         rights = _closed(g["dataRights"], ("basis", "permits", "reviewedBy"))
         if rights["basis"] != "authored-synthetic" or rights["permits"] != ["training"]:
             raise no("the data may not be used for training")

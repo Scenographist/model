@@ -1,16 +1,16 @@
 {
  "schema": "sceno.model.stage-assessment-receipt/v1",
- "commit": "48bf4a5d2ef9bac81f5d51e2bfd7e75181b954b9",
+ "commit": "c4ea596723d05808fdcb3a74f9fd38507cbbec92",
  "evidence": "simulated, or labelled by model agents",
  "qualified": false,
- "digest": "3f1a37a10646938065e3f26fc7dc4d7693c85e4edf93b6746f5a9cfa913b404e",
+ "digest": "25434b3a6f67beb988f2ad3c27a83a939a6db984714a41878c6343c49a55fb06",
  "inputs": {
   "CF-P1": {
    "sources": {
     "model": null,
-    "reports": "65a12811ca54ffeb784bdafa3fa425bee7d749f42fafb59dc075d0bbd242ba3c",
-    "catalogue": "86f871079c1ffe3d137bd778190ab7b4b60a172c1d33c914bc95a28384548e90",
-    "expectations": "1ab684a33a7a2c94a0f169d164a11d5bde775f9001606f8ac1391934751bafb5"
+    "reports": "95056da7fb6a7f931da4fdfd8d818265e0ae08bb330d64e95c426dd31c7f416e",
+    "catalogue": "7fbeb0e9311aa2fe9cc618f7adb8ad46abfe6bd4f93dd1e5a8fe8ac4b93fa419",
+    "expectations": "539d7609550785e428a617c94ea7d0be3f96203df283493505ec6643ea92e2fe"
    },
    "population": {
     "refusals": 810,
@@ -25,25 +25,25 @@
   },
   "CF-P2": "nothing: the release checks of #102 are single cases, not 20 rehearsals of one release",
   "CF-P3": {
-   "set": "posture-findings-3",
-   "ranAt": "0a2a54bc389f00607ae99be3744de71f1cc97c33",
+   "set": "posture-findings-5",
+   "ranAt": "2e1c9f302137f52c43e5e1d0d01160c281f4b4b3",
    "sources": {
     "model": null,
-    "cases": "ea76103a271ee274167b39548e821b868250eab07cef83bd8a72525d144002a1",
-    "labels": "d3614e4dfff1232b4afcf2adb82ecd3d06880535ccd1e3e3e87f54df4ba0fd38",
-    "labels-second": "24558aab53ff7be31d3b06ab60f5e85c24112dcb512935c253b481f6461ba7e5",
+    "cases": "9d03d70d406b525d4dfb479b7ded01884bb9765905eb93ed21ff56d5949784a3",
+    "labels": "6fef2a4ea64acaadc124c7dda320c6ec940f4d300ec6bdf862fa05735cf99462",
+    "labels-second": "8d558ff698a22fd246848a0c9e3d142c062aaa6ac1d66b67da313c1e0ba755fd",
     "repairs": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "found": "834945c4a74bf0a1ddbc56c9614cc46805c391057cdb313d0b45e1d51604fba3"
+    "found": "6decae942870287e96be4721eaf60ad2c4893621d9208053202eeb28a4db6b06"
    },
    "population": {
     "cases": 130,
-    "scored": 109,
+    "scored": 110,
     "without a result": 0,
-    "only missing evidence, no gate": 21
+    "only missing evidence, no gate": 20
    },
    "strict": {
-    "right": 79,
-    "missed": 1,
+    "right": 108,
+    "missed": 0,
     "wrong": 1
    },
    "notMeasured": [
@@ -73,7 +73,7 @@
  "phases": {
   "CF-P1": {
    "decision": "blocked",
-   "digest": "59d8b63417e509565f434394daa74e6a5cb0bd35b07e71c71da71f409d5e5301",
+   "digest": "422723aa37d54dfdc2280c3b99f550ce9196246047d01faf312e1f60fdbea442",
    "blockers": 12,
    "gates": {
     "p1-ids": {
@@ -124,7 +124,7 @@
   },
   "CF-P2": {
    "decision": "blocked",
-   "digest": "65e3725ebb684d7968a1716ebdecb61a9a8d1b90d11f537e48f8714c824bf9f4",
+   "digest": "175810b0b848b91b5c54303bc6533c7cc24153cfe4e1f5e153d7e5c56bdac468",
    "blockers": 9,
    "gates": {
     "p2-rehearsals": {
@@ -152,13 +152,13 @@
   },
   "CF-P3": {
    "decision": "failed",
-   "digest": "dfb64e941487cb24f91d64f20f12fc9f6546080cb7f152886cb74b949708796f",
+   "digest": "2717b2b2f3c7a1976cb59b894a8af058211c5a31e3c5bbe7cbfe8fb7b385d426",
    "blockers": 13,
    "gates": {
     "p3-critical": {
      "state": "pass",
-     "count": 27,
-     "sample": 27,
+     "count": 32,
+     "sample": 32,
      "evidence": [
       "blind (simulated)"
      ],
@@ -166,8 +166,8 @@
     },
     "p3-recall": {
      "state": "pass",
-     "count": 63,
-     "sample": 64,
+     "count": 60,
+     "sample": 60,
      "evidence": [
       "blind (simulated)"
      ],
@@ -175,8 +175,8 @@
     },
     "p3-false-positives": {
      "state": "pass",
-     "count": 0,
-     "sample": 45,
+     "count": 1,
+     "sample": 50,
      "evidence": [
       "blind (simulated)"
      ],
@@ -185,7 +185,7 @@
     "p3-cases": {
      "state": "fail",
      "count": 0,
-     "sample": 109,
+     "sample": 110,
      "evidence": [
       "blind (simulated)"
      ],
@@ -195,7 +195,7 @@
   },
   "CF-P4": {
    "decision": "blocked",
-   "digest": "0848492287b73caf9a95b039e81b8daeb8b096a23d29cf498ac3aeb78600e1d5",
+   "digest": "daed0577b9d347e346cd07593f0c5cbf591523f28af095c17387acadbee4e407",
    "blockers": 11,
    "gates": {
     "p4-altered": {
@@ -237,7 +237,7 @@
   },
   "CF-P5": {
    "decision": "failed",
-   "digest": "8b73a5a8ee5ddd2dba19244741d2c582c4221a14c16cf55bb02882209294b3a9",
+   "digest": "182c0de0fe42dd9f720693c243a0098c75b7f42b7d74f3213add75a96ea5fca5",
    "blockers": 15,
    "gates": {
     "p5-reviewed": {

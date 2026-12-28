@@ -63,6 +63,28 @@ pub struct Cue {
     /// What its tracks change.
     pub targets: Vec<Link>,
 }
+/// What somebody wrote down as a requirement of the scene. It is a record of the scene, and no rule of a code or a norm.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Need {
+    /// At least this far between the middles of two boxes.
+    CentreDistance([Link; 2]),
+    /// At least this wide, along its own x axis.
+    Width(Link),
+}
+impl Need {
+    pub(crate) fn objects(&self) -> &[Link] {
+        match self {
+            Need::CentreDistance(both) => both,
+            Need::Width(one) => std::slice::from_ref(one),
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rule {
+    pub id: String,
+    pub need: Need,
+    pub metres: f64,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneInput {
     pub key: SceneKey,
@@ -75,6 +97,7 @@ pub struct SceneInput {
     pub lights: Vec<Light>,
     pub cameras: Vec<Camera>,
     pub cues: Vec<Cue>,
+    pub rules: Vec<Rule>,
 }
 
 pub(crate) const NONE: u32 = u32::MAX;
@@ -143,6 +166,7 @@ impl Scene {
             ("cameras", input.cameras.len()),
             ("cues", input.cues.len()),
             ("cue targets", targets),
+            ("rules", input.rules.len()),
         ] {
             Limits::check(what, count, limits.objects)?;
         }
@@ -152,10 +176,13 @@ impl Scene {
         once(input.cues.iter().map(|c| c.id.as_str()), "cues")?;
         once(input.lights.iter().map(|l| l.object.as_str()), "lights")?;
         once(input.cameras.iter().map(|c| c.object.as_str()), "cameras")?;
+        input.rules.sort_by(|a, b| a.id.cmp(&b.id));
+        once(input.rules.iter().map(|r| r.id.as_str()), "rules")?;
         input.partial |=
             input.objects.iter().any(|o| o.placement.is_none() || [&o.parent, &o.material].contains(&&Link::Withheld))
                 || input.lights.iter().any(|l| l.mounted_on == Link::Withheld)
-                || input.cues.iter().any(|c| c.targets.contains(&Link::Withheld));
+                || input.cues.iter().any(|c| c.targets.contains(&Link::Withheld))
+                || input.rules.iter().any(|r| r.need.objects().contains(&Link::Withheld));
         input.cues.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
 
         let find = |id: &str| input.objects.binary_search_by(|o| o.id.as_str().cmp(id)).ok();
@@ -201,6 +228,22 @@ impl Scene {
                 if let Link::To(id) = t {
                     id_ok(id)?;
                 }
+            }
+        }
+        // A rule may name an object that was removed since. Then it cannot be checked, and that is an answer.
+        for r in &input.rules {
+            positive(r.metres, "length", &r.id)?;
+            for l in r.need.objects() {
+                match l {
+                    Link::To(id) => id_ok(id)?,
+                    Link::None => return Err(Error::malformed(format!("the rule {} names no object", r.id))),
+                    Link::Withheld => {}
+                }
+            }
+            if let Need::CentreDistance([Link::To(a), Link::To(b)]) = &r.need
+                && a == b
+            {
+                return Err(Error::malformed(format!("the rule {} names {a} twice", r.id)));
             }
         }
 
@@ -301,6 +344,10 @@ impl Scene {
     }
     pub fn cues(&self) -> &[Cue] {
         &self.input.cues
+    }
+    /// By id.
+    pub fn rules(&self) -> &[Rule] {
+        &self.input.rules
     }
     /// World transforms by number, in one piece of memory. All numbers of one that is withheld are NaN.
     pub fn worlds(&self) -> &[Affine] {

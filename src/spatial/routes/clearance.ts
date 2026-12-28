@@ -1,5 +1,6 @@
 /** Does the body fit, along a drawn route or by any way at all? */
 import type { P2 } from '../geometry/exact.ts';
+import { pointSegmentDistance } from '../geometry/polygon.ts';
 import { CONTACT_M, type ClaimResult, type Footprint, type Portal, type RouteScene, type Unknown, type Witness } from './contract.ts';
 import { couldCarry, portalCentre, portalChain, portalWidth, roomsAt, sharedWall, besideDoor, withoutDoors } from './graph.ts';
 import { pathLength, plan, type Plan } from './planner.ts';
@@ -50,8 +51,9 @@ export function wayClearance(scene: RouteScene, from: P2, to: P2, f: Footprint, 
     if (s.result === 'blocked') return { ...base, answer: 'no', unknowns: [], witnesses: s.blockers.filter((x) => x.certain).map((x) => contactWitness('blocker', x, `the body does not fit at the ${name}`)) };
   }
   if (!portalChain(scene.portals, a, b)) return { ...base, answer: 'no', unknowns: [], witnesses: [{ kind: 'missing-link', ids: [...a, ...b], at: null, clearanceM: null, detail: 'no chain of portals joins the two' }] };
-  // Exact, and needs no grid: a disc crossing a portal narrower than itself overlaps a jamb.
-  const narrow = scene.portals.filter((p) => p.provenance !== 'unknown' && portalWidth(p) < need(f) - CONTACT_M);
+  // Exact, and needs no grid: a disc crossing a portal narrower than itself overlaps what stands beside it. That is the jamb, unless another portal goes on there.
+  const beside = (p: Portal) => Math.max(...p.jambs.map((j) => Math.min(Infinity, ...all.flatMap((o) => (o.id.startsWith('boundary:') && o.points.length === 2 ? [pointSegmentDistance(j, o.points[0]!, o.points[1]!)] : [])))));
+  const narrow = scene.portals.filter((p) => p.provenance !== 'unknown' && portalWidth(p) + 2 * beside(p) < need(f) - CONTACT_M);
   if (narrow.length && !portalChain(scene.portals.filter((p) => !narrow.includes(p)), a, b))
     return { ...base, answer: 'no', unknowns: [], witnesses: narrow.filter((p) => couldCarry(scene.portals, p, a, b)).map((p) => tooNarrow(p, f)) };
   const measuredOnly = shut(scene);

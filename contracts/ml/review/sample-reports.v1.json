@@ -1,0 +1,661 @@
+{
+ "complete": {
+  "alternative": {
+   "comparison": {
+    "reasons": [
+     "candidate: synthetic evidence",
+     "rules baseline: synthetic evidence",
+     "Workers AI baseline: synthetic evidence",
+     "candidate: cost not measured"
+    ],
+    "verdict": "blocked"
+   },
+   "promoting": false,
+   "runner": "unchanged",
+   "summary": {
+    "briefs": 82,
+    "byDomain": {
+     "architecture": {
+      "coverage": 0.14814814814814814,
+      "scored": 18
+     },
+     "film": {
+      "coverage": 0.375,
+      "scored": 8
+     },
+     "game": {
+      "coverage": 0.5,
+      "scored": 4
+     },
+     "interior": {
+      "coverage": 0.3809523809523811,
+      "scored": 28
+     },
+     "stage": {
+      "coverage": 0.22222222222222218,
+      "scored": 24
+     }
+    },
+    "costUsd": "unknown",
+    "coverage": 0.2886178861788617,
+    "editSurvival": null,
+    "evidence": [
+     "synthetic"
+    ],
+    "hardFailures": {
+     "cue-gap": 8,
+     "hidden": 4,
+     "min-clearance": 20,
+     "outside-zone": 8,
+     "route-order": 8,
+     "sightline": 10
+    },
+    "latencyMs": "unknown",
+    "meanCueResidualSeconds": 2.857142857142857,
+    "missing": 0,
+    "runner": "unchanged",
+    "scored": 82
+   },
+   "why": "nobody has adopted it as a comparator"
+  },
+  "blocked": [
+   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)",
+   "reviews: synthetic-reviewers"
+  ],
+  "candidate": {
+   "briefs": 82,
+   "byDomain": {
+    "architecture": {
+     "coverage": 0.7407407407407408,
+     "scored": 18
+    },
+    "film": {
+     "coverage": 1.0,
+     "scored": 8
+    },
+    "game": {
+     "coverage": 1.0,
+     "scored": 4
+    },
+    "interior": {
+     "coverage": 1.0,
+     "scored": 28
+    },
+    "stage": {
+     "coverage": 0.9444444444444443,
+     "scored": 24
+    }
+   },
+   "costUsd": "unknown",
+   "coverage": 0.926829268292683,
+   "editSurvival": 1.0,
+   "evidence": [
+    "synthetic"
+   ],
+   "hardFailures": {},
+   "latencyMs": "unknown",
+   "meanCueResidualSeconds": 0.0,
+   "missing": 0,
+   "runner": "wishes/2",
+   "scored": 82
+  },
+  "comparison": {
+   "reasons": [
+    "candidate: synthetic evidence",
+    "rules baseline: synthetic evidence",
+    "Workers AI baseline: 82 of 82 briefs not scored",
+    "candidate: cost not measured"
+   ],
+   "verdict": "blocked"
+  },
+  "families": {
+   "count": 41,
+   "coverageGainOverRules": {
+    "high95": 0.34959349593495936,
+    "low95": 0.19817073170731708,
+    "mean": 0.2754065040650407
+   },
+   "largest": 2,
+   "missing": 0
+  },
+  "planSha256": "0c9a14e54dfefe45404a89aa949715f40238ffc2c78b8dd6b0483d3a0432fb16",
+  "release": {
+   "reasons": [
+    "0 of 30 professional blind reviews",
+    "benchmark blocked"
+   ],
+   "state": "blocked"
+  },
+  "releases": false,
+  "reviews": {
+   "given": 175,
+   "professional": 0
+  },
+  "rules": {
+   "briefs": 82,
+   "byDomain": {
+    "architecture": {
+     "coverage": 0.6574074074074074,
+     "scored": 18
+    },
+    "film": {
+     "coverage": 0.875,
+     "scored": 8
+    },
+    "game": {
+     "coverage": 0.8125,
+     "scored": 4
+    },
+    "interior": {
+     "coverage": 0.619047619047619,
+     "scored": 28
+    },
+    "stage": {
+     "coverage": 0.5833333333333334,
+     "scored": 24
+    }
+   },
+   "costUsd": "unknown",
+   "coverage": 0.6514227642276421,
+   "editSurvival": 1.0,
+   "evidence": [
+    "synthetic"
+   ],
+   "hardFailures": {},
+   "latencyMs": "unknown",
+   "meanCueResidualSeconds": 0.4107142857142857,
+   "missing": 0,
+   "runner": "product-reference/1",
+   "scored": 82
+  },
+  "schema": "scenographist-model.product-report/v1",
+  "second": {
+   "briefs": 82,
+   "coverage": null,
+   "editSurvival": null,
+   "evidence": [],
+   "missing": 82,
+   "scored": 0
+  },
+  "thresholds": {
+   "sha256": "99c349a4efca2bb98d4b2a8006b7e585195eb81fe4cd18d1461e6bb6b8432b68",
+   "version": "1"
+  },
+  "unanswerable": {
+   "abstained": 44,
+   "briefs": 44
+  }
+ },
+ "incomplete": {
+  "alternative": null,
+  "blocked": [
+   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)",
+   "reviews: synthetic-reviewers"
+  ],
+  "candidate": {
+   "briefs": 82,
+   "byDomain": {
+    "architecture": {
+     "coverage": 0.717948717948718,
+     "scored": 13
+    },
+    "film": {
+     "coverage": 1.0,
+     "scored": 6
+    },
+    "game": {
+     "coverage": 1.0,
+     "scored": 3
+    },
+    "interior": {
+     "coverage": 1.0,
+     "scored": 21
+    },
+    "stage": {
+     "coverage": 0.9444444444444444,
+     "scored": 18
+    }
+   },
+   "costUsd": "unknown",
+   "coverage": 0.9234972677595629,
+   "editSurvival": 1.0,
+   "evidence": [
+    "synthetic"
+   ],
+   "hardFailures": {},
+   "latencyMs": "unknown",
+   "meanCueResidualSeconds": 0.0,
+   "missing": 21,
+   "runner": "wishes/2",
+   "scored": 61
+  },
+  "comparison": {
+   "reasons": [
+    "candidate: 21 of 82 briefs not scored",
+    "candidate: synthetic evidence",
+    "rules baseline: synthetic evidence",
+    "Workers AI baseline: 82 of 82 briefs not scored",
+    "candidate: cost not measured"
+   ],
+   "verdict": "blocked"
+  },
+  "families": {
+   "count": 41,
+   "coverageGainOverRules": {
+    "high95": 0.3448275862068966,
+    "low95": 0.18181818181818182,
+    "mean": 0.26366120218579236
+   },
+   "largest": 2,
+   "missing": 21
+  },
+  "planSha256": "0c9a14e54dfefe45404a89aa949715f40238ffc2c78b8dd6b0483d3a0432fb16",
+  "release": {
+   "reasons": [
+    "0 of 30 professional blind reviews",
+    "benchmark blocked"
+   ],
+   "state": "blocked"
+  },
+  "releases": false,
+  "reviews": {
+   "given": 10,
+   "professional": 0
+  },
+  "rules": {
+   "briefs": 82,
+   "byDomain": {
+    "architecture": {
+     "coverage": 0.6574074074074074,
+     "scored": 18
+    },
+    "film": {
+     "coverage": 0.875,
+     "scored": 8
+    },
+    "game": {
+     "coverage": 0.8125,
+     "scored": 4
+    },
+    "interior": {
+     "coverage": 0.619047619047619,
+     "scored": 28
+    },
+    "stage": {
+     "coverage": 0.5833333333333334,
+     "scored": 24
+    }
+   },
+   "costUsd": "unknown",
+   "coverage": 0.6514227642276421,
+   "editSurvival": 1.0,
+   "evidence": [
+    "synthetic"
+   ],
+   "hardFailures": {},
+   "latencyMs": "unknown",
+   "meanCueResidualSeconds": 0.4107142857142857,
+   "missing": 0,
+   "runner": "product-reference/1",
+   "scored": 82
+  },
+  "schema": "scenographist-model.product-report/v1",
+  "second": {
+   "briefs": 82,
+   "coverage": null,
+   "editSurvival": null,
+   "evidence": [],
+   "missing": 82,
+   "scored": 0
+  },
+  "thresholds": {
+   "sha256": "99c349a4efca2bb98d4b2a8006b7e585195eb81fe4cd18d1461e6bb6b8432b68",
+   "version": "1"
+  },
+  "unanswerable": {
+   "abstained": 44,
+   "briefs": 44
+  }
+ },
+ "mismatched": {
+  "alternative": null,
+  "blocked": [
+   "rules comparator product-reference/1 had other briefs or other candidates",
+   "second comparator Workers AI is withdrawn: hosted inference was withdrawn, so its answers cannot be recorded (Scenographist/scenographist#439 D6)"
+  ],
+  "candidate": {
+   "briefs": 82,
+   "byDomain": {
+    "architecture": {
+     "coverage": 0.7407407407407408,
+     "scored": 18
+    },
+    "film": {
+     "coverage": 1.0,
+     "scored": 8
+    },
+    "game": {
+     "coverage": 1.0,
+     "scored": 4
+    },
+    "interior": {
+     "coverage": 1.0,
+     "scored": 28
+    },
+    "stage": {
+     "coverage": 0.9444444444444443,
+     "scored": 24
+    }
+   },
+   "costUsd": "unknown",
+   "coverage": 0.926829268292683,
+   "editSurvival": 1.0,
+   "evidence": [
+    "synthetic"
+   ],
+   "hardFailures": {},
+   "latencyMs": "unknown",
+   "meanCueResidualSeconds": 0.0,
+   "missing": 0,
+   "runner": "wishes/2",
+   "scored": 82
+  },
+  "comparison": {
+   "reasons": [
+    "candidate: synthetic evidence",
+    "rules baseline: synthetic evidence",
+    "Workers AI baseline: 82 of 82 briefs not scored",
+    "candidate: cost not measured"
+   ],
+   "verdict": "blocked"
+  },
+  "families": {
+   "count": 41,
+   "coverageGainOverRules": {
+    "high95": 0.35625000000000007,
+    "low95": 0.19895833333333335,
+    "mean": 0.278125
+   },
+   "largest": 2,
+   "missing": 0
+  },
+  "planSha256": "0c9a14e54dfefe45404a89aa949715f40238ffc2c78b8dd6b0483d3a0432fb16",
+  "release": {
+   "reasons": [
+    "0 of 30 professional blind reviews",
+    "benchmark blocked"
+   ],
+   "state": "blocked"
+  },
+  "releases": false,
+  "reviews": {
+   "given": 0,
+   "professional": 0
+  },
+  "rules": {
+   "briefs": 80,
+   "byDomain": {
+    "architecture": {
+     "coverage": 0.6979166666666666,
+     "scored": 16
+    },
+    "film": {
+     "coverage": 0.875,
+     "scored": 8
+    },
+    "game": {
+     "coverage": 0.8125,
+     "scored": 4
+    },
+    "interior": {
+     "coverage": 0.619047619047619,
+     "scored": 28
+    },
+    "stage": {
+     "coverage": 0.5833333333333334,
+     "scored": 24
+    }
+   },
+   "costUsd": "unknown",
+   "coverage": 0.6593749999999999,
+   "editSurvival": 1.0,
+   "evidence": [
+    "synthetic"
+   ],
+   "hardFailures": {},
+   "latencyMs": "unknown",
+   "meanCueResidualSeconds": 0.4107142857142857,
+   "missing": 0,
+   "runner": "product-reference/1",
+   "scored": 80
+  },
+  "schema": "scenographist-model.product-report/v1",
+  "second": {
+   "briefs": 82,
+   "coverage": null,
+   "editSurvival": null,
+   "evidence": [],
+   "missing": 82,
+   "scored": 0
+  },
+  "thresholds": {
+   "sha256": "99c349a4efca2bb98d4b2a8006b7e585195eb81fe4cd18d1461e6bb6b8432b68",
+   "version": "1"
+  },
+  "unanswerable": {
+   "abstained": 44,
+   "briefs": 44
+  }
+ },
+ "study": {
+  "accepted": 0.3142857142857143,
+  "accepted95": [
+   0.25142857142857145,
+   0.375
+  ],
+  "answers": {
+   "counted": 186,
+   "received": 186,
+   "repeated": 0,
+   "withdrawn": 0
+  },
+  "bestShare": {
+   "high95": 0.39825581395348836,
+   "low95": 0.2682926829268293,
+   "mean": 0.33714285714285713
+  },
+  "blocked": [
+   "synthetic-reviewers"
+  ],
+  "families": {
+   "w03c4b8983fa7": {
+    "accepted": 0,
+    "answers": 6,
+    "judged": 6
+   },
+   "w06e16c0d1165": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   },
+   "w0cb3694377a4": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   },
+   "w1114a2f6c759": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "w1c42d15f6672": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 5
+   },
+   "w21edfd81d276": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   },
+   "w24bce8c3ec99": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 4
+   },
+   "w255c48804149": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 6
+   },
+   "w285c33741535": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 4
+   },
+   "w292f2e3a2888": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "w2ba942159a80": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   },
+   "w2c32e99a01ce": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "w321dc1cdc3fd": {
+    "accepted": 0,
+    "answers": 3,
+    "judged": 2
+   },
+   "w36413f6b4ccf": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 6
+   },
+   "w42190cf66919": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 5
+   },
+   "w45712fa879b5": {
+    "accepted": 0,
+    "answers": 6,
+    "judged": 5
+   },
+   "w4f488d29d4ae": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 6
+   },
+   "w58083ed7b7dc": {
+    "accepted": 1,
+    "answers": 3,
+    "judged": 3
+   },
+   "w653d9d560dd0": {
+    "accepted": 1,
+    "answers": 3,
+    "judged": 3
+   },
+   "w65e4d7f91711": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   },
+   "w7211bfe84a35": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 6
+   },
+   "w74e4a16aa545": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "w77ccf077b434": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 5
+   },
+   "w90e7e0a36d82": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 4
+   },
+   "w9adbc5f13490": {
+    "accepted": 0,
+    "answers": 3,
+    "judged": 3
+   },
+   "w9e3bb1628e53": {
+    "accepted": 4,
+    "answers": 6,
+    "judged": 6
+   },
+   "wa08a800ae51e": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "waf83301c901a": {
+    "accepted": 3,
+    "answers": 6,
+    "judged": 6
+   },
+   "wc413d5b2d2a2": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "wc58aa43bfd0b": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "wc800fca56ed1": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   },
+   "we451798a7ba5": {
+    "accepted": 1,
+    "answers": 6,
+    "judged": 6
+   },
+   "wf1fa1c9ad0de": {
+    "accepted": 2,
+    "answers": 6,
+    "judged": 6
+   }
+  },
+  "firstPlaceChosen": 65,
+  "items": 62,
+  "judged": 175,
+  "judgments": {
+   "accept": 55,
+   "reject": 60,
+   "revise": 60
+  },
+  "largestFamilyShare": 0.03225806451612903,
+  "notShown": {
+   "leftBroken": 0,
+   "noAnswer": 0
+  },
+  "outcomes": {
+   "chosen": 134,
+   "insufficient-information": 11,
+   "reject-all": 31,
+   "tie": 10
+  },
+  "packetSha256": "1f2a7bbb40b3fc2a3cd4ead9d6bbeec2d3c4b89dad5fa6d6d8c3978ddc1538bc",
+  "reviewers": 3,
+  "runner": "wishes/2",
+  "schema": "scenographist-model.review-study/v1"
+ }
+}

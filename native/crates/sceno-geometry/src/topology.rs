@@ -2,7 +2,7 @@
 
 use crate::Mesh;
 use crate::predicates::collinear;
-use sceno_types::{Result, Work, reserve};
+use sceno_types::{Limits, Result, Tri, Work, reserve};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Topology {
@@ -97,18 +97,175 @@ fn buckets<T: Copy + Default>(
 fn look(i: usize, work: &mut Work) -> Result<()> {
     if i.is_multiple_of(4096) { work.take(0) } else { Ok(()) }
 }
-/// Vertex 0 to 2 of a face that comes next.
+/// Vertex 0 to 2 of a face that comes next, and the one before.
 const NEXT: [usize; 3] = [1, 2, 0];
+const LAST: [u32; 4] = [2, 0, 1, 0];
+
+/// One side of a face as one number, so that sorting is comparing numbers: first the higher vertex, then the corner the
+/// side starts from as 4·face + 0 to 2, then whether it walks from the lower vertex to the higher one.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Side(u64);
+impl Side {
+    #[inline]
+    fn new(face: usize, k: usize, from: u32, to: u32) -> Side {
+        Side(u64::from(from.max(to)) << 32 | (4 * face as u64 + k as u64) << 1 | u64::from(from < to))
+    }
+    fn far(self) -> u32 {
+        (self.0 >> 32) as u32
+    }
+    fn corner(self) -> u32 {
+        self.0 as u32 >> 1
+    }
+    fn up(self) -> bool {
+        self.0 & 1 == 1
+    }
+}
+/// The sides under their lower vertex, sorted: where the bucket of each vertex starts, and the sides.
+fn sides(points: usize, faces: &[Tri], work: &mut Work) -> Result<(Vec<u32>, Vec<Side>)> {
+    // The number of a corner has 31 bits.
+    Limits::check("triangles", faces.len(), 1 << 29)?;
+    let mut start = reserve(points + 2, "buckets")?;
+    start.resize(points + 2, 0u32);
+    for (f, &[a, b, c]) in faces.iter().enumerate() {
+        look(f, work)?;
+        for (x, y) in [(a, b), (b, c), (c, a)] {
+            // A repeated number makes no edge.
+            start[x.min(y) as usize + 2] += u32::from(x != y);
+        }
+    }
+    let mut count = 0;
+    for n in &mut start {
+        count += *n;
+        *n = count;
+    }
+    let mut out = reserve(count as usize, "buckets")?;
+    out.resize(count as usize, Side::default());
+    for (f, &[a, b, c]) in faces.iter().enumerate() {
+        look(f, work)?;
+        for (k, (x, y)) in [(a, b), (b, c), (c, a)].into_iter().enumerate() {
+            if x != y {
+                let at = &mut start[x.min(y) as usize + 1];
+                out[*at as usize] = Side::new(f, k, x, y);
+                *at += 1;
+            }
+        }
+    }
+    start.pop();
+    for (v, w) in start.windows(2).enumerate() {
+        look(v, work)?;
+        out[w[0] as usize..w[1] as usize].sort_unstable();
+    }
+    Ok((start, out))
+}
+
+/// The counts of a surface where every side has exactly one partner in the other direction, every vertex one fan, and no
+/// two faces the same corners, and the first face of the component of each face. Nothing if any of that fails: then
+/// the general way below counts the defects. This is only faster, and a test compares the two.
+fn closed(points: usize, faces: &[Tri], side: &[Side], work: &mut Work) -> Result<Option<(Topology, Vec<u32>)>> {
+    if faces.is_empty() || side.len() != 3 * faces.len() {
+        return Ok(None);
+    }
+    // For each corner the one from which the partner of its side starts.
+    let mut across = reserve(4 * faces.len(), "sides")?;
+    across.resize(4 * faces.len(), u32::MAX);
+    let (pairs, rest) = side.as_chunks::<2>();
+    let mut before = None;
+    for (i, [a, b]) in pairs.iter().enumerate() {
+        look(i, work)?;
+        let (from, to) = (faces[a.corner() as usize / 4], faces[b.corner() as usize / 4]);
+        // Buckets follow each other, so the lower vertex has to be compared as well.
+        let [x, y] = [(from, a), (to, b)].map(|(t, s)| {
+            let k = s.corner() as usize % 4;
+            (t[k].min(t[NEXT[k]]), s.far())
+        });
+        if x != y || a.up() == b.up() || before == Some(x) {
+            return Ok(None);
+        }
+        before = Some(x);
+        across[a.corner() as usize] = b.corner();
+        across[b.corner() as usize] = a.corner();
+    }
+    if !rest.is_empty() {
+        return Ok(None);
+    }
+    let mut first = reserve(points, "vertices")?;
+    first.resize(points, u32::MAX);
+    for (f, t) in faces.iter().enumerate() {
+        look(f, work)?;
+        let near = [0, 1, 2].map(|k| across[4 * f + k] / 4);
+        // Faces with the same corners are partners along all three sides.
+        if near[0] == near[1] && near[1] == near[2] {
+            return Ok(None);
+        }
+        for k in 0..3 {
+            first[t[k] as usize] = (4 * f + k) as u32;
+        }
+    }
+    // Around each vertex from face to face, until the first corner comes again. Every corner is on exactly one such ring,
+    // so there is one ring for each vertex exactly if these rings have all corners.
+    let (mut used, mut corners) = (0, 0);
+    for (v, &c) in first.iter().enumerate() {
+        look(v, work)?;
+        if c == u32::MAX {
+            continue;
+        }
+        used += 1;
+        let mut at = c;
+        loop {
+            corners += 1;
+            at = across[(at & !3 | LAST[at as usize & 3]) as usize];
+            if at == c {
+                break;
+            }
+        }
+    }
+    if corners != 3 * faces.len() {
+        return Ok(None);
+    }
+    drop(first);
+    let (mut root, mut todo) = (reserve(faces.len(), "components")?, reserve(faces.len(), "components")?);
+    root.resize(faces.len(), u32::MAX);
+    let mut components = 0;
+    for f in 0..faces.len() as u32 {
+        look(f as usize, work)?;
+        if root[f as usize] != u32::MAX {
+            continue;
+        }
+        components += 1;
+        root[f as usize] = f;
+        todo.push(f);
+        while let Some(g) = todo.pop() {
+            for k in 0..3 {
+                let next = across[(4 * g + k) as usize] / 4;
+                if root[next as usize] == u32::MAX {
+                    root[next as usize] = f;
+                    todo.push(next);
+                }
+            }
+        }
+    }
+    let t = Topology { vertices: used, edges: side.len() / 2, components, ..Topology::default() };
+    Ok(Some((t, root)))
+}
 
 pub fn topology(m: &Mesh<'_>, work: &mut Work) -> Result<Topology> {
     analyse(m, work).map(|(t, _)| t)
 }
 /// Also gives for each face the first face of its component.
 pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u32>)> {
+    count(m, work, true)
+}
+fn count(m: &Mesh<'_>, work: &mut Work, quick: bool) -> Result<(Topology, Vec<u32>)> {
     let (points, faces) = (m.vertices(), m.triangles());
-    let mut t = Topology { faces: faces.len(), ..Topology::default() };
     work.take(points.len() as u64 + 4 * faces.len() as u64)?;
-    duplicates(m, &mut t, work)?;
+    let (start, side) = sides(points.len(), faces, work)?;
+    let quick = if quick { closed(points.len(), faces, &side, work)? } else { None };
+    let (mut t, roots) = match quick {
+        Some(found) => found,
+        None => general(m, start, side, work)?,
+    };
+    work.take(0)?;
+    t.faces = faces.len();
     for f in 0..faces.len() {
         look(f, work)?;
         let [a, b, c] = m.corners(f);
@@ -117,32 +274,40 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
             t.first.degenerate_face.get_or_insert(f as u32);
         }
     }
-    work.take(0)?;
+    t.unused_vertices = points.len() - t.vertices;
+    t.coincident_vertices = coincident(m, t.unused_vertices > 0, work)?;
+    t.euler_characteristic = t.vertices as i64 - t.edges as i64 + t.faces as i64;
+    t.watertight = t.faces > 0
+        && [
+            t.boundary_edges,
+            t.non_manifold_edges,
+            t.non_manifold_vertices,
+            t.inconsistent_edges,
+            t.degenerate_faces,
+            t.duplicate_faces,
+        ] == [0; 6];
+    // A closed surface with one direction has an even characteristic in each component.
+    t.genus = t.watertight.then(|| t.components as i64 - t.euler_characteristic / 2);
+    Ok((t, roots))
+}
 
-    // One entry for each side of a face, under the lower vertex: the other vertex, the corner it starts from, its direction.
-    let sides = faces.iter().enumerate().flat_map(|(f, x)| {
-        (0..3).filter_map(move |k| {
-            let (i, j) = (x[k], x[NEXT[k]]);
-            // A repeated number makes no edge.
-            (i != j).then(|| (i.min(j), (i.max(j), (3 * f + k) as u32, i < j)))
-        })
-    });
-    let count = sides.clone().count();
-    let (start, mut side) = buckets(points.len(), sides, count)?;
+/// Every count about sides, vertices and components, for any triangles.
+fn general(m: &Mesh<'_>, start: Vec<u32>, side: Vec<Side>, work: &mut Work) -> Result<(Topology, Vec<u32>)> {
+    let (points, faces, mut t) = (m.vertices(), m.triangles(), Topology::default());
+    duplicates(m, &mut t, work)?;
     let (mut parts, mut fans) = (Sets::new(faces.len())?, Sets::new(3 * faces.len())?);
     let mut crowded = reserve(points.len(), "vertices")?;
     crowded.resize(points.len(), false);
-    // The corner of a face at vertex `v`, if `k` is one end of a side that ends there.
-    let corner_at = |c: u32, v: u32| {
-        let (f, k) = (c / 3, (c % 3) as usize);
-        if faces[f as usize][k] == v { c } else { 3 * f + NEXT[k] as u32 }
+    // The corner at vertex `v` of the face that has this side, as 3·face + 0 to 2.
+    let corner_at = |s: Side, v: u32| {
+        let (f, k) = (s.corner() / 4, (s.corner() % 4) as usize);
+        3 * f + if faces[f as usize][k] == v { k } else { NEXT[k] } as u32
     };
     for v in 0..points.len() as u32 {
         look(v as usize, work)?;
-        let own = &mut side[start[v as usize] as usize..start[v as usize + 1] as usize];
-        own.sort_unstable();
-        for e in own.chunk_by(|a, b| a.0 == b.0) {
-            let (w, ends) = (e[0].0, [v, e[0].0]);
+        let own = &side[start[v as usize] as usize..start[v as usize + 1] as usize];
+        for e in own.chunk_by(|a, b| a.far() == b.far()) {
+            let (w, ends) = (e[0].far(), [v, e[0].far()]);
             t.edges += 1;
             match e {
                 [_] => {
@@ -150,7 +315,7 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
                     t.first.boundary_edge.get_or_insert(ends);
                 }
                 [a, b] => {
-                    if a.2 == b.2 {
+                    if a.up() == b.up() {
                         t.inconsistent_edges += 1;
                         t.first.inconsistent_edge.get_or_insert(ends);
                     }
@@ -163,9 +328,9 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
                 }
             }
             for x in &e[1..] {
-                parts.join(e[0].1 / 3, x.1 / 3);
-                fans.join(corner_at(e[0].1, v), corner_at(x.1, v));
-                fans.join(corner_at(e[0].1, w), corner_at(x.1, w));
+                parts.join(e[0].corner() / 4, x.corner() / 4);
+                fans.join(corner_at(e[0], v), corner_at(*x, v));
+                fans.join(corner_at(e[0], w), corner_at(*x, w));
             }
         }
     }
@@ -204,21 +369,6 @@ pub(crate) fn analyse(m: &Mesh<'_>, work: &mut Work) -> Result<(Topology, Vec<u3
         roots[f] = roots[roots[f] as usize];
         t.components += usize::from(roots[f] == f as u32);
     }
-    work.take(0)?;
-    t.unused_vertices = points.len() - t.vertices;
-    t.coincident_vertices = coincident(m, &count, t.vertices)?;
-    t.euler_characteristic = t.vertices as i64 - t.edges as i64 + t.faces as i64;
-    t.watertight = t.faces > 0
-        && [
-            t.boundary_edges,
-            t.non_manifold_edges,
-            t.non_manifold_vertices,
-            t.inconsistent_edges,
-            t.degenerate_faces,
-            t.duplicate_faces,
-        ] == [0; 6];
-    // A closed surface with one direction has an even characteristic in each component.
-    t.genus = t.watertight.then(|| t.components as i64 - t.euler_characteristic / 2);
     Ok((t, roots))
 }
 
@@ -242,10 +392,113 @@ fn duplicates(m: &Mesh<'_>, t: &mut Topology, work: &mut Work) -> Result<()> {
     Ok(())
 }
 /// Used vertices minus used positions.
-fn coincident(m: &Mesh<'_>, uses: &[u32], used: usize) -> Result<usize> {
-    let mut at = reserve(used, "positions")?;
+fn coincident(m: &Mesh<'_>, spare: bool, work: &mut Work) -> Result<usize> {
     // Adding zero turns −0 into 0. Bits are then equal exactly when the numbers are.
-    at.extend(m.vertices().iter().zip(uses).filter(|(_, n)| **n > 0).map(|(p, _)| p.map(|x| (x + 0.0).to_bits())));
-    at.sort_unstable();
-    Ok(at.windows(2).filter(|w| w[0] == w[1]).count())
+    let key = |v: u32| m.vertices()[v as usize].map(|x| (x + 0.0).to_bits());
+    let mut uses = Vec::new();
+    if spare {
+        uses = reserve(m.vertices().len(), "vertices")?;
+        uses.resize(m.vertices().len(), false);
+        m.triangles().iter().flatten().for_each(|v| uses[*v as usize] = true);
+    }
+    let used = (0..m.vertices().len() as u32).filter(|v| !spare || uses[*v as usize]);
+    // Equal positions fall into one bucket. If many others do too, by chance or on purpose, sorting it takes n·log n at most.
+    let size = m.vertices().len().next_power_of_two();
+    let place = |v: u32| {
+        let mix = |h: u64, x: u64| (h ^ x).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
+        let h = key(v).into_iter().fold(0, mix).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        ((h >> 32) as usize & (size - 1)) as u32
+    };
+    let (start, mut own) = buckets(size, used.map(|v| (place(v), v)), m.vertices().len())?;
+    let mut again = 0;
+    for (i, w) in start.windows(2).enumerate() {
+        look(i, work)?;
+        match &mut own[w[0] as usize..w[1] as usize] {
+            [] | [_] => {}
+            [a, b] => again += usize::from(key(*a) == key(*b)),
+            more => {
+                more.sort_unstable_by_key(|v| key(*v));
+                again += more.windows(2).filter(|w| key(w[0]) == key(w[1])).count();
+            }
+        }
+    }
+    Ok(again)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    /// The quick way for closed surfaces and the general one give the same counts, groups and examples.
+    #[test]
+    fn both_ways_count_the_same() {
+        let (mut seed, mut quick) = (221u32, 0);
+        let mut below = |n: usize| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as usize % n
+        };
+        for round in 0..3000 {
+            // Tori side by side, with some spare vertices, new numbers, and sometimes a face that is gone, turned, repeated or moved.
+            let (mut faces, mut n): (Vec<Tri>, u32) = (vec![], 0);
+            for _ in 0..1 + below(3) {
+                let (a, b) = (3 + below(4) as u32, 3 + below(4) as u32);
+                let at = |i: u32, j: u32| n + i % a * b + j % b;
+                for (i, j) in (0..a).flat_map(|i| (0..b).map(move |j| (i, j))) {
+                    faces.push([at(i, j), at(i + 1, j), at(i + 1, j + 1)]);
+                    faces.push([at(i, j), at(i + 1, j + 1), at(i, j + 1)]);
+                }
+                n += a * b + below(2) as u32;
+            }
+            for i in (1..faces.len()).rev() {
+                faces.swap(i, below(i + 1));
+            }
+            for _ in 0..round % 3 {
+                let i = below(faces.len());
+                match below(6) {
+                    0 => drop(faces.swap_remove(i)),
+                    1 => faces[i].swap(0, 1),
+                    2 => faces.push(faces[i]),
+                    3 => faces[i][below(3)] = below(n as usize) as u32,
+                    // Two sides become one. The faces are mixed, so partners can be taken from both surfaces.
+                    4 => {
+                        let (from, to) = (faces[i], faces[below(faces.len())]);
+                        for k in 0..2 {
+                            faces.iter_mut().flatten().filter(|v| **v == from[k]).for_each(|v| *v = to[k]);
+                        }
+                    }
+                    // Two vertices become one.
+                    _ => {
+                        let (from, to) = (below(n as usize) as u32, below(n as usize) as u32);
+                        faces.iter_mut().flatten().filter(|v| **v == from).for_each(|v| *v = to);
+                    }
+                }
+            }
+            let points: Vec<_> = (0..n).map(|_| [0; 3].map(|_: u8| below(6) as f64)).collect();
+            let m = Mesh::new(&points, &faces, &Limits::MAX).unwrap();
+            let work = &mut Work::unbounded();
+            assert_eq!(count(&m, work, true).unwrap(), count(&m, work, false).unwrap(), "{faces:?}");
+            let (_, side) = sides(points.len(), &faces, work).unwrap();
+            quick += usize::from(closed(points.len(), &faces, &side, work).unwrap().is_some());
+        }
+        assert!((900..2000).contains(&quick), "{quick}");
+    }
+
+    /// Every way to turn the faces of small surfaces: sides then have two faces in one direction.
+    #[test]
+    fn both_ways_agree_however_the_faces_are_turned() {
+        let tetrahedron = vec![[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]];
+        let octahedron = (0..4).flat_map(|i| [[i, (i + 1) % 4, 4], [(i + 1) % 4, i, 5]]).collect();
+        // The projective plane on six vertices has no inside in any way.
+        let plane = (0..5).flat_map(|i| [[i, (i + 1) % 5, 5], [i, (i + 1) % 5, (i + 3) % 5]]).collect();
+        for surface in [tetrahedron, octahedron, plane] {
+            let points = [[0.0; 3]; 6];
+            for turned in 0..1u32 << surface.len() {
+                let mut faces: Vec<Tri> = surface.clone();
+                faces.iter_mut().enumerate().filter(|(i, _)| turned >> i & 1 == 1).for_each(|(_, f)| f.swap(0, 1));
+                let (m, work) = (Mesh::new(&points, &faces, &Limits::MAX).unwrap(), &mut Work::unbounded());
+                assert_eq!(count(&m, work, true).unwrap(), count(&m, work, false).unwrap(), "{faces:?}");
+            }
+        }
+    }
 }

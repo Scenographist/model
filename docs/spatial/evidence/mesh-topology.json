@@ -66,6 +66,16 @@
       },
       "wrongVerdicts": [],
       "otherDifferences": 0
+    },
+    {
+      "commit": "fe546ba4c7b54997eaa2a36fd10c1221aa62cb59",
+      "pinned": false,
+      "oracle": {
+        "name": "geometry-oracles",
+        "version": "2.0.0"
+      },
+      "wrongVerdicts": [],
+      "otherDifferences": 0
     }
   ]
 }

@@ -66,7 +66,9 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `unicode-ident` 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | `zmij` 1.0.23 | MIT |
 
-`serde_json`, `serde_core` and `zmij` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write one small module into the build folder.
+Used while building since #231, and in no program: `serde_derive` 1.0.230, `gltf-derive` 1.4.1, `proc-macro2` 1.0.112, `quote` 1.0.47, `syn` 3.0.10 and `syn` 2.0.119 (MIT OR Apache-2.0), `inflections` 1.1.1 (MIT) and `unicode-ident` 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0). They write code from the shape of a type. `gltf-derive` wants the older `syn`.
+
+`serde_json`, `serde`, `serde_core`, `zmij`, `quote` and `proc-macro2` have build scripts. They were read at these versions: they ask `rustc` for its version, choose features by it, and write at most one small module into the build folder. `proc-macro2` also compiles a small file of its own to see what `rustc` can do.
 
 These crates contain `unsafe` code of their own, for processor instructions. The rule against `unsafe` covers the crates of this repository.
 
