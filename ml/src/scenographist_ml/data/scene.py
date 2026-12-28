@@ -112,8 +112,8 @@ _FIELDS = (
 
 def read_object(value: object) -> SceneObject:
     v = _keys(value, _FIELDS, "an object")
-    need(v["kind"] in KINDS, "SCENE_REFUSED", "a kind is not known here")
-    need(v["group"] in GROUPS and v["status"] in ("blockout", "draft", "final"), "SCENE_REFUSED", "group or status")
+    need(isinstance(v["kind"], str) and v["kind"] in KINDS, "SCENE_REFUSED", "a kind is not known here")
+    need(isinstance(v["group"], str) and v["group"] in GROUPS and v["status"] in ("blockout", "draft", "final"), "SCENE_REFUSED", "group or status")
     need(isinstance(v["params"], Mapping), "SCENE_REFUSED", "params is not an object")
     need(isinstance(v["visible"], bool) and isinstance(v["locked"], bool), "SCENE_REFUSED", "visible or locked")
     optional = {k: None if v[k] is None else _text(v[k], 0, 2000, k) for k in ("parentId", "asset", "material", "notes")}
@@ -153,7 +153,7 @@ def read_scene(value: object) -> Scene:
     v = _keys(value, ("id", "revision", "discipline", "bounds", "objects"), "a scene")
     revision = v["revision"]
     need(type(revision) is int and 0 <= revision < 2**53, "SCENE_REFUSED", "revision")
-    need(v["discipline"] in DISCIPLINES, "SCENE_REFUSED", "a discipline is not known")
+    need(isinstance(v["discipline"], str) and v["discipline"] in DISCIPLINES, "SCENE_REFUSED", "a discipline is not known")
     bounds = read_vec(v["bounds"], SIZE, "bounds")
     need(all(0 < b <= MAX_LENGTH for b in bounds), "SCENE_REFUSED", "bounds are positive metres, at most 10000")
     need(isinstance(v["objects"], list) and len(v["objects"]) <= MAX_OBJECTS, "SCENE_REFUSED", "objects")

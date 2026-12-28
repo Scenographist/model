@@ -16,6 +16,7 @@ from it, and each check compared every thing with every other one.
 
 - The gate checks each edit once and hands the result to the features.
 - What is the same for all edits of a task is measured once.
+- Two edits with one id are refused, because the later one would have answered for both.
 - Things of different groups are no longer compared, and two things that are apart in one direction are not looked at in
   the others.
 - A thing too far from a line of sight to be the nearest one is skipped.
@@ -31,7 +32,7 @@ same digest**, over 110 tasks of the frozen validation split and 72 of large roo
 | 72 things, `wishes/2` | 98 and 193 ms | 14 and 20 ms | **90 % less** |
 
 Old and new code ran in turn, each in its own process, twice. Memory is the same within 1 %. The gate asks for 20 %
-somewhere, no loss over 5 % anywhere, the same results, and the ranker's limit of 50 ms at p95. **Large rooms were over
+somewhere, no loss over 5 % anywhere in time or memory, the same results, and the ranker's limit of 50 ms at p95. **Large rooms were over
 that limit before and are under it now.**
 
 ## Fewer bits: no
@@ -46,7 +47,7 @@ that limit before and are under it now.**
 
 None is clearly faster on this processor, although it has instructions for all of them. Between two runs the same row
 moved by up to half. And each changes some first answers. The
-gate allows none. A network of 24 KB that takes about 2 % of a decision in a large room has nothing to gain here. **So the ranker stays in
+gate allows none. No variant put a forbidden edit first. A network of 24 KB that takes about 2 % of a decision in a large room has nothing to gain here. **So the ranker stays in
 float32, and no converted file was made.**
 
 More threads don't help one list either. For 256 lists at once, four threads take 2.1 ms instead of 3.2 ms at the median.

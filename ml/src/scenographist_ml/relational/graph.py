@@ -166,20 +166,28 @@ def graph(task: Task, candidate: Candidate, verdict: Verdict, without: Collectio
         others = [(footprint_gap(me, o), footprint_gap(old[i], old[o.id]), o.id) for o in around]
         close = sorted((t for t in others if t[0] <= NEAR), key=lambda t: (t[0], t[1], _looks(new[t[2]])))
         edges += [Edge("near", i, j, gap, then) for gap, then, j in close[:NEIGHBOURS]]
+    # Left out before anything is collected, so that a thing which only that relation brought in goes with it.
+    edges = [e for e in edges if e.relation not in without]
     names = {i for e in edges for i in (e.a, e.b)} | touched | {f"cue:{i}" for i in candidate.cues}
     for i in sorted(names):
-        parent = new[i].parent if i in new else None
+        parent = new[i].parent if i in new and "parent" not in without else None
         if parent and parent in new:
             edges.append(Edge("parent", parent, i, _apart(new[parent], new[i]), _apart(old[parent], old[i])))
             names.add(parent)
-    edges = [e for e in edges if e.relation not in without]
     # Those that a rule, a wish or the edit names come first.
     weight: dict[str, int] = {i: 3 if i in touched else 0 for i in names}
     for e in edges:
         for i in (e.a, e.b):
             weight[i] = max(weight[i], 1 if e.relation in ("near", "parent") else 2)
     looks = {i: _node(i, task, verdict, (new, old), touched) for i in names}
-    kept = sorted(names, key=lambda i: (-weight[i], looks[i]))[:MAX_NODES]
+    # Where things have to be left out, two that look alike are told apart by what is measured between them and others.
+    # The name comes last, only so that every process has the same order.
+    beside: dict[str, list[tuple[float, ...]]] = {i: [] for i in names}
+    if len(names) > MAX_NODES:
+        for e in edges:
+            beside[e.a].append(edge_numbers(e, True))
+            beside[e.b].append(edge_numbers(e, False))
+    kept = sorted(names, key=lambda i: (-weight[i], looks[i], sorted(beside[i]), i))[:MAX_NODES]
     inside = set(kept)
     return Graph(tuple(kept), tuple(looks[i] for i in kept), tuple(e for e in edges if {e.a, e.b} <= inside), len(names) - len(kept))
 

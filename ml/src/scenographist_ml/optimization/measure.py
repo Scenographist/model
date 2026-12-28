@@ -119,6 +119,8 @@ def verdict(gate: Mapping[str, Any], before: Mapping[str, Any], after: Mapping[s
             if b > gate["limitP95Ms"]:
                 against.append(f"{w}: {way} takes over {gate['limitP95Ms']} ms")
         gains[f"{w}/peakBytes"] = 1 - new["peakBytes"] / old["peakBytes"]
+        if new["peakBytes"] > old["peakBytes"] * (1 + gate["worstOfOtherWorkload"]):
+            against.append(f"{w}: more memory")
     if not round(max(gains.values()), 9) >= gate["leastBenefit"]:
         against.append(f"no gain of {gate['leastBenefit']} anywhere")
     return {"passes": not against, "against": against, "gains": {k: round(v, 4) for k, v in gains.items()}}

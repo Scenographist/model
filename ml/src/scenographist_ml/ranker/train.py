@@ -25,7 +25,7 @@ from .authority import request_json
 from .batch import NOBODY_SAID, Batch, labelled
 from .config import Recipe, read_recipe
 from .grant import Grant, Request, Verifier, no_authority, permitted
-from .loop import Outcome, Progress, backward, copy_state, fit, make_optimizer
+from .loop import Outcome, Progress, Stop, backward, copy_state, fit, make_optimizer
 from .loss import LOSSES
 from .model import Ranker, build, parameters, weights
 from .spool import Spool
@@ -159,10 +159,17 @@ def train(
     grant = permitted(request, verifier)
     if resume:
         permitted_pause(resume, request)
-    job = Job(out, recipe, request, verifier, grant, signals)
+    # The clock of this attempt starts here, before anything is read.
+    job = Job(out, recipe, request, verifier, grant, signals, reading=True)
     with alone(out, resume), deterministic(recipe.seed):
+        if resume:
+            # Attempts after the pause count too, also those that saved nothing, and also when it goes on in another folder.
+            lines = [*lifecycle.history(out), *lifecycle.history(resume.resolve().parent)]
+            tried = max((line.used_ms for line in lines), default=0) / 1000
+            job.spent = max(float(checkpoint.read_manifest(resume)["progress"]["seconds"]), tried)
         try:
-            # Reading and measuring the features takes time too, so an operator or the authority can stop it.
+            # Reading and measuring the features takes time too. An operator or the authority can stop it, and it counts
+            # against the seconds that were permitted.
             with _Data.read(root, recipe, request.manifest_sha256, job.may_read) as data:
                 model = data.model()
                 optimizer = make_optimizer(model, recipe)
@@ -170,20 +177,26 @@ def train(
                 if resume:
                     progress, best = restore(resume, model, optimizer, request)
                     need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
+                # From here on the loop keeps the time.
+                progress.seconds, job.reading = job.used(), False
                 return run_job(job, data, Start(model, optimizer, started, progress, best))
         except Refusal as refusal:
-            # `run_job` never lets this one out, so nothing has begun yet and nothing was written.
-            if refusal.code != "CANCELLED":
+            # `run_job` never lets these out, so nothing has begun yet and nothing was written.
+            if refusal.code not in _NEVER_BEGAN:
                 raise
-            return _cancelled_early(job, resume)
+            return _never_began(job, resume, refusal.code)
 
 
-def _cancelled_early(job: "Job", resume: Path | None) -> Outcome:
+_NEVER_BEGAN: dict[str, tuple[Stop, lifecycle.State]] = {"CANCELLED": ("cancelled", "cancelled"), "OUT_OF_TIME": ("seconds", "timed-out")}
+
+
+def _never_began(job: "Job", resume: Path | None, code: str) -> Outcome:
+    stop, state = _NEVER_BEGAN[code]
     p = checkpoint.read_manifest(resume)["progress"] if resume else {"epoch": 0, "step": 0}
     record = _record(job)
     record.add("running", p["epoch"], p["step"])
-    record.add("cancelled", p["epoch"], p["step"], reason="CANCELLED")
-    return Outcome("cancelled", Progress(p["epoch"], p["step"]), (), {})
+    record.add(state, p["epoch"], p["step"], reason=code)
+    return Outcome(stop, Progress(p["epoch"], p["step"], seconds=job.used()), (), {})
 
 
 class Work(Protocol):
@@ -219,6 +232,17 @@ class Job:
     signals: Signals = field(default_factory=Signals)
     #: Folders that this job made. No other is ever removed.
     written: list[Path] = field(default_factory=list)
+    #: Whether the data is still being read before the first step. Later the loop looks at the time.
+    reading: bool = False
+    #: Seconds that this run used before this attempt.
+    spent: float = 0.0
+    began: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.began = self.signals.clock()
+
+    def used(self) -> float:
+        return self.spent + self.signals.clock() - self.began
 
     def allowed(self) -> None:
         permitted(self.request, self.verifier)
@@ -231,6 +255,7 @@ class Job:
         """Before every read of the data, also when it is read ahead."""
         self.allowed()
         need(not self.signals.cancelled(), "CANCELLED", "the run was cancelled, so no more data is read")
+        need(not self.reading or self.used() < self.recipe.maxSeconds, "OUT_OF_TIME", "the permitted seconds went into reading")
 
 
 def _best_digest(out: Path) -> str | None:
@@ -290,7 +315,9 @@ def _free(out: Path, resume: Path | None) -> None:
 
 
 def _record(job: Job) -> lifecycle.Record:
-    return lifecycle.Record(job.out, job.request.run, digest_of(request_json(job.request)), job.grant.reference)
+    record = lifecycle.Record(job.out, job.request.run, digest_of(request_json(job.request)), job.grant.reference)
+    record.used = lambda: math.ceil(job.used() * 1000)
+    return record
 
 
 def run_job(job: Job, data: Work, start: Start) -> Outcome:
