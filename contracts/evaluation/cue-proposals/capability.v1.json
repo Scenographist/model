@@ -1,0 +1,95 @@
+{
+ "schema": "sceno.model.cue-capability/v1",
+ "products": [
+  {
+   "role": "supported pin",
+   "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+   "wrong": [],
+   "compared": {
+    "reports": 27,
+    "retimed": 35,
+    "played": 25
+   },
+   "sceneOperations": [
+    "add",
+    "move",
+    "remove",
+    "rename",
+    "reparent",
+    "resize",
+    "rotate",
+    "set asset",
+    "set locked",
+    "set material",
+    "set notes",
+    "set params",
+    "set role",
+    "set scene setting",
+    "set status",
+    "set visible"
+   ],
+   "cueOperation": null,
+   "wholeScore": {
+    "operation": "set scene setting",
+    "key": "playback-score",
+    "file": "shared/playback/persist.ts",
+    "call": "scoreBatch",
+    "note": "replaces every cue at once and names none"
+   },
+   "scoreEditor": {
+    "file": "shared/playback/authoring.ts",
+    "call": "retime",
+    "usedBy": "the rehearsal panel, by a person",
+    "scoreVersions": [
+     1
+    ],
+    "note": "a 48 kHz score goes through score48ToLegacy and back"
+   }
+  },
+  {
+   "role": "candidate",
+   "commit": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "wrong": [],
+   "compared": {
+    "reports": 27,
+    "retimed": 35,
+    "played": 25
+   },
+   "sceneOperations": [
+    "add",
+    "move",
+    "remove",
+    "rename",
+    "reparent",
+    "resize",
+    "rotate",
+    "set asset",
+    "set locked",
+    "set material",
+    "set notes",
+    "set params",
+    "set role",
+    "set scene setting",
+    "set status",
+    "set visible"
+   ],
+   "cueOperation": null,
+   "wholeScore": {
+    "operation": "set scene setting",
+    "key": "playback-score",
+    "file": "shared/playback/persist.ts",
+    "call": "scoreBatch",
+    "note": "replaces every cue at once and names none"
+   },
+   "scoreEditor": {
+    "file": "shared/playback/authoring.ts",
+    "call": "retime",
+    "usedBy": "the rehearsal panel, by a person",
+    "scoreVersions": [
+     1
+    ],
+    "note": "a 48 kHz score goes through score48ToLegacy and back"
+   }
+  }
+ ]
+}

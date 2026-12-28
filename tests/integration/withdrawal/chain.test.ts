@@ -43,7 +43,7 @@ function world() {
 type Said = Record<string, unknown>;
 /** The real worker. `on` answers what it asks while it works. */
 function worker() {
-  const child = spawn(python!, ['-m', 'tests.ingest.worker'], { cwd: fileURLToPath(new URL('../../../ml', import.meta.url)), stdio: ['pipe', 'pipe', 'inherit'] }), lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const child = spawn(python!, ['-m', 'tests.ingest.worker'], { cwd: fileURLToPath(new URL('../../../ml', import.meta.url)), env: { ...process.env, PYTHONPATH: fileURLToPath(new URL('../../../ml/src', import.meta.url)) }, stdio: ['pipe', 'pipe', 'inherit'] }), lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   return {
     async ask(message: Said, on: (asked: Said) => Said = () => ({})): Promise<Said> {
       child.stdin.write(`${JSON.stringify(message)}\n`);

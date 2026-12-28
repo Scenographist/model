@@ -1,0 +1,41 @@
+{
+ "schema": "scenographist.sound-pan-record.v1",
+ "evidence": "synthetic",
+ "note": "Gains of one source 2 m away, without loss over distance. No device played anything.",
+ "laws": {
+  "0c3769060f444938eb1e9a7a3e7d8a85b444665f": {
+   "rule": "sine",
+   "largestDifference": 0
+  },
+  "5cdf6cce46ac7e08556ed784ea062e3fcc579c99": {
+   "rule": "angle",
+   "largestDifference": 0
+  },
+  "browser": {
+   "rule": "angle",
+   "largestDifference": 1.18e-07,
+   "name": "Chromium",
+   "version": "159.0.8154.112",
+   "rate": 48000,
+   "frame": 24000
+  }
+ },
+ "rows": [
+  {"degrees": -135, "0c376906": {"left": 0.973658, "right": 0.228014, "rightOverLeftDb": -12.609}, "5cdf6cce": {"left": 0.92388, "right": 0.382683, "rightOverLeftDb": -7.656}, "browser": {"left": 0.92388, "right": 0.382683, "rightOverLeftDb": -7.656}},
+  {"degrees": -90, "0c376906": {"left": 1, "right": 0, "rightOverLeftDb": null}, "5cdf6cce": {"left": 1, "right": 0, "rightOverLeftDb": null}, "browser": {"left": 1, "right": 0, "rightOverLeftDb": null}},
+  {"degrees": -60, "0c376906": {"left": 0.994469, "right": 0.105029, "rightOverLeftDb": -19.526}, "5cdf6cce": {"left": 0.965926, "right": 0.258819, "rightOverLeftDb": -11.439}, "browser": {"left": 0.965926, "right": 0.258819, "rightOverLeftDb": -11.439}},
+  {"degrees": -45, "0c376906": {"left": 0.973658, "right": 0.228014, "rightOverLeftDb": -12.609}, "5cdf6cce": {"left": 0.92388, "right": 0.382683, "rightOverLeftDb": -7.656}, "browser": {"left": 0.92388, "right": 0.382683, "rightOverLeftDb": -7.656}},
+  {"degrees": -30, "0c376906": {"left": 0.92388, "right": 0.382683, "rightOverLeftDb": -7.656}, "5cdf6cce": {"left": 0.866025, "right": 0.5, "rightOverLeftDb": -4.771}, "browser": {"left": 0.866025, "right": 0.5, "rightOverLeftDb": -4.771}},
+  {"degrees": -15, "0c376906": {"left": 0.835298, "right": 0.549798, "rightOverLeftDb": -3.633}, "5cdf6cce": {"left": 0.793353, "right": 0.608761, "rightOverLeftDb": -2.3}, "browser": {"left": 0.793353, "right": 0.608761, "rightOverLeftDb": -2.3}},
+  {"degrees": 0, "0c376906": {"left": 0.707107, "right": 0.707107, "rightOverLeftDb": 0}, "5cdf6cce": {"left": 0.707107, "right": 0.707107, "rightOverLeftDb": 0}, "browser": {"left": 0.707107, "right": 0.707107, "rightOverLeftDb": 0}},
+  {"degrees": 15, "0c376906": {"left": 0.549798, "right": 0.835298, "rightOverLeftDb": 3.633}, "5cdf6cce": {"left": 0.608761, "right": 0.793353, "rightOverLeftDb": 2.3}, "browser": {"left": 0.608761, "right": 0.793353, "rightOverLeftDb": 2.3}},
+  {"degrees": 30, "0c376906": {"left": 0.382683, "right": 0.92388, "rightOverLeftDb": 7.656}, "5cdf6cce": {"left": 0.5, "right": 0.866025, "rightOverLeftDb": 4.771}, "browser": {"left": 0.5, "right": 0.866025, "rightOverLeftDb": 4.771}},
+  {"degrees": 45, "0c376906": {"left": 0.228014, "right": 0.973658, "rightOverLeftDb": 12.609}, "5cdf6cce": {"left": 0.382683, "right": 0.92388, "rightOverLeftDb": 7.656}, "browser": {"left": 0.382683, "right": 0.92388, "rightOverLeftDb": 7.656}},
+  {"degrees": 60, "0c376906": {"left": 0.105029, "right": 0.994469, "rightOverLeftDb": 19.526}, "5cdf6cce": {"left": 0.258819, "right": 0.965926, "rightOverLeftDb": 11.439}, "browser": {"left": 0.258819, "right": 0.965926, "rightOverLeftDb": 11.439}},
+  {"degrees": 75, "0c376906": {"left": 0.026759, "right": 0.999642, "rightOverLeftDb": 31.448}, "5cdf6cce": {"left": 0.130526, "right": 0.991445, "rightOverLeftDb": 17.611}, "browser": {"left": 0.130526, "right": 0.991445, "rightOverLeftDb": 17.611}},
+  {"degrees": 90, "0c376906": {"left": 0, "right": 1, "rightOverLeftDb": null}, "5cdf6cce": {"left": 0, "right": 1, "rightOverLeftDb": null}, "browser": {"left": 0, "right": 1, "rightOverLeftDb": null}},
+  {"degrees": 120, "0c376906": {"left": 0.105029, "right": 0.994469, "rightOverLeftDb": 19.526}, "5cdf6cce": {"left": 0.258819, "right": 0.965926, "rightOverLeftDb": 11.439}, "browser": {"left": 0.258819, "right": 0.965926, "rightOverLeftDb": 11.439}},
+  {"degrees": 135, "0c376906": {"left": 0.228014, "right": 0.973658, "rightOverLeftDb": 12.609}, "5cdf6cce": {"left": 0.382683, "right": 0.92388, "rightOverLeftDb": 7.656}, "browser": {"left": 0.382683, "right": 0.92388, "rightOverLeftDb": 7.656}},
+  {"degrees": 180, "0c376906": {"left": 0.707107, "right": 0.707107, "rightOverLeftDb": 0}, "5cdf6cce": {"left": 0.707107, "right": 0.707107, "rightOverLeftDb": 0}, "browser": {"left": 0.707107, "right": 0.707107, "rightOverLeftDb": 0}}
+ ]
+}

@@ -26,16 +26,17 @@ test('the same bytes, allowed again, start a new life and end no old refusal', n
     rights.regrant(ONE.digest);
     const decided = before.filter((o) => ['proposal', 'receipt', 'memory'].includes(o.stage));
     assert.deepEqual([decided.length, decided.some((o) => chain.live(o))], [3, false]);
-    // In the same instant the same words make the same bundle, which the worker was told to forget. It refuses it for ever.
-    assert.equal((await chain.run()).refused, 'ACCESS_WITHDRAWN');
+    // In the same instant the same words make the same bundle, which has ended for ever. It isn't even sent.
+    assert.equal((await chain.run()).refused, 'access-withdrawn');
     rights.now += 1_000;
     const second = await chain.run();
     assert.deepEqual([second.refused, second.step, JSON.stringify(second).includes(MARK)], [null, 'note', true]);
     assert.equal(decided.some((o) => chain.live(o)), false);
     // News of the first withdrawal comes at last. It ends what was made since, and a new run is possible.
-    lineage.withdraw({ kind: 'asset', project: 'project-1', digest: ONE.digest, withdrawn: true });
+    // The worker may hold new vectors by then. It ends all the same, so the next run waits until it has.
+    await lineage.withdraw({ kind: 'asset', project: 'project-1', digest: ONE.digest, withdrawn: true }).evicted;
     rights.now += 1_000;
     assert.equal((await chain.run()).refused, null);
     lineage.close();
-  } finally { p.close(); }
+  } finally { await p.close(); }
 });

@@ -67,6 +67,8 @@ def check_cases(cases: dict[str, Any]) -> dict[str, Any]:
         else:
             need(expect["kind"] in ("edit", "handoff") and expect["conditions"], "CASES_REFUSED", f"{case['id']}: no condition")
             need(set(expect["mayChange"]) <= here, "CASES_REFUSED", f"{case['id']}: something that is not in the scene may change")
+            locked = {o["id"] for o in case["scene"]["objects"] if o.get("locked")}
+            need(not locked & set(expect["mayChange"]), "CASES_REFUSED", f"{case['id']}: something locked may change")
     return cases
 
 

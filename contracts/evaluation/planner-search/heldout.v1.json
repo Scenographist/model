@@ -1,0 +1,1244 @@
+{
+ "schema": "sceno.model.planner-search-tasks/v1",
+ "seed": "planner-search-held-out-1",
+ "byKind": [
+  {
+   "id": "forest-clearing-0",
+   "sha256": "270de8ff5538c8e6aa4e3008bfab0ad6ac5c817b206b030a84738bfd2e27b717",
+   "kind": "plain",
+   "truth": {
+    "finished": 10,
+    "best": 1.440368,
+    "trap": false,
+    "conflict": false,
+    "states": 108
+   }
+  },
+  {
+   "id": "forest-clearing-1",
+   "sha256": "eb5b45279592595b4131525e566ab327bfce7db15e8aa94fcfe10df46580aeab",
+   "kind": "conflict",
+   "truth": {
+    "finished": 84,
+    "best": 2.299805,
+    "trap": false,
+    "conflict": true,
+    "states": 320
+   }
+  },
+  {
+   "id": "forest-clearing-2",
+   "sha256": "93fd2dc668a32f04270e38e883c6590ff31bbc1e3d000bda4999457fc3dd2a55",
+   "kind": "conflict",
+   "truth": {
+    "finished": 56,
+    "best": 1.258663,
+    "trap": false,
+    "conflict": true,
+    "states": 210
+   }
+  },
+  {
+   "id": "forest-clearing-3",
+   "sha256": "8062ecf8546f206acdb1ce29936867e1ce2a9900d8a73b6a4c98bf27ca6995a9",
+   "kind": "plain",
+   "truth": {
+    "finished": 44,
+    "best": 2.889833,
+    "trap": false,
+    "conflict": false,
+    "states": 209
+   }
+  },
+  {
+   "id": "forest-clearing-7",
+   "sha256": "fcd724c36a472400c806580f741a8bcb9eb4dc056bce697832b3e062ba76749d",
+   "kind": "trap",
+   "truth": {
+    "finished": 10,
+    "best": 3.349176,
+    "trap": true,
+    "conflict": false,
+    "states": 144
+   }
+  },
+  {
+   "id": "forest-clearing-32",
+   "sha256": "f0bb08ba3c68a95da79c97a1fef22533187b4a700d196eb3dcfe3a1b60f6e428",
+   "kind": "trap",
+   "truth": {
+    "finished": 77,
+    "best": 1.8529680000000002,
+    "trap": true,
+    "conflict": false,
+    "states": 266
+   }
+  },
+  {
+   "id": "forest-clearing-34",
+   "sha256": "dd917fdcdb2c01168fc650fd30088cabd421b8ef233da16412dd0711465dfcfb",
+   "kind": "trap",
+   "truth": {
+    "finished": 44,
+    "best": 3.695886,
+    "trap": true,
+    "conflict": false,
+    "states": 209
+   }
+  },
+  {
+   "id": "gallery-visit-0",
+   "sha256": "1b9dd84d3577775780f37b7d93b5f1812d33efd5f9560db4a69155fa68eebb4d",
+   "kind": "conflict",
+   "truth": {
+    "finished": 286,
+    "best": 0.898548,
+    "trap": false,
+    "conflict": true,
+    "states": 737
+   }
+  },
+  {
+   "id": "gallery-visit-1",
+   "sha256": "6438b10ef5f7094980957676faaa12286c73ead60e93b343579085ef6471db63",
+   "kind": "conflict",
+   "truth": {
+    "finished": 176,
+    "best": 0.597262,
+    "trap": false,
+    "conflict": true,
+    "states": 490
+   }
+  },
+  {
+   "id": "gallery-visit-5",
+   "sha256": "557ae50b0b47dbd1e46306ca533db33f6d2854483844e4845c3a68a0948aa470",
+   "kind": "plain",
+   "truth": {
+    "finished": 96,
+    "best": 1.57701,
+    "trap": false,
+    "conflict": false,
+    "states": 290
+   }
+  },
+  {
+   "id": "gallery-visit-9",
+   "sha256": "84d3b3f97897c68ab3dc5930240cc32434cccc26172943d5947e3cba7217ba55",
+   "kind": "trap",
+   "truth": {
+    "finished": 53,
+    "best": 0.999811,
+    "trap": true,
+    "conflict": true,
+    "states": 238
+   }
+  },
+  {
+   "id": "gallery-visit-17",
+   "sha256": "8864ee33fb655be5d217023408eb3f9ed6a743da4355676be25caeb8f4d579d5",
+   "kind": "plain",
+   "truth": {
+    "finished": 30,
+    "best": 0.515859,
+    "trap": false,
+    "conflict": false,
+    "states": 109
+   }
+  },
+  {
+   "id": "gallery-visit-21",
+   "sha256": "d7e001e570c3ec4c89c3f19ad154d78ee87a0373e2ce4fdeeb990228b4576ba5",
+   "kind": "trap",
+   "truth": {
+    "finished": 90,
+    "best": 1.4648230000000002,
+    "trap": true,
+    "conflict": false,
+    "states": 280
+   }
+  },
+  {
+   "id": "gallery-visit-34",
+   "sha256": "986657b153f24240582f34eb410a8cbc1804bde6c19e55cd4a1bc32349f5f192",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 62
+   }
+  },
+  {
+   "id": "gallery-visit-39",
+   "sha256": "55ee6f18d9706d60c387eb78a89b53fdc1148882df3e5b655a33a615f9f6c23c",
+   "kind": "trap",
+   "truth": {
+    "finished": 126,
+    "best": 0.893978,
+    "trap": true,
+    "conflict": true,
+    "states": 331
+   }
+  },
+  {
+   "id": "gallery-visit-75",
+   "sha256": "693a40f7fa8e2c9ff34d7dff4050c63244f3597ce745f7180c726183a6580c34",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 61
+   }
+  },
+  {
+   "id": "brief-clinic-0",
+   "sha256": "a19051c2750fcd6030a9d343b255597b9b09504ac1c4e7d025db0b37758aaeb3",
+   "kind": "conflict",
+   "truth": {
+    "finished": 24,
+    "best": 2.36922,
+    "trap": false,
+    "conflict": true,
+    "states": 55
+   }
+  },
+  {
+   "id": "brief-clinic-1",
+   "sha256": "06574a0631e4f2cf0f9ff42afda7eb27483a34bc9f77400213715d3a6fc8fc8e",
+   "kind": "conflict",
+   "truth": {
+    "finished": 7,
+    "best": 1.011604,
+    "trap": false,
+    "conflict": true,
+    "states": 21
+   }
+  },
+  {
+   "id": "brief-clinic-2",
+   "sha256": "2cd4f08bdf044c6eb28dca3a0f093ac75c9f2e38e9b4da3842a4d7c3bc986c0d",
+   "kind": "plain",
+   "truth": {
+    "finished": 12,
+    "best": 1.512695,
+    "trap": false,
+    "conflict": false,
+    "states": 31
+   }
+  },
+  {
+   "id": "brief-clinic-4",
+   "sha256": "00ab14653f5a4bd2ccda31194652aef78e7b4480bcffd05b7413db82a327e5fb",
+   "kind": "plain",
+   "truth": {
+    "finished": 10,
+    "best": 1.065087,
+    "trap": false,
+    "conflict": false,
+    "states": 29
+   }
+  },
+  {
+   "id": "brief-clinic-9",
+   "sha256": "7f473b5ccf702ab492f0a5e58b9c859931b012f96537fda34d2df2f4aaf48e3a",
+   "kind": "trap",
+   "truth": {
+    "finished": 1,
+    "best": 6.151108,
+    "trap": true,
+    "conflict": false,
+    "states": 12
+   }
+  },
+  {
+   "id": "brief-clinic-12",
+   "sha256": "3bb46bc81ccd249d912b459514764654c472007849e43a336f6048a98cc21b75",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 22
+   }
+  },
+  {
+   "id": "brief-clinic-13",
+   "sha256": "f8df5693e6aef805a6dde55e7f348d4b09539a23e97976185b943dc464134e7d",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 11
+   }
+  },
+  {
+   "id": "brief-clinic-16",
+   "sha256": "d3cf5e7e9962e4c79d6f4f6b68344afdf0860a83b79ba9883a71322bce7469d6",
+   "kind": "trap",
+   "truth": {
+    "finished": 2,
+    "best": 5.113621,
+    "trap": true,
+    "conflict": false,
+    "states": 17
+   }
+  },
+  {
+   "id": "brief-clinic-22",
+   "sha256": "7543eeea9ec3fd841e4ee55e55c6383bb3683b5df74c9cdf19638c269312d551",
+   "kind": "trap",
+   "truth": {
+    "finished": 6,
+    "best": 1.993813,
+    "trap": true,
+    "conflict": false,
+    "states": 18
+   }
+  },
+  {
+   "id": "stage-chase-0",
+   "sha256": "d034c4c364893bbba8cc5a49b67d45e7e66f297f590eb409d313f63444b1ad4b",
+   "kind": "plain",
+   "truth": {
+    "finished": 48,
+    "best": 11.237399,
+    "trap": false,
+    "conflict": false,
+    "states": 315
+   }
+  },
+  {
+   "id": "stage-chase-1",
+   "sha256": "7414b1f0c882d6dbfb32eb49334328455c01353d362a14f8ca42d317b56f4aa2",
+   "kind": "plain",
+   "truth": {
+    "finished": 8,
+    "best": 1.406106,
+    "trap": false,
+    "conflict": false,
+    "states": 264
+   }
+  },
+  {
+   "id": "stage-chase-4",
+   "sha256": "5d1b1ad8a93c7daa298ee20a399011fa3242428f29dd9fb7f8d9143a21491459",
+   "kind": "trap",
+   "truth": {
+    "finished": 10,
+    "best": 19.302477,
+    "trap": true,
+    "conflict": true,
+    "states": 216
+   }
+  },
+  {
+   "id": "stage-chase-6",
+   "sha256": "b10df449f395142987751f40a556346054be01271c0a7bc5f9276ed20b122a3c",
+   "kind": "conflict",
+   "truth": {
+    "finished": 15,
+    "best": 18.649067,
+    "trap": false,
+    "conflict": true,
+    "states": 175
+   }
+  },
+  {
+   "id": "stage-chase-7",
+   "sha256": "acee1cda5c22f0bd0fa94c66362d22f9753fd03ed69d77381df83fe3a43612ea",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 168
+   }
+  },
+  {
+   "id": "stage-chase-11",
+   "sha256": "ff0f6dab8d14e6c0bb479ea6f6166172006d18697f939bd7638cf2030f02157d",
+   "kind": "conflict",
+   "truth": {
+    "finished": 63,
+    "best": 9.658842,
+    "trap": false,
+    "conflict": true,
+    "states": 407
+   }
+  },
+  {
+   "id": "stage-chase-12",
+   "sha256": "a41ed0f824f47be927eb53569f5c0ab0724dbb24e1f3465f118bd6a790457f40",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 120
+   }
+  },
+  {
+   "id": "stage-chase-20",
+   "sha256": "2aab21d2e136e6f7d59f0fa90fb257283ceac3007849c2d43af6aaa5b75e74ab",
+   "kind": "trap",
+   "truth": {
+    "finished": 3,
+    "best": 17.329714,
+    "trap": true,
+    "conflict": false,
+    "states": 135
+   }
+  },
+  {
+   "id": "stage-chase-22",
+   "sha256": "595f5a5fb1a9d43abff86b116e3d90ebdac11f28fd20d3904f7e2bc6eccae6c7",
+   "kind": "trap",
+   "truth": {
+    "finished": 1,
+    "best": 13.206258,
+    "trap": true,
+    "conflict": false,
+    "states": 110
+   }
+  },
+  {
+   "id": "film-street-0",
+   "sha256": "5f27c3349108ac99398e05ba5bc388da28103e1d040813a92f28e990a1d48cf2",
+   "kind": "conflict",
+   "truth": {
+    "finished": 33,
+    "best": 2.98102,
+    "trap": false,
+    "conflict": true,
+    "states": 436
+   }
+  },
+  {
+   "id": "film-street-1",
+   "sha256": "289a9429a618b7234fbca3e8293ec488154a92aa66c4fd03eca945734365c5f5",
+   "kind": "plain",
+   "truth": {
+    "finished": 72,
+    "best": 3.148133,
+    "trap": false,
+    "conflict": false,
+    "states": 528
+   }
+  },
+  {
+   "id": "film-street-2",
+   "sha256": "078efbc73235956945e20b7d5124df79b76457cf3ef7466a77be2f7e89732493",
+   "kind": "plain",
+   "truth": {
+    "finished": 127,
+    "best": 1.414063,
+    "trap": false,
+    "conflict": false,
+    "states": 578
+   }
+  },
+  {
+   "id": "film-street-3",
+   "sha256": "bf8cbcf1a36fc2a5d32f21ab1c1edcbc1a9067d0953dce77857e4317c8424ae8",
+   "kind": "conflict",
+   "truth": {
+    "finished": 82,
+    "best": 1.413974,
+    "trap": false,
+    "conflict": true,
+    "states": 430
+   }
+  },
+  {
+   "id": "film-street-34",
+   "sha256": "f5c9ebedcf7f1a907aa70d298698167c9b61adc2823b21cc402fe98f3a78d137",
+   "kind": "trap",
+   "truth": {
+    "finished": 18,
+    "best": 5.813251999999999,
+    "trap": true,
+    "conflict": false,
+    "states": 258
+   }
+  },
+  {
+   "id": "film-street-38",
+   "sha256": "f7515b5d3170be9afe28d77b5afa072b861f0e434c63f89980ad662776cd7900",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 139
+   }
+  },
+  {
+   "id": "film-street-60",
+   "sha256": "57057ee6fdc0f387ed0cfcff20212c93d4c1ef2ea0aedf66d48dbcf80ecfd3c9",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 182
+   }
+  },
+  {
+   "id": "film-street-74",
+   "sha256": "fad08002d0808d5daeba9b5ba342e613f48c4b08b8422bec8b9691b856a2ff45",
+   "kind": "trap",
+   "truth": {
+    "finished": 4,
+    "best": 4.915884,
+    "trap": true,
+    "conflict": false,
+    "states": 180
+   }
+  },
+  {
+   "id": "film-street-134",
+   "sha256": "11ecef75407ffddc017b8c93eac0d3cf0dd798317e5e06a6e8dc375670de0e34",
+   "kind": "trap",
+   "truth": {
+    "finished": 3,
+    "best": 4.977733000000001,
+    "trap": true,
+    "conflict": false,
+    "states": 176
+   }
+  }
+ ],
+ "asDrawn": [
+  {
+   "id": "forest-clearing-0",
+   "sha256": "f78c9e84939ccd2bec434519907065be272862d514c1aac9f3b0593300b6aa1a",
+   "kind": "plain",
+   "truth": {
+    "finished": 54,
+    "best": 1.986939,
+    "trap": false,
+    "conflict": false,
+    "states": 180
+   }
+  },
+  {
+   "id": "forest-clearing-1",
+   "sha256": "2de437db6efb21b485bbbcbf7ef918d8d07a2d31b9d949d7b24ecdd45a5bfc3d",
+   "kind": "conflict",
+   "truth": {
+    "finished": 80,
+    "best": 1.755398,
+    "trap": false,
+    "conflict": true,
+    "states": 255
+   }
+  },
+  {
+   "id": "forest-clearing-2",
+   "sha256": "1f037a8b58fbfc34b4b0d9c11f7374c158f8ae556bec93c74405db491a81801b",
+   "kind": "plain",
+   "truth": {
+    "finished": 30,
+    "best": 2.648708,
+    "trap": false,
+    "conflict": false,
+    "states": 180
+   }
+  },
+  {
+   "id": "forest-clearing-3",
+   "sha256": "5cc103ccbc50e2f38031773ff9db9cbf13842f11ea5f300b1262636a9ab806cf",
+   "kind": "conflict",
+   "truth": {
+    "finished": 16,
+    "best": 2.751371,
+    "trap": false,
+    "conflict": true,
+    "states": 108
+   }
+  },
+  {
+   "id": "forest-clearing-4",
+   "sha256": "5029527e4af920bc3b8d0275cd25d0b00ea50e9384c2235294b3792d0b602de4",
+   "kind": "plain",
+   "truth": {
+    "finished": 90,
+    "best": 2.7537,
+    "trap": false,
+    "conflict": false,
+    "states": 272
+   }
+  },
+  {
+   "id": "forest-clearing-5",
+   "sha256": "c7d4e23dbe646ac47a5ebe183f636e81cbce6c173b7aa79d37d9b9dfb4141b1b",
+   "kind": "plain",
+   "truth": {
+    "finished": 33,
+    "best": 2.043844,
+    "trap": false,
+    "conflict": false,
+    "states": 152
+   }
+  },
+  {
+   "id": "forest-clearing-6",
+   "sha256": "d05a30a02c10b1e6f943ec4f24b42498862d6c25335942f92079bb9a5807195e",
+   "kind": "plain",
+   "truth": {
+    "finished": 39,
+    "best": 2.185726,
+    "trap": false,
+    "conflict": false,
+    "states": 210
+   }
+  },
+  {
+   "id": "forest-clearing-7",
+   "sha256": "b99d2f158c51b706ef8dda40415f7735c8861f65c796b2454bf228c3c1c90522",
+   "kind": "conflict",
+   "truth": {
+    "finished": 72,
+    "best": 2.392336,
+    "trap": false,
+    "conflict": true,
+    "states": 256
+   }
+  },
+  {
+   "id": "forest-clearing-8",
+   "sha256": "5cbfc52c53902530f060cee3af0f2f931e620f6c239848e0cd4e6b3c6158276c",
+   "kind": "conflict",
+   "truth": {
+    "finished": 132,
+    "best": 1.996741,
+    "trap": false,
+    "conflict": true,
+    "states": 324
+   }
+  },
+  {
+   "id": "forest-clearing-9",
+   "sha256": "42db62b3d7f091c83d8e8fc23d3f7d1a337d49502eb331466660afe9d6f0f533",
+   "kind": "conflict",
+   "truth": {
+    "finished": 32,
+    "best": 3.0657490000000003,
+    "trap": false,
+    "conflict": true,
+    "states": 176
+   }
+  },
+  {
+   "id": "forest-clearing-10",
+   "sha256": "fc87ac4235acbadcd188af18439758e3f70747588216131c0d5b4332cc229e0f",
+   "kind": "plain",
+   "truth": {
+    "finished": 20,
+    "best": 1.8540580000000002,
+    "trap": false,
+    "conflict": false,
+    "states": 144
+   }
+  },
+  {
+   "id": "forest-clearing-11",
+   "sha256": "0d140d4ce711973d93bf1e06d44a78a8c7e803e5ebff639849cbaac475316b57",
+   "kind": "conflict",
+   "truth": {
+    "finished": 120,
+    "best": 1.70019,
+    "trap": false,
+    "conflict": true,
+    "states": 323
+   }
+  },
+  {
+   "id": "gallery-visit-0",
+   "sha256": "760585e1a0fc911bdc2c9817f5227c92d0c7477ee32d91ab3eeec18d7f539795",
+   "kind": "conflict",
+   "truth": {
+    "finished": 112,
+    "best": 0.362168,
+    "trap": false,
+    "conflict": true,
+    "states": 330
+   }
+  },
+  {
+   "id": "gallery-visit-1",
+   "sha256": "ccc6b29cd50f487e48a591e4490fb5e800bce3091676b0791ed67e132ff27be9",
+   "kind": "conflict",
+   "truth": {
+    "finished": 246,
+    "best": 0.33359,
+    "trap": false,
+    "conflict": true,
+    "states": 657
+   }
+  },
+  {
+   "id": "gallery-visit-2",
+   "sha256": "bc1db70587cf07986e4832e4481637922c78c4f9397b6bfd7d4b7dd4f7439213",
+   "kind": "conflict",
+   "truth": {
+    "finished": 120,
+    "best": 1.128793,
+    "trap": false,
+    "conflict": true,
+    "states": 366
+   }
+  },
+  {
+   "id": "gallery-visit-3",
+   "sha256": "675892119bd76feecb3ee7f359eb7af285d1ef9661de285aef80a1618f87b2f1",
+   "kind": "conflict",
+   "truth": {
+    "finished": 20,
+    "best": 2.725287,
+    "trap": false,
+    "conflict": true,
+    "states": 134
+   }
+  },
+  {
+   "id": "gallery-visit-4",
+   "sha256": "fa54a6bfbd9c54eb094584ce9098ff9bf6ff13e99b335667e90fdda9739a6895",
+   "kind": "conflict",
+   "truth": {
+    "finished": 72,
+    "best": 0.504794,
+    "trap": false,
+    "conflict": true,
+    "states": 356
+   }
+  },
+  {
+   "id": "gallery-visit-5",
+   "sha256": "6ed32b4aa11295dc1263a9007a04e440cc2ea50797d0a99283672fe155a135fa",
+   "kind": "conflict",
+   "truth": {
+    "finished": 106,
+    "best": 0.179543,
+    "trap": false,
+    "conflict": true,
+    "states": 384
+   }
+  },
+  {
+   "id": "gallery-visit-6",
+   "sha256": "7a4f5bf78b2174aa8b2f291977812244b76e20cb99d0b55756d2da37270b3e46",
+   "kind": "plain",
+   "truth": {
+    "finished": 192,
+    "best": 1.368607,
+    "trap": false,
+    "conflict": false,
+    "states": 572
+   }
+  },
+  {
+   "id": "gallery-visit-7",
+   "sha256": "445f00ce593f4f0a149199fd4d8700ee7183b74a37ba48cc4b74b1f9ae9861c6",
+   "kind": "conflict",
+   "truth": {
+    "finished": 112,
+    "best": 1.2036,
+    "trap": false,
+    "conflict": true,
+    "states": 388
+   }
+  },
+  {
+   "id": "gallery-visit-8",
+   "sha256": "dfff9e44cac85555ba6bd0775887ac19042ab74719d528d5e99cc87efe75cb24",
+   "kind": "conflict",
+   "truth": {
+    "finished": 236,
+    "best": 1.213798,
+    "trap": false,
+    "conflict": true,
+    "states": 630
+   }
+  },
+  {
+   "id": "gallery-visit-9",
+   "sha256": "6b65bdf3a5cde55846ab51f38c80152bc9de34721ca4811e525b9b0355c3b5d2",
+   "kind": "conflict",
+   "truth": {
+    "finished": 170,
+    "best": 1.237319,
+    "trap": false,
+    "conflict": true,
+    "states": 552
+   }
+  },
+  {
+   "id": "gallery-visit-10",
+   "sha256": "983b5e679737fe9d0d5c64351ae4b61db078fdb82b3136d96afa26e7014652fc",
+   "kind": "conflict",
+   "truth": {
+    "finished": 288,
+    "best": 0.617489,
+    "trap": false,
+    "conflict": true,
+    "states": 694
+   }
+  },
+  {
+   "id": "gallery-visit-11",
+   "sha256": "8b12bbf4a9296ce4d10a2a508a43284c76dceed75292a61d2b6108a5b889efb6",
+   "kind": "plain",
+   "truth": {
+    "finished": 36,
+    "best": 1.298026,
+    "trap": false,
+    "conflict": false,
+    "states": 120
+   }
+  },
+  {
+   "id": "brief-clinic-0",
+   "sha256": "90227f8c1c802bcd199a072242760a5b196b1798a8d33590132f45f1e19878b4",
+   "kind": "trap",
+   "truth": {
+    "finished": 4,
+    "best": 4.5861529999999995,
+    "trap": true,
+    "conflict": true,
+    "states": 18
+   }
+  },
+  {
+   "id": "brief-clinic-1",
+   "sha256": "4a041695832435827588b8a04959f6afd20f7fc693cd3ff2d36af1f839048e09",
+   "kind": "plain",
+   "truth": {
+    "finished": 11,
+    "best": 1.349693,
+    "trap": false,
+    "conflict": false,
+    "states": 31
+   }
+  },
+  {
+   "id": "brief-clinic-2",
+   "sha256": "4bb714e5d91fd36648480d32c35130378d13cf947f66e1a1db4e29011d618d1a",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 10
+   }
+  },
+  {
+   "id": "brief-clinic-3",
+   "sha256": "0416eb02dbb8bb7065f4d01b9b3b3c7093562ffa2c0cdb0b1d07694bee58cdb9",
+   "kind": "conflict",
+   "truth": {
+    "finished": 6,
+    "best": 3.304267,
+    "trap": false,
+    "conflict": true,
+    "states": 21
+   }
+  },
+  {
+   "id": "brief-clinic-4",
+   "sha256": "8929bf0f32779958f1c9a1a3a1c9c6d14ef29494de62e94047684e133fdbd12d",
+   "kind": "trap",
+   "truth": {
+    "finished": 9,
+    "best": 3.992391,
+    "trap": true,
+    "conflict": false,
+    "states": 28
+   }
+  },
+  {
+   "id": "brief-clinic-5",
+   "sha256": "f5e7fded45616bee6ddfdfff19d27744c7ec77e7dce5f83f33d379ba7505f390",
+   "kind": "trap",
+   "truth": {
+    "finished": 15,
+    "best": 4.554542,
+    "trap": true,
+    "conflict": true,
+    "states": 42
+   }
+  },
+  {
+   "id": "brief-clinic-6",
+   "sha256": "d0ccdb51d8cb4f4d083ccb1e0f3ce5e6b20031cbceefea07ede8f9005f24c4fb",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 10
+   }
+  },
+  {
+   "id": "brief-clinic-7",
+   "sha256": "dfffb955edc062cefbd00c88ef97327800c0b6623bdeedacc19443416487e059",
+   "kind": "conflict",
+   "truth": {
+    "finished": 6,
+    "best": 2.71232,
+    "trap": false,
+    "conflict": true,
+    "states": 21
+   }
+  },
+  {
+   "id": "brief-clinic-8",
+   "sha256": "e6de07ca22c77a57c206fb04f978d4406bf9f56e9180884d183cddb6d7eabb91",
+   "kind": "plain",
+   "truth": {
+    "finished": 5,
+    "best": 2.719021,
+    "trap": false,
+    "conflict": false,
+    "states": 16
+   }
+  },
+  {
+   "id": "brief-clinic-9",
+   "sha256": "288ae4b0f5b14e8a57dd102b788d97a3a6ce6607a6407fc562ab277036f07ceb",
+   "kind": "conflict",
+   "truth": {
+    "finished": 7,
+    "best": 2.283019,
+    "trap": false,
+    "conflict": true,
+    "states": 20
+   }
+  },
+  {
+   "id": "brief-clinic-10",
+   "sha256": "33de1d54d4d8c9375319a97ace0e0d0e794798dbbd216b92fbeb45d182703307",
+   "kind": "conflict",
+   "truth": {
+    "finished": 14,
+    "best": 1.908809,
+    "trap": false,
+    "conflict": true,
+    "states": 40
+   }
+  },
+  {
+   "id": "brief-clinic-11",
+   "sha256": "3bafb5dfca8987d148d2a49eb2ae16003a6e64ce6d13f9c1ae2a5c7dfd1a39b3",
+   "kind": "conflict",
+   "truth": {
+    "finished": 21,
+    "best": 1.100877,
+    "trap": false,
+    "conflict": true,
+    "states": 52
+   }
+  },
+  {
+   "id": "stage-chase-0",
+   "sha256": "f385c7c6d34fc56009c9ac5a75f2827f2ef58ed4ad3951f6a1d196ffbe29dbd6",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 100
+   }
+  },
+  {
+   "id": "stage-chase-1",
+   "sha256": "e58a1f6d1c1a9125d76bd0b946425ba9607341379d70aefd54f4f2ae754e8a8c",
+   "kind": "trap",
+   "truth": {
+    "finished": 4,
+    "best": 9.91372,
+    "trap": true,
+    "conflict": false,
+    "states": 110
+   }
+  },
+  {
+   "id": "stage-chase-2",
+   "sha256": "f4fdb7178397fbafe9d6aeb9073165a1f955b44e2c9608302f53ecb7103c3cef",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 138
+   }
+  },
+  {
+   "id": "stage-chase-3",
+   "sha256": "c8351dda7ac24d8fcc417ecf3e5aa2faa78562b68c7d22973c4fec8706810958",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 216
+   }
+  },
+  {
+   "id": "stage-chase-4",
+   "sha256": "d29b50924c5a2a329087f5647c13194b51c6ddead8b6d49a270dc1efd277b782",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 96
+   }
+  },
+  {
+   "id": "stage-chase-5",
+   "sha256": "ab61a641571286bcec6352e5efacc472a64108d2cf440d9c8519a668b77d350d",
+   "kind": "plain",
+   "truth": {
+    "finished": 36,
+    "best": 16.164522,
+    "trap": false,
+    "conflict": false,
+    "states": 288
+   }
+  },
+  {
+   "id": "stage-chase-6",
+   "sha256": "eb4f2deb646d19dc5591b9e76387866c7b7322aca5f16afdabe5037681b0075f",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 120
+   }
+  },
+  {
+   "id": "stage-chase-7",
+   "sha256": "33f7cab15dc60194ff0062851ff74c449f324ad1e8a1655b97a0f3b2f7a2d2e9",
+   "kind": "plain",
+   "truth": {
+    "finished": 4,
+    "best": 17.850353,
+    "trap": false,
+    "conflict": false,
+    "states": 104
+   }
+  },
+  {
+   "id": "stage-chase-8",
+   "sha256": "e97018f402f6269bef4f24b5fa470daa669cd962540daa4bd1a4a367ece421c8",
+   "kind": "trap",
+   "truth": {
+    "finished": 32,
+    "best": 16.413553,
+    "trap": true,
+    "conflict": false,
+    "states": 240
+   }
+  },
+  {
+   "id": "stage-chase-9",
+   "sha256": "d570774d40e676601e02cdd6eb318be65aa17820655ba10de19dcfb0508349d6",
+   "kind": "plain",
+   "truth": {
+    "finished": 24,
+    "best": 8.169769,
+    "trap": false,
+    "conflict": false,
+    "states": 250
+   }
+  },
+  {
+   "id": "stage-chase-10",
+   "sha256": "3e00b80961f8d8203a4ca7ebbfe21e452de15b5a305a02499050b18081e64ec2",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 136
+   }
+  },
+  {
+   "id": "stage-chase-11",
+   "sha256": "3e8beeb3982707013154fd0cdfb28a5e509c34ba55e12e35345b0782c00d7291",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 120
+   }
+  },
+  {
+   "id": "film-street-0",
+   "sha256": "7f0c457f941d7cfe3a4ab0df4e8e096cc14c98bd09c53ea6d07eac7cf3885941",
+   "kind": "conflict",
+   "truth": {
+    "finished": 125,
+    "best": 0.684791,
+    "trap": false,
+    "conflict": true,
+    "states": 518
+   }
+  },
+  {
+   "id": "film-street-1",
+   "sha256": "20f205fc9eb2567ff09922e8842b1812dd77943988a07818172c3a2e932dfd66",
+   "kind": "plain",
+   "truth": {
+    "finished": 69,
+    "best": 2.1451029999999998,
+    "trap": false,
+    "conflict": false,
+    "states": 374
+   }
+  },
+  {
+   "id": "film-street-2",
+   "sha256": "cfce6598163e6a115d9d7468d6577ee34fb2e4d26d6e22f0426254fbd792ec61",
+   "kind": "plain",
+   "truth": {
+    "finished": 6,
+    "best": 5.388624,
+    "trap": false,
+    "conflict": false,
+    "states": 218
+   }
+  },
+  {
+   "id": "film-street-3",
+   "sha256": "44eaeaa761b2f2c302c4c4acb00eeaf18245f324d815ab75659284783c72ac39",
+   "kind": "conflict",
+   "truth": {
+    "finished": 90,
+    "best": 1.7239,
+    "trap": false,
+    "conflict": true,
+    "states": 416
+   }
+  },
+  {
+   "id": "film-street-4",
+   "sha256": "2fb5b31e74353aeb02f26747074ca45109e7338246603f8aec06f25df45c900d",
+   "kind": "plain",
+   "truth": {
+    "finished": 89,
+    "best": 3.901908,
+    "trap": false,
+    "conflict": false,
+    "states": 408
+   }
+  },
+  {
+   "id": "film-street-5",
+   "sha256": "4d34efdf495c68bf1ebdc7bb567a600f4e4dbf15edb59db50fa26f0ecb344473",
+   "kind": "plain",
+   "truth": {
+    "finished": 82,
+    "best": 1.475245,
+    "trap": false,
+    "conflict": false,
+    "states": 456
+   }
+  },
+  {
+   "id": "film-street-6",
+   "sha256": "bfa13a36827194bcf0505fc5f4006c7294a03267f8d644bec44b8afad47ce9e0",
+   "kind": "plain",
+   "truth": {
+    "finished": 66,
+    "best": 1.511444,
+    "trap": false,
+    "conflict": false,
+    "states": 390
+   }
+  },
+  {
+   "id": "film-street-7",
+   "sha256": "829cf4f12e3b25ad75695b87c1da51fcd904076e2a1b134d15ca47edb4444fd7",
+   "kind": "plain",
+   "truth": {
+    "finished": 72,
+    "best": 0.816844,
+    "trap": false,
+    "conflict": false,
+    "states": 424
+   }
+  },
+  {
+   "id": "film-street-8",
+   "sha256": "f10467b1c251003f91e48adbab46f45db7f5234661cde7a8d8e4fedc7c7eec91",
+   "kind": "plain",
+   "truth": {
+    "finished": 21,
+    "best": 1.269209,
+    "trap": false,
+    "conflict": false,
+    "states": 292
+   }
+  },
+  {
+   "id": "film-street-9",
+   "sha256": "f2604c8d573071db92373c9105e951997c9eaad2b4c320f0196b0cd4144039a1",
+   "kind": "plain",
+   "truth": {
+    "finished": 77,
+    "best": 4.40847,
+    "trap": false,
+    "conflict": false,
+    "states": 404
+   }
+  },
+  {
+   "id": "film-street-10",
+   "sha256": "2b02acfed0f80db70369f85a6a61e8b911458fbf4117f0b708eb0fd9e264efe9",
+   "kind": "conflict",
+   "truth": {
+    "finished": 48,
+    "best": 2.335271,
+    "trap": false,
+    "conflict": true,
+    "states": 340
+   }
+  },
+  {
+   "id": "film-street-11",
+   "sha256": "2558e3b549c0fa08ff81e3bd2656304d00a3c4c857c1b21afb965055854edaf0",
+   "kind": "plain",
+   "truth": {
+    "finished": 12,
+    "best": 0.90435,
+    "trap": false,
+    "conflict": false,
+    "states": 160
+   }
+  }
+ ]
+}

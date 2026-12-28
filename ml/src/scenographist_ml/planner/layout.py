@@ -6,7 +6,7 @@ sent. It is listed, and the hard checks of `data.schema.judge` decide it later.
 
 import itertools
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from ..canonical import Json, canonical, sha256_hex
@@ -231,13 +231,19 @@ def as_candidate(task: Task, found: Alternative) -> Candidate:
         Op("move", i, (by[i].position[0] + x, by[i].position[1], by[i].position[2] + z))
         for i, (x, z) in sorted(found.slides.items())
     ]  # fmt: skip
-    return make(ops, {i: task.timing.cues[i] + n for i, n in found.shifts.items()})
+    return changes(task, ops, {i: task.timing.cues[i] + n for i, n in found.shifts.items()})
 
 
-def wished(task: Task, shifts: Mapping[str, tuple[int, int]]) -> list[Candidate]:
-    """The cue times that somebody asked for, where they may be. The solver only knows how to move cues little."""
+def wished(task: Task, shifts: Mapping[str, tuple[int, int]]) -> dict[str, int]:
+    """The cue times that somebody asked for, where they may be, and none if all cues are there already. The solver only
+    knows how to move cues little."""
     times = {
         w.refs[0]: int(w.value) for w in task.objectives
         if w.kind == "cue" and w.refs[0] in shifts and w.value == int(w.value) and shifts[w.refs[0]][0] <= w.value <= shifts[w.refs[0]][1]
     }  # fmt: skip
-    return [make((), times)] if any(task.timing.cues[i] != t for i, t in times.items()) else []
+    return times if any(task.timing.cues[i] != t for i, t in times.items()) else {}
+
+
+def changes(task: Task, ops: Sequence[Op], cues: Mapping[str, int]) -> Candidate:
+    """An edit that names only cues whose time it changes. Who reads it takes each line for a change."""
+    return make(ops, {i: t for i, t in cues.items() if task.timing.cues[i] != t})
