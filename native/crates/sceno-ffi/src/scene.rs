@@ -1,6 +1,7 @@
 //! Scenes and questions as columns of numbers. Texts are named by their place in one list.
 
 use crate::frame::{Frame, Section, f64s, rows, u32_section, u32s};
+use crate::layout::{At, parse};
 use sceno_geometry::bounds::Overlap;
 use sceno_geometry::{Affine, Placement};
 use sceno_scene::*;
@@ -26,6 +27,8 @@ const QUESTIONS: u32 = 23;
 /// Both can be missing: then no rules were sent.
 const RULE_LINKS: u32 = 24;
 const RULE_NUMBERS: u32 = 25;
+/// Statements about light, and lines, as JSON text.
+const SIGHT: u32 = 26;
 
 const NONE: u32 = u32::MAX;
 const WITHHELD: u32 = u32::MAX - 1;
@@ -411,6 +414,114 @@ pub fn changes(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Sectio
         "to": side(&b),
         "complete": found.complete,
         "changes": list.collect::<Vec<_>>(),
+    });
+    let text = said.to_string();
+    Limits::check("bytes of the answer", text.len(), limits.bytes)?;
+    Ok(vec![Section::text(1, &text)])
+}
+
+/// One of the words that a field may have.
+fn one_of<T: Copy>(at: At, words: &[(&str, T)]) -> Result<T> {
+    let said = at.text()?;
+    words.iter().find(|w| w.0 == said).map(|w| w.1).ok_or_else(|| at.bad(&format!("has the unknown word {said:?}")))
+}
+/// Lines through one revision: free, hidden or unknown, and what is on them.
+pub fn sight(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+    if f.find(QUESTIONS).is_some() {
+        return Err(Error::malformed("lines are asked about, and there are other questions"));
+    }
+    let asked = f.section(SIGHT)?;
+    let v = parse(asked)?;
+    let top = At { v: &v, what: "the question" }.object(&["statements", "lines"])?;
+    let statements = top.at("statements")?.list()?.map(|s| {
+        let f = s.object(&["about", "id", "optics", "basis", "record"])?;
+        let id = f.at("id")?.text()?.to_owned();
+        let object = one_of(f.at("about")?, &[("object", true), ("material", false)])?;
+        Ok(Statement {
+            about: if object { About::Object(id) } else { About::Material(id) },
+            optics: one_of(
+                f.at("optics")?,
+                &[
+                    ("clear", Optics::Clear),
+                    ("opaque", Optics::Opaque),
+                    ("frosted", Optics::Frosted),
+                    ("reflective", Optics::Reflective),
+                    ("unknown", Optics::Unknown),
+                ],
+            )?,
+            basis: one_of(
+                f.at("basis")?,
+                &[
+                    ("authored", Basis::Authored),
+                    ("measured", Basis::Measured),
+                    ("name", Basis::Name),
+                    ("picture", Basis::Picture),
+                    ("drawn", Basis::Drawn),
+                ],
+            )?,
+            record: f.at("record")?.text()?.to_owned(),
+        })
+    });
+    let statements = statements.collect::<Result<Vec<_>>>()?;
+    let lines = top.at("lines")?.list()?.map(|l| {
+        let f = l.object(&["from", "to", "ends"])?;
+        let ends = f.at("ends")?.list()?.map(|e| e.text().map(str::to_owned)).collect::<Result<_>>()?;
+        Ok(Line { from: f.at("from")?.numbers()?, to: f.at("to")?.numbers()?, ends })
+    });
+    let lines = lines.collect::<Result<Vec<_>>>()?;
+    let texts = Texts::read(f, limits)?;
+    let (input, key, view) = read(f, &texts, limits)?;
+    let scene = Scene::build(input, limits, work)?;
+    let found = scene.sight(&key, &view, &statements, &lines, limits, work)?;
+    let met = |m: &Met| {
+        json!({
+            "id": m.id,
+            "enterM": m.enter,
+            "leaveM": m.leave,
+            "optics": m.optics.map(|o| match o {
+                Optics::Clear => "clear",
+                Optics::Opaque => "opaque",
+                Optics::Frosted => "frosted",
+                Optics::Reflective => "reflective",
+                Optics::Unknown => "unknown",
+            }),
+            "occupies": match m.occupies {
+                Occupies::Solid => "solid",
+                Occupies::Unknown => "unknown",
+            },
+            "why": m.why.map(|w| match w {
+                Why::Withheld => "withheld",
+                Why::Shape => "shape-not-known",
+                Why::Grazes => "grazes",
+                Why::NoStatement => "no-statement",
+                Why::Weak => "weak-statements",
+                Why::Contradicted => "contradicted",
+                Why::NotClear => "not-clear",
+                Why::Flat => "flat-angle",
+                Why::Layered => "layered",
+                Why::EndInside => "end-inside",
+            }),
+            "statements": m.statements,
+        })
+    };
+    let list = found.iter().map(|s| {
+        json!({
+            "verdict": match s.verdict {
+                Verdict::Visible => "visible",
+                Verdict::Occluded => "occluded",
+                Verdict::Unknown => "unknown",
+            },
+            "complete": s.complete,
+            "met": s.met.iter().map(met).collect::<Vec<_>>(),
+        })
+    });
+    let said = json!({
+        "schema": "sceno.model.scene-sight/v1",
+        "projectId": scene.key().project,
+        "sceneId": scene.key().scene,
+        "of": side(&scene),
+        "question": Digest::of(&asked.bytes).to_string(),
+        "lines": list.collect::<Vec<_>>(),
     });
     let text = said.to_string();
     Limits::check("bytes of the answer", text.len(), limits.bytes)?;
