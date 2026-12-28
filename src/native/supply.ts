@@ -1,6 +1,7 @@
 // What the native packages are made of: locked packages, their licences and the
 // reports of the CI jobs. Pure functions; scripts/native-ci.ts runs the programs.
 import { digestJson } from '../core/digest.ts';
+import { declined, REVIEWS, type Review, unreviewed } from './review.ts';
 
 export interface Locked { readonly name: string; readonly version: string; readonly source: string; readonly sha256: readonly string[]; readonly own: boolean }
 
@@ -43,12 +44,8 @@ export function lockProblems(kind: 'cargo' | 'pypi', packages: readonly Locked[]
   return out;
 }
 
-/** Licences that need no question. Any other one needs a person, and then a line in REVIEWED. */
+/** Licences that need no question. Any other one needs a person, and then an entry in `review.ts`. */
 const FREE = ['0BSD', 'Apache-2.0', 'Apache-2.0 WITH LLVM-exception', 'BSD-2-Clause', 'BSD-3-Clause', 'BSL-1.0', 'CC0-1.0', 'ISC', 'MIT', 'PSF-2.0', 'Python-2.0', 'Unicode-3.0', 'Unlicense', 'Zlib'];
-/** `kind:name` to the licence that was accepted, the reason and who decided. Another licence needs another decision. */
-export const REVIEWED: Readonly<Record<string, { readonly licence: string; readonly why: string }>> = {
-  'pypi:pathspec': { licence: 'MPL-2.0', why: 'Only mypy needs it, during development; it is not part of what is shipped, and its files are not changed. Accepted by the owner, 27 December 2026.' },
-};
 /** True when every way through the expression that has to hold is free: one side of OR, both of AND. */
 export function freeLicence(expression: string): boolean {
   const tokens = expression.replaceAll('/', ' OR ').match(/\(|\)|[^\s()]+/g) ?? [];
@@ -64,10 +61,31 @@ export function freeLicence(expression: string): boolean {
   const either = (): boolean => { let v = both(); while (tokens[i] === 'OR') { i++; const w = both(); v = v || w; } return v; };
   try { const v = either(); return v && i === tokens.length; } catch { return false; }
 }
-export function licenceProblems(kind: 'cargo' | 'pypi', packages: readonly Locked[], licences: ReadonlyMap<string, string>): string[] {
-  return packages.filter((p) => !p.own).flatMap((p) => {
+/** `used`: the packages whose licence can be read here. Metadata that is not there is another fault than a licence that is not there. */
+export function licenceProblems(kind: 'cargo' | 'pypi', used: readonly Locked[], licences: ReadonlyMap<string, string>, reviews: readonly Review[] = REVIEWS): string[] {
+  return used.filter((p) => !p.own).flatMap((p) => {
     const l = licences.get(`${p.name} ${p.version}`);
-    return l === undefined || l === '' ? [`${p.name} ${p.version}: no licence is stated`] : freeLicence(l) || REVIEWED[`${kind}:${p.name}`]?.licence === l ? [] : [`${p.name} ${p.version}: ${l} needs a review by a person`];
+    const wrong = declined(kind, p, reviews) ?? (l === undefined ? 'its metadata was not found, so its licence is not known' : l === '' ? 'its metadata states no licence' : freeLicence(l) ? null : unreviewed(kind, p, l, reviews));
+    return wrong === null ? [] : [`${p.name} ${p.version}: ${wrong}`];
+  });
+}
+
+export interface Installed { readonly name: string; readonly version: string; readonly licence: string }
+/** One licence for each installed package. Two packages of one name leave open which one is loaded. */
+export function installedLicences(found: readonly Installed[]): { licences: Map<string, string>; problems: string[] } {
+  const versions = new Map<string, string[]>();
+  for (const f of found) versions.set(f.name, [...(versions.get(f.name) ?? []), f.version]);
+  return { licences: new Map(found.map((f) => [`${f.name} ${f.version}`, f.licence])), problems: [...versions].filter(([, v]) => v.length > 1).map(([n, v]) => `${n}: installed ${v.length} times (${v.sort().join(', ')})`) };
+}
+/** Locked packages that are not installed although an installed one needs them on every system. One with a condition may be for another system. */
+export function absentProblems(text: string, installed: (id: string) => boolean): string[] {
+  const packages = uvLock(text), at = blocks(text), gone = packages.filter((p) => !p.own && !installed(`${p.name} ${p.version}`));
+  return gone.flatMap((p) => {
+    const by = packages.filter((q, i) => {
+      const lists = [...(at[i] as string).matchAll(/^(?:dependencies|\[package\.dev-dependencies\]\n[\w-]+) = \[\n([\s\S]*?)^\]/gm)].flatMap((m) => (m[1] as string).split('\n'));
+      return (q.own || installed(`${q.name} ${q.version}`)) && lists.some((l) => l.includes(`{ name = "${p.name}"`) && !l.includes('marker = ') && (!l.includes('version = ') || l.includes(`version = "${p.version}"`)));
+    });
+    return by.length ? [`${p.name} ${p.version}: is not installed, and ${by.map((q) => q.name).join(', ')} needs it on every system`] : [];
   });
 }
 /** A list of the parts in the CycloneDX format. It holds no time, so the same lock gives the same bytes. */
