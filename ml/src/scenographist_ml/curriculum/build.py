@@ -39,9 +39,10 @@ MISSING = (
     "sound levels",
     "light levels",
 )
-#: Kinds of twins, in the order in which they are added. Facts come before preferences, and what no rule covers comes last.
+#: Kinds of twins, in the order in which they are added. Facts come before preferences. What the rules can't tell is in no
+#: stage: there the right edit is one that the gate forbids, and a ranker would learn an order among what is left.
 STAGES: tuple[tuple[str, ...], ...] = (
-    ("none", "impossible", "unknown"), ("constraint", "timing", "position"), ("relationship", "viewpoint"), NOT_IN_THE_RULES,
+    ("none", "impossible", "unknown"), ("constraint", "timing", "position"), ("relationship", "viewpoint"),
 )  # fmt: skip
 
 
