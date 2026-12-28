@@ -1,0 +1,736 @@
+{
+ "note": "The joined output of scripts/measure-native-index.ts, tests/index/second-reference/calls.py and links.py on one container that other work shared. Speeds hold for that machine only. No person has reviewed the references.",
+ "measured": {
+  "pin": {
+   "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+   "build": {
+    "sha256": "8b8bd984c53f5515db18bddd512bd35e87134061ee86d7cebe53acb14087bbf3",
+    "parsers": {
+     "cpp": "tree-sitter-cpp 0.23.4",
+     "glsl": "tree-sitter-glsl 0.2.0",
+     "json": "tree-sitter-json 0.24.8",
+     "python": "tree-sitter-python 0.25.0",
+     "rust": "tree-sitter-rust 0.24.2",
+     "script": "the caller's parser, sqlite3-parser 0.17.0",
+     "sql": "sqlite3-parser 0.17.0",
+     "toml": "tree-sitter-toml-ng 0.7.0",
+     "wgsl": "tree-sitter-wesl 0.1.0",
+     "yaml": "tree-sitter-yaml 0.7.2"
+    }
+   },
+   "machine": {
+    "cpus": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "node": "v22.24.0"
+   },
+   "files": 596,
+   "megabytes": 4.11,
+   "languages": {
+    "json": {
+     "files": 453,
+     "notComplete": [
+      {
+       "errorLines": [
+        32,
+        44,
+        180,
+        192,
+        327,
+        332
+       ],
+       "path": "tests/fixtures/parts/invalid-cases.json",
+       "state": "partial"
+      }
+     ],
+     "relations": 0,
+     "states": {
+      "complete": 452,
+      "partial": 1
+     },
+     "symbols": 9690,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "python": {
+     "files": 70,
+     "notComplete": [],
+     "relations": 4195,
+     "states": {
+      "complete": 70
+     },
+     "symbols": 1209,
+     "unboundCalls": 5735,
+     "unreadQueries": 0
+    },
+    "rust": {
+     "files": 3,
+     "notComplete": [],
+     "relations": 21,
+     "states": {
+      "complete": 3
+     },
+     "symbols": 21,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "sql": {
+     "files": 49,
+     "notComplete": [],
+     "relations": 1283,
+     "states": {
+      "complete": 49
+     },
+     "symbols": 884,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "toml": {
+     "files": 6,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 6
+     },
+     "symbols": 319,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "wgsl": {
+     "files": 1,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 1
+     },
+     "symbols": 8,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "yaml": {
+     "files": 14,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 14
+     },
+     "symbols": 152,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    }
+   },
+   "locators": {
+    "given": 12283,
+    "wrong": 0,
+    "idsTwice": 0
+   },
+   "ms": {
+    "cold": {
+     "p50": 529,
+     "max": 582.07
+    },
+    "sameCommitAgain": {
+     "p50": 32.47,
+     "max": 49.1
+    },
+    "lookup": {
+     "p50": 0.05,
+     "p95": 0.14,
+     "asked": 733
+    },
+    "references": {
+     "p50": 0.04,
+     "p95": 0.09
+    }
+   },
+   "megabytesPerSecond": 7.77,
+   "peakMegabytes": 34.9,
+   "withScripts": {
+    "files": 1573,
+    "megabytes": 14.42,
+    "script": {
+     "files": 1573,
+     "notComplete": [],
+     "relations": 1602,
+     "states": {
+      "complete": 1573
+     },
+     "symbols": 0,
+     "unboundCalls": 0,
+     "unreadQueries": 40
+    },
+    "relations": {
+     "alters resolved": 27,
+     "alters unknown": 1,
+     "call resolved": 1917,
+     "call unknown": 1489,
+     "column-of resolved": 668,
+     "column-of unknown": 1,
+     "drops resolved": 6,
+     "drops unknown": 22,
+     "import resolved": 67,
+     "import unknown": 654,
+     "index-on resolved": 215,
+     "inherits unknown": 17,
+     "module resolved": 2,
+     "path resolved": 159,
+     "path unknown": 15,
+     "query unknown": 40,
+     "reads ambiguous": 3,
+     "reads resolved": 769,
+     "reads unknown": 38,
+     "references resolved": 199,
+     "renames resolved": 3,
+     "starts resolved": 45,
+     "starts unknown": 5,
+     "trigger-on resolved": 58,
+     "trigger-on unknown": 2,
+     "use resolved": 10,
+     "use unknown": 9,
+     "writes resolved": 618,
+     "writes unknown": 42
+    },
+    "cut": [],
+    "ms": {
+     "cold": {
+      "p50": 2385.59,
+      "max": 2978.71
+     },
+     "sameCommitAgain": {
+      "p50": 40.09,
+      "max": 55.68
+     },
+     "lookup": {
+      "p50": 0.02,
+      "p95": 0.07
+     },
+     "tests": {
+      "p50": 0.01,
+      "p95": 0.03
+     }
+    },
+    "peakMegabytes": 36.98
+   },
+   "list": "606e19e2ee13ce6c920a57b5347d0f1191e29d8ca8c967552b710c3d61c7e53e",
+   "coverage": {
+    "python": {
+     "reference": 942,
+     "sameLine": 942,
+     "atRename": 0,
+     "otherLine": 0,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 100,
+     "examples": []
+    },
+    "sql": {
+     "reference": 809,
+     "sameLine": 807,
+     "atRename": 2,
+     "otherLine": 0,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 100,
+     "examples": []
+    }
+   },
+   "links": {
+    "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+    "sqlite": "3.55.0",
+    "schema: names": {
+     "reference": 788,
+     "same": 788,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: column-of": {
+     "reference": 601,
+     "same": 601,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: index on table": {
+     "reference": 69,
+     "same": 69,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: index on column": {
+     "reference": 118,
+     "same": 118,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: view or trigger uses": {
+     "reference": 19,
+     "same": 19,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: trigger on table": {
+     "reference": 51,
+     "same": 51,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: foreign key to table": {
+     "reference": 86,
+     "same": 86,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: foreign key to column": {
+     "reference": 95,
+     "same": 95,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "queries that SQLite compiles": {
+     "reference": 1213,
+     "same": 1207,
+     "onlyThroughAView": 3,
+     "ambiguous": 3
+    },
+    "queries with a hole, by pattern": {
+     "reference": 105,
+     "same": 100,
+     "notRead": 5
+    },
+    "queries": {
+     "listed": {
+      "query unknown": 40,
+      "reads ambiguous": 3,
+      "reads resolved": 731,
+      "reads unknown": 35,
+      "writes resolved": 604,
+      "writes unknown": 16
+     },
+     "resolvedButNotCompared": [
+      [
+       "scripts/drills/restore-local.ts",
+       852,
+       "scenes"
+      ]
+     ],
+     "nameNotOnItsLine": [],
+     "notParsedByBabel": []
+    },
+    "paths from the file itself": {
+     "reference": 188,
+     "same": 188,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "paths from where the program runs": {
+     "listed": 15,
+     "resolved": 12,
+     "resolvedToNoFile": 0
+    },
+    "paths that are not known": 20
+   }
+  },
+  "laterMain": {
+   "commit": "fc301ba131ee00d04d3dac59795a188d61896a15",
+   "build": {
+    "sha256": "8b8bd984c53f5515db18bddd512bd35e87134061ee86d7cebe53acb14087bbf3",
+    "parsers": {
+     "cpp": "tree-sitter-cpp 0.23.4",
+     "glsl": "tree-sitter-glsl 0.2.0",
+     "json": "tree-sitter-json 0.24.8",
+     "python": "tree-sitter-python 0.25.0",
+     "rust": "tree-sitter-rust 0.24.2",
+     "script": "the caller's parser, sqlite3-parser 0.17.0",
+     "sql": "sqlite3-parser 0.17.0",
+     "toml": "tree-sitter-toml-ng 0.7.0",
+     "wgsl": "tree-sitter-wesl 0.1.0",
+     "yaml": "tree-sitter-yaml 0.7.2"
+    }
+   },
+   "machine": {
+    "cpus": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "node": "v22.24.0"
+   },
+   "files": 660,
+   "megabytes": 4.71,
+   "languages": {
+    "cpp": {
+     "files": 3,
+     "notComplete": [],
+     "relations": 12,
+     "states": {
+      "complete": 3
+     },
+     "symbols": 7,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "json": {
+     "files": 489,
+     "notComplete": [
+      {
+       "errorLines": [
+        32,
+        44,
+        180,
+        192,
+        327,
+        332
+       ],
+       "path": "tests/fixtures/parts/invalid-cases.json",
+       "state": "partial"
+      }
+     ],
+     "relations": 0,
+     "states": {
+      "complete": 488,
+      "partial": 1
+     },
+     "symbols": 10401,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "python": {
+     "files": 90,
+     "notComplete": [],
+     "relations": 5332,
+     "states": {
+      "complete": 90
+     },
+     "symbols": 1579,
+     "unboundCalls": 7361,
+     "unreadQueries": 0
+    },
+    "rust": {
+     "files": 3,
+     "notComplete": [],
+     "relations": 25,
+     "states": {
+      "complete": 3
+     },
+     "symbols": 31,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "sql": {
+     "files": 54,
+     "notComplete": [],
+     "relations": 1363,
+     "states": {
+      "complete": 54
+     },
+     "symbols": 935,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "toml": {
+     "files": 7,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 7
+     },
+     "symbols": 356,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "wgsl": {
+     "files": 2,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 2
+     },
+     "symbols": 32,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    },
+    "yaml": {
+     "files": 15,
+     "notComplete": [],
+     "relations": 0,
+     "states": {
+      "complete": 15
+     },
+     "symbols": 159,
+     "unboundCalls": 0,
+     "unreadQueries": 0
+    }
+   },
+   "locators": {
+    "given": 13500,
+    "wrong": 0,
+    "idsTwice": 0
+   },
+   "ms": {
+    "cold": {
+     "p50": 807.85,
+     "max": 902.11
+    },
+    "sameCommitAgain": {
+     "p50": 57.07,
+     "max": 59.44
+    },
+    "lookup": {
+     "p50": 0.02,
+     "p95": 0.14,
+     "asked": 890
+    },
+    "references": {
+     "p50": 0.02,
+     "p95": 0.08
+    }
+   },
+   "megabytesPerSecond": 5.84,
+   "peakMegabytes": 38.98,
+   "incremental": {
+    "before": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+    "filesSent": 101,
+    "ms": {
+     "p50": 285.19,
+     "max": 293.44
+    }
+   },
+   "withScripts": {
+    "files": 1992,
+    "megabytes": 18.47,
+    "script": {
+     "files": 1992,
+     "notComplete": [],
+     "relations": 2127,
+     "states": {
+      "complete": 1992
+     },
+     "symbols": 0,
+     "unboundCalls": 0,
+     "unreadQueries": 75
+    },
+    "relations": {
+     "alters resolved": 43,
+     "alters unknown": 1,
+     "call resolved": 2425,
+     "call unknown": 1926,
+     "column-of resolved": 704,
+     "column-of unknown": 1,
+     "drops resolved": 7,
+     "drops unknown": 22,
+     "import resolved": 84,
+     "import unknown": 819,
+     "index-on resolved": 234,
+     "inherits unknown": 19,
+     "module resolved": 2,
+     "path resolved": 203,
+     "path unknown": 17,
+     "query unknown": 75,
+     "reads ambiguous": 3,
+     "reads resolved": 989,
+     "reads unknown": 60,
+     "references resolved": 201,
+     "renames resolved": 3,
+     "starts resolved": 66,
+     "starts unknown": 6,
+     "trigger-on resolved": 60,
+     "trigger-on unknown": 2,
+     "use resolved": 14,
+     "use unknown": 9,
+     "writes resolved": 793,
+     "writes unknown": 59
+    },
+    "cut": [],
+    "ms": {
+     "cold": {
+      "p50": 3447.49,
+      "max": 4296.98
+     },
+     "sameCommitAgain": {
+      "p50": 65.51,
+      "max": 72.4
+     },
+     "lookup": {
+      "p50": 0.02,
+      "p95": 0.14
+     },
+     "tests": {
+      "p50": 0.01,
+      "p95": 0.04
+     }
+    },
+    "peakMegabytes": 41.47
+   },
+   "list": "9673474a0236f35b9e1ec598e783521287379695a0bdc951ad4fa1a60bdcbfc3",
+   "coverage": {
+    "python": {
+     "reference": 1269,
+     "sameLine": 1269,
+     "atRename": 0,
+     "otherLine": 0,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 100,
+     "examples": []
+    },
+    "sql": {
+     "reference": 860,
+     "sameLine": 858,
+     "atRename": 2,
+     "otherLine": 0,
+     "missing": 0,
+     "onlyHere": 0,
+     "recall": 100,
+     "examples": []
+    }
+   },
+   "links": {
+    "commit": "fc301ba131ee00d04d3dac59795a188d61896a15",
+    "sqlite": "3.55.0",
+    "schema: names": {
+     "reference": 837,
+     "same": 837,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: column-of": {
+     "reference": 636,
+     "same": 636,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: index on table": {
+     "reference": 76,
+     "same": 76,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: index on column": {
+     "reference": 130,
+     "same": 130,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: view or trigger uses": {
+     "reference": 22,
+     "same": 22,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: trigger on table": {
+     "reference": 53,
+     "same": 53,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: foreign key to table": {
+     "reference": 87,
+     "same": 87,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "schema: foreign key to column": {
+     "reference": 96,
+     "same": 96,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "queries that SQLite compiles": {
+     "reference": 1488,
+     "same": 1482,
+     "ambiguous": 3,
+     "onlyThroughAView": 3
+    },
+    "queries with a hole, by pattern": {
+     "reference": 216,
+     "same": 211,
+     "notRead": 5
+    },
+    "queries": {
+     "listed": {
+      "query unknown": 75,
+      "reads ambiguous": 3,
+      "reads resolved": 949,
+      "reads unknown": 57,
+      "writes resolved": 777,
+      "writes unknown": 33
+     },
+     "resolvedButNotCompared": [
+      [
+       "scripts/drills/restore-local.ts",
+       859,
+       "scenes"
+      ]
+     ],
+     "nameNotOnItsLine": [],
+     "notParsedByBabel": []
+    },
+    "paths from the file itself": {
+     "reference": 244,
+     "same": 244,
+     "missing": 0,
+     "onlyHere": 0
+    },
+    "paths from where the program runs": {
+     "listed": 22,
+     "resolved": 19,
+     "resolvedToNoFile": 0
+    },
+    "paths that are not known": 23
+   }
+  }
+ },
+ "calls": {
+  "pin": {
+   "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+   "program": "8b8bd984c53f5515db18bddd512bd35e87134061ee86d7cebe53acb14087bbf3",
+   "jedi": "0.19.2",
+   "calls": {
+    "ast": 9141,
+    "listed": 3406,
+    "countedAsUnbound": 5735
+   },
+   "compared": {
+    "resolved, same place": 1917,
+    "unknown, jedi finds nothing in the repository": 1489
+   },
+   "importedNames": {
+    "resolved, same place": 62,
+    "unknown, jedi finds nothing in the repository": 197
+   },
+   "bases": {
+    "unknown, jedi finds nothing in the repository": 17
+   },
+   "testNamesDeclaration": {
+    "jedi": 32,
+    "same": 32,
+    "missing": 0,
+    "onlyHere": 0,
+    "examples": []
+   },
+   "differ": []
+  },
+  "laterMain": {
+   "commit": "fc301ba131ee00d04d3dac59795a188d61896a15",
+   "program": "8b8bd984c53f5515db18bddd512bd35e87134061ee86d7cebe53acb14087bbf3",
+   "jedi": "0.19.2",
+   "calls": {
+    "ast": 11712,
+    "listed": 4351,
+    "countedAsUnbound": 7361
+   },
+   "compared": {
+    "resolved, same place": 2425,
+    "unknown, jedi finds nothing in the repository": 1926
+   },
+   "importedNames": {
+    "resolved, same place": 77,
+    "unknown, jedi finds nothing in the repository": 237
+   },
+   "bases": {
+    "unknown, jedi finds nothing in the repository": 19
+   },
+   "testNamesDeclaration": {
+    "jedi": 40,
+    "same": 40,
+    "missing": 0,
+    "onlyHere": 0,
+    "examples": []
+   },
+   "differ": []
+  }
+ }
+}
