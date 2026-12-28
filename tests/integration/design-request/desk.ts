@@ -99,7 +99,7 @@ export class Desk {
     const scene = item('scene', this.scene), requestId = randomUUID(), cancellationId = randomUUID();
     const body = request([{ path: '/requestId', value: requestId }, { path: '/cancellationId', value: cancellationId }, { path: '/issuedAtMs', value: NOW }, { path: '/expiresAtMs', value: NOW + 60_000 },
       { path: '/caller', value: { accountId: ACCOUNT, projectId: asked.project, sessionId: null } }, { path: '/task', value: { category: 'scene.command', instructionRef: 'instruction' } }, { path: '/tools', value: [] }, { path: '/budget/maxToolCalls', value: 0 }, { path: '/budget/maxWallMs', value: 30_000 },
-      { path: '/output/schemaText', value: SCHEMA }, { path: '/output/schemaSha256', value: sha256(SCHEMA) }, { path: '/scene', value: { sceneId: this.scene.id, baseRevision: this.scene.revision, snapshotSha256: scene.sha256 } }, { path: '/context', value: [item('instruction', asked), scene] }]);
+      { path: '/output/schemaId', value: 'sceno.model.design-answer.v1' }, { path: '/output/schemaText', value: SCHEMA }, { path: '/output/schemaSha256', value: sha256(SCHEMA) }, { path: '/scene', value: { sceneId: this.scene.id, baseRevision: this.scene.revision, snapshotSha256: scene.sha256 } }, { path: '/context', value: [item('instruction', asked), scene] }]);
     return { requestId, cancellationId, asked, message: message(body) };
   }
   cancellation = ({ cancellationId }: Sent): Message => message(JSON.stringify({ contract: 'scenographist.model-service/v1', kind: 'cancellation', cancellationId, accountId: ACCOUNT }), PATHS.cancel);
