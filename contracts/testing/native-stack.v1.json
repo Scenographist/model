@@ -11,13 +11,12 @@
  },
  "candidate": {
   "pullRequest": 348,
-  "head": "97adef343cae99aa0ff5be01d1ab97739704176a"
+  "head": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f"
  },
  "samePatch": [
   [
    "539cc1922b62196ba0d45fec4689a4c3c6dcb8d8",
-   "aec55df75b984ed1d8108d4cd6e002c2788fc3ed",
-   "49f1bbfd6233ba129223cab1d5ab6d65db463981"
+   "aec55df75b984ed1d8108d4cd6e002c2788fc3ed"
   ],
   [
    "a9330df2c5eb7040b9081e557a34806c1ab413b6",
@@ -50,7 +49,7 @@
   {
    "number": 210,
    "branch": "s06/stage-refresh",
-   "head": "e252182a1f50d293e8677a1f782ac1340317f521",
+   "head": "01dc1b6783d46257d012cc4c4a3d4d91b852966c",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -548,6 +547,17 @@
    "packages": []
   },
   {
+   "number": 349,
+   "branch": "s06/342-cue-proposals",
+   "head": "a914c6c1d8e2b420f24406f0a86043d80e644892",
+   "baseBranch": "claude/246-scene-pipeline",
+   "base": "89ebc88189c05e94bfaeacb207d65802bd31fefd",
+   "dependsOn": [
+    300
+   ],
+   "packages": []
+  },
+  {
    "number": 351,
    "branch": "claude/342-cue-proposals",
    "head": "770903299f2b45e3ca9b34a00977bf26fd6e487d",
@@ -564,17 +574,6 @@
    "base": "89ebc88189c05e94bfaeacb207d65802bd31fefd",
    "dependsOn": [
     300
-   ],
-   "packages": []
-  },
-  {
-   "number": 358,
-   "branch": "claude/eager-dijkstra-d74moj-session",
-   "head": "66ac8df6ad73e9ba3b2b1e45d0db279c3860410b",
-   "baseBranch": "claude/eager-dijkstra-d74moj-context",
-   "base": "1432914d4de72ef602bf693e36c6801b3c5e8db1",
-   "dependsOn": [
-    283
    ],
    "packages": []
   },
@@ -623,6 +622,26 @@
    "packages": []
   },
   {
+   "number": 364,
+   "branch": "feat/328-session-context",
+   "head": "df1d4f6c3a006f5af4044d4f765d0d0fa33486f1",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 365,
+   "branch": "s06/340-brief",
+   "head": "d9a1f00024cf71dcd85ec0bb131acd7c97d54b9e",
+   "baseBranch": "s06/342-cue-proposals",
+   "base": "a914c6c1d8e2b420f24406f0a86043d80e644892",
+   "dependsOn": [
+    349
+   ],
+   "packages": []
+  },
+  {
    "number": 366,
    "branch": "claude/eager-dijkstra-d74moj-calibrate",
    "head": "6dea011b8a65d5c1c0d9a3eded828766c35ee98f",
@@ -652,17 +671,6 @@
    "base": "e317118a0a9ef5390b8a70a319f9109269fcfea4",
    "dependsOn": [
     212
-   ],
-   "packages": []
-  },
-  {
-   "number": 369,
-   "branch": "claude/eager-dijkstra-d74moj-brief",
-   "head": "49f1bbfd6233ba129223cab1d5ab6d65db463981",
-   "baseBranch": "claude/246-scene-pipeline",
-   "base": "89ebc88189c05e94bfaeacb207d65802bd31fefd",
-   "dependsOn": [
-    300
    ],
    "packages": []
   },
@@ -738,11 +746,33 @@
   {
    "number": 385,
    "branch": "native/231-glb-rules",
-   "head": "16511638d317a29d74fa78d5869b00b63e9de345",
+   "head": "37539716fa053babd3d055189764644ebb961ce0",
    "baseBranch": "native/231-interop",
    "base": "4f0b6b12d8515ea31af8be4bfa7318c7aff0df85",
    "dependsOn": [
     286
+   ],
+   "packages": []
+  },
+  {
+   "number": 394,
+   "branch": "claude/eager-dijkstra-d74moj-brief-follow",
+   "head": "9ab1dec240dfe836ca17ed3026eb81c0156fe209",
+   "baseBranch": "s06/340-brief",
+   "base": "d9a1f00024cf71dcd85ec0bb131acd7c97d54b9e",
+   "dependsOn": [
+    365
+   ],
+   "packages": []
+  },
+  {
+   "number": 395,
+   "branch": "claude/eager-dijkstra-d74moj-session-follow",
+   "head": "2b0a6079af77198884634555b005ad57786f7451",
+   "baseBranch": "feat/328-session-context",
+   "base": "df1d4f6c3a006f5af4044d4f765d0d0fa33486f1",
+   "dependsOn": [
+    364
    ],
    "packages": []
   }
