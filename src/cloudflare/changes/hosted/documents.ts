@@ -1,94 +1,62 @@
 /**
- * What releases (#96) and recoveries (#99) remember, on the append-only store of #84.
- * After a crash the ledger still knows every write. Only these documents know which
- * release or case a write belonged to, what was approved and what comes next.
- *
- * One journal for one project in one environment, in a file of its own. Each line holds a
- * whole document and names the line before it by digest. What was saved is durable, and
- * after a failed write nothing is read or saved until the journal was opened again.
+ * What releases (#96) and recoveries (#99) remember. After a crash the ledger still knows
+ * every write. Only these documents know which release or case a write belonged to, what
+ * was approved and what comes next. One journal, in a file of its own.
  */
 import type { Clock } from '../../../core/clock.ts';
 import { digestJson } from '../../../core/digest.ts';
 import { canonicalJson, isPlainObject, validate } from '../../../core/json-schema.ts';
-import { Refusal } from '../../../core/refusal.ts';
-import { firstLink, JOURNAL_SCHEMA, type JournalHeader, type JournalStore, type Ledger, MIN_RETENTION_MS } from '../../identity/audit/index.ts';
+import type { Ledger } from '../../identity/audit/index.ts';
 import { deepFreeze } from '../../identity/profile/index.ts';
 import { type Release, RELEASE_SCHEMA, type ReleaseStore } from '../dev-release/index.ts';
 import { parseTime, refFor } from '../planner/index.ts';
 import { CASE_SCHEMA, KNOWN_GOOD_SCHEMA } from '../recovery/contracts.ts';
 import { type CaseStore, type KnownGood, type KnownGoodStore, type RecoveryCase, soundKnownGood } from '../recovery/index.ts';
+import { DocumentJournal, type DocumentsOptions, type RetiredDocuments, THERE } from './document-journal.ts';
 
 type Entry = { readonly kind: 'release'; readonly doc: Release } | { readonly kind: 'case'; readonly doc: RecoveryCase } | { readonly kind: 'known-good'; readonly doc: KnownGood };
-type Change = Entry | { readonly kind: 'retired'; readonly front: string };
-export interface DocumentsOptions { readonly store: JournalStore; readonly project: string; readonly environment: string; /** A head known from elsewhere. Without one, a cut-off end cannot be seen. */ readonly expect?: { readonly seq: number; readonly digest: string } }
-/** `heldBy` is the document that keeps everything after it. */
-export interface RetiredDocuments { readonly dropped: number; readonly heldBy: string | null }
-
-const damaged = (): Refusal => new Refusal('JOURNAL_DAMAGED', 'the journal of the releases does not verify');
-const stopped = (): Refusal => new Refusal('JOURNAL_UNAVAILABLE', 'the journal of the releases cannot be read or written now');
-const frontOf = ({ start, retired }: JournalHeader): string => digestJson({ start, retired });
 const atOf = (x: { readonly at: string } | undefined): number => (x ? parseTime(x.at) : NaN);
 
 export class ReleaseDocuments {
-  readonly #store: JournalStore;
-  readonly #environment: string;
   readonly #releases = new Map<string, Release>();
   readonly #cases = new Map<string, RecoveryCase>();
   readonly #known = new Map<string, KnownGood>();
   /** The case that ran each plan, also after it went on to another one. */
   readonly #plans = new Map<string, string>();
-  #lines: { readonly text: string; readonly ref: string | null }[] = [];
-  #header: JournalHeader;
-  #last: string;
-  #halted = false;
-  #queue: Promise<unknown> = Promise.resolve();
-  private constructor(store: JournalStore, header: JournalHeader) { this.#store = store; this.#header = header; this.#environment = header.environment; this.#last = header.start.previous; }
-  get #seq(): number { return this.#header.start.seq + this.#lines.length; }
+  readonly #environment: string;
+  #journal!: DocumentJournal<Entry>;
+  private constructor(environment: string) { this.#environment = environment; }
 
-  /** Reads and verifies everything. The journal of another project or environment is refused. */
-  static async open({ store, project, environment, expect }: DocumentsOptions): Promise<ReleaseDocuments> {
-    const first = firstLink(project, environment), found = await store.load();
-    const header: JournalHeader = found?.header ?? { schema: JOURNAL_SCHEMA, project, environment, start: { seq: 0, previous: first }, retired: 0 };
-    if (!found) await store.create(header);
-    else if (found.header.project !== project || found.header.environment !== environment) throw new Refusal('JOURNAL_FOREIGN', 'the journal belongs to another project or environment');
-    else if (header.retired !== header.start.seq || (header.start.seq === 0 && header.start.previous !== first)) throw damaged();
-    const docs = new ReleaseDocuments(store, header);
-    let seen = !expect || (expect.seq === header.start.seq - 1 && expect.digest === header.start.previous), vouched: string | null = null;
-    for (const text of found?.lines ?? []) {
-      let line: unknown;
-      try { line = JSON.parse(text); } catch { throw damaged(); }
-      if (!isPlainObject(line) || canonicalJson(line) !== text) throw damaged();
-      const { digest, ...body } = line, { seq, previous, ...change } = body;
-      if (seq !== docs.#seq || previous !== docs.#last || digestJson(body) !== digest || docs.#problem(change as unknown as Change) !== null) throw damaged();
-      if (change['kind'] === 'retired') vouched = change['front'] as string;
-      docs.#apply(change as unknown as Change, digest as string, text);
-      if (expect?.seq === seq && expect?.digest === digest) seen = true;
-    }
-    // The front can be missing only where the journal itself has said so.
-    if (header.start.seq > 0 && vouched !== frontOf(header)) throw damaged();
-    if (!seen) throw new Refusal('JOURNAL_TRUNCATED', 'the journal of the releases misses a line that is known from elsewhere');
+  static async open(options: DocumentsOptions): Promise<ReleaseDocuments> {
+    const docs = new ReleaseDocuments(options.environment);
+    docs.#journal = await DocumentJournal.open<Entry>(options, { name: 'releases', problem: (c) => docs.#problem(c), apply: (c) => docs.#apply(c) });
     return docs;
   }
 
   /** For `ReleasePorts.releases`. */
-  readonly releases: ReleaseStore = { get: async (ref) => this.#read(this.#releases.get(ref)), save: (doc) => this.#put({ kind: 'release', doc }) };
+  readonly releases: ReleaseStore = { get: async (ref) => this.#journal.read(this.#releases.get(ref)), save: (doc) => this.#journal.put({ kind: 'release', doc }) };
   /** For `RecoveryPorts.cases`. */
   readonly cases: CaseStore = {
-    get: async (ref) => this.#read(this.#cases.get(ref)),
-    save: (doc) => this.#put({ kind: 'case', doc }),
-    open: async (workerTarget) => this.#read(this.#openCase(workerTarget)),
-    incidentStart: async (workerTarget, ref) => this.#read([...this.#cases.values()].flatMap(({ packet: p }) => (p.workerTarget === workerTarget && p.incident?.ref === ref ? [p.incident.startedAt] : [])).sort((a, b) => parseTime(a) - parseTime(b))[0]),
-    byPlan: async (workerTarget, planRef) => { const c = this.#cases.get(this.#plans.get(planRef) ?? ''); return this.#read(c?.packet.workerTarget === workerTarget ? c : undefined); },
+    get: async (ref) => this.#journal.read(this.#cases.get(ref)),
+    save: (doc) => this.#journal.put({ kind: 'case', doc }),
+    open: async (workerTarget) => this.#journal.read(this.#openCase(workerTarget)),
+    incidentStart: async (workerTarget, ref) => this.#journal.read([...this.#cases.values()].flatMap(({ packet: p }) => (p.workerTarget === workerTarget && p.incident?.ref === ref ? [p.incident.startedAt] : [])).sort((a, b) => parseTime(a) - parseTime(b))[0]),
+    byPlan: async (workerTarget, planRef) => { const c = this.#cases.get(this.#plans.get(planRef) ?? ''); return this.#journal.read(c?.packet.workerTarget === workerTarget ? c : undefined); },
   };
   /** For `RecoveryPorts.knownGood`, and through `releaseEvidence` for the planner. */
-  readonly knownGood: KnownGoodStore = { get: async (ref) => this.#read(this.#known.get(ref)), put: (doc) => this.#put({ kind: 'known-good', doc }) };
+  readonly knownGood: KnownGoodStore = { get: async (ref) => this.#journal.read(this.#known.get(ref)), put: (doc) => this.#journal.put({ kind: 'known-good', doc }, () => {
+    const same = (d: unknown): boolean => d !== undefined && canonicalJson(d) === canonicalJson(doc);
+    if (same(this.#known.get(doc.ref))) return THERE;
+    // Only a case that watched the release and wrote its receipt makes it a known one. Later that case may be retired.
+    return same(this.#cases.get(doc.caseRef)?.receipt?.knownGood) ? null : 'no verified case stands behind it';
+  }) };
 
-  get durable(): boolean { return this.#store.durable === true; }
+  get durable(): boolean { return this.#journal.durable; }
   /** The last line. Keep it elsewhere and pass it as `expect`. */
-  get head(): { readonly seq: number; readonly digest: string } { return { seq: this.#seq - 1, digest: this.#last }; }
+  get head(): { readonly seq: number; readonly digest: string } { return this.#journal.head; }
   /** What is not at its end, for whoever looks after a restart or before a shutdown. */
   unfinished(): readonly { readonly kind: 'release' | 'case'; readonly ref: string; readonly status: string; readonly code: string }[] {
-    if (this.#halted) throw stopped();
+    this.#journal.read(null);
     const of = (kind: 'release' | 'case') => ({ ref, status, code }: Release | RecoveryCase) => ({ kind, ref, status, code });
     return [...[...this.#releases.values()].filter((r) => !ended(r)).map(of('release')), ...[...this.#cases.values()].filter((c) => !ended(c)).map(of('case'))];
   }
@@ -99,8 +67,7 @@ export class ReleaseDocuments {
    * expired or that a case here rests on, and every case of an incident that a kept case belongs to.
    */
   retire(before: number, { clock, ledger }: { readonly clock: Clock; readonly ledger: Ledger }): Promise<RetiredDocuments> {
-    return this.#one(async () => {
-      if (!(before <= clock.now() - MIN_RETENTION_MS)) throw new Refusal('RETENTION', 'releases of this age must be kept');
+    return this.#journal.retire(before, clock, () => {
       const unknown = new Set(ledger.unresolved().map((e) => e.facts.planRefDigest)), waits = (planRef: string): boolean => unknown.has(digestJson(planRef)), kept = new Set<string>();
       const old = (d: Release | RecoveryCase): boolean => ended(d) && atOf(d.history.at(-1)) < before;
       for (const r of this.#releases.values()) if (!old(r) || r.steps.some((s) => waits(s.planRef))) kept.add(r.ref);
@@ -111,38 +78,18 @@ export class ReleaseDocuments {
       for (const c of this.#cases.values()) if (incident(c) !== null && open.has(incident(c))) kept.add(c.ref);
       const base = new Set([...this.#cases.values()].filter((c) => kept.has(c.ref)).map((c) => c.packet.knownGoodRef));
       for (const k of this.#known.values()) if (!(parseTime(k.expiresAt) < before) || base.has(k.ref)) kept.add(k.ref);
-
-      const last = new Map(this.#lines.map((l, i) => [l.ref, i]));
-      let cut = 0, reach = -1, heldBy: string | null = null;
-      for (const [i, { ref }] of this.#lines.entries()) {
-        if (ref !== null && kept.has(ref)) { heldBy = ref; break; }
-        reach = Math.max(reach, ref === null ? i : last.get(ref)!);
-        // Never a part of a document.
-        if (reach === i) cut = i + 1;
-      }
-      const dropped = new Set(this.#lines.slice(0, cut).flatMap((l) => l.ref ?? []));
-      if (dropped.size === 0) return { dropped: 0, heldBy };
-      const rest = this.#lines.slice(cut), { digest } = JSON.parse(this.#lines[cut - 1]!.text) as { digest: string }, { start, retired } = this.#header;
-      const header: JournalHeader = { ...this.#header, start: { seq: start.seq + cut, previous: digest }, retired: retired + cut }, change: Change = { kind: 'retired', front: frontOf(header) }, made = this.#line(change);
-      // In the same swap, so that the header and the line that vouches for it cannot part.
-      try { await this.#store.replace(header, [...rest.map((l) => l.text), made.text], this.#last); } catch { this.#halted = true; throw stopped(); }
-      this.#header = header; this.#lines = rest;
-      for (const ref of dropped) { this.#releases.delete(ref); this.#cases.delete(ref); this.#known.delete(ref); }
-      for (const [planRef, ref] of this.#plans) if (dropped.has(ref)) this.#plans.delete(planRef);
-      this.#apply(change, made.digest, made.text);
-      return { dropped: dropped.size, heldBy };
+      return kept;
+    }, (refs) => {
+      for (const ref of refs) { this.#releases.delete(ref); this.#cases.delete(ref); this.#known.delete(ref); }
+      for (const [planRef, ref] of this.#plans) if (refs.has(ref)) this.#plans.delete(planRef);
     });
   }
 
   // ---- Inside -------------------------------------------------------------
 
-  #read<T>(found: T | undefined): T | null { if (this.#halted) throw stopped(); return found === undefined ? null : structuredClone(found); }
   #openCase(workerTarget: string): RecoveryCase | undefined { return [...this.#cases.values()].find((c) => c.status === 'open' && c.packet.workerTarget === workerTarget); }
 
-  /** Why this line cannot come next, or null. The same rules hold when it is written and when it is read back. */
-  #problem(c: Change): string | null {
-    if (!isPlainObject(c)) return 'it is not data';
-    if (c.kind === 'retired') return Object.keys(c).length === 2 && typeof c.front === 'string' ? null : 'it has another form';
+  #problem(c: Entry): string | null {
     if (Object.keys(c).length !== 2 || !isPlainObject(c.doc)) return 'it has another form';
     if (c.kind === 'known-good') {
       if (!validate(KNOWN_GOOD_SCHEMA, c.doc).valid || !soundKnownGood(c.doc, c.doc.ref)) return 'it is no verified release';
@@ -161,30 +108,12 @@ export class ReleaseDocuments {
     if (c.kind === 'case' && c.doc.status === 'open' && (this.#openCase(c.doc.packet.workerTarget)?.ref ?? doc.ref) !== doc.ref) return 'another case is open';
     return null;
   }
-  #put(change: Entry): Promise<void> {
-    return this.#one(async () => {
-      let c: Entry;
-      try { c = structuredClone(change); } catch { throw new Refusal('DOCUMENT_REFUSED', 'it is not data'); }
-      const same = (d: unknown): boolean => canonicalJson(d) === canonicalJson(c.doc);
-      if (c.kind === 'known-good' && this.#known.has(c.doc?.ref) && same(this.#known.get(c.doc.ref))) return;
-      // Only a case that watched the release and wrote its receipt makes it a known one. Later that case may be retired.
-      const problem = this.#problem(c) ?? (c.kind === 'known-good' && !same(this.#cases.get(c.doc.caseRef)?.receipt?.knownGood ?? null) ? 'no verified case stands behind it' : null);
-      if (problem !== null) throw new Refusal('DOCUMENT_REFUSED', problem);
-      const { text, digest } = this.#line(c);
-      // The line may be there after a failure. Nobody may go on from either state until the journal was read again.
-      try { await this.#store.append(text, this.#last); } catch { this.#halted = true; throw stopped(); }
-      this.#apply(c, digest, text);
-    });
+  #apply({ kind, doc }: Entry): string {
+    if (kind === 'release') this.#releases.set(doc.ref, deepFreeze(doc));
+    else if (kind === 'known-good') this.#known.set(doc.ref, deepFreeze(doc));
+    else { this.#cases.set(doc.ref, deepFreeze(doc)); if (doc.running !== null) this.#plans.set(doc.running, doc.ref); }
+    return doc.ref;
   }
-  #line(change: Change): { readonly text: string; readonly digest: string } { const body = { seq: this.#seq, previous: this.#last, ...change }, digest = digestJson(body); return { digest, text: canonicalJson({ ...body, digest }) }; }
-  #apply(c: Change, digest: string, text: string): void {
-    if (c.kind === 'release') this.#releases.set(c.doc.ref, deepFreeze(c.doc));
-    else if (c.kind === 'known-good') this.#known.set(c.doc.ref, deepFreeze(c.doc));
-    else if (c.kind === 'case') { this.#cases.set(c.doc.ref, deepFreeze(c.doc)); if (c.doc.running !== null) this.#plans.set(c.doc.running, c.doc.ref); }
-    this.#lines.push({ text, ref: c.kind === 'retired' ? null : c.doc.ref });
-    this.#last = digest;
-  }
-  #one<T>(work: () => Promise<T>): Promise<T> { const next = this.#queue.then(() => { if (this.#halted) throw stopped(); return work(); }); this.#queue = next.catch(() => {}); return next; }
 }
 
 /** A held release waits for a person and can still go on. */
