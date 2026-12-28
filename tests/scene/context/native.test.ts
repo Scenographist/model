@@ -62,6 +62,8 @@ test("a rule of the author is a fact with what it needs, and rests on the things
   // Who may not see one of the two learns of no rule, and that something was left out.
   const hiding = without("object:plinth-b"), less = await ready(await ports(await real(source, hiding), hiding, source), ask({ spatial: about }));
   assert.ok(codes(less).includes("native-not-found") && codes(less).includes("partial-view") && !JSON.stringify(less).includes('far out'), JSON.stringify(codes(less)));
+});
+
 test("what a camera frames and what a line meets are facts in metres, and a short line says so", needsProduct, async () => {
   const about: SceneQuestion[] = [{ ask: "in-frame", of: "plinth-a", to: "plinth-b" }, { ask: "on-line", of: "plinth-a", to: "plinth-b" }], witnesses = ["plinth-a", "plinth-b"];
   const port = await said([{ fact: { is: "frame", box: "partly", depth: 4 }, witnesses, complete: true }, { fact: { is: "line", boxes: [{ id: "between", crosses: "undecided", metres: 3 }] }, witnesses, complete: false }]);
