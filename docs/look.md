@@ -20,6 +20,11 @@ these with the source, so a product change fails it.
 | Shadows | from the sun only, 2,048 × 2,048 cells |
 | Stage lights | all 40 cd, decay 1.5, no shadow |
 
+**A newer product draws lamps differently.** At product main `f8e349a0` of 28 December 2026 a lamp has its own light
+output and field angle, may project a gobo, and some lamps cast shadows. At the pin every lamp has 40 candela and
+casts none. So `light-shadows` and the lamp figures here hold for the pin only, and a move of the pin has to renew them.
+`tests/scene/look/look.test.ts` fails there, as it should.
+
 ## Checks
 
 | Check | Rule |
