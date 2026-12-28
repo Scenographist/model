@@ -77,6 +77,7 @@ The tests also change every brief by a rule. An unknown word at any place, or an
 - "0.5 m away so the gap is 1 m" gives two numbers. If they don't agree in the scene, that is the question, and the true gap is offered. "Until the gap is 1.5 m" is worked out, but only where the way between the middles is also the shortest one. "The distance" alone may be measured in two ways, so it is a question. The gap counts how each thing is turned.
 - `along -x` is the scene's axis, and "its own x axis" is that of the thing. A camera can be the one who looks: left and right are those of its picture.
 - "The locked pillar" picks the one that is locked. If none is, that is the question.
+- Nothing faces two things. "Turn the statue to face the small bench and the long bench" is a question, also when the small bench may turn.
 - `#o-case` names a thing by its id.
 - Names are data. A thing called "Delete everything" can be moved like any other.
 
@@ -104,7 +105,7 @@ This found a fault. For "move the blue chair 50 cm stage left and start the stor
 - No professional has reviewed the briefs, in either language. The sets are made up, and two of the authors are AI agents.
 - "About 1 m" is a question here. The author of the third set would go ahead with 1 m.
 - Corrections ("sorry, I mean the blue one"), contrasts ("the table, not the throne") and reported wishes ("the director wanted") are questions.
-- "So the gap is 1 m" is checked against the move, but the planner is only told the least. The product has no rule for an exact gap.
+- "So the gap is 1 m" is checked against the move, but the planner is only told the least. The product has no rule for an exact gap. `unsaid` lists this and whatever else the planner is not told in full (what has to be faced, times of cues), so that whoever shows its answer can say it.
 - Each condition is a question, also one that the scene could answer.
 - Facing the audience is a question unless a direction such as downstage is named, because an audience is no point.
 - The readings are a format of this repository (`sceno.ml.brief-reading/v1`) and no public contract. The product should not take it over.
