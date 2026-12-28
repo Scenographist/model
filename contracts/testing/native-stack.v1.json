@@ -7,11 +7,11 @@
  },
  "product": {
   "pinned": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
-  "candidate": "f1f05eeeefe6e62fdb201136a8da9a8713a181af"
+  "candidate": "2825de33d1200c0917f35a40f1b0e3ce670b8d1f"
  },
  "candidate": {
-  "pullRequest": 308,
-  "head": "d1db6c74bbba4e6de246a5c00b131ef35c7d5d2b"
+  "pullRequest": 348,
+  "head": "ed7ada3c0330ba057cdad4b2cdddffe6e9171a22"
  },
  "samePatch": [
   [
@@ -27,7 +27,7 @@
   {
    "number": 259,
    "branch": "s06/product-pin",
-   "head": "c0cd1f120be5b5fe464d0cf3b7f1c61161f3f4f4",
+   "head": "408d24c731fa024e4baaa384d2de626ca707762f",
    "baseBranch": "main",
    "base": "70283f665f6f2dd403080d0670ed223ee3ef5398",
    "dependsOn": [],
@@ -36,7 +36,7 @@
   {
    "number": 260,
    "branch": "s06/native-ci",
-   "head": "a11365fca538ac21744a568dfabd92665bbd3244",
+   "head": "d544128ab847ca8bef146a8cd16ec9db9728132d",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -45,7 +45,7 @@
   {
    "number": 210,
    "branch": "s06/stage-refresh",
-   "head": "f02836c8cf8f56cd5d5aa267bf3dd6e20a760e9e",
+   "head": "e252182a1f50d293e8677a1f782ac1340317f521",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -243,15 +243,13 @@
   {
    "number": 346,
    "branch": "s06/native-protocol",
-   "head": "f75cbc7c9c718405d9d0f48d69c4f2b67dccd039",
+   "head": "13d930d9d2fd0ceb043180e41cef46f922c26946",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [
     255
    ],
-   "packages": [
-    "cargo:sceno-geometry"
-   ]
+   "packages": []
   },
   {
    "number": 250,
@@ -321,7 +319,7 @@
   {
    "number": 314,
    "branch": "native/289-replay",
-   "head": "9b39e3f681889854ff3be30fde34b9025ad415cb",
+   "head": "aa36288427a02ed1bf533bafa1e383e429439305",
    "baseBranch": "main",
    "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
    "dependsOn": [],
@@ -330,7 +328,7 @@
   {
    "number": 252,
    "branch": "claude/237-ray-boxes",
-   "head": "c54e12eaa6e28e57951993fe86251d3a6a3d3a98",
+   "head": "7a23c2140fa734b4df899f5c3296b0b8e0dfacb8",
    "baseBranch": "main",
    "base": "42bf2e533b61aeea62765c919a43f06a724b6461",
    "dependsOn": [],
@@ -339,7 +337,7 @@
   {
    "number": 257,
    "branch": "claude/238-simulation",
-   "head": "6cbaf800cb1de4b2f78e3f7dd1487c5f1b1d37ed",
+   "head": "e39a05cf0debc1e9e269ac633aa11c80342edff7",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -377,7 +375,7 @@
   {
    "number": 300,
    "branch": "claude/246-scene-pipeline",
-   "head": "a04a6a5a137eeeabc69728d482294d884b408286",
+   "head": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
    "baseBranch": "claude/246-tool-grounded-planner",
    "base": "19b4da7ad1ac1cec91cb2d9e3277edb63b0a5fe4",
    "dependsOn": [
@@ -478,7 +476,7 @@
   {
    "number": 285,
    "branch": "claude/eager-dijkstra-d74moj-agents",
-   "head": "4dbe5bd4c664104a2eb9c76b4cbb7063be4be861",
+   "head": "d2765bcd61cdef6c6c04414a38f68fce5a141e32",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -487,7 +485,7 @@
   {
    "number": 313,
    "branch": "claude/292-registered-scenes",
-   "head": "2c025bd445087ce9388795d9eedcfba534746158",
+   "head": "6c27beeee14e80373e399a6662632d56304aa073",
    "baseBranch": "main",
    "base": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
    "dependsOn": [],
@@ -516,7 +514,7 @@
   {
    "number": 335,
    "branch": "fix/325-embedding-release",
-   "head": "37b1d6968f1089a102c0e4bd7e1812582e8f437b",
+   "head": "e99b4525bd35f65eb7c5a6e97b308b8038b9b97e",
    "baseBranch": "main",
    "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
    "dependsOn": [],
@@ -525,9 +523,9 @@
   {
    "number": 343,
    "branch": "feat/336-embedding-channel",
-   "head": "29edd3481678a8fdcdecc9e47d46052717ac30c4",
+   "head": "3fe58f004741076d486d2a195f9d5a5124c02fee",
    "baseBranch": "fix/325-embedding-release",
-   "base": "37b1d6968f1089a102c0e4bd7e1812582e8f437b",
+   "base": "1c5780237ae61b33002465d3349bd0ae4b6c1d4b",
    "dependsOn": [
     335
    ],
@@ -536,12 +534,180 @@
   {
    "number": 347,
    "branch": "s06/scene-outcomes",
-   "head": "b4a2afba39db1b0bf3ac4ed5ae9ef45e4236a935",
+   "head": "d4a016b554308b3eef6780d3525adea67a72cc3d",
    "baseBranch": "claude/215-ml-foundation",
    "base": "1d55adaa063d3f55d22bee18c171adba354bfea6",
    "dependsOn": [
     271
    ],
+   "packages": []
+  },
+  {
+   "number": 351,
+   "branch": "claude/342-cue-proposals",
+   "head": "770903299f2b45e3ca9b34a00977bf26fd6e487d",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 357,
+   "branch": "claude/eager-dijkstra-d74moj-search",
+   "head": "7fbf772e2c8b4a90a407b827c7a6fad3d504a22d",
+   "baseBranch": "claude/246-scene-pipeline",
+   "base": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
+   "dependsOn": [
+    300
+   ],
+   "packages": []
+  },
+  {
+   "number": 358,
+   "branch": "claude/eager-dijkstra-d74moj-session",
+   "head": "66ac8df6ad73e9ba3b2b1e45d0db279c3860410b",
+   "baseBranch": "claude/eager-dijkstra-d74moj-context",
+   "base": "1432914d4de72ef602bf693e36c6801b3c5e8db1",
+   "dependsOn": [
+    283
+   ],
+   "packages": []
+  },
+  {
+   "number": 359,
+   "branch": "claude/338-streaming",
+   "head": "e527f16ba98a6b9a8adfe2ba1a707f0d8c32c2ea",
+   "baseBranch": "claude/243-compact-ranker",
+   "base": "da2a4521a825c11eb12acf63796df832cccfba57",
+   "dependsOn": [
+    274
+   ],
+   "packages": []
+  },
+  {
+   "number": 360,
+   "branch": "claude/337-expert-pairs",
+   "head": "1c663d8388c6cc54b2ee6b55e182ff2eeb5940e1",
+   "baseBranch": "claude/338-streaming",
+   "base": "e527f16ba98a6b9a8adfe2ba1a707f0d8c32c2ea",
+   "dependsOn": [
+    359
+   ],
+   "packages": []
+  },
+  {
+   "number": 361,
+   "branch": "claude/331-domain-curriculum",
+   "head": "8b16808b3687378bdd0ce69348fa1642e13c05a2",
+   "baseBranch": "claude/337-expert-pairs",
+   "base": "1c663d8388c6cc54b2ee6b55e182ff2eeb5940e1",
+   "dependsOn": [
+    360
+   ],
+   "packages": []
+  },
+  {
+   "number": 362,
+   "branch": "native/332-capacity",
+   "head": "f64901fe3e811d6cb0788fed3e967013baa17d0f",
+   "baseBranch": "native/selection",
+   "base": "333c9095a043e1b8268d5032e8acc88e08507654",
+   "dependsOn": [
+    281
+   ],
+   "packages": []
+  },
+  {
+   "number": 366,
+   "branch": "claude/eager-dijkstra-d74moj-calibrate",
+   "head": "6dea011b8a65d5c1c0d9a3eded828766c35ee98f",
+   "baseBranch": "claude/eager-dijkstra-d74moj-agents",
+   "base": "d2765bcd61cdef6c6c04414a38f68fce5a141e32",
+   "dependsOn": [
+    285
+   ],
+   "packages": []
+  },
+  {
+   "number": 367,
+   "branch": "claude/333-ranker-optimization",
+   "head": "5c493a2f4e296ea2bf9273941a47255a3eb7317f",
+   "baseBranch": "claude/331-domain-curriculum",
+   "base": "8b16808b3687378bdd0ce69348fa1642e13c05a2",
+   "dependsOn": [
+    361
+   ],
+   "packages": []
+  },
+  {
+   "number": 368,
+   "branch": "cf/identity-host-checks",
+   "head": "3c63839c02141098f73081b5671ce275a239e94e",
+   "baseBranch": "claude/s01-identity-inspect",
+   "base": "e317118a0a9ef5390b8a70a319f9109269fcfea4",
+   "dependsOn": [
+    212
+   ],
+   "packages": []
+  },
+  {
+   "number": 369,
+   "branch": "claude/eager-dijkstra-d74moj-brief",
+   "head": "cbd80c2d87958ffe5922c92bacf3122fc125f0cb",
+   "baseBranch": "claude/246-scene-pipeline",
+   "base": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
+   "dependsOn": [
+    300
+   ],
+   "packages": []
+  },
+  {
+   "number": 370,
+   "branch": "claude/334-correspondence",
+   "head": "3b930a8d6504551a923ef2584850665dc64828e8",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 373,
+   "branch": "feat/218-project-knowledge",
+   "head": "43d2e34a6c55b537a8a13c3809b62d1e6ac5fd1b",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
+   "packages": []
+  },
+  {
+   "number": 374,
+   "branch": "claude/330-relational-ranker",
+   "head": "42a28241b2a42ba09b895e1057237b8f2dbb6fd1",
+   "baseBranch": "claude/333-ranker-optimization",
+   "base": "5c493a2f4e296ea2bf9273941a47255a3eb7317f",
+   "dependsOn": [
+    367
+   ],
+   "packages": []
+  },
+  {
+   "number": 376,
+   "branch": "claude/eager-dijkstra-d74moj-authority",
+   "head": "91361d1683fd8af89c0c63e36f41e09efdc323b1",
+   "baseBranch": "claude/eager-dijkstra-d74moj-agents",
+   "base": "d2765bcd61cdef6c6c04414a38f68fce5a141e32",
+   "dependsOn": [
+    285
+   ],
+   "packages": []
+  },
+  {
+   "number": 377,
+   "branch": "claude/244-fleet-current-product",
+   "head": "87b384f0fa014aa06ac09af5e68134c532e07071",
+   "baseBranch": "main",
+   "base": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
+   "dependsOn": [],
    "packages": []
   }
  ],
@@ -750,10 +916,55 @@
     "run",
     "--locked",
     "--offline",
-    "pytest",
-    "-q"
+    "pytest"
    ],
    "timeoutMs": 1200000
+  },
+  {
+   "id": "supply-rust",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "supply",
+    "rust",
+    "native-reports"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "supply-software-gpu",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "supply",
+    "software-gpu",
+    "native-reports"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "supply-python",
+   "needs": [
+    "node-packages",
+    "python-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "supply",
+    "python",
+    "native-reports"
+   ],
+   "timeoutMs": 600000
   },
   {
    "id": "protocol-python",

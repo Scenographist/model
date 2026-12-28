@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+// @ts-expect-error The script is plain JavaScript without types.
+import { counts } from "../../../scripts/rehearse-stack.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../../scripts/rehearse-stack.mjs", import.meta.url));
 type Files = Readonly<Record<string, string>>;
@@ -149,4 +151,13 @@ test("the list of this repository is one that the program takes, and it runs onl
   assert.ok(r.status !== 2 || /OBJECT_MISSING/.test(r.stderr), r.stderr);
   assert.equal(new Set(m.pullRequests.map((p: Pr) => p.branch)).size, m.pullRequests.length);
   assert.equal(run("--fixture").status, 0);
+});
+
+test("each test is counted once, whichever program ran it", () => {
+  const cargo = "running 13 tests\ntest result: ok. 13 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.16s\ntest result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+  const pytest = "1 failed, 20 passed, 3 skipped in 4.20s\n", node = "ℹ tests 9\nℹ pass 7\nℹ fail 1\nℹ skipped 1\n", n = (text: string) => { const { passed, failed, skipped } = counts(text); return [passed, failed, skipped]; };
+  assert.deepEqual(n(cargo), [17, 2, 1]);
+  assert.deepEqual(n(pytest), [20, 1, 3]);
+  assert.deepEqual(n(cargo + pytest + node), [44, 4, 5]);
+  assert.equal(counts("nothing ran"), null);
 });

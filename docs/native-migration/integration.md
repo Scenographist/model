@@ -59,51 +59,80 @@ The throwaway repository is removed at the end, also after Ctrl+C. With `--keep`
 
 ## Results
 
-27 December 2026, 50 pull requests on main at `ec6d097e`. The owner merged [251](https://github.com/Scenographist/model/pull/251), [253](https://github.com/Scenographist/model/pull/253), [254](https://github.com/Scenographist/model/pull/254), [261](https://github.com/Scenographist/model/pull/261), [282](https://github.com/Scenographist/model/pull/282) that evening.
+28 December 2026. Main is still at `ec6d097e`. The list was frozen at 01:12 UTC, with 88 open pull requests. More came every few minutes, so what is newer is not in here: [378](https://github.com/Scenographist/model/pull/378) on top of [374](https://github.com/Scenographist/model/pull/374), and [379](https://github.com/Scenographist/model/pull/379) on top of [321](https://github.com/Scenographist/model/pull/321).
 
-**Merged one after the other:** 44 fit, and six conflict. In the morning it was eight, on an older main. All six are in lists or records that several branches add to:
+| Open pull requests | How many | |
+| --- | ---: | --- |
+| In the manifest, merged one by one | 66 | |
+| The solved tree, one on top of the other | 6 | [296](https://github.com/Scenographist/model/pull/296), [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301), [308](https://github.com/Scenographist/model/pull/308), [319](https://github.com/Scenographist/model/pull/319), [348](https://github.com/Scenographist/model/pull/348) |
+| On top of that, tested in a throwaway merge | 9 | [312](https://github.com/Scenographist/model/pull/312), [320](https://github.com/Scenographist/model/pull/320), [350](https://github.com/Scenographist/model/pull/350), [352](https://github.com/Scenographist/model/pull/352), [356](https://github.com/Scenographist/model/pull/356), [363](https://github.com/Scenographist/model/pull/363), [375](https://github.com/Scenographist/model/pull/375). [321](https://github.com/Scenographist/model/pull/321) is inside [375](https://github.com/Scenographist/model/pull/375), and [349](https://github.com/Scenographist/model/pull/349) inside [350](https://github.com/Scenographist/model/pull/350) |
+| The other one of a pair | 5 | see below. One of them is closed since |
+| This one, and the older integration branch | 2 | [311](https://github.com/Scenographist/model/pull/311), [324](https://github.com/Scenographist/model/pull/324) |
 
-| Pull request | File | How it is solved |
-| --- | --- | --- |
-| [346](https://github.com/Scenographist/model/pull/346), [347](https://github.com/Scenographist/model/pull/347) | `contracts/testing/skips.v1.json` | Keep the entries of both |
-| [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283) | `native/Cargo.lock` | Keep one line for each crate, and let Cargo write the lock |
-| [285](https://github.com/Scenographist/model/pull/285) | `docs/closure-packets.md` | Take the file of [210](https://github.com/Scenographist/model/pull/210), and let `scripts/issue-record.ts write` make it again |
+### Pairs: only one of each may be merged
 
-**What Git does not see.** Branches that merge without a conflict can still break each other. Nine such places came up today, and [296](https://github.com/Scenographist/model/pull/296) or [301](https://github.com/Scenographist/model/pull/301) repairs each:
+Two sessions wrote the same thing at the same time. Together they either conflict or leave two programs for one job. The owner picks. There was a fifth pair, for [338](https://github.com/Scenographist/model/issues/338). Its [355](https://github.com/Scenographist/model/pull/355) was closed on 28 December, and [359](https://github.com/Scenographist/model/pull/359) stays.
 
-- The words for four questions about a scene are missing where [283](https://github.com/Scenographist/model/pull/283) meets [299](https://github.com/Scenographist/model/pull/299) and [317](https://github.com/Scenographist/model/pull/317). The check of types fails.
-- The module map of [253](https://github.com/Scenographist/model/pull/253) did not know the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314).
-- The list of sources was old after three branches had added pages.
-- `src/service` imported a type of `src/scene`, which the module map forbids. Now it names the few facts that it reads.
-- The linter took a cancellation id in [343](https://github.com/Scenographist/model/pull/343) for a password. Only the check of Python found it, and its owner knows.
-- The crates that [346](https://github.com/Scenographist/model/pull/346) brings along were missing in the list of dependencies.
-- [297](https://github.com/Scenographist/model/pull/297) moved the solver to the new protocol, and its Python side followed in [301](https://github.com/Scenographist/model/pull/301) only. Alone it broke the planner. GitHub found that, because the rehearsal tests the top commit only. The change is in 297 now.
-- The recorded answers of the solver lacked a field that it writes since the Rust line went in.
-- Eleven tests that need the product or the native programs were not on the list of skipped tests.
+| Issue | Pull requests | In the tested tree | What speaks for it |
+| --- | --- | --- | --- |
+| [326](https://github.com/Scenographist/model/issues/326) Geometry that is kept | [353](https://github.com/Scenographist/model/pull/353), [356](https://github.com/Scenographist/model/pull/356) | [356](https://github.com/Scenographist/model/pull/356) | It also keeps scenes, and compares boxes with a fair index of TypeScript |
+| [328](https://github.com/Scenographist/model/issues/328) Long sessions | [358](https://github.com/Scenographist/model/pull/358), [364](https://github.com/Scenographist/model/pull/364) | [358](https://github.com/Scenographist/model/pull/358) | **[364](https://github.com/Scenographist/model/pull/364) fits the product better**, because it reads the product's own documents. The two do not conflict |
+| [340](https://github.com/Scenographist/model/issues/340) Written briefs | [365](https://github.com/Scenographist/model/pull/365), [369](https://github.com/Scenographist/model/pull/369) | [369](https://github.com/Scenographist/model/pull/369) | **The author of [369](https://github.com/Scenographist/model/pull/369) suggests [365](https://github.com/Scenographist/model/pull/365) as the base**, with the exact gaps of [369](https://github.com/Scenographist/model/pull/369). It stands on [349](https://github.com/Scenographist/model/pull/349) |
+| [341](https://github.com/Scenographist/model/issues/341) Layouts | [372](https://github.com/Scenographist/model/pull/372), [375](https://github.com/Scenographist/model/pull/375) | [375](https://github.com/Scenographist/model/pull/375) | It was held against a complete reference of 1,650 small scenes, the other against 120 |
 
-**The solved tree** is [296](https://github.com/Scenographist/model/pull/296), with [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308) on top.
+### Merged one after the other
 
-**The checks on the solved tree** all pass, at `678073b2`, tree `4df913cd`, in 26 minutes.
+Of the 66, 51 fit. Eight conflict, and seven stand on one of those and wait. No conflict is about what the code does: all are lists, records or the table of commands.
+
+| Pull request | File | Whose | How it is solved |
+| --- | --- | --- | --- |
+| [346](https://github.com/Scenographist/model/pull/346), [347](https://github.com/Scenographist/model/pull/347) | `contracts/testing/skips.v1.json` | Session 06 | Keep the entries of both |
+| [267](https://github.com/Scenographist/model/pull/267) | `scripts/product-tests.ts` | Session 04, and Session 02 for the Rust line | Keep the lines of both |
+| [256](https://github.com/Scenographist/model/pull/256), [270](https://github.com/Scenographist/model/pull/270), [283](https://github.com/Scenographist/model/pull/283) | `native/Cargo.lock` | Session 05, and Session 02 for the Rust line | Keep one line for each crate, and let Cargo write the lock |
+| [285](https://github.com/Scenographist/model/pull/285) | `docs/closure-packets.md` | Session 05 | Take the file of [210](https://github.com/Scenographist/model/pull/210), and let `scripts/issue-record.ts write` make it again |
+| [359](https://github.com/Scenographist/model/pull/359) | `ml/src/scenographist_ml/cli.py` | Session 01 | Keep the commands of both |
+
+What stands on a refused one waits for it: [358](https://github.com/Scenographist/model/pull/358) for [283](https://github.com/Scenographist/model/pull/283), [366](https://github.com/Scenographist/model/pull/366), [376](https://github.com/Scenographist/model/pull/376) for [285](https://github.com/Scenographist/model/pull/285), and [360](https://github.com/Scenographist/model/pull/360), [361](https://github.com/Scenographist/model/pull/361), [367](https://github.com/Scenographist/model/pull/367), [374](https://github.com/Scenographist/model/pull/374) for [359](https://github.com/Scenographist/model/pull/359).
+
+### What Git does not see
+
+Branches that merge without a conflict can still break each other. New since yesterday:
+
+- [369](https://github.com/Scenographist/model/pull/369) asked the solver with a function that [297](https://github.com/Scenographist/model/pull/297) replaced by the one protocol. Its record of a proposal was also older than [300](https://github.com/Scenographist/model/pull/300). Both are repaired on [296](https://github.com/Scenographist/model/pull/296), [297](https://github.com/Scenographist/model/pull/297).
+- [363](https://github.com/Scenographist/model/pull/363) renames a constant that a test of [367](https://github.com/Scenographist/model/pull/367) reads. Whichever comes second has to follow. Both owners know.
+- [300](https://github.com/Scenographist/model/pull/300) needs new recorded answers after the Rust line, because the solver counts its effort in another way.
+- [350](https://github.com/Scenographist/model/pull/350) and [348](https://github.com/Scenographist/model/pull/348) changed the same place. The one who merges takes the handoff of [350](https://github.com/Scenographist/model/pull/350) and the way to refuse of [348](https://github.com/Scenographist/model/pull/348).
+
+Still true from 27 December, and repaired on [296](https://github.com/Scenographist/model/pull/296), [297](https://github.com/Scenographist/model/pull/297), [301](https://github.com/Scenographist/model/pull/301):
+
+- The words for four questions about a scene are missing where [283](https://github.com/Scenographist/model/pull/283) meets [299](https://github.com/Scenographist/model/pull/299), [317](https://github.com/Scenographist/model/pull/317). The check of types fails.
+- The module map did not know the folder `src/storage` of [314](https://github.com/Scenographist/model/pull/314), and `src/service` imported a type of `src/scene`, which the map forbids.
+- The list of sources and the list of dependencies were old after several branches had added to them.
+- Tests that need the product or the native programs were not on the list of skipped tests.
+
+### The checks on the solved tree
+
+At [348](https://github.com/Scenographist/model/pull/348) `ed7ada3c`, tree `ed0312fd`, on 28 December, in 28 minutes. **30 of 31 checks pass. One fails, so the whole run counts as failed:** `cffi`, which comes with `cryptography`, names the licence `MIT-0`, and nobody has decided on it. That is the owner's to say, and the check is right to stop there.
 
 | Check | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| TypeScript, without the product | 3,705 | 0 | 198 |
-| TypeScript with the product at the pin | 4,218 | 0 | 42 |
-| Rust, debug and optimised, five workspaces | 930 | 0 | 2 |
-| of these, shaders on a software driver | 56 | 0 | 0 |
+| TypeScript, without the product | 3,804 | 0 | 200 |
+| TypeScript with the product at the pin | 4,318 | 0 | 43 |
+| Rust, debug and optimised, five workspaces | 473 | 0 | 2 |
+| of these, shaders on a software driver | 32 | 0 | 0 |
 | Rust side of the protocol | 13 | 0 | 0 |
-| Python | 1,154 | 0 | 4 |
+| Python | 1,901 | 0 | 5 |
 
-Also passed: format and types of Python, its side of the protocol, `npm run check`, `doctor`, and all seven locks. `--verify` accepts the receipt.
+Also passed: format, linter and types of Python, its side of the protocol, `npm run check`, `doctor`, the licences of Rust and the shaders, and all seven locks. Each skipped test is on the list in `contracts/testing/skips.v1.json` with its reason.
 
-[267](https://github.com/Scenographist/model/pull/267) got a new head after this run. The next one has to take it in.
+**A correction.** Until this run the program counted every Rust test twice, because the line of Cargo also fits the pattern for Python. The "930" of 27 December were 465. No check had a wrong result by that. It is repaired, with a test.
 
-**Each of the lower two alone.** After those repairs [296](https://github.com/Scenographist/model/pull/296) and [297](https://github.com/Scenographist/model/pull/297) ran the whole suite with the product and their own programs. 297: 4,242 passed, 0 failed, 21 skipped. 296: 4,241 passed and one failed on an outdated program of this machine; with a new build that file passes. The top commit is `e9f10e0b` now, with the same tree as before.
+**Not run here:** everything that needs a GPU, a Mac or weights, the receiving applications, and Blender.
 
-**With four more on top.** [312](https://github.com/Scenographist/model/pull/312), [319](https://github.com/Scenographist/model/pull/319), [320](https://github.com/Scenographist/model/pull/320) and [321](https://github.com/Scenographist/model/pull/321) stand on [301](https://github.com/Scenographist/model/pull/301) and [308](https://github.com/Scenographist/model/pull/308). All four together, at tree `e5f5945c`, gave 4,299 passed, 0 failed and 25 skipped with the product, a browser and Python. That was before the last merges. That tree is on no branch. [324](https://github.com/Scenographist/model/pull/324) shows a part of it and is not for merging either.
+### With the seven on top
 
-**One request through all of it.** [348](https://github.com/Scenographist/model/pull/348) stands on [319](https://github.com/Scenographist/model/pull/319) and [347](https://github.com/Scenographist/model/pull/347). It sends one signed request through the real processes twice, interrupts it six times, and tries twenty ways in which nothing may be shown. All of it passed, see `docs/native-migration/design-replay.md` there.
+@TOP@
 
-With [321](https://github.com/Scenographist/model/pull/321) the solver proves that a wish is impossible, where it only had found nothing before. The expected word in `tests/integration/edit-chain.test.ts` changes with it.
+### The day before
 
-**Not run here:** everything that needs a GPU, a Mac or weights, the receiving applications, and Blender. Session 04 ran the Blender files on the earlier tree `b83059fb`: 38 passed, 1 skipped.
+On 27 December the same checks passed at `d1db6c74`, tree `8dd64238`, with 50 pull requests: 3,706 tests without the product, and 4,219 with it.

@@ -159,10 +159,12 @@ function execute(command, { cwd, env, timeoutMs, log }) {
 }
 /** Reads what node:test, pytest and cargo say at the end. Null when none of them ran. */
 export function counts(text) {
-  const sum = (re) => [...text.matchAll(re)].reduce((n, m) => n + Number(m[1]), 0), seen = /^ℹ tests \d/m.test(text) || /^test result: /m.test(text) || /\b\d+ (passed|failed|skipped)\b.* in [\d.]+s/m.test(text);
+  // Cargo's "test result:" lines also hold "3 passed" and "in 0.1s", so pytest is read without them.
+  const pytest = text.replaceAll(/^test result: .*$/gm, '');
+  const sum = (re, from = text) => [...from.matchAll(re)].reduce((n, m) => n + Number(m[1]), 0), seen = /^ℹ tests \d/m.test(text) || /^test result: /m.test(text) || /\b\d+ (passed|failed|skipped)\b.* in [\d.]+s/m.test(pytest);
   return seen ? {
-    passed: sum(/^ℹ pass (\d+)/gm) + sum(/^test result: \w+\. (\d+) passed/gm) + sum(/\b(\d+) passed\b(?=.* in [\d.]+s)/gm), failed: sum(/^ℹ fail (\d+)/gm) + sum(/; (\d+) failed;/gm) + sum(/\b(\d+) failed\b(?=.* in [\d.]+s)/gm),
-    skipped: sum(/^ℹ skipped (\d+)/gm) + sum(/; (\d+) ignored;/gm) + sum(/\b(\d+) skipped\b(?=.* in [\d.]+s)/gm),
+    passed: sum(/^ℹ pass (\d+)/gm) + sum(/^test result: \w+\. (\d+) passed/gm) + sum(/\b(\d+) passed\b(?=.* in [\d.]+s)/gm, pytest), failed: sum(/^ℹ fail (\d+)/gm) + sum(/; (\d+) failed;/gm) + sum(/\b(\d+) failed\b(?=.* in [\d.]+s)/gm, pytest),
+    skipped: sum(/^ℹ skipped (\d+)/gm) + sum(/; (\d+) ignored;/gm) + sum(/\b(\d+) skipped\b(?=.* in [\d.]+s)/gm, pytest),
     reasons: [...new Set([...text.matchAll(/^\s*﹣ .*? # (.+)$/gm)].map((m) => m[1]))].sort().slice(0, 50),
   } : null;
 }
