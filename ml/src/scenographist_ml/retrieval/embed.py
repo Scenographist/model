@@ -5,7 +5,6 @@ import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from functools import lru_cache
 from hashlib import blake2b
 from typing import Final, Literal, Protocol
 
@@ -71,7 +70,6 @@ _CAMEL: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _MASK: Final = 2**32 - 1
 
 
-@lru_cache(maxsize=65_536)
 def _feature(text: str) -> int:
     return int.from_bytes(blake2b(text.encode("utf-8", "surrogatepass"), digest_size=5).digest(), "little")
 
@@ -96,13 +94,18 @@ class HashEncoder:
 
     def tokenize(self, text: str, *, question: bool = False) -> list[int]:
         out = list[int]()
+        # Reuse repeated words only within this text. A process-wide cache retains private queries.
+        words: dict[str, list[int]] = {}
         # Camel case is taken apart before the case goes.
         for word in _PARTS.findall(_CAMEL.sub(" ", unicodedata.normalize("NFKC", text))):
             low = word.casefold()
-            out.append(_feature(f"w{low}"))
-            padded = f"^{low}$"
-            if len(low) > 3:
-                out.extend(_feature(f"t{padded[i : i + 3]}") for i in range(len(padded) - 2))
+            if low not in words:
+                parts = [_feature(f"w{low}")]
+                if len(low) > 3:
+                    padded = f"^{low}$"
+                    parts.extend(_feature(f"t{padded[i : i + 3]}") for i in range(len(padded) - 2))
+                words[low] = parts
+            out.extend(words[low])
         return out
 
     def encode(self, rows: Sequence[Sequence[int]]) -> Floats:

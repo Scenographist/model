@@ -91,8 +91,8 @@ The draft pull request holds no code. Somebody has to write the repair and the t
 
 - Two receipts of people can say the same. The workflow knows the state, and not who made it so.
 - The limits of age are choices of this version. Nobody measured them on real incidents.
-- Evidence comes through `EvidencePort`. The adapters for metrics, logs, releases and cost (#92, #93, #95, #99) are not connected yet.
-- Memory is in the process. A restart loses open incidents; the marker on GitHub still prevents a second issue, unless its search lags at that moment.
+- Evidence comes through `EvidencePort`. Metrics (#92) and the ledger (#84) are connected through `ConnectedEvidence` ([supervised](supervised.md)). Logs (#93) and cost (#95) are not.
+- Without `IncidentDocuments` ([supervised](supervised.md)) memory is in the process. Then a restart loses open incidents; the marker on GitHub still prevents a second issue, unless its search lags at that moment.
 - One desk stops two publications at the same moment. Two desks in two processes could still make two issues.
 - The fake GitHub was not compared with the real API.
 - The incident text says who should decide, not who is on duty.

@@ -1,0 +1,87 @@
+{
+ "date": "2026-12-27",
+ "index": "911392c31730cceb1d66d3a832ba2ce659c44a8c",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "cpuThreads": 4,
+ "rayCount": 10000,
+ "boxes": 2000,
+ "repeats": 7,
+ "device": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "class": "software-vulkan",
+ "zeroDirection": {
+  "kernel": "refused",
+  "index": "Ok(Ok(1))"
+ },
+ "rows": [
+  {
+   "rays": "coherent",
+   "hits": 6583,
+   "correctedInF64": 6,
+   "indexBuildMs": 0.364,
+   "indexAskMs": 5.817,
+   "everyPairFourThreadsMs": 19.784,
+   "softwareDeviceMs": 34.98,
+   "deviceTransferMs": 0.471,
+   "deviceDispatchMs": 0.126,
+   "deviceComputeMs": 33.359,
+   "deviceReadbackMs": 0.284,
+   "identical": true
+  },
+  {
+   "rays": "random",
+   "hits": 4607,
+   "correctedInF64": 2,
+   "indexBuildMs": 0.399,
+   "indexAskMs": 9.118,
+   "everyPairFourThreadsMs": 21.535,
+   "softwareDeviceMs": 34.396,
+   "deviceTransferMs": 0.356,
+   "deviceDispatchMs": 0.112,
+   "deviceComputeMs": 33.13,
+   "deviceReadbackMs": 0.186,
+   "identical": true
+  },
+  {
+   "rays": "grazing",
+   "hits": 9677,
+   "correctedInF64": 3527,
+   "indexBuildMs": 0.344,
+   "indexAskMs": 6.803,
+   "everyPairFourThreadsMs": 11.349,
+   "softwareDeviceMs": 42.209,
+   "deviceTransferMs": 0.431,
+   "deviceDispatchMs": 0.11,
+   "deviceComputeMs": 26.278,
+   "deviceReadbackMs": 0.185,
+   "identical": true
+  },
+  {
+   "rays": "nearly coincident",
+   "hits": 2879,
+   "correctedInF64": 2667,
+   "indexBuildMs": 0.41,
+   "indexAskMs": 9.092,
+   "everyPairFourThreadsMs": 20.605,
+   "softwareDeviceMs": 55.282,
+   "deviceTransferMs": 0.489,
+   "deviceDispatchMs": 0.133,
+   "deviceComputeMs": 33.091,
+   "deviceReadbackMs": 0.255,
+   "identical": true
+  },
+  {
+   "rays": "9 km from the origin",
+   "hits": 4607,
+   "correctedInF64": 1037,
+   "indexBuildMs": 0.418,
+   "indexAskMs": 9.14,
+   "everyPairFourThreadsMs": 19.99,
+   "softwareDeviceMs": 42.053,
+   "deviceTransferMs": 0.544,
+   "deviceDispatchMs": 0.139,
+   "deviceComputeMs": 32.751,
+   "deviceReadbackMs": 0.188,
+   "identical": true
+  }
+ ]
+}

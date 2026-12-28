@@ -262,3 +262,16 @@ test("policy is asked about each record, and one refusal hides only that record"
   assert.deepEqual(found.status === "found" && found.candidates.map((c) => c.id), [recordId(one)]);
   assert.deepEqual([...new Set(asked)].sort(), [one, two].map((r) => recordId(r).slice(2)).sort());
 });
+
+test("a note whose sources may not be used any more is not recalled, also when that changes during the recall", () => {
+  const record = repair(), id = recordId(record), live = new Set([id]), { options } = setup([record]);
+  const reader = new MemoryReader({ ...options, origin: (project, x) => project === record.project && live.has(x) }, [record]);
+  assert.equal(reader.recall(ask()).status, "found");
+  let decided = 0;
+  const late = new MemoryReader({ ...options, origin: () => decided++ === 0 }, [record]);
+  assert.deepEqual([late.recall(ask()), decided], [NOTHING, 2]);
+  // A withdrawn source and an origin that nobody wrote down look the same.
+  live.clear();
+  assert.deepEqual([reader.recall(ask()), reader.standing(ask())?.map((x) => [x.usable, x.reasons])], [NOTHING, [[false, ["source-withdrawn"]]]]);
+  assert.deepEqual(new MemoryReader({ ...options, origin: () => { throw new Error("no answer"); } }, [record]).recall(ask()), NOTHING);
+});

@@ -7,6 +7,7 @@ import { type Clock, isoTime } from '../core/clock.ts';
 import { canonicalJson, checkSchema, type Schema, SchemaError, validate } from '../core/json-schema.ts';
 import { Refusal } from '../core/refusal.ts';
 import { PRODUCT_SHA } from '../product/pin.ts';
+import { NativeAdmission } from '../admission/native-grant.ts';
 import { activationDenials } from './activation.ts';
 import { type Backend, BACKEND_FAILURES, BackendError, type GenerateRequest, type StopReason, type StreamEvent } from './backend.ts';
 import { type Output, outputSchema, type OutputSpec, parseOutput } from './output.ts';
@@ -42,6 +43,8 @@ export interface GatewayOptions {
   readonly epoch: () => number;
   readonly deviceBytes: number | null;
   readonly clock: Clock;
+  /** Other callers use the same model. A time limit below the one of the profile then ends only the request, and the model stays. Otherwise the runtime counts as hung. */
+  readonly shared?: boolean;
 }
 
 export interface GenerateInput {
@@ -52,6 +55,8 @@ export interface GenerateInput {
   readonly maxOutputTokens?: number;
   readonly maxWallMs?: number;
   readonly signal?: AbortSignal;
+  /** Called once, with nothing, when the first text arrives. It is for timing: the text itself is only given out when all of it was checked. */
+  readonly onFirstText?: () => void;
 }
 
 export type GenerateResult =
@@ -100,6 +105,7 @@ export class Gateway {
     this.#enter('idle', true);
   }
 
+  get shared(): boolean { return this.#options.shared === true; }
   get state(): State { return this.#state; }
   get history(): readonly { readonly state: State; readonly at: string }[] { return this.#history.map((h) => ({ ...h })); }
 
@@ -207,13 +213,19 @@ export class Gateway {
     }
   }
 
+  /** Throws if the grant does not let this model ask for one of these. A fixture grant is about no model, so it names none. */
+  requireTools(tools: readonly string[]): void {
+    const { grant } = this.#options, missing = grant instanceof NativeAdmission ? grant.ungranted(tools) : [];
+    if (missing.length) throw new Refusal('TOOL_NOT_GRANTED', `the grant does not name ${missing.join(', ')}`);
+  }
+
   async generate(input: GenerateInput): Promise<GenerateResult> {
     if (this.#state === 'generating') throw new Refusal('BUSY', 'one request at a time');
     if (this.#state !== 'ready') throw new Refusal('WRONG_STATE', `cannot generate while ${this.#state}`);
     const { limits, sampling, identity, runtime } = this.profile;
     const { backend, clock } = this.#options;
     // Read once: the caller still holds `input` and could change it while the request runs.
-    const { prompt, signal: caller } = input;
+    const { prompt, signal: caller, onFirstText } = input;
     const maxOutputTokens = input.maxOutputTokens ?? limits.maxOutputTokens;
     const maxWallMs = input.maxWallMs ?? limits.maxWallMs;
     const { maxInputTokens } = input;
@@ -234,6 +246,7 @@ export class Gateway {
       if (error instanceof Refusal) throw error;
       throw new Refusal('INVALID_REQUEST', error instanceof SchemaError ? `output schema: ${error.message}` : 'the output specification is not plain JSON');
     }
+    if (output.kind === 'tool') this.requireTools(Object.keys(output.tools));
     // A grant can expire or be revoked while the model stays loaded.
     try { this.#requireAuthority(); } catch (error) { await this.unload(); throw error; }
 
@@ -243,7 +256,7 @@ export class Gateway {
     let outputText: string | null = null;
     let end: Extract<StreamEvent, { type: 'end' }> | null = null;
     const record = (outcome: string): RunRecord => ({
-      schema: RUN_RECORD_SCHEMA, evidence: 'synthetic', run: ++this.#runs, profileDigest: this.profileDigest, productSha: PRODUCT_SHA, identity,
+      schema: RUN_RECORD_SCHEMA, evidence: this.profile.format === 'fixture' ? 'synthetic' : 'model', run: ++this.#runs, profileDigest: this.profileDigest, productSha: PRODUCT_SHA, identity,
       runtime: { name: runtime.name, version: runtime.version }, seed: sampling.seed, startedAt, wallMs: clock.now() - started,
       budgets: { maxOutputTokens, maxWallMs }, promptDigest: sha256(prompt), promptBytes: Buffer.byteLength(prompt),
       outputSchemaDigest: schemaDigest, outputDigest: outputText === null ? null : sha256(outputText),
@@ -266,6 +279,7 @@ export class Gateway {
         if (inputTokens + maxOutputTokens > identity.contextTokens) throw new Refusal('CONTEXT_EXCEEDED', `${inputTokens} input and ${maxOutputTokens} output tokens exceed the ${identity.contextTokens} token context`);
         signal.throwIfAborted();
         this.#requireAuthority(); // counting took time, and the grant may have been revoked meanwhile
+        if (this.#options.grant instanceof NativeAdmission) this.#options.grant.spend();
         const stream = await this.#call(async () => backend.generate(request, signal)[Symbol.asyncIterator](), 'BACKEND_FAILED');
         iterator = stream;
         // Room for several events per token. An endless run of empty ones must stop too.
@@ -285,6 +299,7 @@ export class Gateway {
           if (end) throw new Refusal('LATE_CHUNK', 'the backend sent data after the end event');
           if (!validate(EVENT_SCHEMA, step.value).valid) throw new Refusal('PROTOCOL_ERROR', 'the backend sent a malformed event');
           if (step.value.type === 'end') { end = step.value; continue; }
+          if (bytes === 0 && step.value.text !== '') try { onFirstText?.(); } catch { /* the caller's own problem */ }
           bytes += Buffer.byteLength(step.value.text);
           if (bytes > limits.maxResponseBytes) throw new Refusal('RESPONSE_TOO_LARGE', `the output is over ${limits.maxResponseBytes} bytes`);
           text += step.value.text;
@@ -315,7 +330,8 @@ export class Gateway {
       const stopped = await this.#stop(iterator);
       // unload() may already have moved on while the stream was stopping.
       if (this.#is('generating')) {
-        if (stopped && (RECOVERABLE.has(refusal.code) || refusal.code === 'CANCELLED')) this.#enter('ready');
+        const chosen = refusal.code === 'CANCELLED' || (this.shared && refusal.code === 'WALL_BUDGET_EXCEEDED' && maxWallMs < limits.maxWallMs);
+        if (stopped && (chosen || RECOVERABLE.has(refusal.code))) this.#enter('ready');
         else await this.unload();
       }
       return { ok: false, code: refusal.code, problems: refusal.problems, record: done };
