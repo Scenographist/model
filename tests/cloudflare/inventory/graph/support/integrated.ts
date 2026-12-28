@@ -15,6 +15,13 @@ const [POLICY, LEDGER] = ['identity/policy/synthetic.ts', 'identity/audit/index.
 export const missingIdentity: string | false = missing || (existsSync(POLICY) && existsSync(LEDGER) ? false : 'needs the profile (#75), the policy (#83) and the ledger (#84)');
 // Their types are not here either.
 const load = async (u: URL): Promise<any> => import(u.href);
+/** A catalogue is frozen, so all worlds with the same fragments share one. Building it anew took over half the time of these tests. */
+const built = new Map<string, any>();
+const once = (kind: string, fragments: readonly Fragment[], build: () => any): any => {
+  const key = `${kind} ${JSON.stringify(fragments)}`;
+  if (!built.has(key)) built.set(key, build());
+  return built.get(key);
+};
 
 export interface Integrated {
   readonly sim: any;
@@ -41,7 +48,7 @@ export interface World { /** The names that the product's configuration uses, by
 /** The project aurora of the simulator. Its account also holds another environment. */
 export async function integrated({ fragments, readers, templates = {}, environment = 'production', declaration = null, grants: more = [], intercept = () => null, resources, startsAfterMs = 0, identity, declaredAs = {} }: World): Promise<Integrated> {
   const [{ BoundedTransport }, { EVERY_READ, idFor, scopeOf, Simulator, SimulatorClock }] = [await load(TRANSPORT), await load(SIMULATOR)];
-  const catalog = compileCatalog(fragments, { ungated: true });
+  const catalog: ReturnType<typeof compileCatalog> = once('ungated', fragments, () => compileCatalog(fragments, { ungated: true }));
   const clock = new SimulatorClock();
   clock.advance(startsAfterMs);
   const sim = new Simulator({ clock });
@@ -97,7 +104,7 @@ export async function integrated({ fragments, readers, templates = {}, environme
     const slots = ['read', 'sensitive-read'];
     const later = new Date(clock.now() + 3_600_000).toISOString();
     const policy = new SyntheticPolicy('alpha', {
-      environment, clock, catalog: reviewedCatalog(fragments), slots,
+      environment, clock, catalog: once('reviewed', fragments, () => reviewedCatalog(fragments)), slots,
       profile: {
         project: 'aurora', accountAliases: [{ alias: 'main', ref: 'acct-ref:main' }], zoneAllowlist: [{ alias: 'site', ref: 'zone-ref:site', accountAlias: 'main' }], bindingEdges: [],
         resources: scope.resources.map((r) => ({ alias: r.alias, kind: r.kind, ref: `res-ref:${r.alias}`, parentAlias: r.zone ?? r.account })),
