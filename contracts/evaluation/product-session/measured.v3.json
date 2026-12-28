@@ -1,0 +1,106 @@
+{
+  "schema": "sceno.model.session-context-measured/v3",
+  "seeds": [
+    3000,
+    3199
+  ],
+  "made_up": true,
+  "tokens": "estimate",
+  "speed": [
+    {
+      "turns": 5,
+      "middle_ms": 0.4,
+      "p95_ms": 0.5
+    },
+    {
+      "turns": 20,
+      "middle_ms": 1.3,
+      "p95_ms": 1.3
+    },
+    {
+      "turns": 50,
+      "middle_ms": 3.3,
+      "p95_ms": 3.3
+    }
+  ],
+  "turns_5": {
+    "full-replay": {
+      "conversations": 200,
+      "mean_tokens": 1325,
+      "less_than_full_replay": 0.0,
+      "forbidden_facts_shown": 82,
+      "protected_lines_lost": 0,
+      "open_questions_lost": 0
+    },
+    "structured": {
+      "conversations": 200,
+      "mean_tokens": 1111,
+      "less_than_full_replay": 0.161,
+      "forbidden_facts_shown": 0,
+      "protected_lines_lost": 0,
+      "open_questions_lost": 0
+    },
+    "no-history": {
+      "conversations": 200,
+      "mean_tokens": 165,
+      "less_than_full_replay": 0.875,
+      "forbidden_facts_shown": 0,
+      "protected_lines_lost": 378,
+      "open_questions_lost": 100
+    }
+  },
+  "turns_20": {
+    "full-replay": {
+      "conversations": 200,
+      "mean_tokens": 5038,
+      "less_than_full_replay": 0.0,
+      "forbidden_facts_shown": 594,
+      "protected_lines_lost": 0,
+      "open_questions_lost": 0
+    },
+    "structured": {
+      "conversations": 200,
+      "mean_tokens": 1663,
+      "less_than_full_replay": 0.67,
+      "forbidden_facts_shown": 0,
+      "protected_lines_lost": 0,
+      "open_questions_lost": 0
+    },
+    "no-history": {
+      "conversations": 200,
+      "mean_tokens": 249,
+      "less_than_full_replay": 0.951,
+      "forbidden_facts_shown": 0,
+      "protected_lines_lost": 1154,
+      "open_questions_lost": 100
+    }
+  },
+  "turns_50": {
+    "full-replay": {
+      "conversations": 200,
+      "mean_tokens": 13097,
+      "less_than_full_replay": 0.0,
+      "forbidden_facts_shown": 1802,
+      "protected_lines_lost": 0,
+      "open_questions_lost": 0
+    },
+    "structured": {
+      "conversations": 200,
+      "mean_tokens": 2005,
+      "less_than_full_replay": 0.847,
+      "forbidden_facts_shown": 0,
+      "protected_lines_lost": 0,
+      "open_questions_lost": 0
+    },
+    "no-history": {
+      "conversations": 200,
+      "mean_tokens": 390,
+      "less_than_full_replay": 0.97,
+      "forbidden_facts_shown": 0,
+      "protected_lines_lost": 2168,
+      "open_questions_lost": 100
+    }
+  },
+  "peak_mb_with_the_test_program": 21,
+  "machine": "x86_64, 4 cores, Python 3.12.3, shared"
+}
