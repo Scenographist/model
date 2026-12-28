@@ -7,7 +7,8 @@
 // read and compared as well (./product-admission.ts), and binds the rest. This repository can check a grant. It can never issue a real one:
 // see REVIEWED_AUTHORITY in ../runtime/activation.ts.
 import { createHash, type KeyObject, verify } from 'node:crypto';
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { Clock } from '../core/clock.ts';
 import { isoTime } from '../core/clock.ts';
 import { digestJson, GIT_SHA, HEX64 } from '../core/digest.ts';
@@ -48,7 +49,9 @@ export interface NativeGrant {
   };
   readonly lineage:
     | { readonly kind: 'original' }
-    | { readonly kind: 'converted'; readonly sourceDigest: string; readonly sourceRevision: string; readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string; readonly reviewedBy: string };
+    | { readonly kind: 'converted'; readonly sourceDigest: string; readonly sourceRevision: string; readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string; readonly reviewedBy: string }
+    /** Weights that were trained by us. The weights are the checkpoint itself, unless it was converted afterwards. */
+    | { readonly kind: 'trained'; readonly baseDigest: string | null; readonly datasetDigest: string; readonly recipeDigest: string; readonly trainingGrantDigest: string; readonly checkpointDigest: string; readonly conversion: { readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string } | null; readonly reviewedBy: string };
   readonly runtime: { readonly name: string; readonly version: string; readonly buildDigest: string; readonly launchDigest: string };
   readonly license: { readonly spdx: string; readonly textDigest: string; readonly reviewedBy: string; readonly permits: readonly NativePurpose[] };
   readonly purpose: NativePurpose;
@@ -82,7 +85,8 @@ const GRANT_JSON_SCHEMA = closed({
     files: { type: 'array', maxItems: 512, items: closed({ path: { type: 'string', pattern: ARTIFACT_NAME.source }, role: { enum: ['weights', 'config', 'tokenizer', 'template'] }, bytes: count(2 ** 50), sha256: sha }) },
   }),
   lineage: {
-    oneOf: [closed({ kind: { const: 'original' } }), closed({ kind: { const: 'converted' }, sourceDigest: sha, sourceRevision: { type: 'string', pattern: GIT_SHA.source }, converter: name, converterDigest: sha, argumentsDigest: sha, reviewedBy: name })],
+    oneOf: [closed({ kind: { const: 'original' } }), closed({ kind: { const: 'converted' }, sourceDigest: sha, sourceRevision: { type: 'string', pattern: GIT_SHA.source }, converter: name, converterDigest: sha, argumentsDigest: sha, reviewedBy: name }),
+      closed({ kind: { const: 'trained' }, baseDigest: { oneOf: [{ type: 'null' }, sha] }, datasetDigest: sha, recipeDigest: sha, trainingGrantDigest: sha, checkpointDigest: sha, conversion: { oneOf: [{ type: 'null' }, closed({ converter: name, converterDigest: sha, argumentsDigest: sha })] }, reviewedBy: name })],
   },
   runtime: closed({ name, version: name, buildDigest: sha, launchDigest: sha }),
   license: closed({ spdx: name, textDigest: sha, reviewedBy: name, permits: { type: 'array', maxItems: 3, uniqueItems: true, items: { enum: NATIVE_PURPOSES } } }),
@@ -151,6 +155,56 @@ export function fileFloor(path: string): EpochFloor {
   };
 }
 
+/** Requests taken from each grant. `take` counts before the prompt leaves, and says no when the count would pass `limit`. */
+export interface SpendLedger {
+  /** Whether a restart keeps the count. */
+  readonly durable: boolean;
+  spent(account: string): number;
+  take(account: string, limit: number): boolean;
+}
+/** Requests taken in this process, whoever holds the grant. */
+const taken = new Map<string, number>();
+export const processLedger: SpendLedger = {
+  durable: false,
+  spent: (account) => taken.get(account) ?? 0,
+  take(account, limit) { const n = taken.get(account) ?? 0; if (n >= limit) return false; taken.set(account, n + 1); return true; },
+};
+
+/**
+ * One file for each grant in a private folder, one byte for each request. Bytes are only added, so a crash can lose no
+ * request that was sent. Two processes that take the last one at once may both get a no, never both a yes. What cannot
+ * be read refuses.
+ */
+export function fileLedger(folder: string): SpendLedger {
+  const pathOf = (account: string): string => join(folder, createHash('sha256').update(account).digest('hex'));
+  const damaged = (): Refusal => new Refusal('BUDGET_UNREADABLE', 'the count of requests cannot be read');
+  const open = (account: string, flags: number): number => {
+    try {
+      const dir = lstatSync(folder);
+      if (!dir.isDirectory() || (dir.mode & 0o077) !== 0) throw damaged();
+      const fd = openSync(pathOf(account), flags | constants.O_NOFOLLOW, 0o600), s = fstatSync(fd);
+      if (!s.isFile() || (s.mode & 0o077) !== 0) { closeSync(fd); throw damaged(); }
+      return fd;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT' && existsSync(folder)) return -1; throw damaged(); }
+  };
+  return {
+    durable: true,
+    spent(account) { const fd = open(account, constants.O_RDONLY); if (fd < 0) return 0; try { return fstatSync(fd).size; } finally { closeSync(fd); } },
+    take(account, limit) {
+      if (this.spent(account) >= limit) return false;
+      const { O_WRONLY, O_APPEND, O_CREAT } = constants, fresh = !existsSync(pathOf(account)), fd = open(account, O_WRONLY | O_APPEND | O_CREAT);
+      if (fd < 0) throw damaged();
+      try {
+        if (writeSync(fd, '.') !== 1) throw damaged();
+        fsyncSync(fd);
+        if (fresh) { const d = openSync(dirname(pathOf(account)), 'r'); try { fsyncSync(d); } finally { closeSync(d); } }
+        // Another process may have added its own in between. The place counts, and a byte too many stays.
+        return fstatSync(fd).size <= limit;
+      } finally { closeSync(fd); }
+    },
+  };
+}
+
 export interface Denial { readonly code: string; readonly reason: string }
 /** No name, path, prompt or licence text: only digests and codes. */
 export interface AdmissionEvent { readonly at: string; readonly action: 'check' | 'spend'; readonly grantDigest: string | null; readonly profileDigest: string | null; readonly codes: readonly string[] }
@@ -164,6 +218,8 @@ export interface AdmissionOptions {
   readonly machine: { readonly fingerprint: string; readonly device: string };
   readonly clock: Clock;
   readonly floor?: EpochFloor;
+  /** Where the budget is counted. Without one it starts again with every process, and then no real model may run. */
+  readonly ledger?: SpendLedger;
   /** The product's model-admission/v1 document. A real model needs it; a fixture has none. */
   readonly productAdmission?: unknown;
 }
@@ -200,13 +256,12 @@ function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: {
 
 export const samePerson = (a: string, b: string): boolean => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 const AUDIT_ENTRIES = 256;
-/** Requests taken from each grant in this process, whoever holds it. */
-const taken = new Map<string, number>();
 
 /** One signed grant in the hands of one caller. It holds no permission: ask `denials` every time. */
 export class NativeAdmission {
   readonly #options: AdmissionOptions;
   readonly #floor: EpochFloor;
+  readonly #ledger: SpendLedger;
   readonly #signed: SignedGrant | null;
   readonly #product: unknown;
   readonly #events: AdmissionEvent[] = [];
@@ -218,6 +273,7 @@ export class NativeAdmission {
   constructor(options: AdmissionOptions) {
     this.#options = { ...options, scope: { ...options.scope }, machine: { ...options.machine } };
     this.#floor = options.floor ?? memoryFloor();
+    this.#ledger = options.ledger ?? processLedger;
     let copy: SignedGrant | null = null;
     try { if (validate(SIGNED_JSON_SCHEMA, options.signed).valid) copy = freeze(structuredClone(options.signed) as SignedGrant); } catch { /* not plain data */ }
     this.#signed = copy;
@@ -231,8 +287,9 @@ export class NativeAdmission {
   get authority(): GrantAuthority { return this.#options.authority; }
   get grant(): NativeGrant | null { return this.#signed?.grant ?? null; }
   get productAdmission(): unknown { return structuredClone(this.#product); }
-  /** By everybody who holds this grant here. */
-  get spent(): number { return taken.get(this.#account) ?? 0; }
+  /** By everybody who holds this grant and counts in the same place. */
+  get spent(): number { return this.#ledger.spent(this.#account); }
+  get budgetSurvivesRestart(): boolean { return this.#ledger.durable; }
   get audit(): readonly AdmissionEvent[] { return this.#events; }
 
   /** Names everything a cached result or a warm model may be shared within. Another project always gets another key. */
@@ -280,15 +337,27 @@ export class NativeAdmission {
     if (g.purpose === 'training') deny('PURPOSE_UNSUPPORTED', 'an inference runtime cannot train');
     if (!g.license.permits.includes(g.purpose)) deny('LICENSE_REFUSED', `the licence review does not permit ${g.purpose}`);
     if (g.machine.fingerprint !== machine.fingerprint || g.machine.device !== machine.device) deny('MACHINE_MISMATCH', 'the grant is for other hardware');
-    if ([g.approvedBy, g.license.reviewedBy, ...(g.lineage.kind === 'converted' ? [g.lineage.reviewedBy] : [])].some((p) => samePerson(p, g.requestedBy))) deny('SELF_APPROVAL', 'whoever asked cannot approve or review');
+    if ([g.approvedBy, g.license.reviewedBy, ...(g.lineage.kind === 'original' ? [] : [g.lineage.reviewedBy])].some((p) => samePerson(p, g.requestedBy))) deny('SELF_APPROVAL', 'whoever asked cannot approve or review');
 
     const b = g.budgets;
     const over = [['memory', memory.limitBytes, b.memoryBytes], ['context', identity.contextTokens, b.contextTokens], ['output', limits.maxOutputTokens, b.outputTokens], ['time', limits.maxWallMs, b.wallMs]] as const;
     for (const [what, asked, allowed] of over) if (asked > allowed) deny('BUDGET_REFUSED', `the profile allows more ${what} than the grant`);
-    if (this.spent >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`);
+    try { if (this.spent >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`); } catch { deny('BUDGET_UNREADABLE', 'the count of requests cannot be read'); }
+    this.#checkTraining(g, deny);
 
     out.push(...standingDenials(authority, this.#floor, g, this.digest!, clock.now()));
     return out;
+  }
+
+  /** Withdrawing the data or the training takes back every model that was made with it. */
+  #checkTraining({ lineage: l, model }: NativeGrant, deny: (code: string, reason: string) => void): void {
+    if (l.kind !== 'trained') return;
+    if ((l.conversion === null) !== (l.checkpointDigest === model.weightsDigest)) deny('ADMISSION_INVALID', 'the weights are the checkpoint, or the conversion between them is named');
+    for (const [what, digest] of [['data', l.datasetDigest], ['training', l.trainingGrantDigest]] as const) {
+      let yes = false;
+      try { yes = this.#options.authority.approved(digest) === true; } catch { /* an approval that cannot be read is none */ }
+      if (!yes) deny('ADMISSION_UNAPPROVED', `the owner has not approved the ${what} behind these weights, or took it back`);
+    }
   }
 
   #checkFiles(g: NativeGrant, deny: (code: string, reason: string) => void): void {
@@ -317,8 +386,8 @@ export class NativeAdmission {
   /** Takes one request from the budget, at the last moment before a prompt leaves. */
   spend(): void {
     const limit = this.grant?.budgets.requests ?? 0;
-    const refused = this.spent >= limit;
-    if (!refused) { taken.set(this.#account, this.spent + 1); this.#paid++; }
+    const refused = !this.#ledger.take(this.#account, limit);
+    if (!refused) this.#paid++;
     this.#log('spend', this.grant?.profileDigest ?? null, refused ? ['BUDGET_EXHAUSTED'] : []);
     if (refused) throw new Refusal('BUDGET_EXHAUSTED', `all ${limit} requests of this grant are spent`);
   }

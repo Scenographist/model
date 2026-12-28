@@ -9,7 +9,7 @@ A model can run here only when a signed grant names it exactly and the owner has
 | Part | Bound to |
 | --- | --- |
 | Model | id, source commit, format, quantization, digests of weights, config, tokenizer and chat template, and every file with its size and SHA-256 |
-| Conversion | none, or the source digest and commit, the converter and its digest, the arguments, and who reviewed it |
+| Origin | the original weights; or a conversion, with the source digest and commit, the converter and its digest, the arguments and the reviewer; or our own training, with the digests of data, recipe, training grant and checkpoint, a conversion if there was one, and the reviewer |
 | Runtime | name, version, build digest, launch digest |
 | Licence | SPDX id, digest of the text, who read it, and the purposes that reading permits |
 | Use | one purpose, one tenant and project, one machine and device |
@@ -22,7 +22,7 @@ The signature is Ed25519 over a line that names the schema, then canonical JSON.
 
 ## When it is checked
 
-Before a load, before each request, again after the tokens of the prompt are counted, and before a warm model or a cached result is reused. A denial at any of these unloads the model. Files are opened only after the first check. `openArtifacts` then hashes them through open descriptors and hands those descriptors on, so a path that is swapped later changes nothing.
+Before a load, before each request, again after the tokens of the prompt are counted, before a warm model or a cached result is reused, and once more when the answer is there. An answer whose permission ended while it was made or reviewed is given to nobody, is not signed, and still counts in the budget. A denial at any of these unloads the model. Files are opened only after the first check. `openArtifacts` then hashes them through open descriptors and hands those descriptors on, so a path that is swapped later changes nothing.
 
 `evaluation`, `serving` and `training` are separate purposes. A grant for one never works for another, and an inference runtime refuses `training` always.
 
@@ -31,7 +31,7 @@ Before a load, before each request, again after the tokens of the prompt are cou
 | Place | State |
 | --- | --- |
 | Product pin `0c376906` | No model admission at all |
-| Product main `fe546ba4` | `sceno.intelligence.model-admission/v1`, for the purpose `qualification` only. It is not signed: the owner approves its digest |
+| Product main `fe546ba4`, and unchanged at `819c4703` | `sceno.intelligence.model-admission/v1`, for the purpose `qualification` only. It is not signed: the owner approves its digest |
 | Missing there | tokenizer, config and template digests; conversion; project; budgets; revocation epoch; the purposes `serving` and `training` |
 
 `REVIEWED_AUTHORITY` in `src/runtime/activation.ts` is `null`. No option or environment variable changes it. Tests pass a made-up review to the inner function to show what a real one would open; the gateway cannot do that.
@@ -73,7 +73,8 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 
 ## Limits
 
-- The request budget is counted for each grant in the memory of one process, however many objects hold the grant. A restart or a second process starts it again; the epoch does not go back, when `fileFloor` is used.
+- With `fileLedger` the request budget survives a restart and is shared by all processes that use the folder. Without it a fixture counts in the memory of one process, and a real model is refused with `BUDGET_NOT_DURABLE`. Whoever can delete the file can start the count again. The epoch does not go back, when `fileFloor` is used.
+- Weights that we trained need the owner's word on the data and on the training grant, by digest, at every check. This repository cannot see whether the data behind a digest was withdrawn elsewhere.
 - "Not the same person" compares names. It cannot show who is behind a name.
 - The synthetic authority signs with a key that is new in every process. It can start a fixture and nothing else.
 - Someone with write access to an open file can still change it in place. `unchanged()` notices that; it does not prevent it. Files that group or others can write to are refused.
@@ -86,4 +87,4 @@ node bin/run-tests.mjs tests/admission/native-grant.test.ts tests/admission/arti
 
 ## Undo
 
-Revert the commit. The older fixture grant and every existing caller are unchanged, and nothing is stored unless a caller chooses `fileFloor`.
+Revert the commit. The older fixture grant and every existing caller are unchanged, and nothing is stored unless a caller chooses `fileFloor` or `fileLedger`.

@@ -77,7 +77,7 @@ test('each scenario stops where it should, and ends on an allowed generation or 
     'memory-pressure': ['memory-pressure', 'INSUFFICIENT_MEMORY', 'failed', 0, PREVIOUS, false],
     'unsafe-output': ['unsafe-output', 'UNKNOWN_TOOL', 'passed', 3, PREVIOUS, true],
     'failed-smoke-case': ['degraded-accuracy', 'WRONG_ANSWER', 'passed', 2, PREVIOUS, true],
-    'revoked-during-run': ['revoked-rights', 'STALE_KEY', 'passed', 1, PREVIOUS, true],
+    'revoked-during-run': ['revoked-rights', 'ADMISSION_STALE', 'passed', 1, PREVIOUS, true],
     'containment-failure': ['containment-failure', 'CONNECTION_ATTEMPTED', 'passed', 1, null, true],
     'interrupted-uninstall': [null, null, 'passed', 3, PREVIOUS, true],
     'disabled-backend': ['missing-approval', 'BACKEND_DISABLED', 'not-run', 0, PREVIOUS, false],
