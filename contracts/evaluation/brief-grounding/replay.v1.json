@@ -176,6 +176,7 @@
   },
   "cues": [],
   "wishes": [],
+  "handoff": null,
   "evidence": {
    "candidates": [
     "cand-79158c64f774ae2a",
@@ -269,6 +270,6 @@
    "contextSha256": null,
    "model": null
   },
-  "sha256": "71ebb1c046828ad883f01c3ca4b07e2cc4e6a2d90db57d77c0c8628009c39e8f"
+  "sha256": "a1009be5a18082aa7ebf66b95aa6cefed6cfcf875db25bd863870215725b2188"
  }
 }

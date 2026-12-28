@@ -1,6 +1,6 @@
 """Counts how often the rules agree with labels that the same author wrote (#340).
 
-    python -m scenographist_ml.brief.evaluate [--set dev|heldout] [--decider rules] [--failures]
+    python -m scenographist_ml.brief_comparison.evaluate [--set dev|heldout] [--decider rules] [--failures]
 
 It ends with 0 when every mandatory gate holds and with 2 when one doesn't. No model takes part, and agreement between
 rules and labels of one author says nothing about how well anything understands people.
@@ -233,7 +233,7 @@ def _met(name: str, least: float, decided: int, exact: int, of: int) -> bool:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m scenographist_ml.brief.evaluate", description=__doc__)
+    p = argparse.ArgumentParser(prog="python -m scenographist_ml.brief_comparison.evaluate", description=__doc__)
     p.add_argument("--set", choices=SETS, default="dev")
     p.add_argument("--decider", choices=[*DECIDERS], default="rules")
     p.add_argument("--failures", action="store_true", help="also list every case that is not right")

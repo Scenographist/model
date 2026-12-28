@@ -5,11 +5,11 @@ from random import Random
 
 import pytest
 
-from scenographist_ml.brief.evaluate import cases
-from scenographist_ml.brief.geometry import gap
-from scenographist_ml.brief.ground import answer, ground
-from scenographist_ml.brief.intent import Brief, Grounded, Viewer, revision
-from scenographist_ml.brief.words import lexicon
+from scenographist_ml.brief_comparison.evaluate import cases
+from scenographist_ml.brief_comparison.geometry import gap
+from scenographist_ml.brief_comparison.ground import answer, ground
+from scenographist_ml.brief_comparison.intent import Brief, Grounded, Viewer, revision
+from scenographist_ml.brief_comparison.words import lexicon
 
 from .helpers import ASKED, brief, close, counted_gap, one, thing, way
 

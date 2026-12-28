@@ -1,1 +1,1 @@
-"""Turns an ordinary sentence about a scene into a typed request, a question, or a refusal (#340)."""
+"""Reads a design brief in ordinary words into a request for the planner, or into one question. See docs/ml/brief.md."""

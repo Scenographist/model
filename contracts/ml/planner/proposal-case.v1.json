@@ -794,12 +794,13 @@
     "leftToHardChecks": [],
     "program": {
      "id": "sceno-native",
-     "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+     "sha256": "0e6c98985453d832ccebfe3115a968b0449922a655b843ea6999e76f513298e5"
     },
     "questionSha256": "66bc4bb5436c17d756d86eae310a26bea0d71a40b0b49cdc14663ace574b5a3a",
     "status": "alternatives"
    }
   },
+  "handoff": null,
   "permission": "grant-1",
   "proposalOnly": true,
   "reason": null,
@@ -826,6 +827,6 @@
     "value": 3.5
    }
   ],
-  "sha256": "23a3ff287c9373c4d672128e18c7e9cad25188458bd1859b0a60ad40db266fa0"
+  "sha256": "4a7a9a001a2cf1631dfd2a075a2b1e8da2a0c686f18e48ae95312cc6122509fe"
  }
 }

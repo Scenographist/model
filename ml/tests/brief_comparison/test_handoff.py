@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from scenographist_ml.brief.evaluate import CONTRACTS
-from scenographist_ml.brief.ground import ground
-from scenographist_ml.brief.handoff import Handoff, handoff, measured, replay
-from scenographist_ml.brief.intent import Brief
+from scenographist_ml.brief_comparison.evaluate import CONTRACTS
+from scenographist_ml.brief_comparison.ground import ground
+from scenographist_ml.brief_comparison.handoff import Handoff, handoff, measured, replay
+from scenographist_ml.brief_comparison.intent import Brief
 from scenographist_ml.canonical import sha256_hex
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.baseline import Revision, revision_of
@@ -50,7 +50,7 @@ class Recorded:
             got = self.native.ask(operation, texts, check).decode()
             if RECORD:
                 self.held = {
-                    "about": "What sceno-native answered to the questions of ml/tests/brief/test_handoff.py",
+                    "about": "What sceno-native answered to the questions of ml/tests/brief_comparison/test_handoff.py",
                     "programSha256": self.sha256, "answers": dict(sorted({**self.held["answers"], key: got}.items())),
                 }  # fmt: skip
                 ANSWERS.write_text(json.dumps(self.held, indent=1, ensure_ascii=False) + "\n")
@@ -120,13 +120,16 @@ def test_a_place_that_is_taken_is_not_proposed() -> None:
     assert p.status == "abstained" and failed == [] and p.body["edit"] is None
 
 
-def test_cues_stand_beside_the_edit() -> None:
+def test_a_cue_sends_the_whole_brief_to_a_person() -> None:
+    """The product has no operation for a cue. The move goes with it, so nothing is done by halves (#342)."""
     b = brief("Move the red chair 0.5 m stage left and start the storm 10 s after dusk.", "stage")
     h = hand(b)
     p, failed, _ = go(b, h)
-    assert p.status == "proposed" and failed == [] and any(u.startswith("cue") for u in h.unsaid)
-    cues: Any = p.body["cues"]
-    assert [(c["cueId"], c["toTick"]) for c in cues] == [("storm", 70 * 705_600_000)]
+    assert (p.status, p.reason, p.body["edit"]) == ("abstained", "cue-needs-a-person", None)
+    assert failed == [] and any(u.startswith("cue") for u in h.unsaid)
+    by_hand: Any = p.body["handoff"]
+    assert [(c["cueId"], c["plannedTick"]) for c in by_hand["cues"]] == [("storm", 70 * 705_600_000)]
+    assert by_hand["heldEdit"]["body"]["actions"][0]["op"]["type"] == "move"
 
 
 def test_a_newer_scene_stops_it() -> None:
@@ -145,7 +148,7 @@ def test_a_result_that_misses_is_seen(monkeypatch: pytest.MonkeyPatch) -> None:
     off = replace(p, body=body)
     assert [f["kind"] for f in measured(b, h, off)] == ["gap", "position"]
     # Also when it is the planner that gives it back.
-    monkeypatch.setattr("scenographist_ml.brief.handoff.run", lambda *_: off)
+    monkeypatch.setattr("scenographist_ml.brief_comparison.handoff.run", lambda *_: off)
     assert [f["kind"] for f in go(b, h)[1]] == ["gap", "position"]
 
 
