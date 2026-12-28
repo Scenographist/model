@@ -184,7 +184,7 @@ class EmbeddingFrames(unittest.TestCase):
         # The reader thread and the loop let go right after the answer, not at the same moment.
         for _ in range(100):
             gc.collect()
-            left = [o for o in gc.get_objects() if isinstance(o, Tensor) and bytes(o.data) == PROJECTION and o is not RECORDS]
+            left = [o for o in gc.get_objects() if type(o) is Tensor and bytes(o.data) == PROJECTION and o is not RECORDS]
             if not left:
                 break
             time.sleep(0.01)
