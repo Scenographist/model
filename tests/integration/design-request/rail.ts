@@ -82,7 +82,10 @@ async function refusals(programs: Programs, host: Host): Promise<RailCase[]> {
     'a-script': (d) => ask(host, d, { service: { accepts: 'model' } }), 'other-key': (d) => ask(host, d, { service: { key: new Uint8Array(32) } }),
     gone: async (d) => {
       const stop = new AbortController(), before = host.asked(), waiting = setInterval(() => { if (host.asked() > before) { clearInterval(waiting); stop.abort(); } }, 2);
-      try { return await ask(host, d, { signal: stop.signal }); } finally { clearInterval(waiting); }
+      const r = await ask(host, d, { signal: stop.signal }).finally(() => { clearInterval(waiting); });
+      // The service has one place, and it is free again when it says so. The planner may not go on for nobody.
+      for (let i = 0; i < 500; i++) { const end = host.observed(r.requestId).find((s) => s.stage === 'said'); if (end) return { ...r, code: end.reason ?? null }; await new Promise((f) => { setTimeout(f, 10); }); }
+      return { ...r, code: 'STILL_BUSY' };
     },
     'locked-after': (d) => ask(host, d, { after: change((s) => { s.objects.find((o) => o.id === 'case')!['locked'] = true; }) }),
   };

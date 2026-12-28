@@ -47,7 +47,7 @@
    { "id": "unsigned", "what": "the reply comes without its signature", "status": 502, "code": null },
    { "id": "a-script", "what": "the product wants a model, and a script answered", "status": 502, "code": null },
    { "id": "other-key", "what": "the product signs with another key", "status": 503, "code": "UNAUTHENTICATED" },
-   { "id": "gone", "what": "the person leaves while the planner works", "status": 503, "code": null },
+   { "id": "gone", "what": "the person leaves while the planner works", "status": 503, "code": "CANCELLED" },
    { "id": "locked-after", "what": "somebody locks the case after the answer", "status": 200, "code": "blocked" }
   ]
  },
