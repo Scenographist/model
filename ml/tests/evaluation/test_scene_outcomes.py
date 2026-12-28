@@ -84,10 +84,19 @@ def changed_oracles() -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
-def test_a_changed_oracle_is_noticed_by_the_answers_written_by_hand() -> None:
-    silent = [name for name, cases in changed_oracles() if all(verdict(cases, s) == s["wanted"] for s in SAMPLES)]
-    # A locked body stays as it is, whatever the oracle allows. So these three changes have no effect, and rightly.
-    assert silent == ["gallery-passage: pillar may change", "forest-lantern: oak may change", "stage-door: tower may change"]
+def test_every_changed_oracle_is_noticed() -> None:
+    changed, refused, silent = changed_oracles(), [], []
+    for name, cases in changed:
+        try:
+            so.check_cases(cases)
+        except Refusal:
+            refused.append(name)
+            continue
+        if all(verdict(cases, s) == s["wanted"] for s in SAMPLES):
+            silent.append(name)
+    assert (len(changed), silent) == (58, [])
+    # No answer can show these: a locked body stays as it is, whatever a condition allows. So the case itself is refused.
+    assert refused == ["gallery-passage: pillar may change", "forest-lantern: oak may change", "stage-door: tower may change"]
 
 
 def test_the_cases_are_frozen(tmp_path: Path) -> None:
