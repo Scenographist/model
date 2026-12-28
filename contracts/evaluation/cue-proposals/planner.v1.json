@@ -1,0 +1,345 @@
+{
+ "schema": "sceno.model.cue-planner-outputs/v1",
+ "note": "What the planner answered to one brief: move the case, and start the cue dusk at tick 900. Copied from the program, without its evidence. The first commit lost the cue, the second one keeps it.",
+ "scene": {
+  "schema": "sceno.model.cue-scene/v1",
+  "note": "The scene of ml/tests/planner/test_pipeline.py on the planner's branch (#345).",
+  "project": "project-1",
+  "scene": "scene-1",
+  "revision": 3,
+  "clock": {
+   "ticksPerSecond": 705600000,
+   "origin": "show-start"
+  },
+  "score": {
+   "version": 1,
+   "frameRate": {
+    "num": 25,
+    "den": 1
+   },
+   "durationTicks": 2000,
+   "loop": null,
+   "tracks": [
+    {
+     "id": "dawn-light",
+     "target": {
+      "kind": "light",
+      "id": "dawn"
+     },
+     "param": "intensity",
+     "base": 0
+    },
+    {
+     "id": "dusk-light",
+     "target": {
+      "kind": "light",
+      "id": "dusk"
+     },
+     "param": "intensity",
+     "base": 0
+    }
+   ],
+   "cues": [
+    {
+     "id": "dawn",
+     "order": 0,
+     "trigger": {
+      "type": "time",
+      "at": 0
+     },
+     "changes": [
+      {
+       "trackId": "dawn-light",
+       "curve": "step",
+       "points": [
+        {
+         "at": 0,
+         "value": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "dusk",
+     "order": 0,
+     "trigger": {
+      "type": "time",
+      "at": 1500
+     },
+     "changes": [
+      {
+       "trackId": "dusk-light",
+       "curve": "step",
+       "points": [
+        {
+         "at": 0,
+         "value": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "objects": [
+   {
+    "id": "bar",
+    "position": [
+     -3,
+     0.5,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "case",
+    "position": [
+     -1.5,
+     0.5,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "door",
+    "position": [
+     4.5,
+     0.5,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "lamp",
+    "position": [
+     3,
+     1.5,
+     3
+    ],
+    "size": [
+     0.2,
+     3,
+     0.2
+    ]
+   }
+  ],
+  "points": {},
+  "anchors": [],
+  "rules": []
+ },
+ "wishes": [
+  {
+   "cue": "dusk",
+   "at": {
+    "value": 900,
+    "unit": "tick",
+    "ticksPerSecond": 705600000
+   }
+  }
+ ],
+ "answers": [
+  {
+   "commit": "19b4da7a",
+   "cueMayMove": false,
+   "proposal": {
+    "candidateId": "cand-f2da1c072dfd7c1d",
+    "cues": [],
+    "edit": {
+     "baseRevision": 3,
+     "body": {
+      "actions": [
+       {
+        "kind": "operation",
+        "op": {
+         "id": "case",
+         "position": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0
+         },
+         "type": "move"
+        },
+        "units": {
+         "angle": "deg",
+         "length": "m"
+        }
+       }
+      ],
+      "kind": "edit",
+      "openQuestions": []
+     },
+     "contract": "scenographist-model.edit-request/v1",
+     "intent": "Give the case more room",
+     "mayChange": {
+      "case": [
+       "position"
+      ]
+     },
+     "projectId": "project-1",
+     "sceneDigest": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "sceneId": "scene-1"
+    },
+    "epoch": 4,
+    "permission": "grant-1",
+    "proposalOnly": true,
+    "reason": null,
+    "scene": {
+     "documentSha256": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "projectId": "project-1",
+     "revision": 3,
+     "sceneId": "scene-1",
+     "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+    },
+    "schema": "sceno.model.layout-proposal/v1",
+    "status": "proposed"
+   }
+  },
+  {
+   "commit": "e2fbad77",
+   "cueMayMove": true,
+   "proposal": {
+    "candidateId": "cue-3ff93c128cbdc1fd",
+    "cues": [
+     {
+      "cueId": "dusk",
+      "fromTick": 1500,
+      "toTick": 900
+     }
+    ],
+    "edit": {
+     "baseRevision": 3,
+     "body": {
+      "actions": [
+       {
+        "kind": "operation",
+        "op": {
+         "id": "case",
+         "position": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0
+         },
+         "type": "move"
+        },
+        "units": {
+         "angle": "deg",
+         "length": "m"
+        }
+       }
+      ],
+      "kind": "edit",
+      "openQuestions": []
+     },
+     "contract": "scenographist-model.edit-request/v1",
+     "intent": "Give the case more room",
+     "mayChange": {
+      "case": [
+       "position"
+      ]
+     },
+     "projectId": "project-1",
+     "sceneDigest": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "sceneId": "scene-1"
+    },
+    "epoch": 4,
+    "permission": "grant-1",
+    "proposalOnly": true,
+    "reason": null,
+    "scene": {
+     "documentSha256": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "projectId": "project-1",
+     "revision": 3,
+     "sceneId": "scene-1",
+     "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+    },
+    "schema": "sceno.model.layout-proposal/v2",
+    "status": "proposed",
+    "wishes": [
+     {
+      "kind": "distance",
+      "met": true,
+      "missedBy": 2,
+      "missedByAfter": 0,
+      "refs": [
+       "bar",
+       "case"
+      ],
+      "unit": "m",
+      "value": 3.5
+     },
+     {
+      "kind": "cue",
+      "met": true,
+      "missedBy": 8.503401360544218e-07,
+      "missedByAfter": 0,
+      "refs": [
+       "dusk"
+      ],
+      "unit": "s",
+      "value": 900
+     }
+    ]
+   }
+  },
+  {
+   "commit": "e2fbad77",
+   "cueMayMove": false,
+   "proposal": {
+    "candidateId": null,
+    "cues": [],
+    "edit": null,
+    "epoch": 4,
+    "permission": "grant-1",
+    "proposalOnly": true,
+    "reason": "cue-not-met",
+    "scene": {
+     "documentSha256": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "projectId": "project-1",
+     "revision": 3,
+     "sceneId": "scene-1",
+     "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+    },
+    "schema": "sceno.model.layout-proposal/v2",
+    "status": "abstained",
+    "wishes": [
+     {
+      "kind": "distance",
+      "met": null,
+      "missedBy": 2,
+      "missedByAfter": null,
+      "refs": [
+       "bar",
+       "case"
+      ],
+      "unit": "m",
+      "value": 3.5
+     },
+     {
+      "kind": "cue",
+      "met": null,
+      "missedBy": 8.503401360544218e-07,
+      "missedByAfter": null,
+      "refs": [
+       "dusk"
+      ],
+      "unit": "s",
+      "value": 900
+     }
+    ]
+   }
+  }
+ ]
+}
