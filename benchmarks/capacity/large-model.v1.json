@@ -1,0 +1,27 @@
+{
+  "schema": "sceno.model.capacity-plan/v1",
+  "about": "Mixed work of six projects on one machine that nobody has, with a large model for each project. Sizes and speeds are assumed, to show how the gate behaves and where it stops. No figure here is a measurement or a promise.",
+  "evidence": "simulated",
+  "seed": 332,
+  "minutes": 60,
+  "drainMinutes": 20,
+  "projects": 6,
+  "busyProjectShare": 0.4,
+  "contexts": [4096, 16384, 32768],
+  "concurrency": [1, 2, 4, 8],
+  "load": [0.25, 0.5, 1, 2, 4],
+  "machine": { "cores": 12, "hostBytes": 68719476736, "deviceBytes": 0, "reserveShare": 0.2, "acceleratorPlaces": 1 },
+  "model": { "weightsBytes": 17179869184, "kvBytesPerToken": 131072, "workspaceBytes": 1073741824, "loadMs": 20000, "readTokensPerSecond": 1500, "writeTokensPerSecond": 60, "slowdownPerLane": 0.35, "hostBytesPerRequest": 268435456 },
+  "text": {
+    "interactive": { "perMinute": 4, "contextShare": 0.25, "outputTokens": 200, "deadlineMs": 60000 },
+    "engineering": { "perMinute": 0.5, "contextShare": 0.6, "outputTokens": 1200, "deadlineMs": 600000 }
+  },
+  "jobs": {
+    "embedding": { "perMinute": 2, "ms": 3000, "cores": 1, "bytes": 1073741824, "deadlineMs": 600000, "level": "batch" },
+    "geometry": { "perMinute": 6, "ms": 1500, "cores": 2, "bytes": 536870912, "deadlineMs": 30000, "level": "interactive" },
+    "render": { "perMinute": 0.5, "ms": 60000, "cores": 4, "bytes": 8589934592, "deadlineMs": 1200000, "level": "batch" }
+  },
+  "cancelShare": 0.03,
+  "policy": { "running": 16, "waiting": 64, "projectRunning": 6, "projectWaiting": 24, "projectShare": 0.6, "agingMs": 60000 },
+  "limits": { "firstTextP95Ms": 20000, "refusedShare": 0.02, "longestWaitMs": 300000 }
+}

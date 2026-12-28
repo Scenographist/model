@@ -374,6 +374,18 @@ test('work that blocks the thread past its budget is refused on the real clock',
   assert.equal(gateway.state, 'closed');
 });
 
+test('on a shared model, a limit that the caller chose ends the request and not the model', async () => {
+  const profile = fixtureProfile({ limits: { ...fixtureProfile().limits, maxWallMs: 50 } }), after = async (shared: boolean, hang: 'polite' | 'deaf', maxWallMs?: number): Promise<string> => {
+    const backend = fixtureBackend(profile, { respond: () => [{ hang }] });
+    const gateway = new Gateway({ profile, backend, grant: fixtureGrant(digestJson(profile), Date.now()), epoch: () => 1, deviceBytes: 8192, clock: systemClock, shared });
+    await gateway.load();
+    assert.equal((await gateway.generate({ prompt: 'p', output: TEXT, ...(maxWallMs ? { maxWallMs } : {}) })).record.outcome, 'WALL_BUDGET_EXCEEDED');
+    return gateway.state;
+  };
+  // Without other callers, at the limit of the profile, or when it does not stop, the runtime counts as hung.
+  assert.deepEqual(await Promise.all([after(true, 'polite', 10), after(false, 'polite', 10), after(true, 'polite'), after(true, 'deaf', 10)]), ['ready', 'closed', 'closed', 'quarantined']);
+});
+
 test('revocation while the prompt is being counted stops it from being generated', async () => {
   let epoch = 1;
   const { gateway, backend } = setup({ epoch: () => epoch, backend: { count: async () => { epoch = 2; } } });
