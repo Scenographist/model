@@ -12,7 +12,7 @@ From the repository root with the approved Python environment available and outb
 (cd ml && PYTHONPATH=src python3 -m unittest tests.retrieval.test_worker tests.retrieval.test_release tests.protocol.test_serve tests.protocol.test_vectors)
 export SCENO_EMBED_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 export SCENO_EMBED_NUMPY="$(python3 -c 'import numpy; print(numpy.__version__)')"
-node --test tests/retrieval/worker.integration.ts tests/retrieval/embedding.test.ts
+node --test tests/retrieval/worker.integration.ts tests/retrieval/embedding.test.ts tests/retrieval/embed-worker.test.ts
 ```
 
 The integration file is explicit so a Node-only environment does not appear to have verified a Python child. The fixture launcher in the test package fixes time to 1000 ms for the historical examples. Never use that clock for a live request. The case matrix covers both dtypes, an empty vector, cancellation before dispatch, a dropped source, malformed buffers, output bounds, profile and account isolation. Synthetic size checks use repeated text with different subjects and 1, 32 and 128 rows. They only exercise transport and shape.
@@ -25,4 +25,24 @@ A withdrawal reaches a warm worker in one of three ways: a request with a higher
 
 ## Deployment boundary
 
-The host must handle scope, process confinement, memory limits, revocation delivery, worker disposal and a final release check. This fixture child has no live withdrawal control channel. Keep agent registration off until the separate #293 integration runs with those controls. To remove this experiment stop the child and revert this change. Preserve the release checks in #335.
+The host must handle scope, process confinement, memory limits, revocation delivery, worker disposal and a final release check. The fixture child has no channel for news of a withdrawal. `EmbedProcess` in `src/retrieval/embed-worker.ts` does without one: it ends the process.
+
+## The consumer
+
+`EmbedProcess` holds one process for one project and is off until somebody makes one. For each request it
+
+1. asks whether the work is allowed, and only then reads the texts;
+2. asks again before anything is sent, and twice before a vector is given out;
+3. refuses the result if rights, epoch or time changed meanwhile, or if the answer is not exactly what was asked for.
+
+`withdraw()` counts at once: nothing that began before it is given out. It resolves when the process is gone. The process also ends when a right to its vectors runs out, after 5 minutes without work, and after any answer that was wrong. `start` is given by the host, which chooses the confinement. The integration test uses bubblewrap: no network, no capabilities and nothing to write to. It could still read other files, so a real host has to show it less.
+
+Measured on 28 December 2026 with Node 22.24, Python 3.13.18 and NumPy 2.5.5 on a shared machine with 4 cores: 0.14 s until the first answer. With records of 60 words each, all different:
+
+| Records | Vectors | Computed | Reused, middle of 20 | Reused, 95% |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 256 B | 6 ms | 3 ms | 7 ms |
+| 32 | 8 KB | 12 ms | 7 ms | 8 ms |
+| 128 | 33 KB | 45 ms | 23 ms | 31 ms |
+
+This is transport and arithmetic. It says nothing about a trained encoder, and none is admitted (#219). `model.embed` stays unavailable to agents. To remove the experiment, stop using `EmbedProcess` and revert this change. Keep the release checks of #335.

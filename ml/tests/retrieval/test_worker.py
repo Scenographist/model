@@ -125,7 +125,8 @@ class EmbeddingFrames(unittest.TestCase):
         self.parent.cancel({"protocol": "scenographist.native-compute/v1", "cancellationId": cancellation})
         self.refusal("CANCELLED")
         self.in_work = lambda: None
-        self.assertEqual(self.store.items_held(), 0)
+        # Had it gone on to the end, the vectors would be here.
+        self.assertEqual((self.store.items_held(), self.store.held()), (0, 0))
         self.ask()
         self.assertEqual(self.parent.read().control["status"], "completed")
 
