@@ -92,7 +92,7 @@ function byHand(json: object): Uint8Array {
 }
 const triangle = (material?: number) => ({ primitives: [{ attributes: { POSITION: 0 }, ...(material === undefined ? {} : { material }) }] });
 
-test('what is an object, and under which one it stands', { skip }, () => {
+test('what is an object, and under which one it stands', { skip }, async () => {
   const file = byHand({
     scene: 0, scenes: [{ nodes: [0, 3, 6, 7, 8] }], meshes: [triangle()], cameras: [{ type: 'perspective', perspective: { yfov: 1, aspectRatio: 1, znear: 0.1 } }], extensionsUsed: ['KHR_lights_punctual'],
     extensions: { KHR_lights_punctual: { lights: [{ type: 'spot', spot: { innerConeAngle: 0, outerConeAngle: Math.PI / 6 } }, { type: 'point' }] } },
@@ -106,7 +106,7 @@ test('what is an object, and under which one it stands', { skip }, () => {
       { name: 'Room', extras: { id: 'room' }, children: [9] }, { extras: { occurrenceGroupFor: 'desk' }, children: [10] }, { name: 'Desk', mesh: 0, extras: { id: 'desk' } },
     ],
   });
-  const native = read(file);
+  const native = await read(file);
   assert.deepEqual(native.items.map((i) => [i.name, i.id, i.parent, i.position]), [
     ['Table', 'table', null, [1, 0, 0]], ['Cup', 'cup', 'table', [1, 1, 0]], ['Spot', 'spot', null, [0, 0, 0]], ['Bulb', null, null, [0, 0, 0]],
     ['Mark', 'mark', null, [0, 0, 0]], ['View', null, null, [0, 0, 0]], ['Room', 'room', null, [0, 0, 0]], ['Desk', 'desk', 'room', [0, 0, 0]],
@@ -117,7 +117,7 @@ test('what is an object, and under which one it stands', { skip }, () => {
   alike(native, readGlb(file));
 });
 
-test('a movement inside a moved and scaled parent is told in the world', { skip }, () => {
+test('a movement inside a moved and scaled parent is told in the world', { skip }, async () => {
   // The numbers of the triangle serve as two times, 0 and 1 s, and two places, (0, 0, 0) and (1, 0, 0).
   const at = (byteOffset: number, count: number, type: string, more = {}) => ({ bufferView: 0, componentType: 5126, byteOffset, count, type, ...more });
   const file = byHand({
@@ -125,12 +125,12 @@ test('a movement inside a moved and scaled parent is told in the world', { skip 
     scene: 0, scenes: [{ nodes: [0, 2] }], nodes: [{ name: 'Wagon', translation: [5, 0, 0], scale: [2, 2, 2], extras: { id: 'wagon' }, children: [1] }, { name: 'Box', mesh: 0, extras: { id: 'box' } }, { name: 'Free', mesh: 0, extras: { id: 'free' } }],
     animations: [{ samplers: [{ input: 1, output: 2 }], channels: [1, 2].map((node) => ({ sampler: 0, target: { node, path: 'translation' } })) }],
   });
-  const native = read(file), motion = (id: string) => native.items.find((i) => i.id === id)!.motion;
+  const native = await read(file), motion = (id: string) => native.items.find((i) => i.id === id)!.motion;
   assert.deepEqual([motion('box'), motion('free'), motion('wagon')], [{ times: [0, 1], positions: [[5, 0, 0], [7, 0, 0]] }, { times: [0, 1], positions: [[0, 0, 0], [1, 0, 0]] }, null]);
   alike(native, readGlb(file));
 });
 
-test('a picture outside the folder is never found, and one inside the file says its kind', { skip }, () => {
+test('a picture outside the folder is never found, and one inside the file says its kind', { skip }, async () => {
   const inside = (name: string | undefined, mimeType: string) => ({ ...(name === undefined ? {} : { name }), mimeType, bufferView: 0 });
   const images = [inside('oak', 'image/png'), inside('tile', 'image/jpeg'), inside('grain.webp', 'image/png'), inside(undefined, 'image/png'), { uri: 'near.png' }, { uri: 'my%20oak.png' }, { uri: 'gone.png' }, { uri: '../secret.png' }];
   const file = byHand({
@@ -138,7 +138,7 @@ test('a picture outside the folder is never found, and one inside the file says 
     materials: images.map((_, index) => ({ name: `m${index}`, pbrMetallicRoughness: { baseColorTexture: { index } } })),
   });
   // Even if somebody lists it, it is not beside the file.
-  const native = read(file, ['near.png', 'my oak.png', '../secret.png', 'secret.png']);
+  const native = await read(file, ['near.png', 'my oak.png', '../secret.png', 'secret.png']);
   assert.deepEqual(native.items[0]!.materials!.map((m) => m.textures), [['oak.png'], ['tile.jpg'], ['grain.webp'], ['embedded'], ['near.png'], ['my%20oak.png'], ['gone.png'], ['../secret.png']]);
   assert.deepEqual(native.files.map((f) => [f.path, f.found]), [['near.png', true], ['my%20oak.png', true], ['gone.png', false], ['../secret.png', false]]);
 });
