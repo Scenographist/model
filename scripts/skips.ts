@@ -32,13 +32,14 @@ export interface Entry {
 }
 export interface Inventory { schema: 'sceno.model.skipped-tests/v1'; note: string; entries: Entry[] }
 export interface Totals { readonly skipped: number; readonly todo: number; readonly failed: number; readonly cancelled: number }
+export interface Failure { readonly failed: string; readonly file: string | null; readonly why: string }
 
 const root = fileURLToPath(new URL('../', import.meta.url)), LIST = join(root, 'contracts/testing/skips.v1.json');
 
-export function readEvents(text: string): { skips: Skip[]; totals: Totals | null } {
-  const lines = text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Skip | { totals: Totals | null });
+export function readEvents(text: string): { skips: Skip[]; failures: Failure[]; totals: Totals | null } {
+  const lines = text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Skip | Failure | { totals: Totals | null });
   const last = lines.at(-1);
-  return { skips: lines.filter((l): l is Skip => 'test' in l), totals: last && 'totals' in last ? last.totals : null };
+  return { skips: lines.filter((l): l is Skip => 'test' in l), failures: lines.filter((l): l is Failure => 'failed' in l), totals: last && 'totals' in last ? last.totals : null };
 }
 
 export function problemsOf(list: Inventory, skips: readonly Skip[], totals: Totals | null): string[] {
@@ -89,12 +90,13 @@ function run(renderer: boolean): string {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), from = args.indexOf('--from'), renderer = args.includes('--with-renderer');
   if (renderer && (args.includes('--write') || !process.env.SCENO_BPY_PYTHON)) { console.error('--with-renderer needs SCENO_BPY_PYTHON and does not go with --write'); process.exit(2); }
-  const { skips, totals } = readEvents(from >= 0 ? readFileSync(args[from + 1]!, 'utf8') : run(renderer));
+  const { skips, failures, totals } = readEvents(from >= 0 ? readFileSync(args[from + 1]!, 'utf8') : run(renderer));
   let list = JSON.parse(readFileSync(LIST, 'utf8')) as Inventory;
   if (args.includes('--write')) { list = renew(list, skips); writeFileSync(LIST, `${JSON.stringify(list, null, 1)}\n`); }
   if (renderer) list = withRenderer(list);
   const found = problemsOf(list, skips, totals), n = (k: 'tests' | 'groups'): number => list.entries.reduce((a, e) => a + e[k].length, 0);
   for (const p of found) console.error(p);
+  for (const f of failures) console.error(`Failed or cut off: ${f.file ?? '-'}: ${f.failed}: ${f.why}`);
   console.log(`${n('tests')} skipped tests and ${n('groups')} skipped groups in ${list.entries.length} files are listed; ${found.length} problems.`);
   if (found.length) process.exitCode = 1;
 }
