@@ -34,9 +34,30 @@ An index carries its project, scene, revision, digest and the reader's view, and
 - Contacts at the very end of 4,000 motions, and the k first of many equal boxes, against a loop.
 - 720 moving boxes and 720 segments against Python's rational numbers (`scripts/native-exact-sweeps.py`): whole numbers, tenths, 10 km away, very small, flat boxes, corners missed by one step of an `f64`.
 - 36,000 random questions against a loop over every box, before and after `refit`. 18,000 segments against a loop over every face.
+- The same question asked in another way (`tests/metamorphic.rs`): see below.
 - The exact TypeScript references `sweptAabb` and `aabbOverlap`, and the check of this repository for every accelerator, `verifyAccelerator`, through the real program.
 - The comparison with TypeScript found a fault that only the optimised program had: a contact at time -0 was sorted before one at 0. In Rust the sign of `max(0, -0)` is open, and the compiler used that. Tests of these crates have to run with `cargo test` **and** `cargo test --release`.
 - 27 damaged versions of this code, all noticed by the tests. The first run left 6 unnoticed: 2 were code that did nothing and are gone, and the tests were made stronger for the rest.
+
+### The same question in another way
+
+The boxes, rays, triangles and meshes of `tests/metamorphic.rs` have whole eighths of a metre as coordinates. So they can be moved by up to 8 km, turned by quarters and mirrored without any rounding. The answers then have to be the same to the last bit. What they have to be comes from fractions of whole numbers in the test itself.
+
+| Changed | Moving boxes | Segment and triangle | Box index | Mesh index | Turned boxes | Groups in groups |
+|---|---|---|---|---|---|---|
+| moved, turned by quarters, mirrored | yes | yes | yes | yes | yes | yes, turned by any angle |
+| larger or stretched | by axis | by any whole matrix | – | – | twice | 0.25 and 3 times |
+| the other way round | the other one moves; backwards | backwards; seen from behind | – | backwards; seen from behind | yes | – |
+| numbered anew, something added or left out | – | from another corner | yes | – | other names for the sides | one more group |
+| metres, centimetres, millimetres, inches, feet | yes, also Z up | – | overlap and distance | – | yes | – |
+
+Turned boxes are turned by fractions, such as 3/5 and 4/5. Whether they are apart, touch or overlap is then known from whole numbers along the 15 directions.
+
+This showed three things that a caller has to know:
+
+- **A moving box that only just touches can be missed if the file was not in metres.** Every coordinate is rounded once on the way to metres, and a contact hangs on a sum of two. Of 2,254 to 2,338 such contacts for each unit, 1,102 to 1,260 were missed. In metres none was, and boxes that stand still keep their contact in every unit. A clearance of 1e-9 m finds all of them. All other answers were the same in every unit.
+- **Exactly the required clearance counts as in the way.** The clearance is made larger by one step of an `f64`, so that nothing is missed. Such a contact can come back as `touching: false`.
+- A plate or a rod inside a box is `touching` for `Overlap`, because they have no volume in common. For `First` it is not, because it goes through the inside.
 
 ## Speed
 

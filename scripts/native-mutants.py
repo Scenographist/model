@@ -164,6 +164,8 @@ MUTANTS = [
     ('sceno-geometry', 'tree.rs', 'if self.cost() <= before * 1.5 {', 'if true {'),
     ('sceno-geometry', 'tree.rs', 'self.nodes[i + 1].bounds.union(&self.nodes[n.at as usize].bounds)', 'self.nodes[i + 1].bounds'),
     ('sceno-geometry', 'bounds.rs', '.max(o.min[k] - self.max[k])', ''),
+    ('sceno-geometry', 'sweep.rs', 'moving: self.moving.grow(by)', 'moving: Aabb { min: self.moving.min.map(|x| x - by), ..self.moving }'),
+    ('sceno-scene', 'scene.rs', 'size[k] * scale[k].abs() / 2.0', 'size[k] * scale[k] / 2.0'),
     ('sceno-spatial', 'boxes.rs', 'if out.len() - from == cap {', 'if false {'),
     ('sceno-spatial', 'boxes.rs', '&& f.except != Some(i)', ''),
     ('sceno-spatial', 'boxes.rs', 'self.content = content(&boxes, &self.layers);', ''),
@@ -218,7 +220,7 @@ MUTANTS = [
     ('sceno-scene', 'scene.rs', 'Link::None => return Err(Error::malformed(format!("the rule {} names no object", r.id))),', 'Link::None => {}'),
 ]
 # Files whose tests are in another crate.
-TESTED_BY = {'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
+TESTED_BY = {'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene', 'sceno-spatial'], 'scene.rs': ['sceno-scene', 'sceno-spatial'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
 def run(job):
     (crate, file, old, new), home = job
     path = home / 'native/crates' / crate / 'src' / file
