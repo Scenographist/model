@@ -18,7 +18,7 @@ const MAX_JSON: usize = 16 << 20;
 const SCENE_SCHEMA: &str = "sceno.model.route-scene/v1";
 const KEEP: u64 = 100;
 
-fn parse(s: &Section) -> Result<Value> {
+pub(crate) fn parse(s: &Section) -> Result<Value> {
     Limits::check("bytes of JSON", s.bytes.len(), MAX_JSON)?;
     let text = s.as_text()?;
     let bad = |e| Error::malformed(format!("section {} is no JSON: {e}", s.tag));
@@ -61,27 +61,27 @@ fn twice(json: &str) -> serde_json::Result<Option<String>> {
 
 /// A value and where it stands, for the sentence of a refusal.
 #[derive(Clone, Copy)]
-struct At<'a> {
-    v: &'a Value,
-    what: &'a str,
+pub(crate) struct At<'a> {
+    pub(crate) v: &'a Value,
+    pub(crate) what: &'a str,
 }
 impl<'a> At<'a> {
-    fn bad(&self, why: &str) -> Error {
+    pub(crate) fn bad(&self, why: &str) -> Error {
         Error::malformed(format!("{} {why}", self.what))
     }
     /// An object with no other fields than these.
-    fn object(&self, known: &[&str]) -> Result<Fields<'a>> {
+    pub(crate) fn object(&self, known: &[&str]) -> Result<Fields<'a>> {
         let map = self.v.as_object().ok_or_else(|| self.bad("is no object"))?;
         if let Some(k) = map.keys().find(|k| !known.contains(&k.as_str())) {
             return Err(self.bad(&format!("has a field {k:?} that is not known here")));
         }
         Ok(Fields { map, what: self.what })
     }
-    fn list(&self) -> Result<impl Iterator<Item = At<'a>> + use<'a>> {
+    pub(crate) fn list(&self) -> Result<impl Iterator<Item = At<'a>> + use<'a>> {
         let (list, what) = (self.v.as_array().ok_or_else(|| self.bad("is no list"))?, self.what);
         Ok(list.iter().map(move |v| At { v, what }))
     }
-    fn text(&self) -> Result<&'a str> {
+    pub(crate) fn text(&self) -> Result<&'a str> {
         self.v.as_str().ok_or_else(|| self.bad("is no text"))
     }
     fn number(&self) -> Result<f64> {
@@ -96,7 +96,7 @@ impl<'a> At<'a> {
     fn or_null<T>(&self, read: impl Fn(&Self) -> Result<T>) -> Result<Option<T>> {
         if self.v.is_null() { Ok(None) } else { read(self).map(Some) }
     }
-    fn numbers<const N: usize>(&self) -> Result<[f64; N]> {
+    pub(crate) fn numbers<const N: usize>(&self) -> Result<[f64; N]> {
         let mut out = [0.0; N];
         let list = self
             .v
@@ -112,12 +112,12 @@ impl<'a> At<'a> {
         self.list()?.map(|p| p.numbers()).collect()
     }
 }
-struct Fields<'a> {
+pub(crate) struct Fields<'a> {
     map: &'a Map<String, Value>,
     what: &'a str,
 }
 impl<'a> Fields<'a> {
-    fn at(&self, key: &'a str) -> Result<At<'a>> {
+    pub(crate) fn at(&self, key: &'a str) -> Result<At<'a>> {
         self.find(key).ok_or_else(|| Error::malformed(format!("{} has no {key}", self.what)))
     }
     fn find(&self, key: &'a str) -> Option<At<'a>> {

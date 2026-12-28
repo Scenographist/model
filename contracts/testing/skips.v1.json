@@ -822,6 +822,26 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/sight.test.ts",
+   "tests": [
+    "a pane of the product is seen through only with a statement that counts, and stays in the way",
+    "a statement about a material holds for its objects, and only for the revision that has it",
+    "who may not see something is not told that a line is free"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 388,
+   "status": "ran and passed with everything there, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/orchestration/native-tools.test.ts",
    "tests": [
     "the real programs answer through the desk",
