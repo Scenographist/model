@@ -1,52 +1,76 @@
-# Training data that stays on the disk
+# Reading, measuring and comparing in bounded memory
 
-Issue [338](https://github.com/Scenographist/model/issues/338). Training used to keep both splits in memory and build all batches of an epoch before its first step. The pair loss made a table of all pairs of a whole batch. Now memory follows the size of a batch and not of the data set.
+Issue #338. Code: `data/stream.py`, `ranker/spool.py`, `ranker/model.py` (`Spread`), `ranker/loss.py`, `ranker/train.py`
+in `ml/src/scenographist_ml/`. It changes how a run works and not what it computes. No ranker was trained.
 
-## How it works
+## What grew before, and what bounds it now
 
-- **Reading.** `open_split` goes through a split once and checks every row against the digests of the manifest, as before. It keeps where each row is and the SHA-256 of its bytes: 105 bytes for a row. A batch is read when its step comes. A row that changed since is refused with `DATASET_CHANGED`.
-- **Files.** A split is one file or numbered ones (`samples-train.00000.jsonl`), at most 64 MB each. `write_dataset(..., rows_per_file=n)` writes them. The manifest names samples and no files, so its format and the digests of existing data sets stay as they are.
-- **Scale of the features.** A running mean and spread in float64, over training rows that aren't masked. Validation rows never enter it, and the test split can't be opened for training.
-- **Order.** From the seed and the number of the epoch, as before.
-- **Pair loss.** Up to 64 MiB for the table of pairs, the code is the old one. Above that, loss and gradient are worked out in parts. The largest batch that a recipe allows today needs 20 MiB, so no existing trajectory changes. More than 2³² comparisons are refused before memory is taken.
-- **Permission and cancelling.** Both are asked before the manifest, before every 32nd row of the first pass, before each batch, and where they were asked before. A run that is cancelled while it reads leaves the record `running, cancelled` and no weights. A withdrawn permission stops it with a refusal.
-- **Reading ahead.** `stream.ahead` can read a bounded number of batches in a thread. It is off, see below.
+| Before | Now |
+| --- | --- |
+| every scene and label of a split stayed in memory | one row at a time. Its features go to a temporary file without a name, and the scene is let go |
+| all features were joined for mean and spread | running count, mean and squares in float64 |
+| every validation batch was held | read again from the file each time |
+| all pairs of a batch at once: lists x places x places | tiles of at most 16 MiB. One pair that doesn't fit is refused before anything is allocated |
 
-## Measured
+A thread reads two batches ahead at most. What stays in memory for each list is 10 bytes, for where it is in the file.
+
+## The same numbers
+
+The old way is kept as the reference, in `ranker/bench.py` and as `pairwise_dense`. `tests/ranker/test_streaming.py`
+compares them.
+
+| | How close |
+| --- | --- |
+| rows, their order, batches, scores and losses | the same bits |
+| mean and spread as float32 | the same bits on this data, and 1e-6 in general |
+| the state after passes over 1, 10 and 100 times the data | the same digest as the old way |
+| slope of the pair loss in tiles, against all pairs at once | at most 6e-11 apart at 256 places and 3e-10 at 64 |
+| stopping in the middle and going on, against not stopping | the same bits, with optimizer and random state |
+
+Covered too: lists without an allowed candidate, with one, with ties only, with grades far apart, and of different
+length. A list without a pair adds nothing and counts nothing.
+
+## What it costs
+
+Batches of 32, 24 passes with gradients. Each cell ran in its own process with a limit of 6 GiB. The larger sets are
+copies of the frozen rows, so they take time and teach nothing, and mean and spread stay the same.
+Raw numbers: `docs/ml/evidence/ranker-streaming-2026-12-28.json`.
+
+| Lists | Way | Highest memory | Above the start | Read | Mean and spread |
+| --- | --- | --- | --- | --- | --- |
+| 400 | old | 351 MB | 37 MB | 1.6 s | 0.80 s |
+| 400 | stream | 335 MB | 21 MB | 3.1 s | 0.09 s |
+| 4,000 | old | 516 MB | 202 MB | 17.1 s | 7.9 s |
+| 4,000 | stream | 341 MB | 27 MB | 23.0 s | 0.11 s |
+| 40,000 | old | 2,214 MB | 1,900 MB | 162.8 s | 87.8 s |
+| 40,000 | stream | 408 MB | 94 MB | 245.7 s | 9.0 s |
+
+- **Ten times the rows take 6 MB more, and a hundred times 73 MB more.** The ceiling for ten times is 32 MB. The old
+  way needs 165 MB and 1,863 MB more.
+- **Reading once is slower, by 34 % to 95 %**, because the features are made and written in the same go. Each
+  epoch after that is faster, since no feature is made twice: in a separate measurement 13 steps over the 400 lists took
+  0.04 s instead of 0.71 s.
+- The index of 40,000 lists takes 476 KB of memory and their features 53 MB of disk.
+- Tiles cost no time worth naming at 256 places: 11.0 ms against 12.4 ms for 32 lists.
+- Other work ran on the same 4 processors. Take the times as rough. The memory is the count of the kernel for that process alone.
 
 ```bash
-cd ml && uv run --locked python -m tests.ranker.bench_streaming --check
+cd ml && uv run --locked sceno-ml bench-data configs/compact-set.v1.json --scales 1 10
 ```
 
-Synthetic lists, batches of 32, `compact-set/1`, 4 processors, no GPU, 28 December 2026 ([record](evidence/ranker-streaming-2026-12-28.json)). Each cell is a new process. It reads, fits the scale, computes every gradient of one epoch, validates and writes a checkpoint. There is no optimizer step, so nothing was trained.
+It takes about 2 minutes. With `--scales 100` it takes 12 and 350 MB of disk.
 
-| Training lists | Peak before | Peak now | One epoch before | One epoch now | Index |
-| --- | --- | --- | --- | --- | --- |
-| 100 | 365 MB | 365 MB | 0.18 s | 0.28 s | 13 KB |
-| 1,000 | 382 MB | 365 MB | 1.8 s | 2.8 s | 126 KB |
-| 10,000 | 551 MB | 367 MB | 17.1 s | 24.5 s | 1.3 MB |
+## Stopping and withdrawing
 
-The ceiling was set before the first run: ten times the rows may add 32 MB. They add 0.1 MB and 1.3 MB. About 255 MB of every number is Python and PyTorch, and another 75 MB belongs to writing the checkpoint.
+The grant is asked before a file is opened, every 32 rows, before each batch and at each step. When it is gone, nothing
+more is read and nothing is published. A run that was cancelled while it read ends like one that was cancelled later:
+`state` says so, and there is no `best`. The temporary file has no name, so it is gone when the process ends, however it
+ends.
 
-**The price is time.** An epoch takes about 40% longer at 10,000 lists, because rows are read and their features worked out again. Validation goes from 0.04 s to 5 s for each epoch, because its batches used to stay in memory. Looking through the files is faster than before (23 s instead of 35 s).
-
-**Reading ahead doesn't pay on a CPU.** With two batches ahead, an epoch took 28.2 s instead of 24.5 s and twice the processor time, because the features are worked out in Python. So it is off. It can help when the step runs on a GPU, which was not measured.
-
-One loss with its gradient, 32 lists:
-
-| Candidates in a list | Table of all pairs | Memory added, whole | Memory added, in parts |
-| --- | --- | --- | --- |
-| 512 | 160 MB | 128 MB | 70 MB |
-| 2,048 | 2,560 MB | 2,169 MB | 84 MB |
-
-## Limits
-
-- The set of names of a split and the manifest are in memory during the first pass, and the manifest has to fit into 64 MB. That is about 150,000 samples.
-- `read_split` still gives a whole split, for evaluation.
-- The loss in parts has no second derivative.
-- The benchmark repeats a few rooms under new names. It measures memory and time, not learning.
-- No run on CUDA or MPS.
+Mean and spread see training lists only. Neither validation nor test rows can reach them: `fit_scale` gets its batches
+from the training file, and no reader for the test split exists here.
 
 ## Going back
 
-Revert the commits of this issue. The files of data sets and checkpoints keep their format. Data that was written as numbered files has to be written again as one file.
+Revert the commits of this issue. Checkpoints have the same format and digests before and after, so either version opens
+those of the other.

@@ -8,11 +8,6 @@ from torch.nn.functional import softplus
 
 from ..errors import need
 
-#: Memory that comparing the candidates of one batch may take for a moment, beside the scores themselves.
-PAIR_BYTES = 64 * 1024 * 1024
-#: Comparisons of one batch. More is a mistake in a recipe or in the data, and would take minutes for one step.
-MAX_COMPARISONS = 2**32
-
 
 def _aligned(scores: Tensor, grades: Tensor, mask: Tensor) -> Tensor:
     need(scores.shape == grades.shape == mask.shape and scores.dim() == 2, "SHAPE_REFUSED", "scores, grades and mask differ")
@@ -20,65 +15,69 @@ def _aligned(scores: Tensor, grades: Tensor, mask: Tensor) -> Tensor:
     return torch.where(mask, scores, torch.zeros_like(scores))
 
 
-def table_bytes(lists: int, rows: int, places: int, dtype: torch.dtype) -> int:
-    """The most that comparing `rows` candidates with `places` others in each list holds at once. The test measures it."""
-    return lists * rows * places * (4 * dtype.itemsize + 4)
+#: Most bytes that the comparison of all pairs may need beside its inputs. Above it the pairs are compared in tiles.
+TEMPORARY_BYTES = 16 * 1024 * 1024
 
 
-def pairwise_logistic(scores: Tensor, grades: Tensor, mask: Tensor, budget: int = PAIR_BYTES) -> Tensor:
+def pair_bytes(rows: int, places: int, dtype: torch.dtype) -> int:
+    """For `rows` places against all places of their list: four numbers and four truth values for each pair."""
+    return rows * places * (4 * dtype.itemsize + 4)
+
+
+def pairwise_logistic(scores: Tensor, grades: Tensor, mask: Tensor, temporary_bytes: int = TEMPORARY_BYTES) -> Tensor:
     """log(1 + exp(worse - better)), the mean over the pairs of a list, then over the lists that have a pair.
 
-    When the table of all pairs doesn't fit into `budget` bytes, it is worked out in parts. Both ways give the same numbers up
-    to the last bits. In parts there is no second derivative.
+    Equal grades are no pair. The memory for the pairs grows with the square of the places, so large batches go in tiles.
+    A tile that can't hold one row of pairs is refused before anything is allocated.
     """
-    need(scores.dim() == 2, "SHAPE_REFUSED", "scores are a table")
+    need(scores.dim() == 2, "SHAPE_REFUSED", "scores, grades and mask differ")
     lists, places = scores.shape
-    # Before anything is allocated.
-    need(lists * places * places <= MAX_COMPARISONS, "LOSS_REFUSED", f"{lists} lists of {places} are too many comparisons")
+    if pair_bytes(lists * places, places, scores.dtype) <= temporary_bytes:
+        return pairwise_dense(scores, grades, mask)
+    rows = temporary_bytes // max(1, pair_bytes(1, places, scores.dtype))
+    need(rows >= 1, "BUDGET_REFUSED", "not even one place can be compared within the memory that is allowed")
+    out: Tensor = _Tiled.apply(_aligned(scores, grades, mask), grades, mask, rows)
+    return out
+
+
+class _Tiled(torch.autograd.Function):
+    """The same loss, and its slope worked out on the way. Automatic slopes would keep every tile until the end."""
+
+    @staticmethod
+    def forward(ctx: Any, s: Tensor, grades: Tensor, mask: Tensor, rows: int) -> Tensor:
+        lists, places = s.shape
+        loss, slope = torch.zeros(lists, dtype=torch.float64, device=s.device), torch.zeros(lists, places, dtype=torch.float64, device=s.device)
+        pairs = torch.zeros(lists, dtype=torch.int64, device=s.device)
+        # A row is one place of one list, compared with all places of that list.
+        for start in range(0, lists * places, rows):
+            row = torch.arange(start, min(start + rows, lists * places), device=s.device)
+            of, at = row // places, row % places
+            better = (grades[of, at].unsqueeze(1) > grades[of]) & mask[of, at].unsqueeze(1) & mask[of]
+            behind = s[of] - s[of, at].unsqueeze(1)
+            loss.index_add_(0, of, (softplus(behind) * better).sum(1).to(torch.float64))
+            pairs.index_add_(0, of, better.sum(1))
+            push = torch.sigmoid(behind) * better
+            slope.index_add_(0, of, push.to(torch.float64))
+            slope.index_put_((of, at), -push.sum(1).to(torch.float64), accumulate=True)
+        share = 1 / (pairs.clamp(min=1) * (pairs > 0).sum().clamp(min=1)).to(torch.float64)
+        ctx.save_for_backward((slope * share.unsqueeze(1)).to(s.dtype))
+        return (loss * share).sum().to(s.dtype)
+
+    @staticmethod
+    @torch.autograd.function.once_differentiable
+    def backward(ctx: Any, given: Tensor) -> tuple[Tensor, None, None, None]:
+        (slope,) = ctx.saved_tensors
+        return given * slope, None, None, None
+
+
+def pairwise_dense(scores: Tensor, grades: Tensor, mask: Tensor) -> Tensor:
+    """All pairs of all lists at once. The reference for the tiles."""
     s = _aligned(scores, grades, mask)
-    if table_bytes(lists, places, places, s.dtype) > budget:
-        need(table_bytes(1, 1, places, s.dtype) <= budget, "LOSS_REFUSED", "one candidate against its list is over the budget")
-        out: Tensor = _InParts.apply(s, grades, mask, budget)
-        return out
     better = (grades.unsqueeze(2) > grades.unsqueeze(1)) & mask.unsqueeze(2) & mask.unsqueeze(1)
     loss = softplus(s.unsqueeze(1) - s.unsqueeze(2)) * better
     pairs = better.sum((1, 2))
     # A list without a preference teaches nothing. Its loss is 0 and it is not counted.
     return (loss.sum((1, 2)) / pairs.clamp(min=1)).sum() / (pairs > 0).sum().clamp(min=1)
-
-
-class _InParts(torch.autograd.Function):
-    """Loss and gradient in one go. Leaving the gradient to autograd would keep every part until the end."""
-
-    @staticmethod
-    def forward(ctx: Any, s: Tensor, grades: Tensor, mask: Tensor, budget: int) -> Tensor:
-        lists, places = s.shape
-        one = table_bytes(1, 1, places, s.dtype)
-        # As many lists as fit with one row each, and then as many rows as fit.
-        some = min(lists, budget // one)
-        rows = min(places, budget // (one * some))
-        loss, slope, pairs = s.new_zeros(lists), torch.zeros_like(s), torch.zeros(lists, dtype=torch.int64, device=s.device)
-        for a in range(0, lists, some):
-            part = slice(a, a + some)
-            own, grade, real = s[part], grades[part], mask[part]
-            for b in range(0, places, rows):
-                r = slice(b, b + rows)
-                better = (grade[:, r, None] > grade[:, None, :]) & real[:, r, None] & real[:, None, :]
-                gap = own[:, None, :] - own[:, r, None]
-                loss[part] += (softplus(gap) * better).sum((1, 2))
-                pairs[part] += better.sum((1, 2))
-                pull = torch.sigmoid(gap).mul_(better)
-                slope[part] += pull.sum(1)
-                slope[part, r] -= pull.sum(2)
-        share = pairs.clamp(min=1) * (pairs > 0).sum().clamp(min=1)
-        ctx.save_for_backward(slope / share.unsqueeze(1))
-        return (loss / share).sum()
-
-    @staticmethod
-    @torch.autograd.function.once_differentiable
-    def backward(ctx: Any, gradient: Tensor) -> tuple[Tensor, None, None, None]:
-        (slope,) = ctx.saved_tensors
-        return gradient * slope, None, None, None
 
 
 def listwise_softmax(scores: Tensor, grades: Tensor, mask: Tensor) -> Tensor:

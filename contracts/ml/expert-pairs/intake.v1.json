@@ -1,0 +1,283 @@
+{
+ "schema": "scenographist-model.expert-intake/v1",
+ "seed": "expert-fixture-1",
+ "sources": [
+  {
+   "afterSha256": "df1a5968001c3b365eb44fe99012f46eae7918862bc29faed775190663fcdf6d",
+   "assets": [],
+   "beforeSha256": "9b999f0403e9a170911a55176b75a202a9dd4048e2e745f80a86484a5dfb1c6c",
+   "bytes": 4863,
+   "consentSha256": "cce82cc5787ea09cea723cdac1e7e2ebeae0dbee4555ea6f6b4f4ad8ef0dba86",
+   "domain": "stage",
+   "family": "family-0",
+   "holder": "made-up-studio",
+   "id": "chosen",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "7e55ec12a0ec094d9527d97c527be99ee3ab020f6344dac51aa305b9018f658f",
+   "world": "world-0"
+  },
+  {
+   "afterSha256": "0771425e8b27cb839cb3018476d7af9e95ba3a42caa886581cd78d6a497df833",
+   "assets": [],
+   "beforeSha256": "0df301b67f82d338b56df84bd29793f85091aea03fb8e4e123633f7bd95fe0ef",
+   "bytes": 4731,
+   "consentSha256": "17301f1cebb183f030dff669227c070602ee029ff1931d52bdc9482d145578e9",
+   "domain": "architecture",
+   "family": "family-1",
+   "holder": "made-up-studio",
+   "id": "tie",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "5687cfd5661d835867b3bc35052d3a7a0c9ed3bf61a3ab164f12efee88ca38a3",
+   "world": "world-1"
+  },
+  {
+   "afterSha256": "eced64a469c23d29e740e708d5b8759069cd805e43148b36de3f9a6160ebbb5e",
+   "assets": [],
+   "beforeSha256": "e3f10bf5eecafdfe62bb08479c400278bd6477ee7c7d0ce4267ff91d563ce328",
+   "bytes": 4653,
+   "consentSha256": "ab57e7c6ec9eccadc107549d3147c437a9ffb62aa5373487d38234c5d93caabe",
+   "domain": "film",
+   "family": "family-2",
+   "holder": "made-up-studio",
+   "id": "unknown",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "29bda40937eed9b37bd519ba3a42ec7aadfb69db78ec49de3e7bc86b81753c9e",
+   "world": "world-2"
+  },
+  {
+   "afterSha256": "6b28728e39ec941ec1dc696c53a61250c0d16959181dd1f84b3cb170cdfb8b46",
+   "assets": [],
+   "beforeSha256": "aac4c3ffa906071066a0cd51e706c68da28c82f3664f9d71dc6692ea693f6668",
+   "bytes": 3984,
+   "consentSha256": "a18aa4ff08c2ecae9e1c3c44a89f615af2ceb8e17f5d0b97e138f7a782b0904a",
+   "domain": "architecture",
+   "family": "family-3",
+   "holder": "made-up-studio",
+   "id": "all-rejected",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "520bfc3bc7495e95f3f4716dbe2d670ad1d9d259fbdfa1ffa2c4d3e80e435023",
+   "world": "world-3"
+  },
+  {
+   "afterSha256": "bdeded68fc442bdd0d10a10739cd0364938f4cd40360e0796b27d0803f2cc172",
+   "assets": [],
+   "beforeSha256": "c0de032f4cdea3e99fa30d78ca9a4f4961e414ff8e3f4967c7499bc1fcd58124",
+   "bytes": 4410,
+   "consentSha256": "307e530910fff2e7e2fdf0b02a3e7cd887433b0ddd0c8a66fac2eeeeba9ee63b",
+   "domain": "interior",
+   "family": "family-4",
+   "holder": "made-up-studio",
+   "id": "outside",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "236cd526d0b988bb7a5b3b58897b093e5476244023099ef1c0a9742374bccc65",
+   "world": "world-4"
+  },
+  {
+   "afterSha256": "68b732eb3ae35743f4f57f0041392a8016c9324243968eef4ce89df65a352446",
+   "assets": [],
+   "beforeSha256": "a781d3b5ccd8b0d1142920b7b87f8da72ca247f1499902886e8fe1de3285abd5",
+   "bytes": 5710,
+   "consentSha256": "c85bc009e58a28e9517b1a22b8831c80d65c969dbb050b60900affe905baf10f",
+   "domain": "game",
+   "family": "family-5",
+   "holder": "made-up-studio",
+   "id": "all-rejected-but-own",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "4b9f5aa625d5e0e247411f736199ec66dfe636963e7310c9f2aee06ecac2f0cf",
+   "world": "world-5"
+  },
+  {
+   "afterSha256": "b5c1ff0168cc74769d0d8eb75eaee3caa097c66563d9e97637d5d39864f16777",
+   "assets": [],
+   "beforeSha256": "923551cf4bd7105b13cfff1e6450dfa43fae4ed0dd8d03ca2c67d9f63800524b",
+   "bytes": 4934,
+   "consentSha256": "b9660b69f1b98094f03731be6e46ba3ff4e98b6fba5e76b550914c148f58179a",
+   "domain": "film",
+   "family": "family-6",
+   "holder": "made-up-studio",
+   "id": "compound",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "800710c417ca47d41fb064e11544f0f50c8e5f9cdb59eddd2dcdebe12ae3e753",
+   "world": "world-6"
+  },
+  {
+   "afterSha256": "ddff2e9ced5f3961aea11c6d94bdf7aae5a55b2e5253f25ebd34ab5f059f9912",
+   "assets": [],
+   "beforeSha256": "2545c22dc51b79b8b56d1272da567b6ce3df89847466ea74e9abe616f412300d",
+   "bytes": 2298,
+   "consentSha256": "c4bad2a22612e3ed7019987d33cd33f5baa6a4595efc2eec9c7b7fc032168197",
+   "domain": "interior",
+   "family": "family-7",
+   "holder": "made-up-studio",
+   "id": "cue",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "6eab58337e4b27961a64362c615a5c9d01cfdfa71a3e2d47f516a7c481262895",
+   "world": "world-7"
+  },
+  {
+   "afterSha256": "1802162645ca71e976dfb46318100d81418c2323c3750d528a550f39892dac35",
+   "assets": [],
+   "beforeSha256": "32a47f06030b6d1e78fbf272a3253ac9195329dc7a944937252dce6bf08b976e",
+   "bytes": 4657,
+   "consentSha256": "72703ef7fd3c71c0e47c690e6a291fa1ee8215d3d4eb1c6f7405eebe117a616e",
+   "domain": "architecture",
+   "family": "family-8",
+   "holder": "made-up-studio",
+   "id": "evaluation-only",
+   "purposes": [
+    "evaluation"
+   ],
+   "sealed": false,
+   "sha256": "f073931109e23c5c3a686b62b8fad07ec83358702333245b35d7ee37cbfadded",
+   "world": "world-8"
+  },
+  {
+   "afterSha256": "7862b0a06048ce95926313b6de68e2dfc3f2f7dcee5e3f97af18dbe36fbfdda2",
+   "assets": [
+    "asset-lantern"
+   ],
+   "beforeSha256": "76fe57dfd9e51ee38e2e77d2302206d2c3ea7e1bff2f641fe585325ea32e0d01",
+   "bytes": 4833,
+   "consentSha256": "8f75b43e7ceb07b0aab7cea10388391dcb500cb112a6ec5cef75800b73a55f0f",
+   "domain": "stage",
+   "family": "family-9",
+   "holder": "made-up-studio",
+   "id": "sealed",
+   "purposes": [
+    "training"
+   ],
+   "sealed": true,
+   "sha256": "0af918e38218bea137b9953def2e915525d5c6ce8fd789aaf593cc10549bb002",
+   "world": "world-9"
+  },
+  {
+   "afterSha256": "9bcce62d4b8bead25da079509746fde879c4c5f8b40d5e6b02b11156aaefb366",
+   "assets": [
+    "asset-lantern"
+   ],
+   "beforeSha256": "3f356e67b760b66a95ed7ca61a921aacca96750b604cfc307f980a895bdbf72d",
+   "bytes": 3902,
+   "consentSha256": "6e4e54e6988235bd2bf8dc65bc7abc679769d35cf2085ccd5a218d6f460b72fd",
+   "domain": "architecture",
+   "family": "family-10",
+   "holder": "made-up-studio",
+   "id": "beside-sealed",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "c05b3d3ccd9514b8c71e93255763a3383e12c1202d437d072cb2ccc11d603035",
+   "world": "world-10"
+  },
+  {
+   "afterSha256": "928634ce874227ea38808679acd57e4a8b33a958133d8a9ffadbf477e80595d7",
+   "assets": [],
+   "beforeSha256": "f07db9e6dac3790a0b7029701720d625e54645d788b37cb0d27b211d962bbb3a",
+   "bytes": 4765,
+   "consentSha256": "f09d6201f34ae4c5d651f723fe8e05e03e4f2c54d364c33699aa3871e7a14a95",
+   "domain": "film",
+   "family": "family-11",
+   "holder": "made-up-studio",
+   "id": "stale",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "487aef7b9d8e57e49889c8c7564e2a5f78ef7295a035228cdadc12fb2c9a88bf",
+   "world": "world-11"
+  },
+  {
+   "afterSha256": "48f09243aba2f4665cf0ba9ffb13b9c6553c2e25b561111f8fb4028cf3cfe503",
+   "assets": [],
+   "beforeSha256": "ca958112ae441eb2a3868f9cf7f950ff6ae6d913a2f41446704a69ae4bbecbd7",
+   "bytes": 5027,
+   "consentSha256": "50966d60a3df382a7d75c653cd15d76439bf232f26f321c6129affe2e746fcb9",
+   "domain": "stage",
+   "family": "family-12",
+   "holder": "made-up-studio",
+   "id": "more-changed",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "7071188cba833a007f2481367a664710e32dcf22770a18ffc7cc71b64dbc8037",
+   "world": "world-12"
+  },
+  {
+   "afterSha256": "2d0096c71b62c48af8779652d5e75bd69c082b5b38328b717b82beb1f353cb50",
+   "assets": [],
+   "beforeSha256": "bc950be0f5045aec04126839528fdc16118a731a546b57a83bc6f627dcc83ddf",
+   "bytes": 4461,
+   "consentSha256": "78303389c829477eb5230a8ba2c07e3664b64793e7732565d3669858b052b0e2",
+   "domain": "interior",
+   "family": "family-13",
+   "holder": "made-up-studio",
+   "id": "another-result",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "27d7b78d058559da3475532701cc24b35be7981e87101a0f41424a769fe26d01",
+   "world": "world-13"
+  },
+  {
+   "afterSha256": "3f157bb3c5edefd907e935191e49ca44abbb0088f296a2d7450b476bdbdaad31",
+   "assets": [],
+   "beforeSha256": "22af64625a220d919e9b8f9f91429ecc86179b0cab6e76f00434f8737688395c",
+   "bytes": 4756,
+   "consentSha256": "ce7a5e25431156aa237c337cd11e7503101f03a060852711c798a86fea7aec6f",
+   "domain": "architecture",
+   "family": "family-14",
+   "holder": "made-up-studio",
+   "id": "not-permitted",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "ff0d650d1f7b1b5a9fc1771ae7475facf340123b19b01611432dade2a1bb02bc",
+   "world": "world-14"
+  },
+  {
+   "afterSha256": "cd2b1a019436c8692ec2d80361898eca72b3a5ad361e0fe7cb7df72566f232a3",
+   "assets": [],
+   "beforeSha256": "41f65ad80137e247610c5acc80eb131775fe19ba198be6bcad94fad1979bf38c",
+   "bytes": 3860,
+   "consentSha256": "e461dd5f64f8a66e8cc67ca7a8be7b6f91bae964f2ceaf503392f67124b2f4f3",
+   "domain": "architecture",
+   "family": "family-15",
+   "holder": "made-up-studio",
+   "id": "breaks-a-rule",
+   "purposes": [
+    "training"
+   ],
+   "sealed": false,
+   "sha256": "8a837d2d2ded2b5cb3583556968f0c498d65dfb2a28de65200a0ae6f9f1390b0",
+   "world": "world-15"
+  }
+ ],
+ "synthetic": true
+}
