@@ -1,0 +1,900 @@
+{
+ "schema": "sceno.native.box-shapes/v1",
+ "made": "2026-12-27",
+ "command": "cargo run --release --locked --example measure_shapes -- <boxes> <shape> [questions]",
+ "machine": "Xeon 2.10 GHz, one thread, shared",
+ "note": "Pairs are p50 and p95. us: one question to the index in microseconds. loopUs: a plain loop in Rust over every box, 100 questions. perQuestion: answers for each question.",
+ "allocations": {
+  "how": "valgrind, 10,000 boxes",
+  "build": {
+   "calls": 27,
+   "bytes": 1603936
+  },
+  "buildAnd600QuestionsWithTheLoop": {
+   "even": 4506,
+   "rails": 5308
+  }
+ },
+ "rows": [
+  {
+   "boxes": 500,
+   "shape": "even",
+   "questions": 2000,
+   "buildMs": [
+    0.071,
+    0.107
+   ],
+   "overlap": {
+    "us": [
+     0.427,
+     0.717
+    ],
+    "loopUs": [
+     2.617,
+     3.289
+    ],
+    "perQuestion": 2.9
+   },
+   "nearest": {
+    "us": [
+     0.483,
+     0.797
+    ],
+    "loopUs": [
+     1.006,
+     1.016
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.892,
+     1.556
+    ],
+    "loopUs": [
+     2.365,
+     2.458
+    ],
+    "perQuestion": 0.83
+   },
+   "sameAsLoop": true,
+   "peakKB": 2848
+  },
+  {
+   "boxes": 500,
+   "shape": "heaps",
+   "questions": 2000,
+   "buildMs": [
+    0.07,
+    0.111
+   ],
+   "overlap": {
+    "us": [
+     0.127,
+     0.665
+    ],
+    "loopUs": [
+     0.584,
+     0.994
+    ],
+    "perQuestion": 1.2
+   },
+   "nearest": {
+    "us": [
+     0.654,
+     1.165
+    ],
+    "loopUs": [
+     1.003,
+     1.011
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.449,
+     0.804
+    ],
+    "loopUs": [
+     2.364,
+     2.374
+    ],
+    "perQuestion": 0.01
+   },
+   "sameAsLoop": true,
+   "peakKB": 2808
+  },
+  {
+   "boxes": 500,
+   "shape": "rails",
+   "questions": 2000,
+   "buildMs": [
+    0.075,
+    0.103
+   ],
+   "overlap": {
+    "us": [
+     0.961,
+     1.673
+    ],
+    "loopUs": [
+     2.857,
+     3.57
+    ],
+    "perQuestion": 3.45
+   },
+   "nearest": {
+    "us": [
+     1.264,
+     2.241
+    ],
+    "loopUs": [
+     1.01,
+     1.018
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     2.934,
+     4.672
+    ],
+    "loopUs": [
+     2.368,
+     2.383
+    ],
+    "perQuestion": 0.32
+   },
+   "sameAsLoop": true,
+   "peakKB": 2864
+  },
+  {
+   "boxes": 500,
+   "shape": "floor",
+   "questions": 2000,
+   "buildMs": [
+    0.071,
+    0.104
+   ],
+   "overlap": {
+    "us": [
+     0.31,
+     0.503
+    ],
+    "loopUs": [
+     1.907,
+     2.451
+    ],
+    "perQuestion": 2.11
+   },
+   "nearest": {
+    "us": [
+     0.405,
+     0.585
+    ],
+    "loopUs": [
+     1.006,
+     1.013
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.605,
+     0.936
+    ],
+    "loopUs": [
+     2.356,
+     2.367
+    ],
+    "perQuestion": 0.98
+   },
+   "sameAsLoop": true,
+   "peakKB": 2864
+  },
+  {
+   "boxes": 500,
+   "shape": "mixed",
+   "questions": 2000,
+   "buildMs": [
+    0.07,
+    0.103
+   ],
+   "overlap": {
+    "us": [
+     0.344,
+     0.55
+    ],
+    "loopUs": [
+     2.493,
+     3.044
+    ],
+    "perQuestion": 1.49
+   },
+   "nearest": {
+    "us": [
+     0.492,
+     0.827
+    ],
+    "loopUs": [
+     1.006,
+     1.011
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.886,
+     1.485
+    ],
+    "loopUs": [
+     2.364,
+     2.378
+    ],
+    "perQuestion": 0.46
+   },
+   "sameAsLoop": true,
+   "peakKB": 2968
+  },
+  {
+   "boxes": 500,
+   "shape": "same",
+   "questions": 2000,
+   "buildMs": [
+    0.064,
+    0.092
+   ],
+   "overlap": {
+    "us": [
+     0.086,
+     0.118
+    ],
+    "loopUs": [
+     0.423,
+     0.693
+    ],
+    "perQuestion": 3.0
+   },
+   "nearest": {
+    "us": [
+     4.455,
+     4.72
+    ],
+    "loopUs": [
+     1.013,
+     1.019
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.085,
+     0.096
+    ],
+    "loopUs": [
+     2.366,
+     2.377
+    ],
+    "perQuestion": 0.01
+   },
+   "sameAsLoop": true,
+   "peakKB": 2828
+  },
+  {
+   "boxes": 10000,
+   "shape": "even",
+   "questions": 2000,
+   "buildMs": [
+    2.58,
+    3.484
+   ],
+   "overlap": {
+    "us": [
+     0.635,
+     1.006
+    ],
+    "loopUs": [
+     37.775,
+     48.57
+    ],
+    "perQuestion": 3.14
+   },
+   "nearest": {
+    "us": [
+     0.797,
+     1.447
+    ],
+    "loopUs": [
+     19.437,
+     19.486
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     1.427,
+     3.256
+    ],
+    "loopUs": [
+     60.61,
+     107.456
+    ],
+    "perQuestion": 0.98
+   },
+   "sameAsLoop": true,
+   "peakKB": 4220
+  },
+  {
+   "boxes": 10000,
+   "shape": "heaps",
+   "questions": 2000,
+   "buildMs": [
+    2.518,
+    3.709
+   ],
+   "overlap": {
+    "us": [
+     0.115,
+     0.265
+    ],
+    "loopUs": [
+     9.211,
+     14.949
+    ],
+    "perQuestion": 1.08
+   },
+   "nearest": {
+    "us": [
+     1.299,
+     2.719
+    ],
+    "loopUs": [
+     19.437,
+     19.531
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.604,
+     1.213
+    ],
+    "loopUs": [
+     46.525,
+     60.922
+    ],
+    "perQuestion": 0.01
+   },
+   "sameAsLoop": true,
+   "peakKB": 4232
+  },
+  {
+   "boxes": 10000,
+   "shape": "rails",
+   "questions": 2000,
+   "buildMs": [
+    2.521,
+    2.682
+   ],
+   "overlap": {
+    "us": [
+     6.796,
+     13.465
+    ],
+    "loopUs": [
+     42.968,
+     57.98
+    ],
+    "perQuestion": 8.99
+   },
+   "nearest": {
+    "us": [
+     10.157,
+     20.386
+    ],
+    "loopUs": [
+     19.444,
+     42.833
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     24.421,
+     50.432
+    ],
+    "loopUs": [
+     46.546,
+     70.782
+    ],
+    "perQuestion": 0.9
+   },
+   "sameAsLoop": true,
+   "peakKB": 4196
+  },
+  {
+   "boxes": 10000,
+   "shape": "floor",
+   "questions": 2000,
+   "buildMs": [
+    2.474,
+    2.563
+   ],
+   "overlap": {
+    "us": [
+     0.409,
+     0.65
+    ],
+    "loopUs": [
+     30.136,
+     46.081
+    ],
+    "perQuestion": 2.21
+   },
+   "nearest": {
+    "us": [
+     0.603,
+     0.882
+    ],
+    "loopUs": [
+     19.435,
+     22.047
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.85,
+     1.258
+    ],
+    "loopUs": [
+     46.347,
+     62.41
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 4212
+  },
+  {
+   "boxes": 10000,
+   "shape": "mixed",
+   "questions": 2000,
+   "buildMs": [
+    2.505,
+    2.633
+   ],
+   "overlap": {
+    "us": [
+     0.802,
+     1.273
+    ],
+    "loopUs": [
+     37.603,
+     48.318
+    ],
+    "perQuestion": 4.54
+   },
+   "nearest": {
+    "us": [
+     0.904,
+     1.518
+    ],
+    "loopUs": [
+     19.429,
+     19.759
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     1.432,
+     2.42
+    ],
+    "loopUs": [
+     46.515,
+     60.782
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 4432
+  },
+  {
+   "boxes": 10000,
+   "shape": "same",
+   "questions": 2000,
+   "buildMs": [
+    2.092,
+    2.255
+   ],
+   "overlap": {
+    "us": [
+     0.085,
+     0.12
+    ],
+    "loopUs": [
+     8.155,
+     13.253
+    ],
+    "perQuestion": 0.0
+   },
+   "nearest": {
+    "us": [
+     111.685,
+     190.796
+    ],
+    "loopUs": [
+     20.837,
+     38.902
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.085,
+     0.112
+    ],
+    "loopUs": [
+     46.529,
+     65.475
+    ],
+    "perQuestion": 0.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 4252
+  },
+  {
+   "boxes": 100000,
+   "shape": "even",
+   "questions": 1000,
+   "buildMs": [
+    36.029,
+    38.279
+   ],
+   "overlap": {
+    "us": [
+     1.908,
+     4.024
+    ],
+    "loopUs": [
+     371.035,
+     515.407
+    ],
+    "perQuestion": 3.38
+   },
+   "nearest": {
+    "us": [
+     2.14,
+     4.628
+    ],
+    "loopUs": [
+     215.489,
+     265.75
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     2.935,
+     6.606
+    ],
+    "loopUs": [
+     520.087,
+     577.878
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 16472
+  },
+  {
+   "boxes": 100000,
+   "shape": "heaps",
+   "questions": 1000,
+   "buildMs": [
+    36.201,
+    39.463
+   ],
+   "overlap": {
+    "us": [
+     0.116,
+     0.908
+    ],
+    "loopUs": [
+     162.094,
+     205.975
+    ],
+    "perQuestion": 0.0
+   },
+   "nearest": {
+    "us": [
+     2.273,
+     9.461
+    ],
+    "loopUs": [
+     221.442,
+     273.373
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.772,
+     2.789
+    ],
+    "loopUs": [
+     519.694,
+     629.015
+    ],
+    "perQuestion": 0.01
+   },
+   "sameAsLoop": true,
+   "peakKB": 16456
+  },
+  {
+   "boxes": 100000,
+   "shape": "rails",
+   "questions": 1000,
+   "buildMs": [
+    36.174,
+    38.968
+   ],
+   "overlap": {
+    "us": [
+     53.814,
+     128.434
+    ],
+    "loopUs": [
+     459.615,
+     631.324
+    ],
+    "perQuestion": 18.71
+   },
+   "nearest": {
+    "us": [
+     106.496,
+     236.226
+    ],
+    "loopUs": [
+     225.161,
+     276.451
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     181.965,
+     391.325
+    ],
+    "loopUs": [
+     533.725,
+     577.966
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 16508
+  },
+  {
+   "boxes": 100000,
+   "shape": "floor",
+   "questions": 1000,
+   "buildMs": [
+    35.366,
+    38.177
+   ],
+   "overlap": {
+    "us": [
+     1.301,
+     2.857
+    ],
+    "loopUs": [
+     328.947,
+     527.515
+    ],
+    "perQuestion": 2.23
+   },
+   "nearest": {
+    "us": [
+     1.75,
+     3.634
+    ],
+    "loopUs": [
+     219.023,
+     267.408
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     1.827,
+     3.782
+    ],
+    "loopUs": [
+     511.968,
+     557.861
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 16436
+  },
+  {
+   "boxes": 100000,
+   "shape": "mixed",
+   "questions": 1000,
+   "buildMs": [
+    35.321,
+    36.26
+   ],
+   "overlap": {
+    "us": [
+     4.853,
+     9.991
+    ],
+    "loopUs": [
+     385.227,
+     547.585
+    ],
+    "perQuestion": 17.72
+   },
+   "nearest": {
+    "us": [
+     4.319,
+     8.053
+    ],
+    "loopUs": [
+     216.266,
+     308.416
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     6.72,
+     12.857
+    ],
+    "loopUs": [
+     520.965,
+     576.744
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 16660
+  },
+  {
+   "boxes": 100000,
+   "shape": "same",
+   "questions": 1000,
+   "buildMs": [
+    26.807,
+    27.352
+   ],
+   "overlap": {
+    "us": [
+     0.084,
+     0.321
+    ],
+    "loopUs": [
+     172.802,
+     214.115
+    ],
+    "perQuestion": 0.0
+   },
+   "nearest": {
+    "us": [
+     1385.834,
+     1441.749
+    ],
+    "loopUs": [
+     231.466,
+     278.266
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     0.086,
+     0.585
+    ],
+    "loopUs": [
+     514.232,
+     564.87
+    ],
+    "perQuestion": 0.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 16444
+  },
+  {
+   "boxes": 1000000,
+   "shape": "even",
+   "questions": 500,
+   "buildMs": [
+    640.953,
+    648.767
+   ],
+   "overlap": {
+    "us": [
+     3.872,
+     9.129
+    ],
+    "loopUs": [
+     4831.655,
+     6434.372
+    ],
+    "perQuestion": 3.3
+   },
+   "nearest": {
+    "us": [
+     4.0,
+     9.066
+    ],
+    "loopUs": [
+     3134.154,
+     3759.038
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     5.257,
+     13.558
+    ],
+    "loopUs": [
+     10081.436,
+     10535.149
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 132912
+  },
+  {
+   "boxes": 1000000,
+   "shape": "rails",
+   "questions": 300,
+   "buildMs": [
+    652.037,
+    667.005
+   ],
+   "overlap": {
+    "us": [
+     616.488,
+     1741.749
+    ],
+    "loopUs": [
+     6188.471,
+     7452.072
+    ],
+    "perQuestion": 38.82
+   },
+   "nearest": {
+    "us": [
+     2908.094,
+     7256.065
+    ],
+    "loopUs": [
+     5630.076,
+     5997.792
+    ],
+    "perQuestion": 1.0
+   },
+   "first": {
+    "us": [
+     3558.983,
+     9175.944
+    ],
+    "loopUs": [
+     10585.838,
+     12019.817
+    ],
+    "perQuestion": 1.0
+   },
+   "sameAsLoop": true,
+   "peakKB": 132860
+  }
+ ]
+}
