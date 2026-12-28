@@ -1,7 +1,8 @@
 use crate::check::{Checked, Checker, Failure, Of, TOLERANCE_M, Why};
 use crate::plan::Name;
-use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
+use crate::problem::{Freedom, Goal, GoalKind, LimitKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
+use sceno_geometry::Polygon;
 use sceno_geometry::polygon::distance;
 use sceno_types::{Code, Digest, Error, Limits, P2, Result, Work};
 use std::collections::{BTreeMap, HashSet};
@@ -72,10 +73,12 @@ pub struct Outcome {
     pub conflicts: Vec<Conflict>,
     /// For [`Status::Exhausted`] only.
     pub open: Option<Open>,
-    /// For a search that ran out: how many layouts failed each rule.
+    /// For a search that ran out: how many layouts of the grid and of the search failed each rule.
     pub failing: BTreeMap<Of, u32>,
     pub baseline: Effort,
     pub search: Effort,
+    /// Places where something just fits. They are tried only if the other two found nothing.
+    pub edges: Option<Effort>,
 }
 
 fn loss_of(g: &Goal, v: f64) -> f64 {
@@ -172,6 +175,104 @@ impl Range {
         }
         out
     }
+    /// No change first, then the places where something just fits: inside of a zone, beside another object, at the
+    /// distance that a limit asks for; and for a cue right before or after another one. The smallest changes first.
+    /// If anything in the way is square to the axes, the nearest permitted place of one object is among them.
+    fn edges(&self, problem: &Problem, work: &mut Work) -> Result<Vec<Move>> {
+        let mut out = vec![self.stay()];
+        match *self {
+            Range::Slide { object, reach, .. } => {
+                let bodies = &problem.plan.bodies;
+                let o = &bodies[object as usize].outline;
+                work.take((bodies.len() * (1 + problem.limits.len())) as u64)?;
+                let own = problem.freedoms.iter().filter_map(|f| match f {
+                    Freedom::Slide { object: i, zone, .. } if *i == object => Some(zone),
+                    _ => None,
+                });
+                let asked = problem.limits.iter().filter_map(|l| match &l.kind {
+                    LimitKind::Zone { object: i, zone } if *i == object => Some(zone),
+                    _ => None,
+                });
+                let zones: Vec<&Polygon> = own.chain(asked).collect();
+                let gap = |i: u32| {
+                    let gaps = problem.limits.iter().filter_map(move |l| match l.kind {
+                        LimitKind::Separation { objects: [a, b], min }
+                            if (a, b) == (object, i) || (b, a) == (object, i) =>
+                        {
+                            Some(min)
+                        }
+                        _ => None,
+                    });
+                    gaps.fold(0.0f64, f64::max)
+                };
+                let others: Vec<(&Polygon, f64)> = (0..bodies.len() as u32)
+                    .filter(|i| *i != object)
+                    .map(|i| (&bodies[i as usize].outline, gap(i)))
+                    .collect();
+                let along = |k: usize| {
+                    let inside = zones.iter().flat_map(|z| [z.min[k] - o.min[k], z.max[k] - o.max[k]]);
+                    let beside = others.iter().flat_map(|(b, gap)| {
+                        [b.min[k] - o.max[k], b.max[k] - o.min[k], b.min[k] - gap - o.max[k], b.max[k] + gap - o.min[k]]
+                    });
+                    let mut all: Vec<f64> = inside.chain(beside).filter(|x| x.abs() <= reach + TOLERANCE_M).collect();
+                    all.push(0.0);
+                    all.sort_by(|a, b| a.abs().total_cmp(&b.abs()).then(a.total_cmp(b)));
+                    all.dedup();
+                    all.truncate(MAX_EDGES);
+                    all
+                };
+                let (xs, zs) = (along(0), along(1));
+                work.take((xs.len() * zs.len()) as u64)?;
+                let mut all: Vec<(f64, P2)> = (xs.iter().flat_map(|x| zs.iter().map(|z| [*x, *z])))
+                    .map(|by| (distance(by, [0.0; 2]), by))
+                    .filter(|m| m.0 <= reach + TOLERANCE_M && m.0 > 1e-9)
+                    .collect();
+                all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1[0].total_cmp(&b.1[0])).then(a.1[1].total_cmp(&b.1[1])));
+                out.extend(all.into_iter().map(|(_, by)| Move::Slide { object, by }));
+            }
+            Range::Shift { cue, start, lo, hi } => {
+                let cues = &problem.plan.input.cues;
+                work.take((cues.len() + problem.limits.len()) as u64)?;
+                let ticks = i128::from(cues[cue as usize].ticks);
+                let mut at: Vec<i128> = vec![i128::from(lo), i128::from(hi)];
+                let mut beside = |c: u32, gap: u64| {
+                    if let (Some(s), true) = (cues[c as usize].start, c != cue) {
+                        let (s, end, gap) =
+                            (i128::from(s), i128::from(s) + i128::from(cues[c as usize].ticks), i128::from(gap));
+                        at.extend([s - gap - ticks, end + gap]);
+                    }
+                };
+                (0..cues.len() as u32).for_each(|c| beside(c, 0));
+                for l in &problem.limits {
+                    match l.kind {
+                        LimitKind::After { first, then, gap } if first == cue || then == cue => {
+                            beside(first, gap);
+                            beside(then, gap);
+                        }
+                        _ => {}
+                    }
+                }
+                at.extend(problem.limits.iter().filter_map(|l| match l.kind {
+                    LimitKind::Window { cue: c, from, .. } if c == cue => Some(i128::from(from)),
+                    _ => None,
+                }));
+                at.extend(problem.limits.iter().filter_map(|l| match l.kind {
+                    LimitKind::Window { cue: c, to, .. } if c == cue => Some(i128::from(to) - ticks),
+                    _ => None,
+                }));
+                let mut all: Vec<i64> = (at.into_iter())
+                    .filter(|t| (i128::from(lo)..=i128::from(hi)).contains(t))
+                    .filter_map(|t| i64::try_from(t - i128::from(start)).ok())
+                    .filter(|by| *by != 0)
+                    .collect();
+                all.sort_by_key(|b| (b.unsigned_abs(), *b));
+                all.dedup();
+                all.truncate(MAX_EDGES);
+                out.extend(all.into_iter().map(|by| Move::Shift { cue, by }));
+            }
+        }
+        Ok(out)
+    }
     /// Somewhere: anywhere it may go, or near `now`.
     fn pick(&self, near: Option<(&[Move], f64)>, next: &mut Stream) -> Move {
         let place = |lo: f64, hi: f64, now: Option<f64>, u: f64| match (near, now) {
@@ -241,6 +342,8 @@ impl Grid {
     }
 }
 
+/// Places along each axis that count as an edge for one object, the nearest ones.
+const MAX_EDGES: usize = 128;
 /// Values of goals that a search keeps, 16 bytes each.
 const MAX_VALUES: usize = 20_000_000;
 struct Tried {
@@ -295,6 +398,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         failing: BTreeMap::new(),
         baseline: Effort::default(),
         search: Effort::default(),
+        edges: None,
     };
     if !out.conflicts.is_empty() {
         return Ok(out);
@@ -313,7 +417,10 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         work.take(if matches!(r, Range::Slide { .. }) { n * n } else { n })?;
     }
     // Each method pays for its own tries, though a layout that both propose is checked once.
-    let mut run = |propose: &mut dyn FnMut(u32, &Best) -> Option<Vec<Move>>| -> Result<Effort> {
+    let mut run = |tried: &mut Tried,
+                   propose: &mut dyn FnMut(u32, &Best) -> Option<Vec<Move>>,
+                   work: &mut Work|
+     -> Result<Effort> {
         let (mut e, mut best, mut misses) = (Effort::default(), start(), 0);
         let mut own = HashSet::new();
         while e.tried < budget && misses < 200 {
@@ -352,14 +459,24 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         // Four long lists have more places than the budget can reach, so the ends of the lists are not needed.
         let lists: Vec<Vec<Move>> = ranges.iter().map(|r| r.grid(problem.search.grid)).collect();
         let mut grid = Grid { at: vec![0; lists.len()], lists, sum: 0 };
-        out.baseline = run(&mut |_, _| grid.next())?;
+        out.baseline = run(&mut tried, &mut |_, _| grid.next(), work)?;
         let mut next = Stream(problem.search.seed);
-        out.search = run(&mut |tried, best| {
+        let mut look = |tried: u32, best: &Best| {
             // Half looks anywhere. Half looks near the best so far, closer and closer.
             let spread = 0.5 * libm::pow(0.05, f64::from(tried) / f64::from(budget));
             let near = (tried % 2 == 1).then_some((best.moves.as_slice(), spread));
             Some(ranges.iter().map(|r| r.pick(near, &mut next)).collect())
-        })?;
+        };
+        out.search = run(&mut tried, &mut look, work)?;
+        // Only where there would be no answer, so that an answer is what it always was.
+        if !out.unchanged.permitted() && out.baseline.permitted + out.search.permitted == 0 {
+            let lists = ranges.iter().map(|r| r.edges(problem, work)).collect::<Result<Vec<_>>>()?;
+            let mut places = Grid { at: vec![0; lists.len()], lists, sum: 0 };
+            // How often a rule failed is counted for the two methods that always run.
+            let failing = tried.failing.clone();
+            out.edges = Some(run(&mut tried, &mut |_, _| places.next(), work)?);
+            tried.failing = failing;
+        }
     }
     if tried.layouts.is_empty() {
         (out.status, out.failing) = (Status::Exhausted, tried.failing);

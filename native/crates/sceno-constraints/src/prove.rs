@@ -7,6 +7,8 @@
 //! - Separation: an object stays in its zone, and the distance to a convex shape is
 //!   largest at a corner of the zone. It also grows by no more than the way moved,
 //!   less the way out if the two overlap.
+//! - Zones: an object that is not inside has to move at least as far as its outermost sides stand out. If that is
+//!   more than it may move, or its own zone never lets it in, no place is right.
 //! - Cues: a cue starts between its first and its last tick.
 
 use crate::check::{Checker, MAX_OCCLUDERS, Of, TOLERANCE_M, Why, pairs, share_track};
@@ -14,7 +16,7 @@ use crate::plan::{Answer, Name, Witness};
 use crate::problem::{Freedom, LimitKind, Problem};
 use crate::sight::visibility;
 use sceno_geometry::Polygon;
-use sceno_types::{Result, Work};
+use sceno_types::{P2, Result, Work};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Conflict {
@@ -32,6 +34,37 @@ const ROUNDING_M: f64 = 1e-6;
 
 fn larger(o: &Polygon, zone: &Polygon) -> bool {
     (0..2).any(|k| o.size(k) > zone.size(k) + TOLERANCE_M)
+}
+
+/// The least way that an outline has to move until it can be inside of all these zones, or a little less. Infinite if
+/// there is no such way. A zone is taken for the box around it, and if it is convex also for each of its sides.
+fn least_way(o: &Polygon, zones: &[&Polygon]) -> f64 {
+    let ends = |p: &Polygon, k: usize| {
+        p.points().iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), q| (lo.min(q[k]), hi.max(q[k])))
+    };
+    let mut way = [0.0f64; 2];
+    for (k, w) in way.iter_mut().enumerate() {
+        let (first, last) = ends(o, k);
+        let (from, to) = zones
+            .iter()
+            .map(|z| ends(z, k))
+            .fold((f64::NEG_INFINITY, f64::INFINITY), |(a, b), (lo, hi)| (a.max(lo - first), b.min(hi - last)));
+        if from > to + ROUNDING_M {
+            return f64::INFINITY;
+        }
+        *w = from.max(-to).max(0.0);
+    }
+    let sides = zones.iter().filter(|z| z.is_convex()).flat_map(|z| {
+        let middle = z.centre();
+        z.edges().map(move |(a, b)| {
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let out = |p: &P2| ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / dx.hypot(dz);
+            // Outwards is where the middle is not.
+            let turn = if out(&middle) > 0.0 { -1.0 } else { 1.0 };
+            o.points().iter().fold(0.0f64, |m, p| m.max(turn * out(p)))
+        })
+    });
+    sides.fold(way[0].hypot(way[1]), f64::max)
 }
 
 pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> Result<Vec<Conflict>> {
@@ -104,6 +137,14 @@ pub fn conflicts(problem: &Problem, checker: &mut Checker, work: &mut Work) -> R
                         Some([zone.size(0).min(zone.size(1)), o.size(0).max(o.size(1))]),
                         vec![],
                     );
+                } else if let Some(own) = zone_of(*object)
+                    && o.sticks_out(zone, TOLERANCE_M)
+                {
+                    // It cannot stay where it is, and wherever it goes it has to be in its own zone too.
+                    let (far, way) = (reach(*object), least_way(o, &[zone, own]));
+                    if way > far + ROUNDING_M {
+                        say(of, Why::LeavesZone, me, way.is_finite().then_some([far, way]), vec![]);
+                    }
                 }
             }
             LimitKind::Separation { objects: [a, b], min } if known(&[*a, *b]) => {
