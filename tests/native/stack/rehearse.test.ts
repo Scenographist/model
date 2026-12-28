@@ -142,13 +142,17 @@ test("a candidate that lacks a head says so, and --keep leaves the folder that i
   assert.equal(readFileSync(join(result!.keptAt!, "repository/one.txt"), "utf8"), "1\n");
 });
 
-test("the list of this repository is one that the program takes, and it runs only with --offline", () => {
+test("the list of this repository is one that the program takes, and it runs only with --offline", (t) => {
   const cwd = fileURLToPath(new URL("../../../", import.meta.url)), run = (...a: string[]) => spawnSync(process.execPath, [SCRIPT, ...a], { cwd, encoding: "utf8" });
   const file = "contracts/testing/native-stack.v1.json", m = JSON.parse(readFileSync(join(cwd, file), "utf8"));
   assert.match(run("--manifest", file).stderr, /refused USAGE/);
-  // In CI the commits of other branches are not there; everything before that has to be right.
-  const r = run("--manifest", file, "--offline");
-  assert.ok(r.status !== 2 || /OBJECT_MISSING/.test(r.stderr), r.stderr);
+  // An empty repository has none of the commits, so nothing is merged; everything before that has to be right.
+  const empty = mkdtempSync(join(tmpdir(), "sceno-empty-"));
+  t.after(() => rmSync(empty, { recursive: true, force: true }));
+  assert.equal(spawnSync("git", ["init", "-q", empty]).status, 0);
+  const r = run("--repository", empty, "--manifest", file, "--offline");
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /OBJECT_MISSING/);
   assert.equal(new Set(m.pullRequests.map((p: Pr) => p.branch)).size, m.pullRequests.length);
   assert.equal(run("--fixture").status, 0);
 });
