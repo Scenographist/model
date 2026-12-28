@@ -339,6 +339,23 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/ml/planner-proposal.test.ts",
+   "tests": [
+    "the product drafts the edit that the planner proposes, and no other",
+    "each kind of proposal is drafted, played and taken back by the product, and is refused once anything has changed"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 246,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
+  },
+  {
    "file": "tests/ml/scene-cue-parity.test.ts",
    "tests": [
     "the product agrees with the Python rules on ids, checks, features and splits"
