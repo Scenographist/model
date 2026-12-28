@@ -254,6 +254,24 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/outcome-arms.test.ts",
+   "tests": [
+    "the planner with and without a context, judged by the scene it leaves"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-native",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 344,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
+   "remedy": "docs/ml/scene-outcomes.md has the command; the workflow Product tests has all of it (#220)"
+  },
+  {
    "file": "tests/evaluation/readiness/readiness.test.ts",
    "tests": [
     "the recorded product state still matches the pinned document"

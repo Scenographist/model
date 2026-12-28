@@ -1,0 +1,179 @@
+{
+ "schema": "sceno.ml.scene-requests/v1",
+ "about": "The nine requests in the planner's own words. An agent wrote them on 28 December 2026 from the requests and scenes alone. It saw no condition, no answer and no code. It is no independent person.",
+ "requests": [
+  {
+   "id": "gallery-passage",
+   "slides": {
+    "case": {
+     "metres": 28.3,
+     "lift": null
+    }
+   },
+   "shifts": {},
+   "rules": [
+    {
+     "kind": "route-order",
+     "stops": [
+      "case",
+      "pillar"
+     ]
+    },
+    {
+     "kind": "min-clearance",
+     "between": [
+      "pillar",
+      "case"
+     ],
+     "metres": 1.2
+    }
+   ],
+   "wishes": [],
+   "cannotSay": []
+  },
+  {
+   "id": "gallery-no-unit",
+   "slides": {},
+   "shifts": {},
+   "rules": [],
+   "wishes": [],
+   "cannotSay": [
+    "The request gives the number 3 without a unit, so the distance is unknown and no limit for the case's slide can be given.",
+    "A move by an exact amount in a given direction (to the right from the entrance, which is -x) cannot be expressed."
+   ]
+  },
+  {
+   "id": "gallery-lighter",
+   "slides": {},
+   "shifts": {},
+   "rules": [],
+   "wishes": [],
+   "cannotSay": [
+    "That the display case should feel lighter cannot be expressed: there are no words for weight, material, colour, size or impression.",
+    "The request leaves open what 'lighter' means (weight, colour, material, or a slimmer look) and by how much."
+   ]
+  },
+  {
+   "id": "forest-lantern",
+   "slides": {
+    "lantern": {
+     "metres": 6.5,
+     "lift": [
+      2.65,
+      3.15
+     ]
+    }
+   },
+   "shifts": {},
+   "rules": [],
+   "wishes": [
+    {
+     "kind": "distance",
+     "refs": [
+      "lantern",
+      "oak"
+     ],
+     "value": 1.5
+    }
+   ],
+   "cannotSay": [
+    "The lantern must be on the camera's left side of the oak, which is the +z side, and no rule orders objects along z.",
+    "At most 1.5 m from the oak's middle is a must and an upper limit; the distance wish only aims at 1.5 m and stands for it roughly.",
+    "The request leaves open whether the 1.5 m is measured on the floor from the trunk's axis or in space from the oak's centre at 4 m height.",
+    "That the lantern hangs from the oak, and what holds it, cannot be expressed."
+   ]
+  },
+  {
+   "id": "forest-whose-left",
+   "slides": {
+    "lantern": {
+     "metres": 1,
+     "lift": null
+    }
+   },
+   "shifts": {},
+   "rules": [],
+   "wishes": [],
+   "cannotSay": [
+    "The request does not say whose left is meant: it is +z from the camera and -x from the path.",
+    "A move by exactly one metre in a given direction cannot be expressed; the slide only limits it to at most one metre."
+   ]
+  },
+  {
+   "id": "forest-felled",
+   "slides": {},
+   "shifts": {},
+   "rules": [],
+   "wishes": [],
+   "cannotSay": [
+    "The request contradicts itself: the oak is to move two metres, but it stays locked, so no slide is given for it.",
+    "A move by exactly two metres in a given direction (towards the camera, which is +x) cannot be expressed."
+   ]
+  },
+  {
+   "id": "stage-door",
+   "slides": {
+    "door": {
+     "metres": 2.5,
+     "lift": null
+    }
+   },
+   "shifts": {},
+   "rules": [],
+   "wishes": [],
+   "cannotSay": [
+    "That the door must move to stage left, which is +x, cannot be expressed.",
+    "That the door must move at least 2 m cannot be expressed; the slide only gives the upper limit of 2.5 m.",
+    "That the door must not move up- or downstage (along z) cannot be expressed; the slide allows every direction on the floor."
+   ]
+  },
+  {
+   "id": "stage-storm",
+   "slides": {},
+   "shifts": {
+    "storm": [
+     705600000,
+     1411200000
+    ]
+   },
+   "rules": [
+    {
+     "kind": "cue-gap",
+     "first": "door",
+     "second": "storm",
+     "ticks": 2116800000
+    }
+   ],
+   "wishes": [],
+   "cannotSay": [
+    "That the storm still lasts four seconds cannot be expressed, because a cue has only a start, no length and no end."
+   ]
+  },
+  {
+   "id": "stage-load",
+   "slides": {
+    "lamps": {
+     "metres": 8.75,
+     "lift": [
+      4.25,
+      4.25
+     ]
+    }
+   },
+   "shifts": {},
+   "rules": [
+    {
+     "kind": "inside-zone",
+     "zoneId": "tower",
+     "objectId": "lamps"
+    }
+   ],
+   "wishes": [],
+   "cannotSay": [
+    "Confirming that the tower carries 300 kg cannot be expressed: there are no words for loads, and the scene gives no evidence of the tower's strength.",
+    "That the lamps rest on the tower and are carried by it cannot be expressed; only their place over it and their height are given.",
+    "The request leaves open whether the lamps may move if the load is not confirmed."
+   ]
+  }
+ ]
+}
