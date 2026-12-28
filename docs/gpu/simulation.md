@@ -54,6 +54,21 @@ Cancelling is noticed within 65,536 triangles, and at most 256 threads are start
 
 **To be checked by someone with the standards:** the formula of ISO 9613-1, and the 48 values of ISO 9613-2, table 2, that the test compares it with, were written from memory. No copy could be opened here. They agree with each other to half of the last printed digit, which makes a slip in either unlikely but does not replace the check.
 
+## How sure an answer is
+
+A formula that is right to 10⁻¹² says little if the lamp is only known to 5%. `uncertainty.how_sure` takes any question of the table with one standard deviation for each input, asks it 4,000 times with other inputs, and returns the range that holds 95 of 100 answers and which input is to blame. The seed is fixed.
+
+| Example, with invented tolerances | Answer | 95 of 100 | Most of it from |
+| --- | ---: | --- | --- |
+| Lux from 900 cd ± 5%, 3 m up and 4 m across ± 2 cm, surface level to 1° | 21.6 lx | 19.3 to 24.0 | the lamp, 80% |
+| Arrival over 20 m ± 5 cm at 20 ± 2 °C | 58.3 ms | 57.8 to 58.8 | the temperature, 65% |
+| 94 dB at 1 m, heard at 20 m, 8 kHz, 20 ± 2 °C, 50 ± 10% humidity | 66.0 dB | 64.7 to 66.5 | the humidity, 84% |
+| First touch over 2 m ± 2 cm at 0.5 m/s ± 5% | 4.0 s | 3.6 to 4.5 | the speed, 96% |
+
+Checked against closed forms for a sum, a product and a square, and the error falls with the root of the number of draws. `without_answer` says in which part of the draws two pieces do not touch at all. `linear: false` warns that the shares are only a hint.
+
+It covers the inputs that are named, taken as independent and normally distributed. **It does not cover what a formula leaves out**, such as reflected light, walls and wind, and that is often more. A person with the instruments has to give the deviations. A narrow range is no approval.
+
 ## A fault in the product: light through a solid wall
 
 **The product's `main` still has it** (`5fd3f6a5`, 27 December 2026). The repair is proposed as product pull request 1605. `light.direct@1` decides with `blocks` in `native/compute/light.ts` whether a triangle hides a lamp. A wall is made of two triangles. Each works out the line between them on its own, so both can say that a ray passes just outside. The point behind the wall is then reported as lit.
