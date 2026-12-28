@@ -8,7 +8,7 @@ import { kindsWith } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { inspectIdentity } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import { createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
-import { assess, type Check, compare, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
+import { assess, type Check, compare, createPosture, type Finding, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { Snapshots } from '../../../../src/cloudflare/posture/controls/index.ts';
 import { ACCOUNT, counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
 import { CANARY, type Case, CASES, dataOf, linesOf, REVIEW, SCOPE, setup, type World, worldOf } from './support.ts';
@@ -371,6 +371,21 @@ test('a verified grant that has run out since then is not known any more', async
   const report = input.identity!.report;
   const short = { ...report, verifiedGrants: report.verifiedGrants.map((g, i) => (i ? g : { ...g, expiresAt: '2026-01-01T00:00:00.000Z' })) };
   assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, identity: { ...input.identity!, report: short } }))), s.names), ['missing-evidence|not-rated|grant-excess|site|read DNS Read']);
+});
+
+test('an answer of another view, or a half one, cannot be captured as a public address', async () => {
+  const s = setup(), given = await s.readings(), one = given.exposure![0]!, bucket = given.buckets![0]!;
+  const without = (r: Result, key: string): Result => ({ ...r, data: Object.fromEntries(Object.entries(r.data as object).filter(([k]) => k !== key)) as Result['data'] });
+  for (const key of ['workersDev', 'previewUrls', 'target']) assert.throws(() => s.posture.capture({ ...given, exposure: [without(one, key)] }), (e: unknown) => e instanceof Refusal && e.code === 'INVALID', key);
+  for (const key of ['developmentUrl', 'domains', 'target']) assert.throws(() => s.posture.capture({ ...given, buckets: [without(bucket, key)] }), (e: unknown) => e instanceof Refusal && e.code === 'INVALID', key);
+});
+
+test('findings come with the worst first, and those that are equally bad by rule, resource and subject', async () => {
+  const world = worldOf(); Object.assign(world.provider, { dns: 'DENIED', ssl: 'DENIED', apps: 'DENIED', rulesets: 'DENIED', api: 'DENIED' });
+  const { findings } = dataOf(await setup(world).assess()), key = (f: Finding): string[] => [f.ruleRef, f.targetRef, f.subject ?? ''];
+  const alike = findings.filter((f) => f.classification === 'missing-evidence').map(key);
+  assert.ok(new Set(alike.map((k) => k[0])).size > 3 && new Set(alike.map((k) => k[1])).size > 3 && alike.length > 8);
+  assert.deepEqual(alike, [...alike].sort((a, b) => { const i = a.findIndex((x, n) => x !== b[n]); return i < 0 ? 0 : a[i]! < b[i]! ? -1 : 1; }));
 });
 
 test('the real identity.inspect report (#75) can be captured and checked', async () => {
