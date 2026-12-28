@@ -80,7 +80,7 @@ export interface ContextItem {
  */
 export type Basis = "supplied" | "computed" | "inferred";
 const SUPPLIED: ReadonlySet<string> = new Set(["position", "dimension", "hierarchy", "surface", "asset", "world", "ancestors", "children"]);
-const COMPUTED: ReadonlySet<string> = new Set(["distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval", "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues"]);
+const COMPUTED: ReadonlySet<string> = new Set(["distance", "relation", "in-frame", "constraints", "camera", "affected-cues", "cue", "compare", "deliverables", "approval", "conflicts", "local", "relative", "bounds", "centre-distance", "clear-gap", "cues", "rule", "rules", "on-line"]);
 /** A query that nobody has put in a list counts as inferred. */
 export function basisOf(i: Pick<ContextItem, "kind" | "source">): Basis {
   const query = i.source.ref.replace(/^(?:scene|native):/, "");

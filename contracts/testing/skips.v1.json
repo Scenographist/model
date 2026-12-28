@@ -254,6 +254,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/evaluation/cue-proposals/product-parity.test.ts",
+   "tests": [
+    "order, timecodes, firing and saving are the product’s own"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 342,
+   "status": "ran and passed at pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/readiness/readiness.test.ts",
    "tests": [
     "the recorded product state still matches the pinned document"
@@ -528,7 +544,8 @@
   {
    "file": "tests/ml/planner-proposal.test.ts",
    "tests": [
-    "the product drafts the edit that the planner proposes, and no other"
+    "the product drafts the edit that the planner proposes, and no other",
+    "each kind of proposal is drafted, played and taken back by the product, and is refused once anything has changed"
    ],
    "groups": [],
    "reasons": [
@@ -538,7 +555,7 @@
     "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
    ],
    "issue": 246,
-   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
   },
   {
@@ -674,12 +691,15 @@
    "file": "tests/native/glb.test.ts",
    "tests": [
     "a good file keeps what an engine needs, a damaged one does not, and no application is qualified",
+    "a movement inside a moved and scaled parent is told in the world",
+    "a picture outside the folder is never found, and one inside the file says its kind",
     "a scene from the product's own GLB writer reads the same",
     "both refuse damage, and the native reader says why by a code",
     "one mesh in many places is counted as often as it is there",
     "recorded runs of Blender and Godot put the same file in the same places",
     "the fixtures of #29: the record of the reference, and the same losses against the source",
-    "the surface of each mesh is checked"
+    "the surface of each mesh is checked",
+    "what is an object, and under which one it stands"
    ],
    "groups": [],
    "reasons": [
@@ -1518,6 +1538,7 @@
     "a cruel name in the native facts stays a name",
     "a hidden object is one that does not exist, and a list that hides something says so",
     "a rule of the scene enters with its state, and not without the objects that it rests on",
+    "a rule of the author is a fact with what it needs, and rests on the things it is about",
     "everything the scene knows about an object comes as background, and what it does not know is named",
     "facts about another state of the scene void the context",
     "the native scene settles what the scene query cannot, with its witnesses",
@@ -1802,11 +1823,27 @@
     "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
    ],
    "needs": [
-    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product pull request 1478",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product main since cce8c410",
     "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
    ],
    "issue": 214,
-   "status": "ran and passed at product commit 1646416, 27 December 2026. The pin has no such client",
+   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
+   "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
+  },
+  {
+   "file": "tests/service/product-contract.test.ts",
+   "tests": [
+    "both sides accept and refuse the same altered messages, with the same code"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin, at a commit that has a client of the model service: product main since cce8c410"
+   ],
+   "issue": 214,
+   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
    "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {

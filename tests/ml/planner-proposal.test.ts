@@ -33,3 +33,50 @@ test('the product drafts the edit that the planner proposes, and no other', need
   assert.equal(code(proposer.propose({ ...real, mayChange: { bar: ['position'] } }, scene)), 'unintended-change');
   assert.equal(code(proposer.propose(real, { ...scene, revision: 4 })), 'stale-revision');
 });
+
+interface Journey { kind: string; scene: Case['scene']; cueTicks: Record<string, number>; edit: (Edit & { baseRevision: number }) | null; cues: { cueId: string; fromTick: number; toTick: number }[] }
+const journeys = JSON.parse(readFileSync(new URL('../../contracts/ml/planner/proposal-journeys.v1.json', import.meta.url), 'utf8')) as { synthetic: true; cases: Journey[] };
+
+test('each kind of proposal is drafted, played and taken back by the product, and is refused once anything has changed', needsProduct, async (t) => {
+  let allowed = true;
+  const c = await contract(), proposer = await openProposer(c, { mayPropose: () => ({ allowed, reference: allowed ? 'grant-1' : null }) });
+  const code = (p: ReturnType<typeof proposer.propose>): string => (p.status === 'refused' ? p.refusal.code : p.status);
+  const all = journeys.cases.filter((j) => j.edit);
+  for (const { kind, scene: { objects, ...rest }, edit } of all) {
+    const scene = sceneOf(objects.map((o) => ({ ...o, provenance: 'exact' })), rest) as Raw, before = JSON.stringify(scene);
+    const start = accepted(c.readScene(scene)), real = { ...edit!, projectId: scene.projectId, sceneDigest: c.digest(start) };
+    const draft = proposer.propose(real, scene);
+    if (draft.status !== 'draft') assert.fail(`${kind}: ${JSON.stringify(draft)}`);
+    // What was there, what comes, and nothing else than what was asked for.
+    const by = new Map(start.objects.map((o) => [o.id, o]));
+    const wanted = edit!.body.actions.map(({ op }) => { const { id, position } = op as { id: string; position: object }; return [id, 'position', by.get(id)!.position, position]; });
+    assert.deepEqual(draft.changes.map((x) => [x.target, x.field, x.before, x.after]).sort(), wanted.sort(), kind);
+    assert.deepEqual([draft.committed, draft.collateral, draft.predicted.revision], [false, [], scene.revision + 1], kind);
+    // Nothing happens until somebody plays it.
+    assert.equal(JSON.stringify(scene), before, kind);
+    const after = accepted(c.dryRun(start, draft.envelope, draft.batch)).scene;
+    assert.deepEqual(after.objects.map((o) => o.id), start.objects.map((o) => o.id), kind);
+    if (draft.compensation.status !== 'verified') assert.fail(`${kind}: ${draft.compensation.reason}`);
+    const back = accepted(c.dryRun(after, c.bind(after), draft.compensation.batch)).scene;
+    assert.deepEqual({ ...back, revision: start.revision }, start, `${kind}: taken back`);
+    // The same draft a second time, the way back from another scene, and an edit for an older one.
+    assert.ok(!c.dryRun(after, draft.envelope, draft.batch).ok && !c.dryRun(start, c.bind(start), draft.compensation.batch).ok, kind);
+    assert.equal(code(proposer.propose(real, after)), 'stale-revision', kind);
+    allowed = false;
+    assert.notEqual(code(proposer.propose(real, scene)), 'draft', `${kind}: without the right`);
+    allowed = true;
+  }
+  t.diagnostic(`${all.length} of ${journeys.cases.length} change the room`);
+  assert.ok(all.length >= 15);
+});
+
+test('cue times are beside the edit, and each says what to go back to', () => {
+  const moved = journeys.cases.filter((j) => j.cues.length);
+  assert.ok(moved.length >= 2);
+  for (const { kind, cueTicks, cues } of moved) {
+    const after: Record<string, number> = { ...cueTicks, ...Object.fromEntries(cues.map((x) => [x.cueId, x.toTick])) };
+    assert.ok(cues.every((x) => after[x.cueId] !== cueTicks[x.cueId]), `${kind}: a line that changes nothing`);
+    for (const x of cues) after[x.cueId] = x.fromTick;
+    assert.deepEqual(after, cueTicks, kind);
+  }
+});
