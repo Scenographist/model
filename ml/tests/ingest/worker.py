@@ -13,11 +13,12 @@ from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.context import read_context
 from scenographist_ml.context.planner import propose_grounded
 from scenographist_ml.data.generate import sample_of
-from scenographist_ml.errors import Refusal
+from scenographist_ml.errors import Refusal, need
 from scenographist_ml.ingest import ProjectionStore, read_projection
 from scenographist_ml.planner.adapter import Ask, Turn, propose
 from scenographist_ml.planner.baseline import revision_of
 from scenographist_ml.retrieval import EmbeddingEngine, HashEncoder, embed_texts
+from scenographist_ml.retrieval.rerank import OverlapScorer, rerank
 
 STORE = ProjectionStore()
 ENGINE_ENCODER = HashEncoder(64)
@@ -74,6 +75,16 @@ def answer(m: dict[str, Any]) -> dict[str, Any]:
         return {"encoder": asked.identity.digest, "vectors": base64.b64encode(asked.matrix.tobytes()).decode()}
     if m["op"] == "drop":
         return {"gone": STORE.drop(m["project"], m["digest"]), "held": STORE.held()}
+    if m["op"] == "rerank":
+
+        def check() -> None:
+            say({"now": "ranking"})
+            hear()
+            need(live(), "ACCESS_WITHDRAWN", "a text was withdrawn")
+
+        ranked = rerank(OverlapScorer(), m["question"], m["texts"], project=m["project"], epoch=m["epoch"], now_ms=lambda: now, check=check)
+        need(live(), "ACCESS_WITHDRAWN", "a text was withdrawn")
+        return {"order": list(ranked.order)}
     c = read_context(
         m["bytes"].encode(),
         project=m["project"],
