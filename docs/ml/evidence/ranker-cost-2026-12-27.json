@@ -1,0 +1,89 @@
+{
+ "about": "sceno-ml cost, one new process for each. Random weights: no ranker is trained.",
+ "rankers": [
+  {
+   "trained": false,
+   "name": "pairwise-linear/1:random-weights",
+   "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+   "split": "validation",
+   "ndcgOfRandomWeights": {
+    "seeds": 20,
+    "mean": 0.7891591435573592,
+    "lowest": 0.7511505931614494,
+    "highest": 0.8328753403736161
+   },
+   "latency": {
+    "count": 110,
+    "p50Ms": 2.028064,
+    "p95Ms": 3.320689,
+    "maxMs": 3.873196
+   },
+   "parameters": 8,
+   "checkpointBytes": 808,
+   "tasksPerSecond": {
+    "1": {
+     "whole": 522,
+     "network": 12587
+    },
+    "32": {
+     "whole": 506,
+     "network": 131538
+    },
+    "128": {
+     "whole": 595,
+     "network": 347894
+    }
+   },
+   "peakBytes": 258048000,
+   "environment": {
+    "python": "3.13.18",
+    "torch": "2.16.0+cpu",
+    "machine": "x86_64",
+    "system": "Linux",
+    "threads": 4
+   }
+  },
+  {
+   "trained": false,
+   "name": "compact-set/1:random-weights",
+   "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+   "split": "validation",
+   "ndcgOfRandomWeights": {
+    "seeds": 20,
+    "mean": 0.8220392131422903,
+    "lowest": 0.659870397910382,
+    "highest": 0.9775687152119951
+   },
+   "latency": {
+    "count": 110,
+    "p50Ms": 2.664089,
+    "p95Ms": 5.87729,
+    "maxMs": 15.862077
+   },
+   "parameters": 5857,
+   "checkpointBytes": 24972,
+   "tasksPerSecond": {
+    "1": {
+     "whole": 428,
+     "network": 1657
+    },
+    "32": {
+     "whole": 568,
+     "network": 67120
+    },
+    "128": {
+     "whole": 434,
+     "network": 79241
+    }
+   },
+   "peakBytes": 263876608,
+   "environment": {
+    "python": "3.13.18",
+    "torch": "2.16.0+cpu",
+    "machine": "x86_64",
+    "system": "Linux",
+    "threads": 4
+   }
+  }
+ ]
+}
