@@ -1,0 +1,76 @@
+# The native layout solver (#230)
+
+`sceno-constraints` answers the question of [`findAlternatives`](../spatial/alternatives.md) faster, and adds cues. It gives permitted layouts, or proves that there is none, or says that it ran out of tries. It never edits a scene, and it is no certificate of safety or of accessibility.
+
+The rules, statuses, ids, goals and proofs are those of the TypeScript reference. That page explains them. Here is only what differs.
+
+## What a question can hold
+
+| | |
+|---|---|
+| May change | an object slides in its zone; a cue starts between two ticks |
+| Hard limits | passage for a stated body, drawn route, points that must be seen, separation, zone; for cues: window, one after another, no two that change one track at once |
+| Always hard | locks, reach, zone of a moved object, no overlap of a moved object |
+| Goals | path length, visible share, viewing distance, placement, movement, retiming |
+
+A weight never buys a hard limit: a layout that breaks one is gone before the goals are looked at.
+
+**Unknown is never yes and never a proof.** It has a reason: no scale, a door that nobody measured, an object that is only drawn (`measured: false`), a height or opacity that nobody gave, a line of sight that only grazes, a cue that waits for a person.
+
+## For a planner or a model that ranks
+
+1. Send the question as text: `layout.solve`. Each layout comes with its id, moves, values, gains and witnesses. The answer names the question by the SHA-256 of its bytes.
+2. Put the layouts in any order, and leave out what you like.
+3. Send the same text and the order: `layout.confirm`. Every layout is checked again.
+
+An id that is invented, moves that do not belong to it, or a layout that is not permitted is `NOT_FOUND`. An order for another question is `STALE`. One bad entry refuses the whole order. So a model decides what is liked, and never what is allowed.
+
+`scripts/native_planner.py` does this from Python with the standard library only. `src/spatial/alternatives/native.ts` has the types.
+
+## Where it differs from the reference
+
+- Plain `f64` with bounds for its error in place of fractions. Overlap and containment are exact. A line of sight within 1e-9 m of an edge is `GRAZING_RAY`, where the reference may still decide.
+- It looks for a way on a grid, and through the middle of doors and gaps. A way that it gives was checked as a swept body. "No way" needs a proof on cells that cover the whole floor. Between the two it says unknown, more often than the reference and never against it.
+- Every point of a drawn route has to be in a room, and no cue may be listed twice.
+- A field that is misspelt, unknown or there twice is refused, so that a limit cannot vanish by a typing error.
+- The budget may be up to 1,000,000 and the grid up to 1,001 places a side. `complete` says that every place of the grid was tried, so `bestLoss` is the best **on that grid**.
+
+## Evidence
+
+- **By hand:** 17 Rust tests with answers worked out on paper: a locked object, a door of 0.89 m for a body of 0.9 m, an impossible distance, overlapping cues, unknown sizes, a goal of weight 1,000 against a hard limit, bad ids, cancelling.
+- **Small cases by trying everything:** `scripts/native_planner.py` tries up to 14,883 layouts in whole millimetres, with rules of its own. The number of permitted layouts and the best loss agree in all 5 cases.
+- **Against TypeScript:** 50 random questions have the same status, conflicts, ids, moves, values and gains. In 160 random scenes, a yes or no about ways, routes and sight never contradicts the exact reference.
+- **Damaged questions:** each value of a question that uses every kind of limit and goal is replaced by odd ones. There is always an answer or a refusal.
+- **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first four were also in the TypeScript reference, and are repaired there too. The reference still accepts a route outside every room. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer. A second automated review found the first two again, and three more: a field that is there twice silently replaced the first one, layouts kept all their witnesses and took 5 GB, and four broken versions of the code that no test noticed. All are repaired.
+- 34 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
+
+These cases were written by the developer of the solver. They are not an independent qualification.
+
+## Speed
+
+Xeon 2.80 GHz, one thread, two movable boxes, three goals. Native includes starting the program and reading the JSON. `scripts/native-layouts-benchmark.ts` makes the table.
+
+| Case | Native p50 / p95 | Each layout | TypeScript, each layout |
+|---|---|---|---|
+| 3 solids, 800 layouts | 10.5 / 11.9 ms | 13 µs | 1.65 ms |
+| the same with a way to keep free | 93.3 / 94.3 ms | 117 µs | 4.36 ms |
+| 500 solids, 800 layouts | 34.6 / 35.0 ms | 43 µs | 132 ms (6 layouts) |
+| 500 solids with a way, 200 layouts | 42.3 / 42.5 ms | 211 µs | 1,729 ms (2 layouts) |
+| 3 solids, 200,000 layouts | 1,949 / 1,957 ms | 10 µs | not run |
+
+With 500 solids the reference tried only a few layouts, so its start is shared by few and its time for each is too high by an unknown amount.
+
+More tries find better layouts, up to a point. Two boxes with wishes, one seed:
+
+| Budget | Best loss | Time | Peak memory |
+|---|---|---|---|
+| 400 | 0.324 | 0.01 s | 15 MB |
+| 20,000 | 0.132 | 0.34 s | 15 MB |
+| 200,000 | 0.110 | 3.8 s | 117 MB |
+| 1,000,000 | 0.121 | 20.9 s | 571 MB |
+
+The last row is worse than the one before: the search is a heuristic, and more tries do not promise a better answer.
+
+## Limits
+
+Objects slide and do not turn. Outlines are polygons with heights; there is no mesh against mesh and no stability. Proofs do not cover two movable objects that are in each other's way. A slanted side that touches another within rounding may count as an overlap: that refuses a place, and never proves that there is none. A plan has at most 1,000 rooms and 1,000 doors, a tick is at most 2^53 − 1, a limit about sight has at most 10,000 points and names at most 1,000 solids and one for each further point, and a goal about sight names at most 100. Work is bounded by steps, and a caller who needs a time limit ends the process. A caller through the process cannot cancel one request.

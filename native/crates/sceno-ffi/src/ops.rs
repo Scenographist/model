@@ -13,6 +13,8 @@ pub const MESH_TOPOLOGY: u32 = 3;
 pub const MESH_SOLID: u32 = 4;
 pub const SCENE_ASK: u32 = 5;
 pub const BOXES_ASK: u32 = 6;
+pub const LAYOUT_SOLVE: u32 = 7;
+pub const LAYOUT_CONFIRM: u32 = 8;
 /// Number and name of every operation.
 pub const OPERATIONS: &[(u32, &str)] = &[
     (DESCRIBE, "describe"),
@@ -21,6 +23,8 @@ pub const OPERATIONS: &[(u32, &str)] = &[
     (MESH_SOLID, "mesh.solid"),
     (SCENE_ASK, "scene.ask"),
     (BOXES_ASK, "boxes.ask"),
+    (LAYOUT_SOLVE, "layout.solve"),
+    (LAYOUT_CONFIRM, "layout.confirm"),
 ];
 
 /// Sections of a mesh in a request: positions as three `f64` or `f32`, corners as `u32`.
@@ -118,6 +122,8 @@ fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
                 }
             })
         }
+        LAYOUT_SOLVE => crate::layout::solve(f, limits, work),
+        LAYOUT_CONFIRM => crate::layout::confirm(f, limits, work),
         BOXES_ASK => crate::boxes::ask(f, limits, work),
         SCENE_ASK => crate::scene::ask(f, limits, work),
         n => Err(Error::new(Code::Unsupported, format!("there is no operation {n}"))),

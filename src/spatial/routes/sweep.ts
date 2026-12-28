@@ -53,6 +53,8 @@ export function obstacles(scene: RouteScene, f: Footprint): Obstacle[] {
 }
 /** true: in the way. false: certainly above the body. null: cannot tell. */
 function blocks(s: Solid, f: Footprint): boolean | null {
+  // A floor or a carpet: the body stands on 0.
+  if (s.top !== null && s.top <= 0) return false;
   if (s.base === null) return s.role === 'wall' ? true : null;
   if (s.base <= 0) return true;
   return f.heightM === null ? null : s.base < f.heightM;

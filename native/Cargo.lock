@@ -106,13 +106,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "sceno-constraints"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "sceno-geometry",
+ "sceno-scene",
+ "sceno-types",
+ "serde_json",
+]
+
+[[package]]
 name = "sceno-ffi"
 version = "0.1.0"
 dependencies = [
+ "sceno-constraints",
  "sceno-geometry",
  "sceno-scene",
  "sceno-spatial",
  "sceno-types",
+ "serde_json",
 ]
 
 [[package]]

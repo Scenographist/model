@@ -45,6 +45,8 @@ The checks find damage. They do not prove who sent something.
 | 4 | `mesh.solid` | as `mesh.digest` | 1 the counts below; for a solid 2 volume in m³ and a bound for its error, f64; for none 3 the reason and 4 the faces that show it, u64 |
 | 5 | `scene.ask` | 10 to 23, below | 1 text, 2 ends of its parts, 3 numbers, 4 rows of answers |
 | 6 | `boxes.ask` | 1 boxes, f64 × 6; 2 layers, u32; 3 questions, u32 × 4; 4 their numbers, f64 × 10 | 1 end of each answer, u32; 2 box and 1 if only touching, u32 × 2; 3 metres or time, f64 |
+| 7 | `layout.solve` | 1 the question, JSON text | 1 the answer, JSON text |
+| 8 | `layout.confirm` | 1 the same question; 2 `{problem, order: [{id, moves}]}`, JSON text | 1 the checked layouts in that order, JSON text |
 
 The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
 
@@ -71,6 +73,10 @@ An answer is a row of five u32: kind, 1 if nothing was left out, and where its n
 ### `boxes.ask`
 
 `src/spatial/geometry/native-boxes.ts` writes and reads this. A question is its kind (1 overlap, 2 nearest, 3 first), its layers, a box to leave out or `0xffffffff`, and how many it wants. Its numbers are a box, a motion, and how far: metres for nearest, lengths of the motion for first. If one question is refused, all are.
+
+### `layout.solve` and `layout.confirm`
+
+`src/spatial/alternatives/native.ts` has the types. The question is a `Problem` of `findAlternatives`, and may add cues, `measured`, `grid` and `keep`. It is at most 16 MiB, and a field that is not known is refused. The answer has the contract `sceno.native.layouts/v1`. `problem` in it is the SHA-256 of the bytes of the question, so `layout.confirm` needs the very same text. Another revision and a scene without a scale are not refusals: the answer has the status `stale` or `cannot-measure`. See [constraints.md](constraints.md).
 
 ## Refusal
 
