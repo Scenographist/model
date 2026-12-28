@@ -23,7 +23,7 @@ export function cargoLock(text: string): Locked[] {
 export function uvLock(text: string): Locked[] {
   if (!/^version = 1$/m.test(text)) throw new Error('uv.lock: only version 1 is known');
   return blocks(text).map((b) => {
-    const source = /^source = \{ (.*) \}$/m.exec(b)?.[1] ?? '', own = /^(editable|virtual) = "\."$/.test(source);
+    const source = /^source = \{ (.*) \}$/m.exec(b)?.[1] ?? '', own = /^(editable|virtual) = "(\.|(\.\.\/)+)"$/.test(source); // "../../": a profile that uses the package above it
     const files = [...b.matchAll(/\burl = "[^"]*"([^}]*)\}/g)].map((m) => /hash = "sha256:([0-9a-f]*)"/.exec(m[1] as string)?.[1] ?? '');
     return { name: field(b, 'name') ?? '', version: field(b, 'version') ?? '', source: own ? 'here' : source, sha256: files, own };
   });

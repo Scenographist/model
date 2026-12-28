@@ -25,6 +25,8 @@ test('a lock that takes something from elsewhere, or without a digest, is refuse
   assert.match(c(crate('one', undefined, '')).join(), /no SHA-256/);
   assert.match(c(crate('one'), crate('one')).join(), /listed twice/);
   assert.match(u(wheel('one', 'git = "https://github.com/someone/one"')).join(), /comes from git/);
+  assert.deepEqual(lockProblems('pypi', uvLock(uv().replace('editable = "."', 'editable = "../../"'))), []);
+  assert.match(u(wheel('one', 'editable = "../elsewhere"')).join(), /comes from editable/);
   assert.match(u(wheel('one', 'url = "https://example.org/one.whl"')).join(), /comes from url/);
   assert.match(u(wheel('one', undefined, '')).join(), /no SHA-256/);
   assert.match(lockProblems('cargo', []).join(), /no package of this repository/);
