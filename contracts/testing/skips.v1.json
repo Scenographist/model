@@ -372,6 +372,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
   },
   {
+   "file": "tests/ml/product-report.test.ts",
+   "tests": [
+    "the product gives every case the verdict and the reasons that the Python bridge gives"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 291,
+   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes"
+  },
+  {
    "file": "tests/ml/scene-cue-parity.test.ts",
    "tests": [
     "the product agrees with the Python rules on ids, checks, features and splits"

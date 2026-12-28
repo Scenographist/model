@@ -1,0 +1,220 @@
+{
+ "about": "sceno-ml relational on 28 December 2026. Random weights: nothing is trained. The second run: it replaces one in which things of a relation that was left out stayed in the graph, so the counts without a relation were too low.",
+ "trained": false,
+ "gate": {
+  "schema": "scenographist-model.relational-gate/v1",
+  "frozen": "2026-12-28, before the network was measured and before any training",
+  "against": "compact-set/1",
+  "budget": {
+   "parametersWithin": 0.1,
+   "p95MsAtMost": 50,
+   "p95OverReferenceAtMost": 1.25,
+   "activationBytesOverReferenceAtMost": 8
+  },
+  "quality": {
+   "needs": "a signed permission to train, and answers of people for any claim about design",
+   "data": "contracts/evaluation/domain-curriculum/manifest.v1.json, the split for choosing, then once the held-out one",
+   "pairsGainLow95": 0.05,
+   "worstDomainLossAtMost": 0.02,
+   "largerRoomsLossAtMost": 0.05,
+   "notAllowedProposed": 0
+  },
+  "otherwise": "compact-set/1 stays, and nothing of this is offered to anybody"
+ },
+ "cost": {
+  "small": {
+   "lists": 76,
+   "things": 3.8421,
+   "rankers": {
+    "pairwise-linear/1": {
+     "parameters": 8,
+     "p50Ms": 0.9196,
+     "p95Ms": 1.5905,
+     "networkP50Ms": 0.0754,
+     "networkP95Ms": 0.1463,
+     "activationBytes": 1274
+    },
+    "compact-set/1": {
+     "parameters": 5857,
+     "p50Ms": 1.1289,
+     "p95Ms": 1.6713,
+     "networkP50Ms": 0.1967,
+     "networkP95Ms": 0.2875,
+     "activationBytes": 34370
+    },
+    "relational-set/1": {
+     "parameters": 5521,
+     "p50Ms": 1.1927,
+     "p95Ms": 2.2588,
+     "networkP50Ms": 0.3028,
+     "networkP95Ms": 0.4915,
+     "activationBytes": 112232
+    },
+    "rules and wishes, no network": {
+     "parameters": 0,
+     "p50Ms": 1.2059,
+     "p95Ms": 2.1827
+    }
+   },
+   "largestGraph": {
+    "nodes": 5,
+    "edges": 11,
+    "leftOut": 0
+   }
+  },
+  "large": {
+   "lists": 54,
+   "things": 71.8333,
+   "rankers": {
+    "pairwise-linear/1": {
+     "parameters": 8,
+     "p50Ms": 12.8681,
+     "p95Ms": 20.1758,
+     "networkP50Ms": 0.0955,
+     "networkP95Ms": 0.2528,
+     "activationBytes": 1628
+    },
+    "compact-set/1": {
+     "parameters": 5857,
+     "p50Ms": 13.2684,
+     "p95Ms": 15.4789,
+     "networkP50Ms": 0.2527,
+     "networkP95Ms": 0.3856,
+     "activationBytes": 38984
+    },
+    "relational-set/1": {
+     "parameters": 5521,
+     "p50Ms": 9.5649,
+     "p95Ms": 12.8568,
+     "networkP50Ms": 0.3653,
+     "networkP95Ms": 0.6067,
+     "activationBytes": 229968
+    },
+    "rules and wishes, no network": {
+     "parameters": 0,
+     "p50Ms": 18.186,
+     "p95Ms": 21.2717
+    }
+   },
+   "largestGraph": {
+    "nodes": 11,
+    "edges": 19,
+    "leftOut": 0
+   }
+  }
+ },
+ "costPasses": false,
+ "against": [
+  "small: too slow beside the reference"
+ ],
+ "quality": "blocked: needs a signed permission to train",
+ "keep": "compact-set/1",
+ "cannotTellApart": {
+  "pairwise-linear/1": {
+   "pairs": 515,
+   "samePairs": 72,
+   "lists": 144,
+   "listsTouched": 48,
+   "choicesWithTwoAnswers": 24
+  },
+  "compact-set/1": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without parent": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without near": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without clearance": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without sight": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without hides": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without hidden": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without zone": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without route": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without gap": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 0
+  },
+  "relational-set/1 without wish": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 24
+  },
+  "relational-set/1 without any": {
+   "pairs": 515,
+   "samePairs": 0,
+   "lists": 144,
+   "listsTouched": 0,
+   "choicesWithTwoAnswers": 24
+  }
+ },
+ "threads": 1,
+ "environment": {
+  "python": "3.13.18",
+  "torch": "2.16.0+cpu",
+  "machine": "x86_64",
+  "system": "Linux",
+  "threads": 1
+ }
+}
