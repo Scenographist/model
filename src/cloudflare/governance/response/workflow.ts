@@ -91,12 +91,14 @@ export interface LogEntry { readonly at: number; readonly id: string; readonly f
 export interface SavedIncident extends Omit<Case, 'watched' | 'receipts'> { readonly ref: string; readonly receipts: readonly Seen[]; readonly watched: readonly (readonly [string, number])[]; readonly log: readonly LogEntry[] }
 /** incident.investigate and remediation.plan, with their memory. Class L: it only computes. */
 export class Response {
-  #port: EvidencePort; #now: () => number; #cases = new Map<string, Case>(); #log: LogEntry[] = [];
-  /** `saved` is what `save` gave in an earlier process. */
-  constructor(port: EvidencePort, now: () => number, saved: readonly SavedIncident[] = []) {
-    this.#port = port; this.#now = now;
-    for (const { ref, watched, log, receipts, ...c } of structuredClone(saved)) { this.#cases.set(ref, { ...c, receipts: [...receipts], watched: new Map(watched) }); this.#log.push(...log); }
-    this.#log.sort((a, b) => a.at - b.at);
+  #port: EvidencePort; #now: () => number; #cases = new Map<string, Case>(); #log: LogEntry[] = []; #past: (id: string) => number | null;
+  /** `saved` is what `save` gave in an earlier process. `past` says how often an incident had come back whose records were dropped, so that it gets a new issue. */
+  constructor(port: EvidencePort, now: () => number, saved: readonly SavedIncident[] = [], past: (id: string) => number | null = () => null) {
+    this.#port = port; this.#now = now; this.#past = past;
+    const order = new Map<LogEntry, number>();
+    for (const { ref, watched, log, receipts, ...c } of structuredClone(saved)) { this.#cases.set(ref, { ...c, receipts: [...receipts], watched: new Map(watched) }); let at = -Infinity; for (const l of log) { at = Math.max(at, l.at); order.set(l, at); } this.#log.push(...log); }
+    // A clock can go back. The history of one incident keeps its order all the same.
+    this.#log.sort((a, b) => order.get(a)! - order.get(b)!);
   }
   /** Everything that is known about one incident, as data. */
   save(id: string): SavedIncident { const { watched, ...c } = this.#case(id); return structuredClone({ ref: id, ...c, watched: [...watched], log: this.#log.filter((l) => l.id === id) }); }
@@ -113,7 +115,7 @@ export class Response {
     const evidence = collect(input, this.#port, this.#now()), old = this.#cases.get(incidentId(evidence.alert)) ?? null;
     // An expired plan is of no use: start again with fresh evidence. A question to a person does not expire.
     if (old?.plan && old.plan.action !== 'none' && old.plan.expiresAt <= this.#now() && ['proposed', 'published'].includes(old.incident.state)) this.#move(old, 'open', 'the plan expired');
-    const next = describeIncident(evidence, old?.incident ?? null);
+    const next = describeIncident(evidence, old?.incident ?? null, this.#past(incidentId(evidence.alert)));
     if (!old) this.#log.push({ at: this.#now(), id: next.id, from: null, to: next.state, why: 'alert' }); else if (old.incident.state !== next.state) this.#log.push({ at: this.#now(), id: next.id, from: old.incident.state, to: next.state, why: 'it came back' });
     // A repeated alert must not swap the evidence under a plan that people are looking at.
     const settled = old && old.incident.state === next.state && (!['open', 'unresolved'].includes(old.incident.state) || old.incident.resourceRef !== next.resourceRef);

@@ -28,18 +28,24 @@ const fits = (plan: Plan, packet: Packet, id: string): boolean => { const { ref,
 
 export class IncidentDocuments implements DeskMemory {
   readonly #docs = new Map<string, Entry>();
+  /** How often each dropped incident had come back. */
+  #past = new Map<string, number>();
   readonly #environment: string;
   #journal!: DocumentJournal<Entry>;
   private constructor(environment: string) { this.#environment = environment; }
   static async open(options: DocumentsOptions): Promise<IncidentDocuments> {
     const d = new IncidentDocuments(options.environment);
-    d.#journal = await DocumentJournal.open<Entry>(options, { name: 'incidents', problem: (c) => { try { return d.#problem(c); } catch { return 'it has another form'; } }, apply: (c) => { d.#docs.set(c.doc.ref, deepFreeze(c)); return c.doc.ref; } });
+    d.#journal = await DocumentJournal.open<Entry>(options, { name: 'incidents', problem: (c) => { try { return d.#problem(c); } catch { return 'it has another form'; } }, apply: (c) => { d.#docs.set(c.doc.ref, deepFreeze(c)); return c.doc.ref; },
+      carry: (dropped) => Object.fromEntries([...d.#past, ...d.#all('incident').filter((k) => dropped.has(k.ref)).map((k) => [k.ref, k.incident.incident.recurrences] as const)].sort(([a], [b]) => (a < b ? -1 : 1))),
+      carried: (v) => { if (!isPlainObject(v) || !Object.entries(v).every(([id, n]) => ID.test(id) && Number.isSafeInteger(n) && (n as number) >= 0)) return false; d.#past = new Map(Object.entries(v) as [string, number][]); return true; } });
     return d;
   }
   #all<K extends Entry['kind']>(kind: K): Extract<Entry, { kind: K }>['doc'][] { return this.#journal.read([...this.#docs.values()].filter((e) => e.kind === kind).map((e) => e.doc))! as never; }
 
   /** For `Response`. */
   get incidents(): readonly SavedIncident[] { return this.#all('incident').map((d) => d.incident); }
+  /** For `Response`, about incidents whose records were dropped. */
+  readonly past = (id: string): number | null => this.#past.get(id) ?? null;
   /** For `SupervisedRepair`. */
   get repairs(): readonly SavedRepair[] { return this.#all('incident').flatMap((d) => d.repair ?? []); }
   get durable(): boolean { return this.#journal.durable; }
@@ -56,7 +62,7 @@ export class IncidentDocuments implements DeskMemory {
   /**
    * Drops the oldest incidents that ended before `before`, with their repairs and what was sent for them. One stays while it is
    * open, while the ledger does not know how its change ended, or while nobody knows whether its issue is on GitHub.
-   * An incident that comes back after that counts as a new one.
+   * Of those that go, only the name and how often it came back stays. So one that comes back gets a new issue.
    */
   retire(before: number, { clock, ledger }: { readonly clock: Clock; readonly ledger: Ledger }): Promise<RetiredDocuments> {
     return this.#journal.retire(before, clock, () => {
@@ -69,7 +75,7 @@ export class IncidentDocuments implements DeskMemory {
         if (kind === 'sent' && doc.state === 'open') ids.add(idOf(doc.key.split(' ')[1]!));
       }
       return new Set(all.filter(({ kind, doc }) => ids.has(kind === 'incident' ? doc.ref : idOf(kind === 'sent' ? doc.key.split(' ')[1]! : doc.marker))).map((e) => e.doc.ref));
-    }, (refs) => { for (const ref of refs) this.#docs.delete(ref); });
+    }, (refs) => { for (const ref of refs) { const d = this.#docs.get(ref); if (d?.kind === 'incident') this.#past.set(ref, d.doc.incident.incident.recurrences); this.#docs.delete(ref); } });
   }
 
   #put(entry: Entry): Promise<void> { return this.#journal.put(entry, (c) => (same(c, this.#docs.get(c.doc.ref)) ? THERE : null)); }
@@ -83,10 +89,12 @@ export class IncidentDocuments implements DeskMemory {
       if (i.id !== doc.ref || incidentId(evidence.alert) !== i.id || i.environment !== this.#environment || evidence.alert.environment !== i.environment) return 'it is about another incident or environment';
       if (!Object.hasOwn(STEPS, i.state) || digestJson(evidence) !== i.evidenceDigest || log.at(-1)?.to !== i.state) return 'its state does not fit its evidence and history';
       if ((plan === null) !== (packet === null) || (plan && packet && !fits(plan, packet, i.id))) return 'its proposal was changed';
-      // Only `verify` closes an incident after a repair, and it needs a receipt.
-      if (i.state === 'resolved' && (!saved.receipts.length || saved.closedAt === null)) return 'nothing shows that it was resolved';
+      if (!connected(log, i.id)) return 'its history does not connect';
+      const before = old?.kind === 'incident' ? old.doc.incident : null, was = before?.log ?? [];
+      // A repair is on record before it is judged, and only that closes an incident.
+      if (i.state === 'executed' && !repaired(saved)) return 'no receipt fits its proposal';
+      if (i.state === 'resolved' && !(repaired(saved) && saved.closedAt !== null && before && ['executed', 'unresolved', 'resolved'].includes(before.incident.state) && same(before.receipts, saved.receipts))) return 'nothing shows that it was resolved';
       if (repair && !(repair.incidentId === i.id && fits(repair.plan, repair.packet, i.id) && repair.changes.every((r) => typeof r === 'string'))) return 'the repair does not fit its incident';
-      const was = old?.kind === 'incident' ? old.doc.incident.log : [];
       return same(log.slice(0, was.length), was) ? null : 'its history was changed';
     }
     if (kind === 'sent') return /^(issue|pull) incident-[0-9a-f]{16}(-again-\d+)?$/.test(doc.key) && doc.ref === `sent-${doc.key.replace(' ', '-')}` && (doc.state === 'made' ? Number.isSafeInteger(doc.number) : ['open', 'absent'].includes(doc.state) && doc.number === null) ? null : 'it has another form';
@@ -94,3 +102,11 @@ export class IncidentDocuments implements DeskMemory {
   }
 }
 const idOf = (marker: string): string => marker.replace(/-again-\d+$/, '');
+const ID = /^incident-[0-9a-f]{16}$/, HEX64 = /^[0-9a-f]{64}$/;
+/** It begins with the alert, and each step is one that the workflow has. */
+const connected = (log: SavedIncident['log'], id: string): boolean => log.every((l, n) => l.id === id && (n === 0 ? l.from === null : l.from !== null && l.from === log[n - 1]!.to && ([...STEPS[l.from], ...(l.from === 'resolved' ? ['false-alarm'] : [])] as string[]).includes(l.to)));
+/** The newest receipt is about the proposal that is on record, by a person, from the state that it saw. */
+function repaired({ plan, receipts }: SavedIncident): boolean {
+  const r = receipts.at(-1)?.receipt;
+  return plan !== null && r !== undefined && r.planRef === plan.ref && /^person:[A-Za-z0-9._-]+$/.test(r.by) && Number.isSafeInteger(r.at) && ['done', 'failed'].includes(r.outcome) && HEX64.test(r.beforeDigest) && HEX64.test(r.afterDigest) && (plan.stateDigest === null || r.beforeDigest === plan.stateDigest);
+}

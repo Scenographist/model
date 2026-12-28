@@ -23,8 +23,11 @@ export interface KnownResource {
   /** The handle in the answers of the tools, or null when they do not measure it. */
   readonly factsRef: string | null;
   readonly dependsOn?: readonly string[];
-  /** The digest of the state that the host last saw and accepted. It is needed while the ledger has no change of this resource, because no list shows who else changed one. */
-  readonly accepted?: string;
+  /**
+   * A state that the host saw and accepted, and when. No list shows who else changed a queue, so without it nothing is known about
+   * the time before our first change. After a change by somebody else, a person accepts the state that is there by a new one.
+   */
+  readonly accepted?: { readonly digest: string; readonly at: number };
 }
 export interface EvidenceOptions {
   readonly clock: Clock;
@@ -50,7 +53,7 @@ export const stateName = (digest: string): string => `state-${digest.slice(0, 16
 const nameOf = (what: string, value: unknown): string => `${what}-${digestJson(value).slice(0, 16)}`;
 
 type Unavailable = 'metrics' | 'logs' | 'changes';
-interface Read { readonly at: number; readonly from: number; readonly observations: readonly Observation[]; readonly changes: readonly Change[]; readonly services: readonly Service[]; readonly unavailable: readonly Unavailable[] }
+interface Read { readonly at: number; readonly from: number; readonly observations: readonly Observation[]; readonly changes: readonly Change[]; /** The list of changes is complete from here on. */ readonly since: number; readonly services: readonly Service[]; readonly unavailable: readonly Unavailable[] }
 
 export class ConnectedEvidence implements EvidencePort, Metrics {
   readonly #o: EvidenceOptions;
@@ -67,9 +70,9 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
   async refresh(): Promise<void> {
     const turn = ++this.#turn, at = this.#o.clock.now(), from = at - DAY;
     const [facts, services] = await Promise.all([this.#o.facts({ from, to: at }).catch(() => null), this.#services()]);
-    const metrics = this.#observations(facts), changes = this.#changes(facts, services, from);
+    const metrics = this.#observations(facts), changes = this.#changes(facts, services, from, at);
     // There is no reader of logs here, and a missing log is not a quiet one.
-    if (turn === this.#turn) this.#read = { at, from, services, observations: metrics ?? [], changes: changes ?? [], unavailable: ['logs', ...(metrics ? [] : ['metrics' as const]), ...(changes ? [] : ['changes' as const])] };
+    if (turn === this.#turn) this.#read = { at, from, services, observations: metrics ?? [], changes: changes?.list ?? [], since: changes?.since ?? Infinity, unavailable: ['logs', ...(metrics ? [] : ['metrics' as const])] };
   }
   #now(): Read | null { const r = this.#read, age = r && this.#o.clock.now() - r.at; return age !== null && age >= 0 && age <= MAX_READ_AGE_MS ? r : null; }
 
@@ -82,7 +85,7 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
     const r = environment === this.#o.ledger.environment ? this.#now() : null;
     if (!r || from < r.from) return { observations: [], logs: [], changes: [], unavailable: ['metrics', 'logs', 'changes'] };
     const within = (x: { at: number }): boolean => x.at >= from && x.at <= to;
-    return { observations: r.observations.filter(within), logs: [], changes: r.changes.filter(within), unavailable: r.unavailable };
+    return { observations: r.observations.filter(within), logs: [], changes: r.changes.filter(within), unavailable: [...r.unavailable, ...(from < r.since ? ['changes' as const] : [])] };
   }
   /** The values since a repair, in steps as fine as the source has them. It reads the live state again as well. */
   async after(incident: Incident, from: number): Promise<{ readonly observations: readonly Observation[]; readonly unavailable: readonly string[] }> {
@@ -121,7 +124,7 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
   }
 
   /** The changes of this project from its ledger. Null when another one may have happened that it does not know. */
-  #changes(facts: Pick<Facts, 'changes'> | null, services: readonly Service[], from: number): Change[] | null {
+  #changes(facts: Pick<Facts, 'changes'> | null, services: readonly Service[], from: number, at: number): { readonly list: Change[]; readonly since: number } | null {
     const { ledger, plans, resources } = this.#o, environment = ledger.environment as Change['environment'], out: Change[] = [];
     if (ledger.halted) return null;
     const own = new Map<string, { readonly plan: ChangePlan; readonly at: number }[]>();
@@ -137,14 +140,12 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
       own.set(r.name, [...(own.get(r.name) ?? []), { plan, at }]);
       out.push({ ref: nameOf('change', auditId), environment, resourceRef: r.name, at, kind, releaseRef: kind === 'release' ? stateName(plan.afterDigest) : null, previousRef: plan.action === 'create' ? null : stateName(plan.beforeDigest), beforeDigest: plan.beforeDigest, afterDigest: plan.afterDigest });
     }
-    // What is there now has to be what our last change left. Otherwise somebody else was here, and nobody knows when.
-    // The provider lists only deployments, so for anything else without a change of ours only the accepted state can say it.
-    for (const r of resources) {
-      const list = own.get(r.name), listed = r.factsRef !== null && r.kind.endsWith('.deployment'), left = list?.reduce((a, b) => (b.at >= a.at ? b : a)).plan.afterDigest ?? r.accepted;
-      if ((list || !listed) && (left === undefined || services.find((s) => s.ref === r.name)?.stateDigest !== left)) return null;
-    }
-    if (resources.some((r) => r.factsRef !== null && r.kind.endsWith('.deployment'))) {
-      if (facts?.changes.state !== 'read' || facts.changes.more) return null;
+    let since = 0;
+    for (const r of resources) since = Math.max(since, this.#connectedSince(r, own.get(r.name) ?? [], services.find((s) => s.ref === r.name)?.stateDigest, from));
+    if (since === Infinity) return null;
+    if (resources.some(isListed)) {
+      // An old list says nothing about what came after it.
+      if (facts?.changes.state !== 'read' || facts.changes.more || !(facts.changes.through >= at - MAX_READ_AGE_MS)) return null;
       for (const d of facts.changes.items) {
         const r = this.#byFacts.get(d.resourceRef), list = own.get(r?.name ?? '') ?? [], i = list.findIndex((o) => Math.abs(o.at - d.at) <= NEAR_MS);
         if (i < 0) return null;
@@ -152,8 +153,23 @@ export class ConnectedEvidence implements EvidencePort, Metrics {
         own.set(r!.name, list.toSpliced(i, 1));
       }
     }
-    return out.filter((c) => c.at >= from);
+    return { list: out.filter((c) => c.at >= from), since };
+  }
+  /**
+   * Since when every change of this resource is one of ours, or Infinity. Each has to begin where the one before ended, and the
+   * last one has to have left what is there now. Where that breaks, somebody else was here, and nobody knows when.
+   */
+  #connectedSince(r: KnownResource, own: readonly { readonly plan: ChangePlan; readonly at: number }[], live: string | undefined, from: number): number {
+    // The provider lists deployments, so for them only the time of the list has to connect.
+    const listed = isListed(r), { accepted } = r, all = [...own.map(({ plan, at }) => ({ at, before: plan.beforeDigest, after: plan.afterDigest })), ...(accepted ? [{ at: accepted.at, before: accepted.digest, after: accepted.digest }] : [])].filter((e) => !listed || e.at >= from).sort((a, b) => a.at - b.at);
+    if (live === undefined) return Infinity;
+    if (!all.length) return listed ? 0 : Infinity;
+    if (all.at(-1)!.after !== live) return Infinity;
+    let i = all.length - 1;
+    while (i > 0 && all[i - 1]!.after === all[i]!.before) i--;
+    return i === 0 && listed ? 0 : all[i]!.at;
   }
 }
 
+const isListed = (r: KnownResource): boolean => r.factsRef !== null && r.kind.endsWith('.deployment');
 const became = (e: Entry): 'yes' | 'no' | 'unknown' => (e.status === 'succeeded' || (e.status === 'reconciled' && e.outcome === 'applied') ? 'yes' : undone(e) ? 'no' : 'unknown');

@@ -124,7 +124,7 @@ test('what a provider calls its resources never becomes a word of the incident',
 });
 
 test('what was read a while ago, or for another environment, is no evidence', async () => {
-  const x = await connected(), { evidence } = x.first, ask = () => evidence.evidence('development', x.now() - 60 * MIN, x.now());
+  const x = await connected(), { evidence } = x.first, ask = () => evidence.evidence('development', x.now() - 30 * MIN, x.now());
   assert.deepEqual([evidence.services('development'), ask().unavailable], [[], ['metrics', 'logs', 'changes']], 'nothing was read yet');
   await evidence.refresh();
   assert.deepEqual([evidence.services('development').length, ask().changes.length, ask().unavailable], [1, 1, ['logs']]);
@@ -139,10 +139,10 @@ test('a deployment that the ledger does not know makes the list of changes incom
   assert.equal((await x.finish(h, s, ref) as Release).status, 'done');
   const e = h.ledger.records.filter((r) => r.event === 'started').map((r) => h.ledger.entry(r.auditId)!).at(-1)!, plan = h.plans.byRefDigest(e.facts.planRefDigest!)!, sent = Date.parse(e.startedAt!), FACTS = 'ref_worker-in-the-answers';
   assert.equal(plan.target.kind, 'worker.deployment');
-  let deployments = [sent + 2_000];
+  let deployments = [sent + 2_000], through = 0;
   const facts = async (): Promise<Pick<Facts, 'buckets' | 'changes'>> => ({
     buckets: { state: 'read', through: w.clock.now(), more: false, items: [{ resourceRef: FACTS, from: sent - MIN, to: sent, requests: 0, errors: 0, backlog: null, oldestAgeSeconds: null, versionRef: null }] },
-    changes: { state: 'read', through: w.clock.now(), more: false, items: deployments.map((at, i) => ({ ref: `ref_deployment-number-000${i}`, kind: 'deployment', resourceRef: FACTS, at, offByMs: null, versionRef: null, buildRef: null })) },
+    changes: { state: 'read', through: w.clock.now() + through, more: false, items: deployments.map((at, i) => ({ ref: `ref_deployment-number-000${i}`, kind: 'deployment', resourceRef: FACTS, at, offByMs: null, versionRef: null, buildRef: null })) },
   });
   const evidence = new ConnectedEvidence({ clock: w.clock, resources: [{ name: 'worker-api', kind: 'worker.deployment', targetRef: plan.target.ref, factsRef: FACTS }], alerts: () => null, windows: () => null, facts, hosted: h.hosted, plans: h.plans, ledger: h.ledger, reader: () => s });
   const read = async () => { await evidence.refresh(); return evidence.evidence('development', sent - MIN, w.clock.now()); };
@@ -151,6 +151,13 @@ test('a deployment that the ledger does not know makes the list of changes incom
   assert.deepEqual(known.observations.map((o) => o.metric), ['requests'], 'no requests is not a good error rate');
   // A second one at the same time is somebody else's, and so is one at another time.
   for (const list of [[sent, sent + 1_000], [sent, sent + 60 * MIN], [sent - 30 * MIN]]) { deployments = list; assert.deepEqual([(await read()).changes, (await read()).unavailable], [[], ['logs', 'changes']]); }
+  // An old list, or a state that nobody can read, says nothing about now.
+  deployments = [sent]; assert.deepEqual((await read()).unavailable, ['logs']);
+  through = -5 * MIN; assert.deepEqual((await read()).unavailable, ['logs', 'changes']);
+  through = 0;
+  const blind = new ConnectedEvidence({ clock: w.clock, resources: [{ name: 'worker-api', kind: 'worker.deployment', targetRef: 'ref_nobody-knows-this-one', factsRef: FACTS }], alerts: () => null, windows: () => null, facts: async () => ({ ...await facts(), changes: { state: 'read', through: w.clock.now(), more: false, items: [] } }), hosted: h.hosted, plans: h.plans, ledger: h.ledger, reader: () => s });
+  await blind.refresh();
+  assert.ok(blind.evidence('development', sent - MIN, w.clock.now()).unavailable.includes('changes'));
   assert.equal(docsOf(h).unfinished().length, 0);
 });
 
@@ -159,6 +166,8 @@ test('stored incidents that were changed, or that close without proof, are refus
   const no = (d: object): Promise<void> => assert.rejects(docs.keep({ ...doc, ...d }, null), code('DOCUMENT_REFUSED'));
   await no({ incident: { ...doc.incident, state: 'resolved' }, log: [...doc.log, { at: 1, id: i.id, from: 'executed', to: 'resolved', why: 'I say so' }] });
   await no({ incident: { ...doc.incident, environment: 'production' } });
+  await no({ incident: { ...doc.incident, state: 'resolved' }, receipts: [{}], closedAt: 1, log: [...doc.log, { at: 1, id: i.id, from: 'proposed', to: 'resolved', why: 'I say so' }] });
+  await no({ log: doc.log.map((l) => ({ ...l, from: 'open' })) });
   await no({ evidence: { ...doc.evidence, observations: [] } });
   await no({ log: doc.log.slice(1) });
   await no({ plan: { ...doc.plan!, targetRef: 'queue-of-others' } });
@@ -183,7 +192,16 @@ test('stored incidents that were changed, or that close without proof, are refus
   x.w.clock.advance(40 * DAY);
   assert.equal((await docs.retire(x.now() - 31 * DAY, ports)).heldBy, null);
   assert.deepEqual([docs.incidents, docs.repairs, docs.sent, docs.shown], [[], [], [], []]);
-  assert.deepEqual((await IncidentDocuments.open({ store: x.store, project: p.host.ledger.project, environment: 'development', expect: docs.head })).incidents, []);
+  // One that comes back is told apart from the first one, also by a new process, and gets an issue of its own.
+  const next = await x.again(p), reported = x.now();
+  assert.deepEqual([next.documents.incidents, next.documents.past(i.id)], [[], 0]);
+  x.state.window = { from: reported - 30 * MIN, to: reported + 60 * MIN };
+  x.alerts.set('alert-2', { ...x.alerts.get('alert-1')!, ref: 'alert-2', at: reported });
+  x.looks.push(...[3, 2, 1].map((n) => ({ at: reported - n, value: 900 })));
+  const again = await next.work.report(next.s, { ...x.input, alertRef: 'alert-2', windowRef: 'window-2' });
+  assert.deepEqual([again.incident.id, again.incident.recurrences, again.packet!.marker], [i.id, 1, `${i.id}-again-1`]);
+  await x.publish(next, i.id);
+  assert.deepEqual([next.response.incidents[0]!.state, x.github.items.filter((g) => g.kind === 'issue').length], ['published', 2]);
 });
 
 test('a process that dies at any write leaves an incident that the next one can bring to its end', async () => {
@@ -218,9 +236,37 @@ test('a process that dies at any write leaves an incident that the next one can 
 
 test('a resource that we never changed needs a state that the host accepted', async () => {
   const x = await connected(), { h, refs, w } = x, s = h.session(), live = await h.hosted.for(s).observer.read(refs.dead, 'queue');
-  for (const [accepted, missing] of [[undefined, true], [live.digest, false], ['0'.repeat(64), true]] as const) {
+  for (const [accepted, missing] of [[undefined, true], [{ digest: live.digest, at: x.now() - 2 * MIN }, false], [{ digest: live.digest, at: x.now() }, true], [{ digest: '0'.repeat(64), at: x.now() - 2 * MIN }, true]] as const) {
     const evidence = new ConnectedEvidence({ clock: w.clock, resources: [{ name: 'queue-dead', kind: 'queue', targetRef: refs.dead, factsRef: null, ...(accepted ? { accepted } : {}) }], alerts: () => null, windows: () => null, facts: async () => null, hosted: h.hosted, plans: h.plans, ledger: h.ledger, reader: () => s });
     await evidence.refresh();
-    assert.equal(evidence.evidence('development', x.now() - MIN, x.now()).unavailable.includes('changes'), missing, String(accepted));
+    assert.equal(evidence.evidence('development', x.now() - MIN, x.now()).unavailable.includes('changes'), missing, JSON.stringify(accepted));
   }
+});
+
+test('a change by hand between two of ours is noticed, and nobody is sent back to it', async () => {
+  const x = await connected(), { h, first: p } = x, byHand = (seconds: number): void => { Object.assign(x.w.lab.items('queue').find((q) => q['queue_name'] === 'generation')!['settings'] as object, { delivery_delay: seconds }); };
+  assert.equal((await x.delay(h, 30)).result.status, 'ok');
+  await h.wait(MIN); byHand(7); await h.wait(MIN);
+  const last = await x.delay(h, 40_000);
+  assert.equal(last.result.status, 'ok');
+  for (const v of [500, 700, 900]) { await h.wait(MIN); x.looks.push({ at: x.now(), value: v }); }
+  x.alerts.set('alert-2', { ...x.alerts.get('alert-1')!, ref: 'alert-2', at: x.now() });
+  const { incident, plan } = await p.work.report(p.s, { ...x.input, alertRef: 'alert-2' });
+  assert.deepEqual([incident.missing, plan!.action, plan!.toRef], [['changes', 'logs'], 'none', null]);
+  await assert.rejects(p.work.prepare(p.s, incident.id));
+  // Once a person accepted what is there, the time after that is known again.
+  await h.wait(MIN);
+  x.state.accepted = { at: x.now(), digest: last.plan.afterDigest };
+  const next = await x.again(p), since = x.now();
+  await next.evidence.refresh();
+  assert.deepEqual([next.evidence.evidence('development', since, x.now()).unavailable, next.evidence.evidence('development', since - 30 * MIN, x.now()).unavailable], [['logs'], ['logs', 'changes']]);
+});
+
+test('a clock that went back does not change the order of a history', async () => {
+  const x = await connected(), p = x.first, { incident: i } = await p.work.report(p.s, x.input), [doc] = p.documents.incidents, [repair] = p.documents.repairs, end = doc!.log.at(-1)!;
+  // The next step was written ten milliseconds before the last one.
+  await p.documents.keep({ ...doc!, incident: { ...doc!.incident, state: 'published' }, log: [...doc!.log, { at: end.at - 10, id: i.id, from: 'proposed', to: 'published', why: 'issue 1' }] }, repair!);
+  const next = await x.again(p), saved = next.response.save(i.id);
+  assert.deepEqual(saved.log.map((l) => l.to), ['open', 'proposed', 'published']);
+  await next.documents.keep(saved, repair!);
 });

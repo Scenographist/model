@@ -59,8 +59,9 @@ the same repair can still pass, so ask for the newest.
 | Logs | None yet. They are named as missing, which lowers the confidence |
 | Alerts and their windows | The host. An agent cannot make one |
 
-- The list of changes counts as missing when somebody else may have changed something: the live state is not what our last change left, a deployment is listed that the ledger does not know, or an outcome is unknown. Then only a person decides.
-- A resource without a change of ours needs a state that the host accepted (`accepted`), because the provider lists only deployments. Without one the list counts as missing too.
+- The list of changes counts as missing when somebody else may have changed something: the live state is not what our last change left, a deployment is listed that the ledger does not know, an outcome is unknown, the live state cannot be read, or the provider's list is more than a minute old. Then only a person decides.
+- The changes of a resource also have to connect: each begins in the state that the one before left. Where that breaks, somebody changed it by hand, and the list is complete only from the change after that.
+- The provider lists only deployments. For anything else the time before our first change is known only from a state that the host accepted (`accepted`, with its time). After a change by hand a person accepts the state that is there, and from then on the list is complete again.
 - Text of a provider does not get into an incident. Names of resources come from the host, everything else is a number or a digest.
 - No request in a period gives no error rate. It counts neither as good nor as bad.
 
@@ -72,8 +73,8 @@ the same repair can still pass, so ask for the newest.
 - A repair on its way at the moment of a crash stays open in the next process. It is never sent again. The ledger says whether it ran.
 - Approvals are not stored. They end with their process, and a person signs again.
 - An issue whose answer was lost stays an open question. A person looks at GitHub and says `absent` before another one is made.
-- An incident counts as `resolved` only with a receipt. A changed proposal, a shortened history and a journal of another project are refused.
-- `retire` drops incidents that ended at least 30 days ago. Open ones stay, and so do those with an unknown change or an unknown issue.
+- An incident counts as `resolved` only with a receipt that fits its proposal and was on record before. A changed proposal, a shortened history and a journal of another project are refused.
+- `retire` drops incidents that ended at least 30 days ago. Open ones stay, and so do those with an unknown change or an unknown issue. Of the others only the name and how often it came back stays, so that one that comes back gets a new issue.
 
 ## Try it
 

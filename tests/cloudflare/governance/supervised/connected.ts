@@ -22,13 +22,14 @@ export function queueTools(looks: () => readonly Look[], state: { answer: Partia
 
 export async function connected({ store = new MemoryJournal() }: { readonly store?: JournalStore } = {}) {
   const q = await openQueues(), { w, h, refs, over, plan, queue } = q, now = (): number => w.clock.now(), github = new FakeGitHub();
-  const looks: Look[] = [], tools: { answer: Partial<Answer> | null } = { answer: null }, alerts = new Map<string, Alert>(), t = now() + 30 * MIN;
+  const state: { accepted?: { digest: string; at: number }; window?: { from: number; to: number } } = {}, looks: Look[] = [], tools: { answer: Partial<Answer> | null } = { answer: null }, alerts = new Map<string, Alert>(), t = now() + 30 * MIN;
   let n = 0;
   /** One approved change of the queue, through policy and the ledger. */
   const delay = async (host: HostedWorld, seconds: number) => {
     const s = host.session(), p = await plan(host, s, 'configure', refs.jobs, queue(seconds)), grantRef = await host.approve(s, p);
     return { plan: p, result: await applyState(p, grantRef, { requestId: requestId(900 + ++n) }, over(host, s)) };
   };
+  const accepted = { at: now(), digest: (await h.hosted.for(h.session()).observer.read(refs.jobs, 'queue')).digest };
   await h.wait(20 * MIN);
   for (const v of [10, 12, 9]) { looks.push({ at: now(), value: v }); await h.wait(MIN); }
   const bad = await delay(h, 40_000);
@@ -41,12 +42,12 @@ export async function connected({ store = new MemoryJournal() }: { readonly stor
   const start = async (host: HostedWorld) => {
     const documents = await IncidentDocuments.open({ store, project: host.ledger.project, environment: host.ledger.environment }), reader = host.session();
     const facts = factsFromTools({ tools: () => queueTools(() => looks, tools, now), release: () => ({ resources: [{ ref: FACTS, component: 'queue' }] }), newRequestId: () => 'request' });
-    const resources: readonly KnownResource[] = [{ name: QUEUE, kind: 'queue', targetRef: refs.jobs, factsRef: FACTS }];
+    const resources: readonly KnownResource[] = [{ name: QUEUE, kind: 'queue', targetRef: refs.jobs, factsRef: FACTS, accepted: state.accepted ?? accepted }];
     const evidence = new ConnectedEvidence({
-      clock: w.clock, resources, hosted: host.hosted, plans: host.plans, ledger: host.ledger, reader: () => reader, alerts: (ref) => alerts.get(ref) ?? null, windows: () => ({ from: t - 60 * MIN, to: t + 600 * MIN }),
+      clock: w.clock, resources, hosted: host.hosted, plans: host.plans, ledger: host.ledger, reader: () => reader, alerts: (ref) => alerts.get(ref) ?? null, windows: () => state.window ?? { from: t - 30 * MIN, to: t + 600 * MIN },
       facts: (window) => facts.facts({} as ServerSession, RELEASE, window, new AbortController().signal),
     });
-    const response = new Response(evidence, now, documents.incidents), desk = new PublishingDesk(github, documents);
+    const response = new Response(evidence, now, documents.incidents, documents.past), desk = new PublishingDesk(github, documents);
     const repairs = new ConfigurationRepairs({
       hosted: host.hosted, now, context: (s: TrustedSession) => over(host, s), resources: new Map([[QUEUE, { ref: refs.jobs, kind: 'queue' as const }]]),
       // The host keeps the earlier configuration. The evidence only names its state.
@@ -61,5 +62,5 @@ export async function connected({ store = new MemoryJournal() }: { readonly stor
   const signed = async (p: Process, id: string): Promise<string> => { const { change, request } = await p.work.prepare(p.s, id); p.host.p.engine.submitApproval(p.host.p.sign(request)); return p.host.hosted.grantRef(p.s, change)!; };
   const good = async (host: HostedWorld, ...v: number[]): Promise<void> => { for (const value of v) { await host.wait(MIN); looks.push({ at: now(), value }); } };
   const live = (): number => (w.lab.items('queue').find((x) => x['queue_name'] === 'generation')!['settings'] as { delivery_delay: number }).delivery_delay;
-  return { ...q, store, looks, tools, alerts, bad, github, now, delay, start, input, publish, signed, good, live, first: await start(h), /** A new process on the same journals. */ again: async (p: Process) => start(await p.host.restart()) };
+  return { ...q, store, state, looks, tools, alerts, bad, github, now, delay, start, input, publish, signed, good, live, first: await start(h), /** A new process on the same journals. */ again: async (p: Process) => start(await p.host.restart()) };
 }
