@@ -24,7 +24,7 @@ from ..data.schema import MAX_CANDIDATES, Task, judge
 from ..errors import Refusal, need
 from .adapter import PlannerModel, Rank, by_wishes, propose
 from .baseline import Response, Revision, gate, revision_of
-from .layout import Question, Search, Slide, as_candidate, ask_about, ask_again, wished
+from .layout import Question, Search, Slide, as_candidate, ask_about, ask_again, changes, wished
 from .places import draft
 from .solver import UNCHANGED, Alternative, Solver, confirm, solve
 from .tools import TOOLS, Budget
@@ -389,9 +389,9 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
     if q.slides or q.shifts:
         for i in q.slides:
             need("position" in q.may_change.get(i, frozenset()), "NOT_PERMITTED", "the solver may not move this object")
-        for c in wished(q.task, q.shifts):
+        if times := wished(q.task, q.shifts):
+            c = changes(q.task, (), times)
             offered.setdefault(c.id, c)
-            times = c.cues
         state.question = ask_about(q.task, q.slides, q.shifts, q.search)
         if solver is None:
             state.solved = "not-asked"
@@ -402,18 +402,17 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
             for a in found.alternatives:
                 if a.id == UNCHANGED:
                     continue
-                c = as_candidate(q.task, a)
-                need(set(a.slides) <= set(q.slides) and _allowed(q, c), "FOREIGN_ID", "the solver moved something that may not move")
+                own = as_candidate(q.task, a)
+                need(set(a.slides) <= set(q.slides) and _allowed(q, own), "FOREIGN_ID", "the solver moved something that may not move")
                 # The solver isn't told a wished time. A layout that gets one is no longer the solver's own, and is judged anew.
-                if not times.items() <= c.cues.items():
-                    c = make(c.ops, {**c.cues, **times})
-                else:
+                c = changes(q.task, own.ops, {**own.cues, **times})
+                if c.id == own.id:
                     by_solver[c.id] = a
                 offered.setdefault(c.id, c)
         # A proof that no layout can exist ends it. Otherwise what the solver has no word for is worked out here.
         if q.slides and state.solved not in ("infeasible", "not-asked") and (state.question.left or state.question.unsaid):
             made = draft(q.task, q.slides, check)
-            whole = [make(d.ops, {**d.cues, **times}) for d in made.kept]
+            whole = [changes(q.task, d.ops, {**d.cues, **times}) for d in made.kept]
             state.drafts = (made.tried, [c.id for c in whole])
             for c in whole[: MAX_CANDIDATES - len(offered)]:
                 offered.setdefault(c.id, c)
