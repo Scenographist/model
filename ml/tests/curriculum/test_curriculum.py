@@ -134,7 +134,7 @@ def test_a_kit_is_never_parted() -> None:
 def test_near_copies_of_two_kits_are_found() -> None:
     a, b = cases("games", 0)[0], cases("immersive", 0)[0]
     assert build.copies([a, b]) == []
-    assert build.copies([a, replace(a, world=5)]) == [(a.sample.family, a.sample.family)]
+    assert build.copies([a, replace(a, world=5)]) == [(a.sample.id, a.sample.id)]
 
 
 def test_a_holdout_is_compared_by_digests() -> None:
@@ -171,6 +171,11 @@ def test_an_order_has_every_field_equally_often_and_early(stage: int) -> None:
     assert all(len({by[i]["domain"] for i in ids[at : at + 6]}) == 6 for at in range(0, len(ids), 6))
     assert {by[i]["split"] for i in ids} == {"train"} and {by[i]["change"] for i in ids} == set(kinds)
     assert ids == build.order(ENTRIES, 3, stage) != build.order(ENTRIES, 4, stage)
+
+
+def test_what_the_rules_forbid_wrongly_is_never_learned_from() -> None:
+    assert not {k for s in build.STAGES for k in s} & set(build.NOT_IN_THE_RULES)
+    assert {k for s in build.STAGES for k in s} | set(build.NOT_IN_THE_RULES) == {e["change"] for e in ENTRIES}
 
 
 def test_an_order_refuses_a_field_that_is_short() -> None:
@@ -245,4 +250,16 @@ def test_a_field_that_does_not_exist() -> None:
     with pytest.raises(Refusal, match="TASK_UNKNOWN"):
         cases("theme-park", 0)
     with pytest.raises(Refusal, match="TOO_FEW_ROOMS"):
-        build.split("games", 0, worlds=4)
+        build.manifest(cases("games", 0))
+
+
+def test_no_room_changes_its_split_when_the_set_grows() -> None:
+    committed = {(e["domain"], e["world"]): e["split"] for e in ENTRIES}
+    assert {k: build.split(*k) for k in committed} == committed
+    assert {build.split(d, w) for d in DOMAINS for w in range(build.WORLDS, 40)} == {"train"}
+
+
+def test_a_twin_that_is_a_near_copy_is_found() -> None:
+    twin = next(c for c in cases("games", 0) if c.change == "position")
+    assert build.copies([twin, replace(twin, world=6)]) == [(twin.sample.id, twin.sample.id)]
+    assert build.copies([twin, replace(twin, world=1)]) == []

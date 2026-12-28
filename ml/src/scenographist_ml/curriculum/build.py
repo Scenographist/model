@@ -25,7 +25,7 @@ from .twins import CHANGES, GENERATOR, KIT, SEED, Case, cases, entry
 MANIFEST = "scenographist-model.domain-curriculum/v1"
 REPORT = "scenographist-model.domain-curriculum-report/v1"
 WORLDS = 8
-#: Of each field's kits, how many are held out and how many are for choosing. The others are for learning.
+#: Of each field's first kits, those of `WORLDS`, how many are held out and how many are for choosing. The others are for learning.
 HELD_OUT, CHOOSING = 1, 1
 #: What the rules in `data/scene.py` can't tell. Twins of it are reported apart.
 NOT_IN_THE_RULES = ("material",)
@@ -39,9 +39,10 @@ MISSING = (
     "sound levels",
     "light levels",
 )
-#: Kinds of twins, in the order in which they are added. Facts come before preferences, and what no rule covers comes last.
+#: Kinds of twins, in the order in which they are added. Facts come before preferences. What the rules can't tell is in no
+#: stage: there the right edit is one that the gate forbids, and a ranker would learn an order among what is left.
 STAGES: tuple[tuple[str, ...], ...] = (
-    ("none", "impossible", "unknown"), ("constraint", "timing", "position"), ("relationship", "viewpoint"), NOT_IN_THE_RULES,
+    ("none", "impossible", "unknown"), ("constraint", "timing", "position"), ("relationship", "viewpoint"),
 )  # fmt: skip
 
 
@@ -50,10 +51,13 @@ def kit(domain: str, world: int) -> str:
     return f"{domain}/{world // KIT}"
 
 
-def split(domain: str, world: int, worlds: int = WORLDS, seed: str = SEED) -> str:
-    """Whole kits, so many from each field. The split is known before a single room is made."""
-    kits = sorted(range((worlds + KIT - 1) // KIT), key=lambda k: sha256_hex(f"{seed}:split:{domain}:{k}"))
-    need(len(kits) > HELD_OUT + CHOOSING, "TOO_FEW_ROOMS", "a field needs a kit for each split")
+def split(domain: str, world: int, seed: str = SEED) -> str:
+    """Whole kits, so many from each field. The split is known before a single room is made, and it never changes: a kit
+    that is added later is for learning, so none that was held out moves when the set grows."""
+    need(world >= 0, "CONFIG_REFUSED", "worlds are counted from 0")
+    kits = sorted(range(WORLDS // KIT), key=lambda k: sha256_hex(f"{seed}:split:{domain}:{k}"))
+    if world // KIT not in kits:
+        return "train"
     at = kits.index(world // KIT)
     return "test" if at < HELD_OUT else "validation" if at < HELD_OUT + CHOOSING else "train"
 
@@ -70,20 +74,22 @@ def everything(worlds: int = WORLDS) -> list[Case]:
 
 
 def copies(found: Sequence[Case]) -> list[tuple[str, str]]:
-    """Rooms of two kits that nearly are one room."""
-    first = [c for c in found if c.change == "none"]
-    return [(a.sample.family, b.sample.family) for a, b in combinations(first, 2)
-            if kit(a.domain, a.world) != kit(b.domain, b.world) and near_copy(a.sample, b.sample)]  # fmt: skip
+    """Samples of two kits with nearly the same room. A twin counts like the room it was made from."""
+    # Most twins leave the room and the cues as they are, so each room is looked at once.
+    rooms = {(kit(c.domain, c.world), digest_of([c.sample.task.scene.to_json(), c.sample.task.timing.to_json()])): c for c in reversed(found)}
+    return [(a.sample.id, b.sample.id) for ((one, _), a), ((two, _), b) in combinations(rooms.items(), 2)
+            if one != two and near_copy(a.sample, b.sample)]  # fmt: skip
 
 
-def manifest(found: Sequence[Case], worlds: int = WORLDS) -> dict[str, Json]:
-    entries: list[Any] = [entry(c, split(c.domain, c.world, worlds), kit(c.domain, c.world)) for c in found]
+def manifest(found: Sequence[Case]) -> dict[str, Json]:
+    entries: list[Any] = [entry(c, split(c.domain, c.world), kit(c.domain, c.world)) for c in found]
     need(not copies(found), "SPLIT_LEAK", "two kits have nearly the same room")
     problems = leaks(entries)
     need(not problems, "SPLIT_LEAK", "; ".join(problems))
     disagree = Counter(c.change for c in found if set(c.by_rules) != set(c.decision.allowed))
     counts = Counter(e["split"] for e in entries)
     each = {d: Counter(e["split"] for e in entries if e["domain"] == d) for d in DOMAINS}
+    need(all(len(c) == 3 for c in each.values()), "TOO_FEW_ROOMS", "a field needs a kit for each split")
     size = [sum(c.values()) for c in each.values()]
     answers = Counter(c.decision.reason or "an edit" for c in found)
     body: dict[str, Json] = {

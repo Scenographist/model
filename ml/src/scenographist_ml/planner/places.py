@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from ..data.candidates import Candidate, make
 from ..data.features import wish_misses
-from ..data.scene import Constraint, Op, SceneObject, eye
+from ..data.scene import Constraint, Op, SceneObject, box, eye
 from ..data.schema import Task, judge
 from .layout import Slide
 
@@ -29,11 +29,18 @@ class Drafts:
     tried: int
 
 
-def _within(o: SceneObject, slide: Slide, spot: Spot) -> bool:
-    x, z = spot
+def _allows(slide: Slide, o: SceneObject, op: Op) -> bool:
+    """Of the place as it will be proposed, so after rounding."""
+    assert isinstance(op.value, tuple)  # noqa: S101 - a move has a place
+    x, _, z = op.value
     if math.hypot(x - o.position[0], z - o.position[2]) > slide.metres + 1e-9:
         return False
-    return slide.area is None or (slide.area[0] <= x <= slide.area[2] and slide.area[1] <= z <= slide.area[3])
+    if slide.area is None:
+        return True
+    # All of it, as it is turned, and not only its middle. The solver reads an area the same way.
+    (low, high), (left, back, right, front), near = box(o), slide.area, 1e-9
+    dx, dz = x - o.position[0], z - o.position[2]
+    return left - near <= low[0] + dx and high[0] + dx <= right + near and back - near <= low[2] + dz and high[2] + dz <= front + near
 
 
 def _rings(task: Task, i: str, slides: Mapping[str, Slide]) -> list[tuple[Spot, float]]:
@@ -129,13 +136,13 @@ def _drafts(task: Task, slides: Mapping[str, Slide]) -> Iterator[Candidate]:
         heights = [h for h in heights if slide.lift and slide.lift[0] <= h <= slide.lift[1]] + [y]
         for spot, h in itertools.product(_spots(task, i, slides), heights):
             op = move(i, spot, h)
-            if op.value != by[i].position and _within(by[i], slide, (op.value[0], op.value[2])):  # type: ignore[index,arg-type]
+            if op.value != by[i].position and _allows(slide, by[i], op):
                 yield make([op])
     for c in task.constraints:
         if c.kind == "route-order" and any(i in slides for i in c.objects) and all(i in by for i in c.objects):
             for places in _orders(task, c, slides):
-                ops = [move(i, spot, by[i].position[1]) for i, spot in places.items() if _within(by[i], slides[i], spot)]
-                if ops and len(ops) == len(places):
+                ops = [move(i, spot, by[i].position[1]) for i, spot in places.items()]
+                if ops and all(_allows(slides[o.target], by[o.target], o) for o in ops):
                     yield make(ops)
 
 
