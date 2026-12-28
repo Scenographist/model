@@ -794,7 +794,7 @@
     "leftToHardChecks": [],
     "program": {
      "id": "sceno-native",
-     "sha256": "e74f34264d111081c42d817fbb2b17bf20cf74e4a04044f49ae47bc8d40d6c6e"
+     "sha256": "7a84bc624b865f76e14b7871c7436b1c8ad0b8832d048e87f2c9e54ec0e61350"
     },
     "questionSha256": "66bc4bb5436c17d756d86eae310a26bea0d71a40b0b49cdc14663ace574b5a3a",
     "status": "alternatives"
@@ -826,6 +826,6 @@
     "value": 3.5
    }
   ],
-  "sha256": "14ef633e44d9a01595ab6fe4848bffe14c53c87fef9b8b20d67460974880d2b0"
+  "sha256": "85bfc2eb93de49d5e9768e1778d56703b7e0088efd4478dbc4a86d179a93dde9"
  }
 }
