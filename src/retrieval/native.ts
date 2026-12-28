@@ -24,7 +24,8 @@ export interface Evidence {
   readonly mean: number; readonly silent: number; readonly lead: number;
 }
 export interface Vectors { /** Digest of the encoder's identity (#229). */ readonly encoder: string; readonly dimension: number; readonly of: ReadonlyMap<string, Float32Array> }
-export interface NativeHit { readonly rank: number; readonly id: string; readonly text: string; readonly locator: Locator; readonly version: string; readonly named: boolean; /** Declarations of the same constant with another value. */ readonly differs: readonly string[]; readonly lexical: number | null; readonly cosine: number | null }
+export interface Reading { readonly id: string; readonly text: string; readonly locator: Locator; readonly version: string }
+export interface NativeHit extends Reading { readonly rank: number; readonly named: boolean; /** Declarations of the same constant with another value. */ readonly differs: readonly string[]; readonly lexical: number | null; readonly cosine: number | null }
 export interface NativeAnswer { readonly support: "sufficient" | "weak"; /** Why no search can answer it, whatever was found. */ readonly barred: Unanswerable | null; readonly hits: readonly NativeHit[]; readonly evidence: Evidence; readonly named: number; readonly unknownNames: number }
 export interface Rights { readonly principal: string; readonly project: string; readonly commit: string; readonly policy: PolicyPort; readonly admission: AdmissionPort; readonly now: () => number; /** The commit that is current now. Without it nobody checks whether this one is old. */ readonly head?: () => string }
 
@@ -68,6 +69,14 @@ export class NativeRetrieval {
 
   /** Whose rights and whose texts these are. */
   get of(): { readonly project: string; readonly principal: string; readonly commit: string } { const { project, principal, commit } = this.#rights; return { project, principal, commit }; }
+
+  /** One text by its ID, or null. A text that this caller may not read and one that doesn't exist look the same. */
+  read(id: string): Reading | null {
+    const own = this.#withdrawn ? undefined : this.#chunks.get(id);
+    return own && mayUse(own, this.#rights, this.#epoch) ? { id, text: own.chunk.text, locator: own.chunk.locator, version: own.chunk.version } : null;
+  }
+  /** Refuses if anything that was found so far may no longer leave. */
+  still(): Promise<void> { return this.#still(); }
 
   /** What was found under rights that no longer hold is thrown away, and so is the scope. */
   async #still(): Promise<void> {
@@ -164,5 +173,8 @@ export function enough({ evidence: e, named, unknownNames }: Pick<NativeAnswer, 
   if (!(e.asked <= ASKED) || !(e.mean > 0)) return false;
   // Several missing words are each too light for `silent`. Half of the question has to be there at all.
   if (!(e.together >= TOGETHER)) return false;
-  return WORTH.mean * e.mean + WORTH.silent * e.silent + WORTH.lead * e.lead + (named > 0 && unknownNames === 0 ? WORTH.named : 0) >= ENOUGH;
+  return worth({ evidence: e, named, unknownNames }) >= ENOUGH;
 }
+/** The sum that is compared with 0.45. Never shown to a user: it is no probability. */
+export const worth = ({ evidence: e, named, unknownNames }: Pick<NativeAnswer, "evidence" | "named" | "unknownNames">): number =>
+  WORTH.mean * e.mean + WORTH.silent * e.silent + WORTH.lead * e.lead + (named > 0 && unknownNames === 0 ? WORTH.named : 0);
