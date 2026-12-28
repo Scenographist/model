@@ -48,6 +48,9 @@ export class ReleaseDocuments {
   /** For `RecoveryPorts.knownGood`, and through `releaseEvidence` for the planner. */
   readonly knownGood: KnownGoodStore = { get: async (ref) => this.#journal.read(this.#known.get(ref)), put: (doc) => this.#journal.put({ kind: 'known-good', doc }, () => (same(doc, this.#known.get(doc?.ref)) ? THERE : null)) };
 
+  /** For `EnginePolicy.knows`: a release, or a known release, that this project has. Any other handle looks like one that does not exist. */
+  readonly knows = ({ project, environment }: { readonly project: string; readonly environment: string }, ref: string): boolean =>
+    !this.#journal.halted && project === this.#journal.project && environment === this.#environment && (this.#releases.has(ref) || this.#known.has(ref));
   get durable(): boolean { return this.#journal.durable; }
   /** The last line. Keep it elsewhere and pass it as `expect`. */
   get head(): { readonly seq: number; readonly digest: string } { return this.#journal.head; }
