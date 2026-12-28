@@ -1546,8 +1546,8 @@
    "tests": [
     "a cruel name in the native facts stays a name",
     "a hidden object is one that does not exist, and a list that hides something says so",
-    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "a rule of the author is a fact with what it needs, and rests on the things it is about",
+    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "everything the scene knows about an object comes as background, and what it does not know is named",
     "facts about another state of the scene void the context",
     "the native scene settles what the scene query cannot, with its witnesses",
