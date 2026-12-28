@@ -3,6 +3,7 @@
 import ast
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -50,6 +51,27 @@ def test_a_shift_becomes_the_time_at_which_the_cue_may_start() -> None:
     q = arms.request_of(TASKS["stage-storm"], TYPED["stage-storm"], "0" * 64)
     # By hand: the storm starts at 4 s and may go to between 5 s, where the door is over, and 6 s.
     assert dict(q.shifts) == {"storm": (5 * 705_600_000, 6 * 705_600_000)} and q.may_change == {}
+
+
+def test_a_cue_for_a_person_reads_the_same_in_both_forms_of_the_planner(monkeypatch: pytest.MonkeyPatch) -> None:
+    second = 705_600_000
+    cues = [{"cueId": "storm", "fromTick": 4 * second, "toTick": 5 * second}]
+    before = {"status": "proposed", "reason": None, "edit": None, "candidateId": "cand-1", "cues": cues}
+    # The form of #349, where the product has no operation for a cue.
+    handed: dict[str, Any] = {"candidateId": "cand-1", "heldEdit": None}
+    after = {**before, "status": "abstained", "reason": "cue-needs-a-person", "candidateId": None, "handoff": handed}
+    said = []
+    for p in (before, after):
+        monkeypatch.setattr(arms, "run", lambda *_, p=p, **__: SimpleNamespace(to_json=lambda: p))
+        said.append(ask("stage-storm", "willing"))
+    # By hand: the storm of 4 to 8 s starts at 5 s and keeps its length.
+    end = 5 * second + next(c["end"] - c["start"] for c in TASKS["stage-storm"]["scene"]["cues"] if c["id"] == "storm")
+    assert said[0] == said[1] and said[0]["because"] == "cand-1"
+    assert (said[0]["answer"]["kind"], said[0]["answer"]["cues"]) == ("handoff", [{"id": "storm", "start": 5 * second, "end": end}])
+    # With a move beside the cue there is no form for it, in neither.
+    handed["heldEdit"] = {"body": {"actions": []}}
+    with pytest.raises(Refusal, match="ARM_INPUT"):
+        ask("stage-storm", "willing")
 
 
 @pytest.mark.parametrize("change", [{"policy": "bold"}, {"task": {**TASKS["stage-door"], "sceneSha256": "0" * 64}}, {"typed": TYPED["stage-load"]}])

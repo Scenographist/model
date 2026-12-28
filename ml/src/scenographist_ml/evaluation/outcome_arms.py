@@ -15,7 +15,7 @@ import sys
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ..canonical import digest_of, parse_json
 from ..context import read_context
@@ -96,7 +96,10 @@ def answer(question: Mapping[str, Any], solver: native.Solver) -> dict[str, Any]
         p = run(q, Outside(lambda: live, lambda *_: "a test", solver, now_ms=lambda: NOW_MS), context=context).to_json()
     except Refusal as refusal:
         p = {"status": "refused", "reason": refusal.code}
-    because = str(p["reason"])
+    because, handed = str(p["reason"]), cast(Any, p.get("handoff"))
+    if because == "cue-needs-a-person":
+        # Since #342 a plan with a cue is no proposal. It goes to a person as a whole, and stands under another name.
+        p = {**p, "status": "proposed", "edit": handed["heldEdit"], "candidateId": handed["candidateId"]}
     if p["status"] != "proposed":
         if because in DECLINED:
             return {"answer": {"kind": "decline", "because": DECLINED[because], **head}, "because": because}
