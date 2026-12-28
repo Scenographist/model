@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { after, test } from "node:test";
+import { chain, linksFrom } from "../../src/retrieval/chain.ts";
 import { CodeIndex, stem, tokens } from "../../src/retrieval/code-index.ts";
 import { symbolChunks, subjectOf, type SymbolRecord } from "../../src/retrieval/corpus.ts";
 import { enough, NativeRetrieval, startRetrieval, type Evidence, type Rights } from "../../src/retrieval/native.ts";
@@ -131,6 +132,14 @@ test("the native search over a synthetic corpus", needsNative, async (t) => {
     const answer = await index.search(`${front} unicorns on Jupiter`);
     assert.ok(answer.evidence.asked >= 72 && answer.evidence.unknown >= 72);
     assert.equal((await index.search(`retryDelay ${front}`)).support, "weak");
+  });
+
+  await t.test("a chain follows a link to a text that shares no word, unless it is hidden (#327)", async () => {
+    const id = (name: string) => chunks.find((c) => c.keys[0] === name)!.id, links = linksFrom([{ from: id("retryDelay"), kind: "uses", to: id("embedFonts") }], SHA), q = "retryDelay after every failed delivery";
+    const all = await chain(await NativeRetrieval.open(native, chunks, rights(new FakeAdmission(chunks))), links, q, { limit: 50 });
+    assert.deepEqual(all.hits.find((h) => h.id === id("embedFonts"))?.why, { by: "link", path: [{ from: id("retryDelay"), kind: "uses", to: id("embedFonts") }] });
+    const some = chunks.filter((c) => c.id !== id("embedFonts")), guest = await NativeRetrieval.open(native, chunks, rights(new FakeAdmission(some))), without = await NativeRetrieval.open(native, some, rights(new FakeAdmission(some)));
+    assert.deepEqual(await chain(guest, links, q, { limit: 50 }), await chain(without, linksFrom([], SHA), q, { limit: 50 }));
   });
 
   await t.test("text in a declaration is never an order", async () => {
