@@ -25,7 +25,7 @@ from .authority import request_json
 from .batch import NOBODY_SAID, Batch, labelled
 from .config import Recipe, read_recipe
 from .grant import Grant, Request, Verifier, no_authority, permitted
-from .loop import Outcome, Progress, backward, copy_state, fit, make_optimizer
+from .loop import Outcome, Progress, Stop, backward, copy_state, fit, make_optimizer
 from .loss import LOSSES
 from .model import Ranker, build, parameters, weights
 from .spool import Spool
@@ -157,12 +157,13 @@ def train(
     need((resume is None) == (resume_sha256 is None), "RESUME_REFUSED", "a paused run and its digest go together")
     request = request_for(root, recipe, code_revision, resume_sha256, out.name)
     grant = permitted(request, verifier)
-    if resume:
-        permitted_pause(resume, request)
-    job = Job(out, recipe, request, verifier, grant, signals)
+    spent = float(permitted_pause(resume, request)["progress"]["seconds"]) if resume else 0.0
+    began = signals.clock()
+    job = Job(out, recipe, request, verifier, grant, signals, read_until=began + recipe.maxSeconds - spent)
     with alone(out, resume), deterministic(recipe.seed):
         try:
-            # Reading and measuring the features takes time too, so an operator or the authority can stop it.
+            # Reading and measuring the features takes time too. An operator or the authority can stop it, and it counts
+            # against the seconds that were permitted.
             with _Data.read(root, recipe, request.manifest_sha256, job.may_read) as data:
                 model = data.model()
                 optimizer = make_optimizer(model, recipe)
@@ -170,20 +171,26 @@ def train(
                 if resume:
                     progress, best = restore(resume, model, optimizer, request)
                     need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
+                # From here on the loop keeps the time.
+                progress.seconds, job.read_until = spent + signals.clock() - began, math.inf
                 return run_job(job, data, Start(model, optimizer, started, progress, best))
         except Refusal as refusal:
-            # `run_job` never lets this one out, so nothing has begun yet and nothing was written.
-            if refusal.code != "CANCELLED":
+            # `run_job` never lets these out, so nothing has begun yet and nothing was written.
+            if refusal.code not in _NEVER_BEGAN:
                 raise
-            return _cancelled_early(job, resume)
+            return _never_began(job, resume, refusal.code)
 
 
-def _cancelled_early(job: "Job", resume: Path | None) -> Outcome:
+_NEVER_BEGAN: dict[str, tuple[Stop, lifecycle.State]] = {"CANCELLED": ("cancelled", "cancelled"), "OUT_OF_TIME": ("seconds", "timed-out")}
+
+
+def _never_began(job: "Job", resume: Path | None, code: str) -> Outcome:
+    stop, state = _NEVER_BEGAN[code]
     p = checkpoint.read_manifest(resume)["progress"] if resume else {"epoch": 0, "step": 0}
     record = _record(job)
     record.add("running", p["epoch"], p["step"])
-    record.add("cancelled", p["epoch"], p["step"], reason="CANCELLED")
-    return Outcome("cancelled", Progress(p["epoch"], p["step"]), (), {})
+    record.add(state, p["epoch"], p["step"], reason=code)
+    return Outcome(stop, Progress(p["epoch"], p["step"]), (), {})
 
 
 class Work(Protocol):
@@ -219,6 +226,8 @@ class Job:
     signals: Signals = field(default_factory=Signals)
     #: Folders that this job made. No other is ever removed.
     written: list[Path] = field(default_factory=list)
+    #: When reading ends at the latest, by the clock of the signals.
+    read_until: float = math.inf
 
     def allowed(self) -> None:
         permitted(self.request, self.verifier)
@@ -231,6 +240,7 @@ class Job:
         """Before every read of the data, also when it is read ahead."""
         self.allowed()
         need(not self.signals.cancelled(), "CANCELLED", "the run was cancelled, so no more data is read")
+        need(self.signals.clock() < self.read_until, "OUT_OF_TIME", "the permitted seconds went into reading")
 
 
 def _best_digest(out: Path) -> str | None:

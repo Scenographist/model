@@ -435,6 +435,41 @@ def test_a_withdrawal_or_a_cancel_while_reading_stops_the_reading(data: Path, tm
     assert sorted(p.name for p in (tmp_path / "b").iterdir()) == [lifecycle.NAME]
 
 
+def test_reading_counts_against_the_seconds_that_were_permitted(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now, read = [100.0], []
+
+    def slow(*given: Any) -> Any:
+        for s, own in rows(*given):
+            read.append(s.id)
+            now[0] += each
+            yield s, own
+
+    def verifier(request: Request) -> Grant:
+        return Grant("made-up-for-a-test", request)
+
+    begun: list[Progress] = []
+
+    def noted(*_: Any, **given: Any) -> Any:
+        begun.append(replace(given["progress"]))
+        raise Refusal("ENOUGH", "no step is made here")
+
+    monkeypatch.setattr(training, "rows", slow)
+    monkeypatch.setattr(training, "fit", noted)
+    signals = training.Signals(clock=lambda: now[0])
+    each = float(RECIPE.maxSeconds)
+    out = training.train(data, tmp_path / "a", RECIPE, CODE, verifier=verifier, signals=signals)
+    # The rest of the 32 rows that were permitted before the time was over.
+    assert (out.stop, out.state, len(read), begun) == ("seconds", {}, 32, [])
+    assert [line.state for line in lifecycle.history(tmp_path / "a")] == ["running", "timed-out"]
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == [lifecycle.NAME]
+    # What was read in time is not given back: the loop starts with those seconds used.
+    read.clear()
+    now[0], each = 100.0, 0.001
+    with refused("ENOUGH"):
+        training.train(data, tmp_path / "b", RECIPE, CODE, verifier=verifier, signals=signals)
+    assert begun[0].seconds == pytest.approx(len(read) * each) and read
+
+
 @pytest.mark.parametrize("how", ["withdrawn", "cancelled"])
 def test_no_batch_is_read_ahead_after_the_end(how: str, data: Path) -> None:
     gone: list[bool] = []

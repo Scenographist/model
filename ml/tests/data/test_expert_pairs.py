@@ -194,6 +194,39 @@ def test_damaged_and_contradicting_records(made: Made) -> None:
     assert change(made, "chosen", lambda v: v.update(schema="scenographist-model.review-answer/v1")) == "EDIT_REFUSED"
 
 
+def test_one_state_written_in_two_ways_is_one_edit(made: Made) -> None:
+    """Accepted under one name and rejected under another, it would teach that an edit is better than itself."""
+
+    def other_way(v: dict[str, Any]) -> tuple[str, str]:
+        ops = [read_op(o) for o in v["accepted"][0]["ops"]]
+        still = next(o for o in read_scene(v["before"]).objects if not o.locked and o.id not in {p.target for p in ops})
+        # It also puts something where it is already.
+        same = make([*ops, Op("move", still.id, still.position)], v["accepted"][0]["cues"])
+        v["shown"].append(same.to_json())
+        return make(ops, v["accepted"][0]["cues"]).id, same.id
+
+    def reject(which: int) -> Callable[[dict[str, Any]], None]:
+        return lambda v: v.update(rejected=[other_way(v)[which]])
+
+    assert change(made, "chosen", reject(0)) == change(made, "chosen", reject(1)) == "EDIT_REFUSED"
+    # Nobody spoke about the second way, so it is in no pair and the first one keeps its name.
+    v = record(made, "chosen")
+    own, same = other_way(v)
+    one = judged(read_edit(v, source(made, "chosen")), source(made, "chosen"))
+    assert {a for a, _ in one.said} == {own} and same in one.unsaid
+
+
+def test_a_rejection_without_a_name_does_not_stop_the_others(tmp_path: Path) -> None:
+    folder = tmp_path / "in"
+    intake, rights = write(folder)
+    raw = canonical(json.loads((folder / "chosen.json").read_text()) | {"rejected": [{}]}).encode()
+    (folder / "chosen.json").write_bytes(raw)
+    digest = rights.clear["chosen"] = sha256_hex(raw)
+    intake = replace(intake, sources=tuple(replace(s, sha256=digest, size=len(raw)) if s.id == "chosen" else s for s in intake.sources))
+    found = gather(folder, intake, rights)
+    assert found.refused == REFUSED | {"chosen": "EDIT_REFUSED"} and {one.source.id for _, one in found.lists} == set(WANT) - {"chosen"}
+
+
 def test_an_answer_of_a_blind_review_is_no_edit(made: Made) -> None:
     """Consent to a review covers evaluation. Its answers have another shape, so they can't come in by mistake."""
     answer = {"schema": "scenographist-model.review-answer/v1", "packetSha256": "a" * 64, "item": "x", "reviewer": "reviewer-ab", "outcome": "chosen"}

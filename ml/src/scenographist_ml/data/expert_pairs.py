@@ -197,6 +197,7 @@ def read_edit(value: object, source: Source) -> Edit:
             "an edit",
         )
         accepted.append(make([read_op(o) for o in a["ops"]], a["cues"]))
+    need(all(isinstance(i, str) for i in v["rejected"]), "EDIT_REFUSED", "a rejection without a name")
     count, rejected = len(accepted), tuple(v["rejected"])
     need({"accepted": count == 1, "tie": count >= 2}.get(v["outcome"], count == 0), "EDIT_REFUSED", "the outcome and the edits disagree")
     need(
@@ -304,20 +305,25 @@ def _generated(edit: Edit, taken: set[str], seed: str) -> list[Candidate]:
 def judged(edit: Edit, source: Source, *, negatives: bool = True) -> Judged:
     """Pairs that somebody really decided. The rules of the task come first: a forbidden edit is in no pair."""
     task, changes = edit.task, 0
-    shown = {_effect(edit, c) or c.id: c.id for c in task.candidates}
+    leaves = {c.id: _effect(edit, c) or c.id for c in task.candidates}
+    shown = {state: i for i, state in leaves.items()}
     chosen: list[str] = []
     extra: list[Candidate] = []
+    states: list[str] = []
     for n, one in enumerate(edit.accepted):
         if n == 0:
             changes = len(replay(edit, one)) + len({i for i, t in one.cues.items() if t != task.timing.cues[i]})
             need(changes, "EDIT_EMPTY", "the accepted edit changes nothing")
         # The same edit written in another way is the one that was shown.
-        found = shown.get(_effect(edit, one) or one.id)
+        state = _effect(edit, one) or one.id
+        found = one.id if one.id in leaves else shown.get(state)
         if found is None:
             extra.append(one)
+        states.append(state)
         chosen.append(found or one.id)
-    need(len(set(chosen)) == len(chosen), "EDIT_REFUSED", "a tie of one edit with itself")
-    need(not set(chosen) & set(edit.rejected), "EDIT_REFUSED", "an edit was accepted and rejected")
+    # By what an edit leaves behind and not by its name: one state can be written in two ways.
+    need(len(set(states)) == len(states), "EDIT_REFUSED", "a tie of one edit with itself")
+    need(not set(states) & {leaves[i] for i in edit.rejected}, "EDIT_REFUSED", "an edit was accepted and rejected")
     whole = replace(task, candidates=(*task.candidates, *extra))
     allowed = {c.id for c in whole.candidates if judge(whole, c).feasible and not open_questions(whole, c)}
     need(set(chosen) <= allowed, "ACCEPTED_BREAKS_A_RULE", "the accepted edit breaks a rule of its own task, or a requirement is open")

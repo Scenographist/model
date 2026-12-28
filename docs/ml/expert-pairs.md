@@ -36,7 +36,8 @@ trained with it.** `sceno-ml train` doesn't read what it writes.
 | accepted an edit that was not among those shown | it joins the list as a candidate and is recorded as not shown |
 | did not mention an edit that was shown | that edit is in no pair. It is listed under `unsaid` |
 
-Two ways to write one edit count as one edit when they leave the same scene and cues. A forbidden edit is in no pair,
+Two ways to write one edit count as one edit when they leave the same scene and cues, so a record that
+accepts one way and rejects the other is refused. A forbidden edit is in no pair,
 because the rules decide about it and not a preference. An accepted edit that breaks a rule of its own task refuses the
 whole source.
 
