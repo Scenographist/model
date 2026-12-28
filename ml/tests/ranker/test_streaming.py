@@ -495,7 +495,7 @@ def test_every_attempt_after_a_pause_uses_the_same_seconds(data: Path, tmp_path:
         record.add("paused", 1, steps)
 
     paused_at_20()
-    given: list[float] = []
+    given, pause = list[float](), out / "epoch-0001"
 
     def noted(*args: Any, **named: Any) -> Any:
         given.append(named["progress"].seconds)
@@ -505,11 +505,11 @@ def test_every_attempt_after_a_pause_uses_the_same_seconds(data: Path, tmp_path:
             assert math.isfinite(args[2]())
         raise Refusal("ENOUGH", "no step is made here")
 
-    def again() -> Any:
+    def again(out: Path = out) -> Any:
         monkeypatch.setattr(training, "rows", slow)
         monkeypatch.setattr(training, "fit", noted)
         signals = training.Signals(clock=lambda: now[0])
-        paused = {"resume": out / "epoch-0001", "resume_sha256": str(m["sha256"])}
+        paused = {"resume": pause, "resume_sha256": str(m["sha256"])}
         return training.train(data, out, RECIPE, CODE, verifier=verifier, signals=signals, **paused)  # type: ignore[arg-type]
 
     # 20 of 60 seconds are gone. Reading the first 32 rows takes 41 more.
@@ -520,8 +520,14 @@ def test_every_attempt_after_a_pause_uses_the_same_seconds(data: Path, tmp_path:
     # The next one from the same pause has nothing left, however fast it reads.
     each[0] = 0.0
     assert again().stop == "seconds" and given == []
-    # Without that attempt it goes on with what the pause and the reading took.
+    # Another name needs another permission, and still doesn't get back what was used beside the pause.
+    assert again(tmp_path / "other").stop == "seconds" and given == []
+    # Without any record the seconds in the pause itself count.
     (out / lifecycle.NAME).unlink()
+    with refused("ENOUGH"):
+        again(tmp_path / "third")
+    assert given.pop() == pytest.approx(20)
+    # Without that attempt it goes on with what the pause and the reading took.
     paused_at_20()
     each[0] = 0.01
     with refused("ENOUGH"):

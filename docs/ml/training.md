@@ -38,7 +38,7 @@ The authority signs with Ed25519, outside of this repository. The bytes are the 
 cd ml && uv run --locked sceno-ml train configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" --grant ../../training-grant.json --out ../../ranker-run-1
 ```
 
-- It takes at most 2,000 steps or 5 minutes, on the CPU, without the network. Reading the data counts, so a large set needs more seconds in its recipe and its permission. So does every attempt after a pause: `run.jsonl` keeps the time used. Only an attempt that is killed, or that fails while it reads, may leave its last seconds out.
+- It takes at most 2,000 steps or 5 minutes, on the CPU, without the network. Reading the data counts, so a large set needs more seconds in its recipe and its permission. So does every attempt after a pause: `run.jsonl` keeps the time used. A pause that goes on in another folder needs a permission for that name, and starts with what its first folder used. Only an attempt that is killed, or that fails while it reads, may leave its last seconds out.
 - It reads one row at a time and keeps the features in an unnamed temporary file, about 1.3 KB for each list. What that costs: [streaming](streaming.md).
 - Ctrl+C cancels it at the next step, and `kill` pauses it after the epoch. The last two finished epochs stay, as `epoch-0007` and so on, and there is no `best`. `state` says how it ended, and `ranker-run-1/run.jsonl` has every step on the way.
 - A run that is out of time gives no ranker either.

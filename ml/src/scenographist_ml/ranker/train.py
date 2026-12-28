@@ -163,8 +163,9 @@ def train(
     job = Job(out, recipe, request, verifier, grant, signals, reading=True)
     with alone(out, resume), deterministic(recipe.seed):
         if resume:
-            # Attempts after the pause count too, also those that saved nothing.
-            tried = max((line.used_ms for line in lifecycle.history(out)), default=0) / 1000
+            # Attempts after the pause count too, also those that saved nothing, and also when it goes on in another folder.
+            lines = [*lifecycle.history(out), *lifecycle.history(resume.resolve().parent)]
+            tried = max((line.used_ms for line in lines), default=0) / 1000
             job.spent = max(float(checkpoint.read_manifest(resume)["progress"]["seconds"]), tried)
         try:
             # Reading and measuring the features takes time too. An operator or the authority can stop it, and it counts
