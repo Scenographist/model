@@ -39,11 +39,15 @@ cd native/crates/sceno-gpu && cargo test --locked --release --features device-te
 | A hit and a miss 10⁻¹² m apart | both right, both marked |
 | Sizes 1 to 129, no rays, no boxes, directions of 10⁻³⁰⁰, `t_max` 0 | equal |
 | NaN, infinity, inverted box, zero direction, too many rays | refused before the device |
+| 3,000 rays in the plane of a face or one step of f64 beside it, with every second box a copy moved by less than 10⁻¹⁰ m | equal |
+| A wall before a lamp: hidden, seen over the top, ending before the wall, and starting inside and behind it, worked out by hand | right |
+| The largest call, 4,194,304 rays, which needs two submissions because of the limit on workgroups, and 80 million pairs, which need two because of their number | equal |
+| Cancelled or device lost in the middle of a run | refused, no answers. After a cancelled run the device still gives right ones |
 | Cancelled, lost device, deadline passed on the device or during the host's work before and after it | refused, no answers |
 
 Rays left to f64: none in 4,099 in a normal room, and 1,642 when the room lies 100 km from the origin. Move a scene to its own origin first. The deadline covers all of it, from call to result.
 
-Five faults were put into the shader, one at a time: no interval, each of the three marks removed, and flat boxes taken as certain. The tests failed each time. A review found a sixth that they missed, a hit taken as certain when it lies at `t_max`. A test finds it now.
+Five faults were put into the shader, one at a time: no interval, each of the three marks removed, and flat boxes taken as certain. The tests failed each time. A review found a sixth that they missed, a hit taken as certain when it lies at `t_max`. A test finds it now. On 28 December 2026 a seventh, a second submission that starts at the first ray again, was found by the tests added that day and by none before.
 
 ## Time from call to result
 

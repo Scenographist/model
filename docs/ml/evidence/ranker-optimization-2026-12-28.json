@@ -1,0 +1,389 @@
+{
+ "about": "sceno-ml optimize --against on 28 December 2026. `before` is the tree of commit effbdc61, `after` the one that this file came with. Random weights: nothing is trained.",
+ "decisions": {
+  "schema": "scenographist-model.optimization/v1",
+  "trained": false,
+  "gate": {
+   "schema": "scenographist-model.optimization-gate/v1",
+   "frozen": "2026-12-28, before any variant was measured. Known before: one profile of the code as it was",
+   "measures": "a decision from a scene to an ordered answer, on one processor thread and in one process",
+   "workloads": {
+    "small": "the frozen validation split of contracts/ml/scene-cue/manifest.v2.json",
+    "large": "rooms for training and choosing of contracts/evaluation/domain-curriculum/manifest.v1.json with 64 stored things"
+   },
+   "leastBenefit": 0.2,
+   "benefitIn": [
+    "p95Ms",
+    "peakBytes"
+   ],
+   "worstOfOtherWorkload": 0.05,
+   "sameResult": {
+    "features": "the same bits",
+    "answers": "the same digest of every answer, with every hand-written scorer"
+   },
+   "otherArithmetic": {
+    "seeds": 20,
+    "topPickChanged": 0,
+    "notAllowedProposed": 0,
+    "largestScoreError": 0.01,
+    "ndcgLost": 0.002,
+    "note": "Random weights only. Passing this makes a variant worth a look and qualifies no trained ranker: calibration needs one"
+   },
+   "limitP95Ms": 50,
+   "limitFrom": "PROMOTION in ml/src/scenographist_ml/ranker/scorer.py, fixed before any training"
+  },
+  "before": {
+   "small": {
+    "tasks": 110,
+    "things": 3.7455,
+    "features": "e92b7fbe7d59af4f26655e523c558ec02ef997741486f3c6a1adf1fa1a7d092d",
+    "answers": "b8dd230e644383dddb53fbc78567847cf64b4f65835d56ccff8c822549b93161",
+    "peakBytes": 260145152,
+    "startBytes": 249597952,
+    "decisions": {
+     "network": {
+      "count": 660,
+      "p50Ms": 2.0615,
+      "p95Ms": 3.1594,
+      "maxMs": 4.3027
+     },
+     "wishes/2": {
+      "count": 660,
+      "p50Ms": 1.1388,
+      "p95Ms": 2.3532,
+      "maxMs": 4.0158
+     }
+    }
+   },
+   "large": {
+    "tasks": 72,
+    "things": 71.5,
+    "features": "9df5b13728148fedb8e25b0f6dc64da6fdbf795ef604ac1090e30c608b8617ff",
+    "answers": "868d9f1d5e02b9852b5d78cdbe7df76885677e4249460a90e820bd59d57c2e74",
+    "peakBytes": 251879424,
+    "startBytes": 241266688,
+    "decisions": {
+     "network": {
+      "count": 144,
+      "p50Ms": 111.3642,
+      "p95Ms": 212.2456,
+      "maxMs": 286.8766
+     },
+     "wishes/2": {
+      "count": 144,
+      "p50Ms": 97.8681,
+      "p95Ms": 193.2816,
+      "maxMs": 227.764
+     }
+    }
+   }
+  },
+  "after": {
+   "small": {
+    "tasks": 110,
+    "things": 3.7455,
+    "features": "e92b7fbe7d59af4f26655e523c558ec02ef997741486f3c6a1adf1fa1a7d092d",
+    "answers": "b8dd230e644383dddb53fbc78567847cf64b4f65835d56ccff8c822549b93161",
+    "peakBytes": 258109440,
+    "startBytes": 247500800,
+    "decisions": {
+     "network": {
+      "count": 660,
+      "p50Ms": 1.5833,
+      "p95Ms": 2.6318,
+      "maxMs": 6.4252
+     },
+     "wishes/2": {
+      "count": 660,
+      "p50Ms": 0.9711,
+      "p95Ms": 2.0156,
+      "maxMs": 2.994
+     }
+    }
+   },
+   "large": {
+    "tasks": 72,
+    "things": 71.5,
+    "features": "9df5b13728148fedb8e25b0f6dc64da6fdbf795ef604ac1090e30c608b8617ff",
+    "answers": "868d9f1d5e02b9852b5d78cdbe7df76885677e4249460a90e820bd59d57c2e74",
+    "peakBytes": 250245120,
+    "startBytes": 239644672,
+    "decisions": {
+     "network": {
+      "count": 144,
+      "p50Ms": 15.2718,
+      "p95Ms": 18.85,
+      "maxMs": 27.7273
+     },
+     "wishes/2": {
+      "count": 144,
+      "p50Ms": 13.6339,
+      "p95Ms": 19.7622,
+      "maxMs": 34.9547
+     }
+    }
+   }
+  },
+  "passes": true,
+  "against": [],
+  "gains": {
+   "small/network/p95Ms": 0.167,
+   "small/wishes/2/p95Ms": 0.1435,
+   "small/peakBytes": 0.0078,
+   "large/network/p95Ms": 0.9112,
+   "large/wishes/2/p95Ms": 0.8978,
+   "large/peakBytes": 0.0065
+  }
+ },
+ "network": {
+  "trained": false,
+  "architecture": "compact-set/1",
+  "seeds": 20,
+  "lists": 76,
+  "threads": 1,
+  "variants": {
+   "float32": {
+    "sizeBytes": 23780,
+    "p50Ms": 0.3534,
+    "p95Ms": 0.4734,
+    "largestScoreError": 0.0,
+    "topPickChanged": 0,
+    "ndcgLost": 0.0,
+    "sameEnough": true,
+    "against": []
+   },
+   "bfloat16": {
+    "sizeBytes": 12066,
+    "p50Ms": 0.4266,
+    "p95Ms": 0.5581,
+    "largestScoreError": 0.006006419658660889,
+    "topPickChanged": 85,
+    "ndcgLost": 0.0008018366081969182,
+    "sameEnough": false,
+    "against": [
+     "another first answer in 85 of 1520"
+    ]
+   },
+   "float16": {
+    "sizeBytes": 12066,
+    "p50Ms": 0.3676,
+    "p95Ms": 0.4949,
+    "largestScoreError": 0.0005735456943511963,
+    "topPickChanged": 14,
+    "ndcgLost": 0.000293750068210018,
+    "sameEnough": false,
+    "against": [
+     "another first answer in 14 of 1520"
+    ]
+   },
+   "int8 weights": {
+    "sizeBytes": 7688,
+    "p50Ms": 0.3359,
+    "p95Ms": 0.4504,
+    "largestScoreError": 0.00456567108631134,
+    "topPickChanged": 4,
+    "ndcgLost": 2.5740355209342467e-05,
+    "sameEnough": false,
+    "against": [
+     "another first answer in 4 of 1520"
+    ]
+   },
+   "exported float32": {
+    "sizeBytes": 23780,
+    "p50Ms": 0.4405,
+    "p95Ms": 0.6187,
+    "largestScoreError": 0.0,
+    "topPickChanged": 0,
+    "ndcgLost": 0.0,
+    "sameEnough": true,
+    "against": []
+   }
+  },
+  "blocked": {
+   "cuda": "no such device here",
+   "mps": "no such device here",
+   "calibration": "needs a trained ranker with a permission",
+   "distillation": "needs an admitted teacher and a corpus with rights",
+   "static int8": "needs calibration data and a trained ranker"
+  },
+  "environment": {
+   "python": "3.13.18",
+   "torch": "2.16.0+cpu",
+   "machine": "x86_64",
+   "system": "Linux",
+   "threads": 1
+  }
+ },
+ "threads": [
+  {
+   "threads": 1,
+   "lists": 1,
+   "mode": "no_grad",
+   "p50Ms": 0.188,
+   "p95Ms": 0.2423
+  },
+  {
+   "threads": 1,
+   "lists": 1,
+   "mode": "inference_mode",
+   "p50Ms": 0.1605,
+   "p95Ms": 0.2107
+  },
+  {
+   "threads": 1,
+   "lists": 32,
+   "mode": "no_grad",
+   "p50Ms": 0.4322,
+   "p95Ms": 0.5644
+  },
+  {
+   "threads": 1,
+   "lists": 32,
+   "mode": "inference_mode",
+   "p50Ms": 0.3657,
+   "p95Ms": 0.447
+  },
+  {
+   "threads": 1,
+   "lists": 256,
+   "mode": "no_grad",
+   "p50Ms": 2.8119,
+   "p95Ms": 3.0076
+  },
+  {
+   "threads": 1,
+   "lists": 256,
+   "mode": "inference_mode",
+   "p50Ms": 3.1659,
+   "p95Ms": 3.5673
+  },
+  {
+   "threads": 2,
+   "lists": 1,
+   "mode": "no_grad",
+   "p50Ms": 0.259,
+   "p95Ms": 0.3915
+  },
+  {
+   "threads": 2,
+   "lists": 1,
+   "mode": "inference_mode",
+   "p50Ms": 0.2245,
+   "p95Ms": 0.3433
+  },
+  {
+   "threads": 2,
+   "lists": 32,
+   "mode": "no_grad",
+   "p50Ms": 0.4651,
+   "p95Ms": 0.5909
+  },
+  {
+   "threads": 2,
+   "lists": 32,
+   "mode": "inference_mode",
+   "p50Ms": 0.4461,
+   "p95Ms": 0.8214
+  },
+  {
+   "threads": 2,
+   "lists": 256,
+   "mode": "no_grad",
+   "p50Ms": 2.6705,
+   "p95Ms": 3.57
+  },
+  {
+   "threads": 2,
+   "lists": 256,
+   "mode": "inference_mode",
+   "p50Ms": 2.6151,
+   "p95Ms": 3.0447
+  },
+  {
+   "threads": 4,
+   "lists": 1,
+   "mode": "no_grad",
+   "p50Ms": 0.2779,
+   "p95Ms": 0.3762
+  },
+  {
+   "threads": 4,
+   "lists": 1,
+   "mode": "inference_mode",
+   "p50Ms": 0.2224,
+   "p95Ms": 0.3175
+  },
+  {
+   "threads": 4,
+   "lists": 32,
+   "mode": "no_grad",
+   "p50Ms": 0.4179,
+   "p95Ms": 0.6047
+  },
+  {
+   "threads": 4,
+   "lists": 32,
+   "mode": "inference_mode",
+   "p50Ms": 0.3911,
+   "p95Ms": 0.4814
+  },
+  {
+   "threads": 4,
+   "lists": 256,
+   "mode": "no_grad",
+   "p50Ms": 2.2435,
+   "p95Ms": 3.2793
+  },
+  {
+   "threads": 4,
+   "lists": 256,
+   "mode": "inference_mode",
+   "p50Ms": 2.145,
+   "p95Ms": 2.9268
+  }
+ ],
+ "oneGradient": [
+  {
+   "rows": 65536,
+   "width": 64,
+   "bytesSent": 34078720,
+   "threads": 1,
+   "inOneProcess": {
+    "count": 20,
+    "p50Ms": 3.7111,
+    "p95Ms": 4.0045
+   },
+   "rowsSentEachTime": {
+    "count": 20,
+    "p50Ms": 110.3995,
+    "p95Ms": 121.4109
+   },
+   "rowsSentOnce": {
+    "count": 20,
+    "p50Ms": 5.4184,
+    "p95Ms": 7.6288
+   }
+  },
+  {
+   "rows": 65536,
+   "width": 64,
+   "bytesSent": 34078720,
+   "threads": 4,
+   "inOneProcess": {
+    "count": 20,
+    "p50Ms": 1.6157,
+    "p95Ms": 1.8583
+   },
+   "rowsSentEachTime": {
+    "count": 20,
+    "p50Ms": 106.7181,
+    "p95Ms": 120.1021
+   },
+   "rowsSentOnce": {
+    "count": 20,
+    "p50Ms": 3.2073,
+    "p95Ms": 3.4489
+   }
+  }
+ ]
+}
