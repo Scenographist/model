@@ -4,16 +4,18 @@
 //! epoch, and all of it has to be what it was when the thing was sent. The answer to a wrong use never says what was wrong.
 
 use sceno_types::{Digest, Hasher};
+use std::collections::BTreeMap;
 use std::hash::{BuildHasher, Hasher as _, RandomState};
 use std::sync::Arc;
 
 /// Bytes of everything that is held together. `benchmarks/native/buffer-reuse.v1.json` fixed it.
 pub const MAX_HELD_BYTES: usize = 256 << 20;
 pub const MAX_HELD_THINGS: usize = 64;
-/// Projects whose epoch is remembered. The one asked about longest ago is forgotten first, with all it holds.
-pub const MAX_PROJECTS: usize = 256;
+/// Projects whose epoch is remembered. None is ever forgotten, because an older epoch would count again. When there
+/// are this many, a new project finds nothing here, and needs a new process.
+pub const MAX_PROJECTS: usize = 65_536;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Owner {
     pub account: String,
     pub project: String,
@@ -50,8 +52,8 @@ pub struct TooLarge;
 pub struct Store<T> {
     /// Used last at the end.
     held: Vec<Held<T>>,
-    /// The highest epoch that was seen for each project, asked about last at the end.
-    epochs: Vec<(Owner, u64)>,
+    /// The highest epoch that was seen for each project.
+    epochs: BTreeMap<Owner, u64>,
     most_bytes: usize,
     most_things: usize,
     /// Differs from process to process, so an old handle never fits a new process.
@@ -69,21 +71,22 @@ impl<T> Store<T> {
             h.u64(one.finish());
         });
         h.u64(u64::from(std::process::id()));
-        Store { held: vec![], epochs: vec![], most_bytes, most_things, life: h.finish(), given: 0, evicted: 0 }
+        Store { held: vec![], epochs: BTreeMap::new(), most_bytes, most_things, life: h.finish(), given: 0, evicted: 0 }
     }
     /// Whether this epoch still counts. A higher one than the last ends everything that was sent before it.
     fn current(&mut self, owner: &Owner, epoch: u64) -> bool {
-        let known = self.epochs.iter().position(|e| e.0 == *owner).map(|i| self.epochs.remove(i));
-        let highest = known.as_ref().map_or(epoch, |k| k.1.max(epoch));
-        if known.is_some_and(|k| k.1 < epoch) {
+        let full = self.epochs.len() >= MAX_PROJECTS;
+        let Some(highest) = self.epochs.get_mut(owner) else {
+            if !full {
+                self.epochs.insert(owner.clone(), epoch);
+            }
+            return !full;
+        };
+        if epoch > *highest {
+            *highest = epoch;
             self.held.retain(|h| h.bond.owner != *owner);
         }
-        self.epochs.push((owner.clone(), highest));
-        if self.epochs.len() > MAX_PROJECTS {
-            let (gone, _) = self.epochs.remove(0);
-            self.held.retain(|h| h.bond.owner != gone);
-        }
-        epoch == highest
+        epoch == *highest
     }
     /// The handle of the very same thing, if it is still here.
     pub fn find(&mut self, bond: &Bond, capabilities: &[String], content: &str) -> Result<Option<String>, NotHeld> {

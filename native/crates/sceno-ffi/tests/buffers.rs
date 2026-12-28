@@ -137,13 +137,53 @@ fn what_was_used_longest_ago_goes_first_and_the_limits_always_hold() {
     assert_eq!(s.len(), order.len(), "what is too large throws nothing out");
 }
 #[test]
-fn the_number_of_projects_is_limited_and_a_forgotten_one_keeps_nothing() {
-    let mut s = Store::new(10_000, 10_000);
-    let h = keep(&mut s, &bond(), "c", 1, 7);
-    for i in 0..MAX_PROJECTS {
-        keep(&mut s, &Bond { owner: owner("ann", &format!("p{i}")), ..bond() }, "c", 1, 0);
+fn an_older_epoch_stays_refused_however_many_other_projects_come() {
+    let mut s = Store::new(1000, 10);
+    let (old, now) = (Bond { epoch: 4, ..bond() }, bond());
+    let first = keep(&mut s, &old, "c", 1, 7);
+    let second = keep(&mut s, &now, "c", 1, 7);
+    for i in 0..5000 {
+        keep(&mut s, &Bond { owner: owner("ann", &format!("p{i}")), epoch: 1, ..bond() }, "c", 1, 0);
     }
-    assert_eq!((s.get(&h, "c", &bond(), "see"), s.len()), (Err(NotHeld), MAX_PROJECTS - 1));
+    // What was held had to make room. That ends the handle, and gives no old right back. The old epoch comes first
+    // here: a use with the new one would say it again.
+    assert_eq!(s.find(&old, &caps(&["see"]), "c"), Err(NotHeld));
+    assert_eq!(s.hold(old.clone(), caps(&["see"]), "c".into(), 1, 9), Ok(Err(NotHeld)));
+    assert_eq!(s.get(&second, "c", &now, "see"), Err(NotHeld));
+    assert_eq!(s.of(&now.owner), (0, 0));
+    // Who has the right of today may send it again, and gets another handle.
+    let third = keep(&mut s, &now, "c", 1, 7);
+    assert!(third != first && third != second);
+    assert_eq!(s.get(&third, "c", &now, "see").as_deref(), Ok(&7));
+    assert_eq!(s.get(&third, "c", &old, "see"), Err(NotHeld));
+}
+#[test]
+fn a_withdrawal_counts_for_a_project_that_never_sent_anything() {
+    let mut s: Store<u32> = Store::new(1000, 10);
+    assert_eq!(s.withdraw(&bond().owner, 5), 0);
+    assert_eq!(s.hold(Bond { epoch: 4, ..bond() }, caps(&["see"]), "c".into(), 1, 9), Ok(Err(NotHeld)));
+    // A late withdrawal of an older epoch ends things too, and does not turn the epoch back.
+    keep(&mut s, &bond(), "c", 1, 7);
+    assert_eq!(s.withdraw(&bond().owner, 3), 1);
+    assert_eq!(s.hold(Bond { epoch: 4, ..bond() }, caps(&["see"]), "c".into(), 1, 9), Ok(Err(NotHeld)));
+    keep(&mut s, &bond(), "c", 1, 7);
+}
+#[test]
+fn a_process_that_knows_too_many_projects_takes_no_new_one_and_forgets_none() {
+    let mut s = Store::new(1000, 10);
+    let h = keep(&mut s, &bond(), "c", 1, 7);
+    for i in 1..MAX_PROJECTS {
+        s.withdraw(&owner("ann", &format!("p{i}")), 2);
+    }
+    let new = Bond { owner: owner("ann", "one more"), ..bond() };
+    for _ in 0..2 {
+        assert_eq!(s.hold(new.clone(), caps(&["see"]), "c".into(), 1, 9), Ok(Err(NotHeld)));
+    }
+    assert_eq!(s.withdraw(&new.owner, 9), 0);
+    assert_eq!(s.get(&h, "c", &bond(), "see").as_deref(), Ok(&7), "the ones that are known go on");
+    let second = |epoch| Bond { owner: owner("ann", "p1"), epoch, ..bond() };
+    assert_eq!(s.hold(second(1), caps(&["see"]), "c".into(), 1, 9), Ok(Err(NotHeld)));
+    keep(&mut s, &second(3), "c", 1, 8);
 }
 #[test]
 fn two_processes_never_give_the_same_handle() {

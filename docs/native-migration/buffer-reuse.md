@@ -40,7 +40,9 @@ A handle is a SHA-256 over all of this and a number that the process draws when 
 
 Every misuse gets the same code and sentence, `BUFFER_NOT_HELD`. It does not say which line was wrong, or whether the thing exists.
 
-**Rights are asked before and after.** `authorize` answers with the epoch or null. It is asked before a question, and again when the answer is there and nobody has seen it. A higher epoch ends everything of that project in the process, and a lower one never comes back. `withdraw` ends everything of a project also when the epoch stays the same: what is kept, what runs and what waits. If the process cannot be told, it is stopped.
+**Rights are asked before and after.** `authorize` answers with the epoch or null. It is asked before a question, and again when the answer is there and nobody has seen it. A higher epoch ends everything of that project in the process. A lower one never comes back: the process and the session both remember the highest epoch of every project, whatever had to make room, and the session also when the process is a new one. `withdraw` ends everything of a project also when the epoch stays the same: what is kept, what runs and what waits. If the process cannot be told, it is stopped.
+
+**A handle that ended is not a right that ended.** Making room, a withdrawal and a restart end the handle. Whoever has the right of today may then send the geometry again and gets another handle. Whoever has the right of yesterday gets nothing, before and after.
 
 **Nobody can change what was sent.** `freeze` copies. With `take: true` the memory changes hands instead, and the arrays of the caller are empty. A tensor that shares its memory with something else is copied all the same.
 
@@ -53,7 +55,7 @@ No path, file or shared memory is part of it. Bytes come over the one channel of
 | | Limit | When it is reached |
 |---|---|---|
 | Held in one process | 256 MiB and 64 things | what was used longest ago goes, and is sent again when it is asked about |
-| Projects known to one process | 256 | the one used longest ago is forgotten with all it had |
+| Projects known to one process, and to one session | 65,536 | a new project is refused, `BUFFER_NOT_HELD` by the process and `LIMIT_EXCEEDED` by the session; none is forgotten |
 | Kept by the session, to send again | 256 MiB, can be set | refused, `LIMIT_EXCEEDED` |
 | Questions that wait | 8, can be set | refused, `BUSY` |
 | Sending again for one question | once | refused, `BUFFER_NOT_HELD` |
@@ -155,7 +157,7 @@ Allocations are counted from outside, by a small library that stands before the 
 - **The first question gains nothing.** It has to send everything. The limits for one cold question in `benchmarks/native/manifest.v4.json` stand as they were, unmet where they were unmet. This changes none of them.
 - One question runs at a time in one process.
 - The epoch must come from whoever knows the rights. The session believes `authorize`.
-- A project that was forgotten because 256 others came starts again with the epoch it is given. The session asks `authorize` each time, so an old epoch does not come from there.
+- A new session, or a program that talks to a new process itself, knows no epoch from before. It has to be given the one that counts today.
 - Nobody outside this session has reviewed it.
 
 ## To see it

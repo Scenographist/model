@@ -160,6 +160,60 @@ test('a new process knows no old handle, and gets the geometry once more', nativ
   assert.notEqual(now.worker, old);
 });
 
+test('rights that go back are no rights: neither here, nor in a new process, nor after a withdrawal', native, async () => {
+  const { session, now } = made(), buffer = session.freeze(scope(), 'mesh', mesh()), ask = () => session.ask(buffer, 'mesh.topology'), refused = { code: 'NOT_AUTHORIZED' };
+  now.epoch = 2;
+  await ask();
+  now.epoch = 1;
+  await assert.rejects(ask(), refused);
+  const old = now.worker!;
+  process.kill(old.pid!, 'SIGKILL');
+  while (!old.problem) await new Promise((r) => setTimeout(r, 5));
+  await assert.rejects(ask(), refused);
+  assert.equal(now.starts, 1, 'no process is started for it');
+  now.epoch = 2;
+  assert.deepEqual(counted(await ask()), right());
+  // The epoch of a withdrawal counts at once, also when `authorize` has not heard of it yet.
+  await session.withdraw('ann', 'stage', 3);
+  const again = session.freeze(scope(), 'mesh', mesh());
+  await assert.rejects(session.ask(again, 'mesh.topology'), refused);
+  now.epoch = 3;
+  assert.deepEqual(counted(await session.ask(again, 'mesh.topology')), right());
+  await session.withdraw('ann', 'stage', 1);
+  now.epoch = 2;
+  await assert.rejects(session.ask(session.freeze(scope(), 'mesh', mesh()), 'mesh.topology'), refused);
+});
+
+test('a session that knows too many projects takes no new one, and forgets none', native, async () => {
+  const { session, now } = made({ maxProjects: 2 }), of = (projectId: string) => session.freeze(scope({ projectId }), 'mesh', mesh()), [a, b, c] = [of('a'), of('b'), of('c')];
+  now.epoch = 5;
+  await session.ask(a, 'mesh.topology');
+  await session.ask(b, 'mesh.topology');
+  await assert.rejects(session.ask(c, 'mesh.topology'), { code: 'LIMIT_EXCEEDED' });
+  assert.deepEqual(counted(await session.ask(a, 'mesh.topology')), right());
+  now.epoch = 4;
+  await assert.rejects(session.ask(a, 'mesh.topology'), { code: 'NOT_AUTHORIZED' });
+  // A withdrawal is never refused, and what it could not note is refused in any case.
+  await session.withdraw('ann', 'c', 9);
+  assert.equal(session.bytes, a!.bytes + b!.bytes);
+  await assert.rejects(session.ask(of('c'), 'mesh.topology'), { code: 'LIMIT_EXCEEDED' });
+});
+
+test('a process that ends during a question, or does not confirm a withdrawal, is replaced', native, async () => {
+  const { session, now } = made(), large = session.freeze(scope(), 'mesh', mesh(161, 31)), other = session.freeze(scope({ projectId: 'other' }), 'mesh', mesh(7, 1));
+  await session.ask(large, 'mesh.topology');
+  const running = assert.rejects(session.ask(large, 'mesh.solid'), { code: 'WORKER_ENDED' });
+  process.kill(now.worker!.pid!, 'SIGKILL');
+  await running;
+  assert.deepEqual(counted(await session.ask(large, 'mesh.topology')), right(161, 31));
+  const w = now.worker!, ask = w.ask;
+  w.ask = (a) => (a.capability.name === 'buffers.withdraw' ? Promise.reject(new Error('lost')) : ask.call(w, a));
+  await session.withdraw('ann', 'stage', 1);
+  assert.ok(w.problem, 'it could not be told, so it holds nothing any more');
+  assert.deepEqual(counted(await session.ask(other, 'mesh.topology')), right(7, 1));
+  assert.deepEqual([now.starts, await things(now.worker!)], [3, 0]);
+});
+
 test('what was used longest ago is thrown out of a full process, and comes back when it is asked about', native, async () => {
   const { session, now } = made(), all: HeldBuffer[] = [];
   for (let i = 0; i < 65; i++) { const [p, t] = mesh(5, 1); new Float64Array(p!.data.buffer)[2] = 1 + i / 64; all.push(session.freeze(scope(), 'mesh', [p!, t!])); }

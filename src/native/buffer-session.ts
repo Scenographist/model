@@ -32,6 +32,8 @@ export interface SessionOptions {
   readonly authorize: (scope: Scope, capability: HeldCapability) => number | null;
   /** Bytes of all geometry that this side keeps, so that it can be sent again to a new process. */
   readonly maxBytes?: number;
+  /** Projects whose epoch is remembered. None is forgotten, so a new one is refused when there are this many. */
+  readonly maxProjects?: number;
   /** Questions that may wait. One runs at a time. */
   readonly maxWaiting?: number;
   readonly budget?: Request['budget'];
@@ -43,7 +45,10 @@ export interface Counts { readonly sent: number; readonly sentAgain: number; rea
 type Whose = Pick<Scope, 'accountId' | 'projectId'> & { readonly scene: Scope['scene'] | null };
 const NOTHING = '0'.repeat(64), BUDGET = { maxWallMs: 30_000, maxMemoryBytes: 2 ** 31, maxOutputBytes: 2 ** 28 };
 export const MAX_SOURCE_BYTES = 2 ** 28;
+/** As many as one process remembers. */
+export const MAX_PROJECTS = 65_536;
 const fileSha256 = (path: string): string => { try { return createHash('sha256').update(readFileSync(path)).digest('hex'); } catch { throw new Refusal('WORKER_NOT_STARTED', 'the program cannot be read'); } };
+const projectKey = (s: Pick<Scope, 'accountId' | 'projectId'>): string => JSON.stringify([s.accountId, s.projectId]);
 const size = (ts: readonly Tensor[]): number => ts.reduce((n, t) => n + t.data.byteLength, 0);
 
 /** Geometry that nobody can change any more. It belongs to the session that made it. */
@@ -64,6 +69,8 @@ export class BufferSession {
   readonly #o: SessionOptions;
   readonly #kept = new Map<HeldBuffer, Kept>();
   readonly #running = new Set<{ readonly scope: Scope; readonly stop: AbortController }>();
+  /** The highest epoch of each project that was seen here. It outlives the process: a new one knows none. */
+  readonly #epochs = new Map<string, number>();
   #bytes = 0;
   #worker: NativeWorker | null = null;
   #last: Promise<unknown> = Promise.resolve();
@@ -120,6 +127,8 @@ export class BufferSession {
    */
   async withdraw(accountId: string, projectId: string, epoch: number): Promise<void> {
     const its = (s: Scope): boolean => s.accountId === accountId && s.projectId === projectId;
+    // What cannot be noted because there are too many projects is a project that gets no answer in any case.
+    this.#note({ accountId, projectId }, epoch);
     for (const b of [...this.#kept.keys()]) if (its(b.scope)) this.#forget(b);
     for (const r of this.#running) if (its(r.scope)) r.stop.abort(new Refusal('NOT_AUTHORIZED', 'the right to this answer was withdrawn'));
     // Also when nothing is kept here: a question that was cancelled may have left something in the process.
@@ -159,7 +168,17 @@ export class BufferSession {
     // The same words for something that was let go, that belongs to another session, and that is not allowed.
     if (epoch === null) throw new Refusal('NOT_AUTHORIZED', 'this caller may not have an answer about this');
     if (!Number.isSafeInteger(epoch) || epoch < 0) throw new Refusal('NOT_AUTHORIZED', 'an epoch is a whole number');
+    if (!this.#note(buffer.scope, epoch)) throw new Refusal('LIMIT_EXCEEDED', 'the session knows as many projects as it can; start a new one');
+    // Whoever says what may be seen can be behind, and must not bring back what was over.
+    if (this.#epochs.get(projectKey(buffer.scope)) !== epoch) throw new Refusal('NOT_AUTHORIZED', 'this caller may not have an answer about this');
     return epoch;
+  }
+  /** Remembers the highest epoch of a project. False when there is no room to remember one more project. */
+  #note(whose: Pick<Scope, 'accountId' | 'projectId'>, epoch: number): boolean {
+    const key = projectKey(whose), known = this.#epochs.get(key);
+    if (known === undefined && this.#epochs.size >= (this.#o.maxProjects ?? MAX_PROJECTS)) return false;
+    if (known === undefined || epoch > known) this.#epochs.set(key, epoch);
+    return true;
   }
   async #process(): Promise<NativeWorker> {
     if (this.#worker && !this.#worker.problem) return this.#worker;
