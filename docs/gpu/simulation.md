@@ -97,6 +97,26 @@ node --import tsx gpu/simulation/product-seam.mjs <product checkout>
 
 Two decisions are the product's. A stored result of `light.direct@1` can change where a ray met such a line, so the recipe may need a new version. The digest of the installed recipes changes in any case. To undo it, revert that one commit. The pull request leaves the version as it is and asks for this decision.
 
+## Where a sound from the side is heard
+
+[Pull request 259](https://github.com/Scenographist/model/pull/259) reports that a newer product spreads a sound from the side in another way. That is about left and right in sound, not about a camera. Both versions keep the total power. They differ in how the angle is used, and a real browser decides which one the listener hears in the preview:
+
+| Degrees to the right | Supported pin `0c376906` | Product main `5cdf6cce` | Chromium 159 |
+| ---: | ---: | ---: | ---: |
+| 0 | 0 dB | 0 dB | 0 dB |
+| 15 | 3.633 dB | 2.300 dB | 2.300 dB |
+| 45 | 12.609 dB | 7.656 dB | 7.656 dB |
+| 75 | 31.448 dB | 17.611 dB | 17.611 dB |
+| 90 | right only | right only | right only |
+
+The numbers say how much louder the right side is. The pin takes the sine of the angle. Product main takes the angle itself since its commit `84a93259`, and agrees with the browser at all 16 angles to 1.2 × 10⁻⁷. So **the newer product is right, and at the pin a rendered file and its preview differ** by up to 13.8 dB at these angles. A test here that expects 0.6 for a source 3 m to the right and 4 m ahead is right for the pin only; the newer value is 0.4097.
+
+[The record](evidence/simulation-pan.json) has all angles. The browser computed 1 s at 48,000 Hz without playing it, and frame 24,000 was read. This is the browser's plain panning, not its model of a head, and no headphones or room were measured.
+
+```bash
+SCENO_PLAYWRIGHT=<playwright> node bin/run.mjs gpu/simulation/product-pan.mjs <clone of the product> 0c3769060f444938eb1e9a7a3e7d8a85b444665f 5cdf6cce46ac7e08556ed784ea062e3fcc579c99
+```
+
 ## What the native code gains
 
 Light on 1,000 points from 10 lights through 2,000 triangles, synthetic. [The record](evidence/simulation-light.json): 27 December 2026, on 4 threads of an Intel Xeon at 2.10 GHz, from call to result, all with the same answer. Three runs, NumPy one.
