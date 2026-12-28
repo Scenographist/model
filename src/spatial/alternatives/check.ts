@@ -9,7 +9,9 @@ import { visibility } from '../routes/visibility.ts';
 import type { Checked, Failure, Move, Points, Problem } from './contract.ts';
 
 export const centre = (p: Polygon): P2 => { const x = p.map((v) => v[0]), z = p.map((v) => v[1]); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2]; };
-export const slide = (p: Polygon, by: P2): P2[] => p.map((v) => [v[0] + by[0], v[1] + by[1]]);
+/** To whole nanometres: 0.4 + 0.2 is not quite 0.6, and two things that touch would overlap. */
+const nano = (x: number) => Math.round(x * 1e9) / 1e9;
+export const slide = (p: Polygon, by: P2): P2[] => p.map((v) => [nano(v[0] + by[0]), nano(v[1] + by[1])]);
 export const outside = (r: ReturnType<typeof containment>) => r === 'disjoint' || r === 'touching-outside';
 export const within = (r: ReturnType<typeof containment>) => r === 'inside' || r === 'touching-inside';
 const edges = (p: Polygon) => p.map((a, i) => [a, p[(i + 1) % p.length]!] as const);

@@ -18,6 +18,8 @@ class Request:
     #: Digest of the paused run to go on from, if any. Its folder cannot vouch for itself.
     resume_sha256: str | None = None
     purpose: str = "training"
+    #: Name of the run, which is that of its folder. One permission is for one run.
+    run: str = "run"
 
 
 @dataclass(frozen=True, slots=True)

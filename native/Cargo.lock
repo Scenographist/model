@@ -95,6 +95,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "gltf-derive"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14070e711538afba5d6c807edb74bcb84e5dbb9211a3bf5dea0dfab5b24f4c51"
+dependencies = [
+ "inflections",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "gltf-json"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e6176f9d60a7eab0a877e8e96548605dedbde9190a7ae1e80bbcc1c9af03ab14"
+dependencies = [
+ "gltf-derive",
+ "serde",
+ "serde_derive",
+ "serde_json",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -118,6 +142,12 @@ dependencies = [
  "equivalent",
  "hashbrown",
 ]
+
+[[package]]
+name = "inflections"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a257582fdcde896fd96463bf2d40eefea0580021c0712a0e2b028b60b47a837a"
 
 [[package]]
 name = "itoa"
@@ -206,13 +236,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sceno-constraints"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "sceno-geometry",
+ "sceno-scene",
+ "sceno-types",
+ "serde_json",
+]
+
+[[package]]
 name = "sceno-ffi"
 version = "0.1.0"
 dependencies = [
+ "sceno-constraints",
  "sceno-geometry",
+ "sceno-interop",
  "sceno-scene",
  "sceno-spatial",
  "sceno-types",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -244,6 +289,17 @@ dependencies = [
  "tree-sitter-toml-ng",
  "tree-sitter-wesl",
  "tree-sitter-yaml",
+]
+
+[[package]]
+name = "sceno-interop"
+version = "0.1.0"
+dependencies = [
+ "gltf-json",
+ "sceno-geometry",
+ "sceno-types",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -316,7 +372,7 @@ checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -380,6 +436,17 @@ name = "streaming-iterator"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b2231b7c3057d5e4ad0156fb3dc807d900806020c5ffa3ee6ff2c8c76fb8520"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "unicode-ident",
+]
 
 [[package]]
 name = "syn"

@@ -1,0 +1,372 @@
+{
+ "commit": "3587bbdf8cd63ecb4c2c9533d1b6a920762a0b3c",
+ "clean": true,
+ "at": "2026-12-27T11:02:21.281Z",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "cores": 4,
+ "node": "v22.24.0",
+ "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+ "kernels": [
+  {
+   "reference": {
+    "faces": 600,
+    "what": "topology",
+    "repeats": 3,
+    "p50": 8.565011999999996,
+    "meshMb": 68.34375,
+    "peakMb": 83.29296875,
+    "watertight": true,
+    "genus": 1
+   },
+   "native": {
+    "faces": 600,
+    "what": "topology",
+    "repeats": 41,
+    "p50": 0.037,
+    "p95": 0.059,
+    "max": 0.097,
+    "facesPerSecond": 16253996,
+    "meshMb": 2.7,
+    "peakMb": 2.9,
+    "watertight": true,
+    "genus": 1
+   }
+  },
+  {
+   "reference": {
+    "faces": 600,
+    "what": "volume",
+    "repeats": 3,
+    "p50": 4.159277000000003,
+    "meshMb": 69.12109375,
+    "peakMb": 77.76953125,
+    "volume": 56.559840725447806
+   },
+   "native": {
+    "faces": 600,
+    "what": "volume",
+    "repeats": 41,
+    "p50": 0.049,
+    "p95": 0.058,
+    "max": 0.062,
+    "facesPerSecond": 12260912,
+    "meshMb": 2.7,
+    "peakMb": 2.8,
+    "volume": 56.5598407254478
+   }
+  },
+  {
+   "reference": {
+    "faces": 600,
+    "what": "solid",
+    "repeats": 3,
+    "p50": 122.450313,
+    "meshMb": 72.984375,
+    "peakMb": 99.59765625,
+    "volume": 56.559840725447806
+   },
+   "native": {
+    "faces": 600,
+    "what": "solid",
+    "repeats": 41,
+    "p50": 3.221,
+    "p95": 4.886,
+    "max": 5.958,
+    "facesPerSecond": 186286,
+    "meshMb": 2.7,
+    "peakMb": 3,
+    "volume": 56.5598407254478
+   }
+  },
+  {
+   "reference": {
+    "faces": 1000,
+    "what": "topology",
+    "repeats": 3,
+    "p50": 13.58571599999999,
+    "meshMb": 69.390625,
+    "peakMb": 84.7421875,
+    "watertight": true,
+    "genus": 1
+   },
+   "native": {
+    "faces": 1000,
+    "what": "topology",
+    "repeats": 41,
+    "p50": 0.037,
+    "p95": 0.043,
+    "max": 0.066,
+    "facesPerSecond": 27170960,
+    "meshMb": 2.7,
+    "peakMb": 2.9,
+    "watertight": true,
+    "genus": 1
+   }
+  },
+  {
+   "reference": {
+    "faces": 1000,
+    "what": "volume",
+    "repeats": 3,
+    "p50": 5.805291999999994,
+    "meshMb": 71.94921875,
+    "peakMb": 77.453125,
+    "volume": 57.63705109734619
+   },
+   "native": {
+    "faces": 1000,
+    "what": "volume",
+    "repeats": 41,
+    "p50": 0.082,
+    "p95": 0.101,
+    "max": 0.125,
+    "facesPerSecond": 12210609,
+    "meshMb": 2.7,
+    "peakMb": 2.9,
+    "volume": 57.63705109734619
+   }
+  },
+  {
+   "reference": null,
+   "native": {
+    "faces": 1000,
+    "what": "solid",
+    "repeats": 41,
+    "p50": 4.557,
+    "p95": 4.85,
+    "max": 6.51,
+    "facesPerSecond": 219444,
+    "meshMb": 2.8,
+    "peakMb": 3,
+    "volume": 57.63705109734619
+   }
+  },
+  {
+   "reference": {
+    "faces": 10000,
+    "what": "topology",
+    "repeats": 3,
+    "p50": 99.433468,
+    "meshMb": 73.38671875,
+    "peakMb": 149.8828125,
+    "watertight": true,
+    "genus": 1
+   },
+   "native": {
+    "faces": 10000,
+    "what": "topology",
+    "repeats": 41,
+    "p50": 0.328,
+    "p95": 0.549,
+    "max": 0.807,
+    "facesPerSecond": 30459110,
+    "meshMb": 3.1,
+    "peakMb": 3.6,
+    "watertight": true,
+    "genus": 1
+   }
+  },
+  {
+   "reference": {
+    "faces": 10000,
+    "what": "volume",
+    "repeats": 3,
+    "p50": 48.47659299999998,
+    "meshMb": 73.921875,
+    "peakMb": 94.8828125,
+    "volume": 59.0230413734358
+   },
+   "native": {
+    "faces": 10000,
+    "what": "volume",
+    "repeats": 41,
+    "p50": 0.818,
+    "p95": 0.852,
+    "max": 0.875,
+    "facesPerSecond": 12220278,
+    "meshMb": 3.2,
+    "peakMb": 3.3,
+    "volume": 59.0230413734358
+   }
+  },
+  {
+   "reference": null,
+   "native": {
+    "faces": 10000,
+    "what": "solid",
+    "repeats": 41,
+    "p50": 31.209,
+    "p95": 32.693,
+    "max": 34.008,
+    "facesPerSecond": 320419,
+    "meshMb": 3.1,
+    "peakMb": 4.2,
+    "volume": 59.0230413734358
+   }
+  },
+  {
+   "reference": {
+    "faces": 100000,
+    "what": "topology",
+    "repeats": 3,
+    "p50": 1085.2301200000002,
+    "meshMb": 88.609375,
+    "peakMb": 418.7734375,
+    "watertight": true,
+    "genus": 1
+   },
+   "native": {
+    "faces": 100000,
+    "what": "topology",
+    "repeats": 41,
+    "p50": 6.1,
+    "p95": 6.76,
+    "max": 11.5,
+    "facesPerSecond": 16393878,
+    "meshMb": 5.2,
+    "peakMb": 9.6,
+    "watertight": true,
+    "genus": 1
+   }
+  },
+  {
+   "reference": {
+    "faces": 100000,
+    "what": "volume",
+    "repeats": 3,
+    "p50": 406.0483720000001,
+    "meshMb": 88.59765625,
+    "peakMb": 167.97265625,
+    "volume": 59.20165301857824
+   },
+   "native": {
+    "faces": 100000,
+    "what": "volume",
+    "repeats": 41,
+    "p50": 7.693,
+    "p95": 7.885,
+    "max": 8.236,
+    "facesPerSecond": 12998779,
+    "meshMb": 5.1,
+    "peakMb": 5.3,
+    "volume": 59.20165301857824
+   }
+  },
+  {
+   "reference": null,
+   "native": {
+    "faces": 100000,
+    "what": "solid",
+    "repeats": 41,
+    "p50": 211.636,
+    "p95": 231.535,
+    "max": 247.056,
+    "facesPerSecond": 472509,
+    "meshMb": 5.1,
+    "peakMb": 17.7,
+    "volume": 59.20165301857824
+   }
+  },
+  {
+   "reference": {
+    "faces": 1000000,
+    "what": "topology",
+    "repeats": 1,
+    "p50": 13265.970095,
+    "meshMb": 230.8203125,
+    "peakMb": 1528.75390625,
+    "watertight": true,
+    "genus": 1
+   },
+   "native": {
+    "faces": 1000000,
+    "what": "topology",
+    "repeats": 9,
+    "p50": 122.014,
+    "p95": 136.153,
+    "max": 136.153,
+    "facesPerSecond": 8195747,
+    "meshMb": 25.7,
+    "peakMb": 71.6,
+    "watertight": true,
+    "genus": 1
+   }
+  },
+  {
+   "reference": {
+    "faces": 1000000,
+    "what": "volume",
+    "repeats": 1,
+    "p50": 4028.675794,
+    "meshMb": 229.62890625,
+    "peakMb": 405.921875,
+    "volume": 59.21567824804504
+   },
+   "native": {
+    "faces": 1000000,
+    "what": "volume",
+    "repeats": 9,
+    "p50": 86.395,
+    "p95": 86.999,
+    "max": 86.999,
+    "facesPerSecond": 11574786,
+    "meshMb": 25.7,
+    "peakMb": 25.8,
+    "volume": 59.21567824804504
+   }
+  },
+  {
+   "reference": null,
+   "native": {
+    "faces": 1000000,
+    "what": "solid",
+    "repeats": 9,
+    "p50": 1743.314,
+    "p95": 1828.442,
+    "max": 1828.442,
+    "facesPerSecond": 573620,
+    "meshMb": 25.7,
+    "peakMb": 147.1,
+    "volume": 59.21567824804504
+   }
+  }
+ ],
+ "throughProcess": [
+  {
+   "faces": 10000,
+   "frameBytes": 240088,
+   "packMs": 3.397303000005195,
+   "solidMs": [
+    32.73380900000484,
+    36.669565000003786,
+    38.51583899999969,
+    30.372747000001254,
+    35.04543199999898
+   ]
+  },
+  {
+   "faces": 100000,
+   "frameBytes": 2400088,
+   "packMs": 17.38800800000172,
+   "solidMs": [
+    219.9768120000008,
+    234.55486500000552,
+    222.77827300000354,
+    208.84444200000144,
+    186.8242820000014
+   ]
+  },
+  {
+   "faces": 1000000,
+   "frameBytes": 24000088,
+   "packMs": 213.29811899999913,
+   "solidMs": [
+    1699.3980910000028,
+    1705.527513000001,
+    2059.6653890000016,
+    1649.9959729999973,
+    1867.0126660000024
+   ]
+  }
+ ]
+}

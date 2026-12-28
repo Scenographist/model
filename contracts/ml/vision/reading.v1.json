@@ -1,0 +1,103 @@
+{
+ "schema": "scenographist-model.page-reading/v1",
+ "about": "A synthetic plan as a PDF of two pages, and what the Python reader sees on the second.",
+ "pdfBase64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUiA2IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNDAwIDMwMF0gIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDMgMCBSID4+ID4+IC9Db250ZW50cyA1IDAgUiA+PgplbmRvYmoKNSAwIG9iago8PCAvTGVuZ3RoIDAgPj4Kc3RyZWFtCgplbmRzdHJlYW0KZW5kb2JqCjYgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MDAgMzAwXSAgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMyAwIFIgPj4gPj4gL0NvbnRlbnRzIDcgMCBSID4+CmVuZG9iago3IDAgb2JqCjw8IC9MZW5ndGggMTc4ID4+CnN0cmVhbQo1MCAyNTAgbSAyNTAgMjUwIGwgUwpCVCAvRjEgMTAgVGYgMTMwIDI1NCBUZCAoNCBtKSBUaiBFVAo1MCAyMDAgbSAyMDAgMjAwIGwgUwpCVCAvRjEgMTAgVGYgMTEwIDIwNCBUZCAod2lkdGggMyBtKSBUaiBFVAo1MCAxMDAgbSAxNTAgMTAwIGwgUwpCVCAvRjEgMTAgVGYgOTAgMTA0IFRkIChSaXNlcikgVGogRVQKCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDEyMSAwMDAwMCBuIAowMDAwMDAwMTkxIDAwMDAwIG4gCjAwMDAwMDAzMTggMDAwMDAgbiAKMDAwMDAwMDM2NyAwMDAwMCBuIAowMDAwMDAwNDk0IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgOCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNzIzCiUlRU9GCg==",
+ "page": 2,
+ "reading": {
+  "width": 400,
+  "height": 300,
+  "orientation": 1,
+  "observations": [
+   {
+    "kind": "segment",
+    "label": "4 m",
+    "points": [
+     {
+      "x": 50.0,
+      "y": 50.0
+     },
+     {
+      "x": 250.0,
+      "y": 50.0
+     }
+    ],
+    "sigmaPx": 0.05,
+    "confidence": 0,
+    "occluded": false
+   },
+   {
+    "kind": "text",
+    "label": "4 m",
+    "points": [
+     {
+      "x": 130.0,
+      "y": 46.0
+     }
+    ],
+    "sigmaPx": 0.05,
+    "confidence": 0,
+    "occluded": false
+   },
+   {
+    "kind": "segment",
+    "label": "width 3 m",
+    "points": [
+     {
+      "x": 50.0,
+      "y": 100.0
+     },
+     {
+      "x": 200.0,
+      "y": 100.0
+     }
+    ],
+    "sigmaPx": 0.05,
+    "confidence": 0,
+    "occluded": false
+   },
+   {
+    "kind": "text",
+    "label": "width 3 m",
+    "points": [
+     {
+      "x": 110.0,
+      "y": 96.0
+     }
+    ],
+    "sigmaPx": 0.05,
+    "confidence": 0,
+    "occluded": false
+   },
+   {
+    "kind": "segment",
+    "label": "Riser",
+    "points": [
+     {
+      "x": 50.0,
+      "y": 200.0
+     },
+     {
+      "x": 150.0,
+      "y": 200.0
+     }
+    ],
+    "sigmaPx": 0.05,
+    "confidence": 0,
+    "occluded": false
+   },
+   {
+    "kind": "text",
+    "label": "Riser",
+    "points": [
+     {
+      "x": 90.0,
+      "y": 196.0
+     }
+    ],
+    "sigmaPx": 0.05,
+    "confidence": 0,
+    "occluded": false
+   }
+  ]
+ }
+}

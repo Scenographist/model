@@ -1,0 +1,3142 @@
+{
+ "cases": [
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.049999999,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "coverage gain over rules below 0.05",
+     "coverage gain over Workers AI below 0.05"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "coverage under",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 0.899999999,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "edit survival not above rules",
+     "edit survival not above Workers AI"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "survival under",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0.199999999,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "cue under",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.015999996,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "cost under",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 0.969999999,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "edit survival not above Workers AI"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "survival of a baseline under",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.97,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.05,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "coverage at",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 0.9,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "survival at",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0.2,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "cue at",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.016,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "cost at",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 0.97,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "survival of a baseline at",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.97,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.050000001,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "coverage over",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 0.900000001,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "survival over",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0.200000001,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "cue residual above threshold"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "cue over",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.016000004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "cost per brief above threshold"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "cost over",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 0.970000001,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "survival of a baseline over",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.97,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.55,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "coverage 0.55 against 0.5",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.85,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "coverage gain over rules below 0.05",
+     "coverage gain over Workers AI below 0.05"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "coverage 0.85 against 0.8",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.8,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.8,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {
+     "overlap": 1
+    },
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "hard failures 0 over",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {
+     "overlap": 2
+    },
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "2 hard failures"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "hard failures 1 over",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "coverage gain over Workers AI below 0.05"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "beats the rules only",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.88,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": "unknown",
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "candidate: cost not measured"
+    ],
+    "verdict": "blocked"
+   },
+   "name": "cost unknown",
+   "release": {
+    "reasons": [
+     "benchmark blocked"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "cost unknown of a baseline",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": "unknown",
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording",
+     "synthetic"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "candidate: synthetic evidence"
+    ],
+    "verdict": "blocked"
+   },
+   "name": "invented evidence among real",
+   "release": {
+    "reasons": [
+     "benchmark blocked"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "rules baseline: synthetic evidence"
+    ],
+    "verdict": "blocked"
+   },
+   "name": "invented evidence of a baseline",
+   "release": {
+    "reasons": [
+     "benchmark blocked"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "synthetic"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 1,
+    "runner": "r",
+    "scored": 3
+   },
+   "comparison": {
+    "reasons": [
+     "candidate: 1 of 4 briefs not scored"
+    ],
+    "verdict": "blocked"
+   },
+   "name": "one brief missing",
+   "release": {
+    "reasons": [
+     "benchmark blocked"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "Workers AI baseline: 4 of 4 briefs not scored"
+    ],
+    "verdict": "blocked"
+   },
+   "name": "second baseline missing",
+   "release": {
+    "reasons": [
+     "benchmark blocked"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": "unknown",
+    "coverage": null,
+    "editSurvival": null,
+    "evidence": [],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 4,
+    "runner": "r",
+    "scored": 0
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": null,
+    "editSurvival": null,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": null,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "coverage gain over rules below 0.05",
+     "edit survival not above rules",
+     "coverage gain over Workers AI below 0.05",
+     "edit survival not above Workers AI",
+     "cue residual above threshold"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "nothing measured",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": null,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [
+     "cue residual above threshold"
+    ],
+    "verdict": "below-thresholds"
+   },
+   "name": "no cue measured",
+   "release": {
+    "reasons": [
+     "benchmark below-thresholds"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "no reviews",
+   "release": {
+    "reasons": [
+     "0 of 5 professional blind reviews"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "0 of 5 professional blind reviews",
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "one review too few",
+   "release": {
+    "reasons": [
+     "4 of 5 professional blind reviews"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "4 of 5 professional blind reviews",
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "invented reviews do not fill up",
+   "release": {
+    "reasons": [
+     "4 of 5 professional blind reviews"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    },
+    {
+     "judgment": "accept",
+     "synthetic": true
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "4 of 5 professional blind reviews",
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "just enough accept",
+   "release": {
+    "reasons": [],
+    "state": "ready-for-owner-decision"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "revise",
+     "synthetic": false
+    },
+    {
+     "judgment": "revise",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  },
+  {
+   "candidate": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.9,
+    "editSurvival": 1,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "comparison": {
+    "reasons": [],
+    "verdict": "meets-thresholds"
+   },
+   "name": "one accept too few",
+   "release": {
+    "reasons": [
+     "accept rate below threshold"
+    ],
+    "state": "blocked"
+   },
+   "reviews": [
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "accept",
+     "synthetic": false
+    },
+    {
+     "judgment": "revise",
+     "synthetic": false
+    },
+    {
+     "judgment": "revise",
+     "synthetic": false
+    },
+    {
+     "judgment": "revise",
+     "synthetic": false
+    }
+   ],
+   "rules": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "second": {
+    "briefs": 4,
+    "byDomain": {},
+    "costUsd": 0.004,
+    "coverage": 0.5,
+    "editSurvival": 0.5,
+    "evidence": [
+     "model-recording"
+    ],
+    "hardFailures": {},
+    "latencyMs": 1,
+    "meanCueResidualSeconds": 0,
+    "missing": 0,
+    "runner": "r",
+    "scored": 4
+   },
+   "withoutComparison": {
+    "reasons": [
+     "accept rate below threshold",
+     "no benchmark comparison"
+    ],
+    "state": "blocked"
+   }
+  }
+ ],
+ "limits": {
+  "blindReview": {
+   "minAcceptRate": 0.6,
+   "minReviews": 5
+  },
+  "costUsdPerBriefMax": 0.004,
+  "hardFailuresMax": 1,
+  "mustBeat": {
+   "coverageGain": 0.05,
+   "editSurvival": 0.9,
+   "meanCueResidualSecondsMax": 0.2
+  },
+  "version": "test"
+ }
+}

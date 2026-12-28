@@ -1,0 +1,222 @@
+{
+ "note": "Written by tests/production/journey/product.test.ts from a made-up theatre. Digests of pictures hold for this kind of processor.",
+ "product": "0c376906",
+ "record": {
+  "schema": "sceno.model.handoff-rehearsal/v1",
+  "evidence": "synthetic",
+  "from": "7a9e9bb68e295f8215a5f5193c57ff727eaaef8bbc6ca5152af294b3a026821d",
+  "to": "9cdbbc6c497d5b5376fe29d3395756641e0e60b659a01889fafaf7ffab12a779",
+  "change": [
+   "things.crate.position"
+  ],
+  "look": {
+   "candela": 900,
+   "floor": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "solids": [
+    0.6,
+    0.45,
+    0.3
+   ]
+  },
+  "cues": {
+   "digest": "40cb05bf88d87da626f94613241758dd3be721b4c55a763ebddf5e45d1063b60",
+   "ran": [
+    {
+     "cue": "q1",
+     "frame": 0
+    },
+    {
+     "cue": "q2",
+     "frame": 48
+    }
+   ],
+   "repeats": true,
+   "survivesRestart": true,
+   "cancelled": [
+    "q1",
+    "q2"
+   ]
+  },
+  "pictures": {
+   "frame": 60,
+   "renderer": "Blender Cycles 5.3.1",
+   "isolation": "sandbox",
+   "settings": {
+    "backend": "cpu",
+    "width": 288,
+    "height": 192,
+    "samples": 64,
+    "seed": 7,
+    "bounces": 0,
+    "threads": 4,
+    "exposure": 1,
+    "memoryBytes": 4294967296
+   },
+   "a": {
+    "scene": "b459d4d0d49870db4ab0c11cdc44ff7186b8a260127966ef6d5a0a5ea7192a80",
+    "linear": "d23f64340f6ab9b5cdcc6e758a613a3964dbfc549578be28e6951bd2411b5bb1"
+   },
+   "b": {
+    "scene": "b3c4862f0e0572e0e50eba7ed96b25a7a7e12972163ce21835e8c1fe2f4914ae",
+    "linear": "72823869f9bb907c31e47cd287d80dc31c7f546f1760ecc7bcceb8c89770eec5"
+   },
+   "repeats": true,
+   "moved": [
+    "crate",
+    "floor"
+   ],
+   "luxAt": [
+    42.05205284506546,
+    57.546419747763366,
+    63.48712509711953
+   ]
+  },
+  "numbers": {
+   "plan": "4d710e87139ebd398bb658fdb7dc7ceb677d5b18271ce18f7af59c473a7fd281",
+   "evidence": "synthetic",
+   "rows": [
+    {
+     "id": "floor-1-2.2",
+     "status": "pass",
+     "error": 0.0014289714554749366,
+     "why": "0.0014289714554749366 from the reference, 0.4205348181652094 allowed"
+    },
+    {
+     "id": "floor-2.5-2.3",
+     "status": "pass",
+     "error": 0.0011037125381392343,
+     "why": "0.0011037125381392343 from the reference, 0.5754752346030151 allowed"
+    },
+    {
+     "id": "floor-3.5-2.3",
+     "status": "pass",
+     "error": 0.0016228465262386749,
+     "why": "0.0016228465262386749 from the reference, 0.6348874794364577 allowed"
+    },
+    {
+     "id": "spring",
+     "status": "pass",
+     "error": 0.0000031533582740550514,
+     "why": "0.0000031533582740550514 from the reference, 0.00001 allowed"
+    }
+   ],
+   "status": "pass",
+   "doesNotShow": [
+    "how a real room, loudspeaker or lamp behaves",
+    "structural, venue or hearing safety",
+    "calibrated light or sound levels"
+   ]
+  },
+  "packet": {
+   "decision": "hold",
+   "effort": {
+    "toReview": 3,
+    "retained": 6,
+    "total": 9
+   }
+  },
+  "profiles": {
+   "games": {
+    "technical": {
+     "state": "incomplete",
+     "missing": [
+      "glb: door arrived and is not in the take",
+      "glb: cam arrived and is not in the take",
+      "glb: spot-1 arrived and is not in the take",
+      "glb: spot-2 arrived and is not in the take",
+      "glb: bar arrived and is not in the take"
+     ],
+     "failed": []
+    },
+    "professional": {
+     "state": "blocked",
+     "needs": [
+      "a run of Godot 4.7.2 on the glb file",
+      "a decision from a named level designer",
+      "glb imported: no run of the application",
+      "glb semantics: no run of the application",
+      "glb roundTrip: no run of the application",
+      "review: no decision from a level designer",
+      "the evidence of a run on a real project, with a decision by a named person"
+     ]
+    },
+    "report": "fc79fe878ea6cddb236a3f86396d1dcf5ba5e6b27ebe6d0f47b2952047c0e64e"
+   },
+   "film": {
+    "technical": {
+     "state": "incomplete",
+     "missing": [
+      "usd produced: no evidence",
+      "usd parsed: no evidence"
+     ],
+     "failed": []
+    },
+    "professional": {
+     "state": "blocked",
+     "needs": [
+      "a run of Blender 5.3.1 on the usd file",
+      "a decision from a named director of photography",
+      "usd imported: no run of the application",
+      "usd semantics: no run of the application",
+      "usd roundTrip: no run of the application",
+      "review: no decision from a director of photography",
+      "the evidence of a run on a real project, with a decision by a named person"
+     ]
+    },
+    "report": "567845c880fe67cd49edb742ab6973e1c0f75d6a6686732df272c0eca0ceb858"
+   },
+   "stage": {
+    "technical": {
+     "state": "passed",
+     "missing": [],
+     "failed": []
+    },
+    "professional": {
+     "state": "blocked",
+     "needs": [
+      "a run of BlenderDMX 2.3.2 on the mvr file",
+      "a decision from a named lighting designer",
+      "mvr imported: no run of the application",
+      "mvr semantics: no run of the application",
+      "mvr roundTrip: no run of the application",
+      "review: no decision from a lighting designer",
+      "the evidence of a run on a real project, with a decision by a named person"
+     ]
+    },
+    "report": "0008d4a2e633d50683bbeb3d69285cb354a2c79d3d333224105fda4229180f70"
+   },
+   "architecture": {
+    "technical": {
+     "state": "incomplete",
+     "missing": [
+      "ifc: 2QN0nCj6l1MozAgBR9gDVn arrived and is not in the take",
+      "ifc: 2KLCTmZLLLlMDSto3o1MJ9 arrived and is not in the take",
+      "ifc: 3N$As$bbcqyc_vT1Jlx8Ib arrived and is not in the take",
+      "ifc: 3O$AzIxEDf4iWRM27ZwZ75 arrived and is not in the take",
+      "ifc: 3bbxUsb8N3CTauQo9cnyUn arrived and is not in the take"
+     ],
+     "failed": []
+    },
+    "professional": {
+     "state": "blocked",
+     "needs": [
+      "a run of Bonsai none approved on the ifc file",
+      "a decision from a named BIM coordinator",
+      "ifc imported: no run of the application",
+      "ifc semantics: no run of the application",
+      "ifc roundTrip: no run of the application",
+      "review: no decision from a BIM coordinator",
+      "the evidence of a run on a real project, with a decision by a named person"
+     ]
+    },
+    "report": "893cd15b53164e4eb2b6fb0248933520376f66db8244bcab1f9a5fd6967a8fea"
+   }
+  },
+  "notice": "Geometry, files and records only. This is not a venue safety, structural, accessibility or professional approval, and nothing has been published. A technical pass is a rehearsal. It is no professional acceptance.",
+  "digest": "9046680270a5dd7c40c25a2af31821a5d5dd24b072fc0cc52dc60660bd11b85d"
+ }
+}
