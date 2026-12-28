@@ -2,7 +2,7 @@
 // and asks a planner in Python, which asks a solver in Rust. The model is a script that names the plan. What the
 // native parts say in shadow goes into the observer's file and never into an answer.
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileJournal, fileOps, type FileOps } from '../../../src/cloudflare/identity/audit/journal.ts';
@@ -44,9 +44,11 @@ const change = (at: string): void => { if (o.change?.at === at) writeFileSync(fi
 const peak = (pid: number | undefined): number | null => { try { return Number(/VmHWM:\s+(\d+) kB/.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))![1]) * 1024; } catch { return null; } };
 
 /** The planner starts and stops the solver, so its memory is read while it lives, every two milliseconds: at least this much. */
+// Until it has started, the child is still a copy of Python, so the program is looked at too.
 let solverPeak: number | null = null;
+const solver = realpathSync(o.program);
 function watchSolver(planner: number | undefined): () => void {
-  const look = (): void => { try { for (const pid of readFileSync(`/proc/${planner}/task/${planner}/children`, 'utf8').split(' ').filter(Boolean)) solverPeak = Math.max(solverPeak ?? 0, peak(Number(pid)) ?? 0) || null; } catch { /* It is gone already. */ } };
+  const look = (): void => { try { for (const pid of readFileSync(`/proc/${planner}/task/${planner}/children`, 'utf8').split(' ').filter(Boolean)) if (readlinkSync(`/proc/${pid}/exe`) === solver) solverPeak = Math.max(solverPeak ?? 0, peak(Number(pid)) ?? 0) || null; } catch { /* It is gone already. */ } };
   const every = setInterval(look, 2);
   return () => { clearInterval(every); };
 }
