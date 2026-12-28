@@ -163,6 +163,24 @@ def _times() -> dict[str, object]:
     return dict(times(rankers))
 
 
+def _review(root: Path, product: Path | None, check: bool, measure: bool) -> dict[str, object]:
+    from .evaluation.review import WHERE, samples, times  # noqa: PLC0415
+    from .runtime.artifacts import pretty  # noqa: PLC0415
+
+    if measure:
+        return dict(times())
+    if product is None:
+        raise Refusal("PRODUCT_MISSING", "name a checkout of the product with --product. Its thresholds are read from there")
+    if not (root / WHERE / "plan.v1.json").is_file():
+        raise Refusal("NOT_IN_REPOSITORY", "run it in the repository, or name it with --root")
+    out, where = samples(root, product), root / WHERE / "sample-reports.v1.json"
+    if not check:
+        where.write_bytes(pretty(out))
+    elif not where.is_file() or where.read_bytes() != pretty(out):
+        raise Refusal("RESULTS_STALE", "run `sceno-ml review` and review the difference")
+    return dict(out)
+
+
 def _evaluate(root: Path, check: bool) -> dict[str, object]:
     from .evaluation.challenge import report  # noqa: PLC0415
     from .evaluation.compare import baselines  # noqa: PLC0415
@@ -272,6 +290,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="what this machine can run")
     sub.add_parser("smoke", help="run real tensors on the CPU and compare with NumPy")
+    review = sub.add_parser("review", help="run a blind review with invented people, and the product's release rule on it")
+    review.add_argument("--root", type=Path, default=Path(), help="the repository")
+    review.add_argument("--product", type=Path, help="a checkout of the product, for its thresholds")
+    review.add_argument("--check", action="store_true")
+    review.add_argument("--times", action="store_true", help="measure packets of three sizes instead")
     data = sub.add_parser("dataset", help="write the committed synthetic fixture, or check it")
     data.add_argument("--root", type=Path, default=Path(), help="the repository")
     data.add_argument("--check", action="store_true")
@@ -314,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _relational(args.root)
             case "optimize":
                 out = _optimize(args.root, args.against, args.turns)
+            case "review":
+                out = _review(args.root, args.product, args.check, args.times)
             case "times":
                 out = _times()
             case "evaluate":
