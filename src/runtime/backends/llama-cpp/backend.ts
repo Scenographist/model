@@ -1,13 +1,14 @@
-// An adapter for a llama-server that somebody else installed and started. It
-// never starts, installs or stops one. Only a fake transport works today: with
-// any other, every method refuses and activation denies the backend as well.
+// Speaks to one llama-server: a fake one, or a process that the supervisor
+// started (./native.ts). With any other connection every method refuses, and
+// activation denies the backend as well.
 import type { Clock } from '../../../core/clock.ts';
 import { sha256 } from '../../../core/digest.ts';
 import { validate } from '../../../core/json-schema.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import { type Backend, BackendError, type GenerateRequest, registerSyntheticBackend, type StreamEvent } from '../../backend.ts';
 import type { ModelIdentity, RuntimeProfile } from '../../profile.ts';
-import { type HttpRequest, isFakeTransport, type Transport } from '../../transport.ts';
+import { type HttpRequest, isFakeTransport, isOwnedTransport, type Transport } from '../../transport.ts';
+import { chatStream, type Fields, isCount, isObject, object } from '../chat-stream.ts';
 import { ATTESTATION_JSON_SCHEMA, type HostAttestation, LLAMA_CPP_RUNTIME, type LlamaCppSettings, sealSettings } from './settings.ts';
 
 /** How often an unload asks again whether the server is idle. */
@@ -21,29 +22,32 @@ export interface LlamaCppOptions {
   /** Independent evidence of the files being served, or null when nobody measured them. */
   readonly attest: ((signal: AbortSignal) => Promise<unknown>) | null;
   readonly clock: Clock;
+  /** The server's own times for each answer. */
+  readonly onTiming?: (timing: LlamaTiming) => void;
+}
+export interface LlamaTiming { readonly promptTokens: number; readonly promptMs: number; readonly outputTokens: number; readonly outputMs: number }
+
+function timingOf(v: unknown): LlamaTiming | null {
+  if (!isObject(v)) return null;
+  // Something of an earlier prompt was used again, which was forbidden.
+  if (v.cache_n !== 0) throw new BackendError('PROTOCOL_ERROR');
+  const { prompt_n: promptTokens, prompt_ms: promptMs, predicted_n: outputTokens, predicted_ms: outputMs } = v, isTime = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0;
+  return isCount(promptTokens) && isTime(promptMs) && isCount(outputTokens) && isTime(outputMs) ? { promptTokens, promptMs, outputTokens, outputMs } : null;
 }
 
-type Fields = Readonly<Record<string, unknown>>;
-const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
-const object = (v: unknown): Fields => {
-  if (!isObject(v)) throw new BackendError('PROTOCOL_ERROR');
-  return v;
-};
-const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
-
-export function llamaCppBackend({ transport, settings: given, buildInfo, attest, clock }: LlamaCppOptions): Backend {
+export function llamaCppBackend({ transport, settings: given, buildInfo, attest, clock, onTiming }: LlamaCppOptions): Backend {
   const { settings, digest: settingsDigest } = sealSettings(given);
-  const synthetic = isFakeTransport(transport);
+  const synthetic = isFakeTransport(transport), allowed = synthetic || isOwnedTransport(transport);
   /** The profile of the open session. */
   let session: RuntimeProfile | null = null;
   let counted: number | null = null;
   /** Whether the server was ever asked to generate, so that there is work to wait for. */
   let generated = false;
 
-  const requireFake = (): void => {
-    if (!synthetic) throw new Refusal('LIVE_BACKEND_DISABLED', 'only a fake transport may be used under the current contract');
+  const requireOwned = (): void => {
+    if (!allowed) throw new Refusal('LIVE_BACKEND_DISABLED', 'only a fake or a supervised server may be used');
   };
-  const call = (request: HttpRequest, signal: AbortSignal): Promise<unknown> => { requireFake(); return transport.json(request, signal); };
+  const call = (request: HttpRequest, signal: AbortSignal): Promise<unknown> => { requireOwned(); return transport.json(request, signal); };
 
   /** What the server says about itself, compared with the profile. It sees no prompt. */
   async function checkServer(profile: RuntimeProfile, signal: AbortSignal): Promise<void> {
@@ -129,7 +133,7 @@ export function llamaCppBackend({ transport, settings: given, buildInfo, attest,
     },
 
     async countTokens(text, signal) {
-      requireFake();
+      requireOwned();
       if (!session) throw new BackendError('PROTOCOL_ERROR');
       counted = null;
       // A cancelled request may still be running there.
@@ -143,39 +147,31 @@ export function llamaCppBackend({ transport, settings: given, buildInfo, attest,
     },
 
     async *generate(request: GenerateRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> {
-      requireFake();
+      requireOwned();
       if (!session || counted === null) throw new BackendError('PROTOCOL_ERROR');
       const expectedInput = counted;
       counted = null;
       generated = true;
-      const answer = object(await call({
+      const events = transport.events({
         method: 'POST', path: '/v1/chat/completions',
         body: {
-          model: session.identity.modelId, ...messages(request.prompt), stream: false, n: 1,
+          model: session.identity.modelId, ...messages(request.prompt), stream: true, stream_options: { include_usage: true }, n: 1,
           max_tokens: request.maxOutputTokens, seed: request.seed, temperature: request.temperature, stop: request.stop,
           cache_prompt: false, // so that a repeat does not depend on the request before it
           reasoning_format: 'none', // reasoning stays in the text, where it is counted and checked
-          prompt_hints: false, // the server must not add to the prompt
           ...(request.outputSchema ? { response_format: { type: 'json_schema', json_schema: { name: 'output', strict: true, schema: request.outputSchema } } }
             : settings.grammar === null ? {} : { grammar: settings.grammar }),
         },
-      }, signal));
+      }, signal);
 
-      if (answer.model !== undefined && answer.model !== session.identity.modelId) throw new BackendError('IDENTITY_MISMATCH');
-      if (!Array.isArray(answer.choices) || answer.choices.length !== 1) throw new BackendError('PROTOCOL_ERROR');
-      const choice = object(answer.choices[0]);
-      const message = object(choice.message);
-      const usage = object(answer.usage);
-      const { finish_reason: reason } = choice;
-      const hidden = message.reasoning_content;
-      const toolCalls = message.tool_calls;
-      if ((reason !== 'stop' && reason !== 'length') || typeof message.content !== 'string' || message.role !== 'assistant') throw new BackendError('PROTOCOL_ERROR');
-      // No tools were offered. A tool call arrives as checked JSON in the text or not at all.
-      if ((toolCalls !== undefined && !(Array.isArray(toolCalls) && toolCalls.length === 0)) || (hidden !== undefined && hidden !== null && hidden !== '')) throw new BackendError('PROTOCOL_ERROR');
-      // Another count means that the server saw another prompt than the one that was checked.
-      if (!isCount(usage.prompt_tokens) || !isCount(usage.completion_tokens) || usage.prompt_tokens !== expectedInput) throw new BackendError('PROTOCOL_ERROR');
-      if (message.content !== '') yield { type: 'text', text: message.content };
-      yield { type: 'end', stopReason: reason, usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } };
+      yield* chatStream(events, {
+        modelId: session.identity.modelId, inputTokens: expectedInput,
+        onEnd: (part, usage) => {
+          const timing = timingOf(part.timings);
+          // Times for another number of tokens are not the times of this answer.
+          if (timing && timing.promptTokens === usage.inputTokens && timing.outputTokens === usage.outputTokens) onTiming?.(timing);
+        },
+      });
     },
 
     /**
@@ -183,7 +179,7 @@ export function llamaCppBackend({ transport, settings: given, buildInfo, attest,
      * left. The weights are not ours to unload: whoever started it owns them.
      */
     async unload(signal) {
-      requireFake();
+      requireOwned();
       session = null;
       counted = null;
       return { released: !generated || await idle(signal) };
