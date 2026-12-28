@@ -8,7 +8,7 @@ import { kindsWith } from '../../../../src/cloudflare/changes/planner/index.ts';
 import { inspectIdentity } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { SyntheticTenant } from '../../../../src/cloudflare/identity/profile/synthetic.ts';
 import { createInventory, INVENTORY_FRAGMENT, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
-import { assess, type Check, compare, createPosture, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
+import { assess, type Check, compare, createPosture, type Finding, FINDINGS_FRAGMENT, Kept, parseBaseline, parseExceptions, type Posture, type Rule, ruleRefOf, RULES, type RuleId } from '../../../../src/cloudflare/posture/findings/index.ts';
 import { Snapshots } from '../../../../src/cloudflare/posture/controls/index.ts';
 import { ACCOUNT, counter, failure, hex, page, REF_KEY, REQUEST_ID, scopeOf, world, ZONE } from '../../inventory/graph/support/fakes.ts';
 import { CANARY, type Case, CASES, dataOf, linesOf, REVIEW, SCOPE, setup, type World, worldOf } from './support.ts';
@@ -162,6 +162,26 @@ test('another rule version, another baseline or one posture twice cannot show a 
   const later = createPosture({ session: s.inventory.session, controls: s.controls.snapshots, baselines: (ref) => s.documents.get(ref) ?? null, rules: newer });
   const r = await later.call('posture.assess', { v: 1, requestId: REQUEST_ID, target: s.ref('project'), snapshotRef: later.capture(await s.readings()), baselineRef: s.store(s.baseline()) });
   assert.equal(dataOf(r).summary[0]!.ruleRef, 'ref_rule-tls-mode-v2');
+});
+
+test('a comparison says unknown once the second reading is older than the baseline allows', async () => {
+  const { s, first, second, said } = await recheck(FLEX, {}, 'tls-mode');
+  assert.deepEqual(said.slice(0, 2), ['fixed', []]);
+  const again = async (rule: RuleId = 'tls-mode') => { const r = await s.ask('posture.compare', { beforeRef: first.assessmentRef, afterRef: second.assessmentRef, ruleRef: ruleRef(rule) }), d = dataOf<Compared>(r); return [d.verdict, d.why, d.passed, r.warnings, r.observedAt]; };
+  s.w.ports.clock.advance(60 * MIN);
+  assert.equal((await again())[0], 'fixed');
+  // Somebody switches it off again, and nobody reads it.
+  s.become(worldOf(FLEX));
+  s.w.ports.clock.advance(1);
+  assert.deepEqual(await again(), ['unknown', ['evidence-too-old'], 0, ['missing-evidence'], '2026-01-01T00:05:00.000Z']);
+  // What passed both times is not known to pass now, either.
+  assert.deepEqual((await again('tls-minimum')).slice(0, 3), ['unknown', ['evidence-too-old'], 0]);
+  s.w.ports.clock.advance(22 * 60 * MIN);
+  assert.equal((await again())[0], 'unknown');
+  // Not even bad news is kept.
+  const worse = await recheck({}, FLEX, 'tls-mode'); assert.equal(worse.data.verdict, 'regressed');
+  worse.s.w.ports.clock.advance(60 * MIN + 1);
+  assert.equal(dataOf<Compared>(await worse.s.ask('posture.compare', { beforeRef: worse.first.assessmentRef, afterRef: worse.second.assessmentRef, ruleRef: ruleRef('tls-mode') })).verdict, 'unknown');
 });
 
 test('nothing expected is nothing to compare', async () => {
@@ -351,6 +371,21 @@ test('a verified grant that has run out since then is not known any more', async
   const report = input.identity!.report;
   const short = { ...report, verifiedGrants: report.verifiedGrants.map((g, i) => (i ? g : { ...g, expiresAt: '2026-01-01T00:00:00.000Z' })) };
   assert.deepEqual(linesOf(dataOf(await s.assess(s.posture.capture({ ...input, identity: { ...input.identity!, report: short } }))), s.names), ['missing-evidence|not-rated|grant-excess|site|read DNS Read']);
+});
+
+test('an answer of another view, or a half one, cannot be captured as a public address', async () => {
+  const s = setup(), given = await s.readings(), one = given.exposure![0]!, bucket = given.buckets![0]!;
+  const without = (r: Result, key: string): Result => ({ ...r, data: Object.fromEntries(Object.entries(r.data as object).filter(([k]) => k !== key)) as Result['data'] });
+  for (const key of ['workersDev', 'previewUrls', 'target']) assert.throws(() => s.posture.capture({ ...given, exposure: [without(one, key)] }), (e: unknown) => e instanceof Refusal && e.code === 'INVALID', key);
+  for (const key of ['developmentUrl', 'domains', 'target']) assert.throws(() => s.posture.capture({ ...given, buckets: [without(bucket, key)] }), (e: unknown) => e instanceof Refusal && e.code === 'INVALID', key);
+});
+
+test('findings come with the worst first, and those that are equally bad by rule, resource and subject', async () => {
+  const world = worldOf(); Object.assign(world.provider, { dns: 'DENIED', ssl: 'DENIED', apps: 'DENIED', rulesets: 'DENIED', api: 'DENIED' });
+  const { findings } = dataOf(await setup(world).assess()), key = (f: Finding): string[] => [f.ruleRef, f.targetRef, f.subject ?? ''];
+  const alike = findings.filter((f) => f.classification === 'missing-evidence').map(key);
+  assert.ok(new Set(alike.map((k) => k[0])).size > 3 && new Set(alike.map((k) => k[1])).size > 3 && alike.length > 8);
+  assert.deepEqual(alike, [...alike].sort((a, b) => { const i = a.findIndex((x, n) => x !== b[n]); return i < 0 ? 0 : a[i]! < b[i]! ? -1 : 1; }));
 });
 
 test('the real identity.inspect report (#75) can be captured and checked', async () => {
@@ -559,10 +594,10 @@ test('the functions behind the tools refuse to mix projects and rule versions on
   refuses(() => run({ project: 'other' }), 'DENIED');
   refuses(() => run({ environment: 'preview' }), 'DENIED');
   const a = run();
-  refuses(() => compare(a, run({ project: 'other' }, RULES, { project: 'other' }), ruleRef('tls-mode')), 'DENIED');
-  refuses(() => compare(a, run({ environment: 'preview' }, RULES, { environment: 'preview' }), ruleRef('tls-mode')), 'DENIED');
+  refuses(() => compare(a, run({ project: 'other' }, RULES, { project: 'other' }), ruleRef('tls-mode'), s.w.ports.clock.now()), 'DENIED');
+  refuses(() => compare(a, run({ environment: 'preview' }, RULES, { environment: 'preview' }), ruleRef('tls-mode'), s.w.ports.clock.now()), 'DENIED');
   const v2 = run({ ref: 'q' }, RULES.map((r) => ({ ...r, version: 2 })));
-  for (const [x, y, ref] of [[a, v2, 'ref_rule-tls-mode-v1'], [a, v2, 'ref_rule-tls-mode-v2'], [v2, a, 'ref_rule-tls-mode-v1']] as const) assert.deepEqual(compare(x, y, ref).reasons, ['rule-version-not-in-both']);
+  for (const [x, y, ref] of [[a, v2, 'ref_rule-tls-mode-v1'], [a, v2, 'ref_rule-tls-mode-v2'], [v2, a, 'ref_rule-tls-mode-v1']] as const) assert.deepEqual(compare(x, y, ref, s.w.ports.clock.now()).reasons, ['rule-version-not-in-both']);
 });
 
 test('a setting that was not seen is unknown, also when nobody says why', () => {

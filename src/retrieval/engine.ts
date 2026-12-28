@@ -12,7 +12,7 @@ import { CodeIndex } from "./code-index.ts";
 import { LexicalIndex, VectorIndex, contentWords, exactRanking, fuse, words, type Embedder, type Reranker } from "./adapters.ts";
 import { intact, subjectOf, type Chunk, type Locator } from "./corpus.ts";
 
-/** `code` ranks declarations in place of `lexical`, which then only sees the claims. */
+/** `code` ranks declarations and sections in place of `lexical`, which then only sees the claims. */
 export type Arm = "exact" | "lexical" | "code" | "vector";
 export interface Query {
   principal: string;
@@ -22,7 +22,7 @@ export interface Query {
   /** Code is answered for this exact commit only. */
   commit: string;
   limit?: number;
-  /** Only these. Everything else is left out before ranking, so it moves no score. */
+  /** Only these. Everything else is left out before ranking, so it moves no score. Sections of documents are left out unless `kind` asks for them. */
   filter?: { readonly kind?: Chunk["kind"]; /** Starts of paths, such as `worker/`. */ readonly paths?: readonly string[]; readonly domains?: readonly string[] };
 }
 export interface Hit {
@@ -85,7 +85,7 @@ export function coverage(query: string, chunk: Chunk): number {
 }
 
 const wanted = (c: Chunk, f: Query["filter"]): boolean =>
-  !f || ((!f.kind || c.kind === f.kind) && (!f.paths || f.paths.some((p) => c.locator.source.startsWith(p))) && (!f.domains || f.domains.includes(c.domain)));
+  (f?.kind ? c.kind === f.kind : c.kind !== "section") && (!f || ((!f.paths || f.paths.some((p) => c.locator.source.startsWith(p))) && (!f.domains || f.domains.includes(c.domain))));
 
 export class RetrievalEngine {
   #o: Required<Omit<EngineOptions, "embedder" | "reranker">> & Pick<EngineOptions, "embedder" | "reranker">;
@@ -146,7 +146,7 @@ export class RetrievalEngine {
     if (held) return held;
     const { arms, embedder } = this.#o;
     const code = arms.includes("code");
-    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind !== "symbol") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind === "symbol")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
+    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind === "claim") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind !== "claim")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
     // One goes, not all: a caller who keeps changing the filter may not empty everybody's cache.
     if (this.#scopes.size >= 16) { const [oldest, old] = this.#scopes.entries().next().value as [string, Scope]; old.lexical?.close(); this.#scopes.delete(oldest); }
     this.#scopes.set(key, scope);
@@ -171,7 +171,7 @@ export class RetrievalEngine {
     const ids = [...exact, ...rest.filter((id) => near.includes(id) || code.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
     // The other arms have a bar of their own. The code arm returns its best whatever it is worth, so it is asked again,
     // and a claim or a near vector that passed its bar stands without it.
-    const alone = scope.code !== null && ids.every((id) => (this.#byId.get(id) as Chunk).kind === "symbol" && !near.includes(id));
+    const alone = scope.code !== null && ids.every((id) => (this.#byId.get(id) as Chunk).kind !== "claim" && !near.includes(id));
     return { ids, support: !alone || (scope.code as CodeIndex).sufficient(query.text, ids.slice(0, 5)) ? "sufficient" : "weak" };
   }
 

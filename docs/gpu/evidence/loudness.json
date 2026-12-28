@@ -1,0 +1,157 @@
+{
+ "date": "2026-12-27",
+ "evidence": "synthetic",
+ "product": "5fd3f6a52d572dc95ced89c4f6498ffb51f16b26",
+ "file": "shared/sound/loudness.ts",
+ "checks": 21,
+ "wrong": 0,
+ "rows": [
+  {
+   "what": "largest distance from the printed coefficients",
+   "got": 1.0449419107771973e-12,
+   "want": 0,
+   "allowed": 1e-08,
+   "ok": true
+  },
+  {
+   "what": "40 Hz at 48 kHz, half of full scale, LUFS",
+   "got": -15.290261693071828,
+   "want": -15.288829823215021,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "100 Hz at 48 kHz, half of full scale, LUFS",
+   "got": -10.855994881700349,
+   "want": -10.855397962609635,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "997 Hz at 48 kHz, half of full scale, LUFS",
+   "got": -9.030873516076225,
+   "want": -9.030885774453424,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "2000 Hz at 48 kHz, half of full scale, LUFS",
+   "got": -6.650660852678508,
+   "want": -6.6506429145034405,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "6000 Hz at 48 kHz, half of full scale, LUFS",
+   "got": -5.692378359353867,
+   "want": -5.692376327645421,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "10000 Hz at 48 kHz, half of full scale, LUFS",
+   "got": -5.680018285059631,
+   "want": -5.680017647349306,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "997 Hz at full scale on one channel, LUFS (the standard says -3.01)",
+   "got": -3.0102736027966013,
+   "want": -3.01,
+   "allowed": 0.01,
+   "ok": true
+  },
+  {
+   "what": "1 kHz at -23 dBFS on two channels, LUFS (EBU Tech 3341, case 1)",
+   "got": -22.993297101682156,
+   "want": -23,
+   "allowed": 0.1,
+   "ok": true
+  },
+  {
+   "what": "1 kHz at -33 dBFS on two channels, LUFS (case 2)",
+   "got": -32.993297040682386,
+   "want": -33,
+   "allowed": 0.1,
+   "ok": true
+  },
+  {
+   "what": "-36, -23 and -36 dBFS for 10, 60 and 10 s, LUFS (case 3)",
+   "got": -23.013868674469062,
+   "want": -23,
+   "allowed": 0.1,
+   "ok": true
+  },
+  {
+   "what": "-72, -36, -23, -36 and -72 dBFS, LUFS (case 4)",
+   "got": -23.013868674469062,
+   "want": -23,
+   "allowed": 0.1,
+   "ok": true
+  },
+  {
+   "what": "-26, -20 and -26 dBFS for 20, 20.1 and 20 s, LUFS (case 5)",
+   "got": -22.978657436578022,
+   "want": -23,
+   "allowed": 0.1,
+   "ok": true
+  },
+  {
+   "what": "997 Hz at 44100 Hz, half of full scale, LUFS",
+   "got": -9.028111048659335,
+   "want": -9.030885774453424,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "997 Hz at 96000 Hz, half of full scale, LUFS",
+   "got": -9.048197475901846,
+   "want": -9.030885774453424,
+   "allowed": 0.02,
+   "ok": true
+  },
+  {
+   "what": "0.39 s, LUFS",
+   "got": null,
+   "want": null,
+   "allowed": 0,
+   "ok": true
+  },
+  {
+   "what": "silence, LUFS",
+   "got": null,
+   "want": null,
+   "allowed": 0,
+   "ok": true
+  },
+  {
+   "what": "nothing, LUFS",
+   "got": null,
+   "want": null,
+   "allowed": 0,
+   "ok": true
+  },
+  {
+   "what": "true peak of a tone at a 4th of the rate, dBTP; its samples alone say -9.03",
+   "got": -6.017384609351961,
+   "want": -6.020599913279624,
+   "allowed": 0.2,
+   "ok": true
+  },
+  {
+   "what": "true peak of a tone at a 6th of the rate, dBTP; its samples alone say -6.02",
+   "got": -6.020599913279624,
+   "want": -6.020599913279624,
+   "allowed": 0.2,
+   "ok": true
+  },
+  {
+   "what": "true peak of a tone at a 8th of the rate, dBTP; its samples alone say -6.71",
+   "got": -6.023012765793575,
+   "want": -6.020599913279624,
+   "allowed": 0.2,
+   "ok": true
+  }
+ ]
+}
