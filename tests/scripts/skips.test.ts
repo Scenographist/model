@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { problemsOf, readEvents, renew, withRenderer, type Inventory, type Skip } from '../../scripts/skips.ts';
 
@@ -56,18 +55,6 @@ test('new names do not come with an explanation', () => {
   assert.match(problemsOf(next, [...three, skip('other', { file: 'tests/b.test.ts' })], totals(3)).join(), /Not explained: tests\/b/);
 });
 
-test('where an offline renderer is there, what only waits for it has to run', () => {
-  const none = 'SCENO_BPY_PYTHON is not set: no offline renderer was run', e = list.entries[0]!, drawn = { ...e, file: 'tests/b.test.ts', tests: ['drawn', 'against the product'], groups: [], reasons: [none] };
-  const both: Inventory = { ...list, entries: [e, { ...drawn, withRenderer: { tests: ['against the product'], reasons: ['no product'] } }] }, b = (test: string, reason: string): Skip => skip(test, { file: 'tests/b.test.ts', reason });
-  assert.deepEqual(problemsOf(both, [...three, b('drawn', none), b('against the product', none)], totals(4)), []);
-  assert.deepEqual(problemsOf(withRenderer(both), [...three, b('against the product', 'no product')], totals(3)), []);
-  // It was there and was not used, or a test that needs more was dropped from the list.
-  assert.deepEqual(problemsOf(withRenderer(both), [...three, b('drawn', none), b('against the product', 'no product')], totals(4)), ['Skipped, but not on the list: tests/b.test.ts: drawn']);
-  assert.deepEqual(problemsOf(withRenderer({ ...both, entries: [e, drawn] }), [...three, b('against the product', 'no product')], totals(3)), ['Skipped, but not on the list: tests/b.test.ts: against the product']);
-  assert.deepEqual(renew(both, [b('drawn', none)]).entries[0]!.withRenderer, both.entries[1]!.withRenderer);
-  assert.deepEqual(withRenderer(real).entries.filter((x) => x.reasons.some((r) => r.startsWith('SCENO_BPY_PYTHON'))), []);
-});
-
 test('a test that fails or is cut off is named, and the group around it is not', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'skips-test-')), file = join(dir, 'x.test.mjs');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -78,4 +65,16 @@ test('a test that fails or is cut off is named, and the group around it is not',
   const { failures, skips } = readEvents(r.stdout);
   assert.deepEqual(failures.map((f) => [f.failed, f.why]), [['bad', 'no such thing'], ['slow', 'test timed out after 50ms']]);
   assert.deepEqual(skips, []);
+});
+
+test('where an offline renderer is there, what only waits for it has to run', () => {
+  const none = 'SCENO_BPY_PYTHON is not set: no offline renderer was run', e = list.entries[0]!, drawn = { ...e, file: 'tests/b.test.ts', tests: ['drawn', 'against the product'], groups: [], reasons: [none] };
+  const both: Inventory = { ...list, entries: [e, { ...drawn, withRenderer: { tests: ['against the product'], reasons: ['no product'] } }] }, b = (test: string, reason: string): Skip => skip(test, { file: 'tests/b.test.ts', reason });
+  assert.deepEqual(problemsOf(both, [...three, b('drawn', none), b('against the product', none)], totals(4)), []);
+  assert.deepEqual(problemsOf(withRenderer(both), [...three, b('against the product', 'no product')], totals(3)), []);
+  // It was there and was not used, or a test that needs more was dropped from the list.
+  assert.deepEqual(problemsOf(withRenderer(both), [...three, b('drawn', none), b('against the product', 'no product')], totals(4)), ['Skipped, but not on the list: tests/b.test.ts: drawn']);
+  assert.deepEqual(problemsOf(withRenderer({ ...both, entries: [e, drawn] }), [...three, b('against the product', 'no product')], totals(3)), ['Skipped, but not on the list: tests/b.test.ts: against the product']);
+  assert.deepEqual(renew(both, [b('drawn', none)]).entries[0]!.withRenderer, both.entries[1]!.withRenderer);
+  assert.deepEqual(withRenderer(real).entries.filter((x) => x.reasons.some((r) => r.startsWith('SCENO_BPY_PYTHON'))), []);
 });
