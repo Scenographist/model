@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import torch
 from torch import Tensor
 
+from ..data.expert_pairs import List
 from ..data.features import CANDIDATE_FEATURES, SCENE_FEATURES, table
 from ..data.schema import MAX_CANDIDATES, Labels, Task
 from ..errors import need
@@ -17,6 +18,8 @@ from ..planner.baseline import gate
 from ..runtime.tensors import Placement, bounded_shape, checked
 
 MAX_BATCH = 256
+#: The grade of a candidate that nobody judged. A ranker scores it like any other, and no loss compares it.
+NOBODY_SAID = -1
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,7 +27,7 @@ class Batch:
     scene: Tensor  # [lists, scene features]
     candidates: Tensor  # [lists, places, candidate features]
     mask: Tensor  # [lists, places]: a real candidate that passed every hard check
-    grades: Tensor  # [lists, places], 0 where masked
+    grades: Tensor  # [lists, places], 0 where masked, and NOBODY_SAID where a person judged others of the list and not this one
 
 
 def inputs(tasks: Sequence[Task], place: Placement = Placement()) -> Batch:  # noqa: B008 - frozen
@@ -58,4 +61,15 @@ def labelled(pairs: Sequence[tuple[Task, Labels]], place: Placement = Placement(
         for j, c in enumerate(task.candidates):
             if batch.mask[i, j]:
                 batch.grades[i, j] = labels.candidates[c.id].grade
+    return batch
+
+
+def by_people(lists: Sequence[List], place: Placement = Placement(), *, generated: bool = False) -> Batch:  # noqa: B008 - frozen
+    """Lists that an expert judged. With `generated` the seeded alternatives count as worse ones too."""
+    batch = inputs([one.task for one in lists], place)
+    for i, one in enumerate(lists):
+        grades = one.grades(generated=generated)
+        for j, c in enumerate(one.task.candidates):
+            if batch.mask[i, j]:
+                batch.grades[i, j] = grades.get(c.id, NOBODY_SAID)
     return batch
