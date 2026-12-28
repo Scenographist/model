@@ -39,12 +39,12 @@ test('a 95th percentile needs 20 values', () => {
 });
 
 test('the kept receipt is judged anew: its verdicts are those of the document', () => {
-  const files = readdirSync(new URL('receipts/', folder)).filter((f) => f.endsWith('buffer-reuse.json'));
+  const files = readdirSync(new URL('buffer-reuse/', folder));
   assert.equal(files.length, 1);
-  const kept = json(`receipts/${files[0]}`) as ReuseReceipt & { clean: boolean; commit: string }, verdicts = judge(manifest, kept), text = readFileSync(new URL('../../docs/native-migration/buffer-reuse.md', folder), 'utf8');
+  const kept = json(`buffer-reuse/${files[0]}`) as ReuseReceipt & { clean: boolean; commit: string }, verdicts = judge(manifest, kept), text = readFileSync(new URL('../../docs/native-migration/buffer-reuse.md', folder), 'utf8');
   assert.ok(kept.clean && /^[0-9a-f]{40}$/.test(kept.commit));
   for (const v of verdicts) {
     const row = text.split('\n').find((l) => l.startsWith(`| \`${v.workload}\` |`))!;
-    assert.ok(row.includes(`| ${v.warmSpeedup.toFixed(2)} |`) && row.trimEnd().endsWith(v.missed.length ? `not met: ${v.missed.join('; ')} |` : 'met |'), row);
+    assert.ok(row.includes(`| ${v.warmSpeedup.toFixed(v.warmSpeedup >= 100 ? 0 : 2)} |`) && row.trimEnd().endsWith(v.missed.length ? `not met: ${v.missed.join('; ')} |` : 'met |'), row);
   }
 });

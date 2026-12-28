@@ -64,7 +64,91 @@ A question that is cancelled while its geometry is on the way leaves nothing beh
 
 ## Measured
 
-<!-- measured -->
+Limits written before the code: [buffer-reuse.v1.json](../../benchmarks/native/buffer-reuse.v1.json). Receipt with every single time: [2026-12-28](../../benchmarks/native/buffer-reuse/2026-12-28.json), at `12411003`, on a shared cloud machine with 4 cores (Intel(R) Xeon(R) Processor @ 2.10GHz). 20 rounds, in each one question of every kind in random order.
+
+| Workload | Sent along, p50 / p95 ms | Held, p50 / p95 ms | TypeScript, p50 / p95 ms | Sent along, times as fast | Held, times as fast | Verdict |
+|---|---|---|---|---|---|---|
+| `mesh-10k` | 2.45 / 2.84 | 1.88 / 2.34 | 1.84 / 2.36 | 0.75 | 0.98 | not met: 0.98 times as fast, the limit is 3 |
+| `mesh-100k` | 11.84 / 14.07 | 5.85 / 6.65 | 26.31 / 37.61 | 2.22 | 4.50 | met |
+| `mesh-100k-mixed` | 18.12 / 18.94 | 11.82 / 14.46 | 49.37 / 53.87 | 2.72 | 4.18 | met |
+| `mesh-1m` | 148 / 173 | 63.49 / 74.88 | 454 / 521 | 3.06 | 7.15 | met |
+| `boxes-10k` | 6.97 / 7.77 | 2.77 / 3.51 | 14.72 / 15.25 | 2.11 | 5.31 | met |
+| `boxes-100k` | 50.04 / 53.41 | 3.28 / 4.36 | 172 / 181 | 3.43 | 52.41 | met |
+| `boxes-1m` | 608 / 624 | 3.03 / 3.97 | 354 / 394 | 0.58 | 117 | met |
+
+Every answer was compared with a formula: 483 answers, 0 wrong. No byte of a held geometry was sent a second time.
+
+**What this does not show.** The TypeScript side works everything out anew for each question, as the present path does. Two comparisons are harder:
+
+- **Boxes:** a plain grid that is also *kept*, in TypeScript, answers in 1.83, 2.12 and 0.75 ms. The held native index needs 2.77, 3.28 and 3.03 ms. The boxes here are evenly spread, which suits a grid, and it was asked the same questions each time. So the large factors come from having an index at all, and not from Rust.
+- **Meshes:** the counts of one mesh never change. Who asks the same thing twice should keep the answer. Holding the mesh helps for a *different* question about it.
+
+**Recommendation:** do not switch it on for boxes before it beats a kept index in TypeScript on real scenes, nor for meshes near 10,000 faces. Large meshes with several different questions are the case that it is for.
+
+### Several questions about one geometry
+
+Milliseconds for all of them. Sent once includes the copy, sending, and letting go. The other two are the p50 of one question times their number.
+
+| Workload | Questions | Sent once | Sent each time | TypeScript |
+|---|---|---|---|---|
+| `mesh-10k` | 1 | 4.25 | 2.45 | 1.84 |
+| `mesh-10k` | 10 | 18.97 | 24.48 | 18.38 |
+| `mesh-10k` | 100 | 167 | 245 | 184 |
+| `mesh-100k` | 1 | 14.89 | 11.84 | 26.31 |
+| `mesh-100k` | 10 | 58.30 | 118 | 263 |
+| `mesh-100k` | 100 | 502 | 1184 | 2631 |
+| `mesh-100k-mixed` | 1 | 20.00 | 18.12 | 49.37 |
+| `mesh-100k-mixed` | 10 | 116 | 181 | 494 |
+| `mesh-100k-mixed` | 100 | 1083 | 1812 | 4937 |
+| `mesh-1m` | 1 | 140 | 148 | 454 |
+| `mesh-1m` | 10 | 678 | 1481 | 4537 |
+| `mesh-1m` | 100 | 5769 | 14808 | 45368 |
+| `boxes-10k` | 1 | 9.60 | 6.97 | 14.72 |
+| `boxes-10k` | 10 | 30.51 | 69.75 | 147 |
+| `boxes-10k` | 100 | 258 | 697 | 1472 |
+| `boxes-100k` | 1 | 54.89 | 50.04 | 172 |
+| `boxes-100k` | 10 | 79.16 | 500 | 1716 |
+| `boxes-100k` | 100 | 324 | 5004 | 17165 |
+| `boxes-1m` | 1 | 666 | 608 | 354 |
+| `boxes-1m` | 10 | 665 | 6084 | 3536 |
+| `boxes-1m` | 100 | 888 | 60840 | 35363 |
+
+One question alone gains nothing: it is two messages in place of one, and up to 4 ms slower for all but the largest geometries. There it is about the same.
+
+### Where the time of one question goes when its geometry is sent along
+
+Milliseconds, p50.
+
+| | `mesh-10k` | `mesh-100k` | `mesh-100k-mixed` | `mesh-1m` | `boxes-10k` | `boxes-100k` | `boxes-1m` |
+|---|---|---|---|---|---|---|---|
+| Caller: hashing the buffers | 0.16 | 1.51 | 1.61 | 22.02 | 0.39 | 3.55 | 44.68 |
+| Caller: canonical JSON | 0.02 | 0.02 | 0.02 | 0.02 | 0.03 | 0.04 | 0.02 |
+| Caller: frame and its key check, JSON included | 0.13 | 0.13 | 0.11 | 0.13 | 0.15 | 0.17 | 0.17 |
+| Process: reading, hashing, unpacking | 0.24 | 2.01 | 2.01 | 22.84 | 0.63 | 5.05 | 73.44 |
+| – of it hashing | 0.16 | 1.58 | 1.56 | 18.48 | 0.38 | 3.67 | 46.31 |
+| Process: the answer | 0.71 | 6.18 | 11.86 | 96.15 | 3.78 | 41.63 | 511 |
+| – of it copying numbers out | 0.02 | 0.88 | 0.97 | 15.88 | – | – | – |
+| – of it checking them | 0.02 | 0.23 | 0.28 | 5.03 | – | – | – |
+| – of it the kernel, or building the index | 0.58 | 4.86 | 10.39 | 70.75 | 2.38 | 29.07 | 398 |
+| Left over: pipe and waking up | 1.20 | 2.00 | 2.53 | 6.94 | 2.03 | -0.36 | -21.25 |
+| Caller: reading the answer | 0.00 | 0.00 | 0.00 | 0.00 | 1.43 | 1.48 | 0.27 |
+| A second question waits for the first | 1.51 | 4.25 | 9.64 | 58.07 | 2.29 | 2.47 | 1.01 |
+
+Each part is timed alone. What is left over can be below zero, because the caller still writes while the process already reads. Reading the answer is after the question and in no column of the first table. A held geometry saves the hashing on both sides, copying, checking and the index. What stays is the kernel, the pipe and about a millisecond of waking up. That millisecond is why 10,000 faces do not get faster.
+
+### Memory and bytes
+
+| Workload | Geometry, MB | Per held question, KB | Held, MB | Process empty, with it, after 100 questions, MB | Allocated per question when sent along, MB | when held, MB |
+|---|---|---|---|---|---|---|
+| `mesh-10k` | 0.2 | 0.0 | 0.2 | 3.3, 5.1, 5.6 | 1.0 | 0.6 |
+| `mesh-100k` | 2.3 | 0.0 | 2.3 | 3.3, 13.8, 17.8 | 9.8 | 5.2 |
+| `mesh-100k-mixed` | 2.3 | 0.0 | 2.3 | 3.2, 13.7, 17.7 | 9.8 | 5.2 |
+| `mesh-1m` | 23.1 | 0.0 | 23.1 | 3.2, 98.8, 137.9 | 96.7 | 50.6 |
+| `boxes-10k` | 0.5 | 46.9 | 1.1 | 3.3, 6.4, 8.0 | 3.4 | 1.2 |
+| `boxes-100k` | 5.1 | 46.9 | 11.1 | 3.3, 22.9, 36.3 | 22.2 | 1.2 |
+| `boxes-1m` | 49.6 | 9.4 | 106.8 | 3.3, 180.7, 184.6 | 202.5 | 0.3 |
+
+Allocations are counted from outside, by a small library that stands before the one of the system. 1 MB is 1,048,576 bytes.
 
 ## What is not solved
 
