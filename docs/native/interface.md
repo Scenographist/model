@@ -36,6 +36,11 @@ Until 27 December 2026 the program had frames of its own, which began with `SCEN
 | 7 | `layout.solve` | 1 the question, JSON text | 1 the answer, JSON text |
 | 8 | `layout.confirm` | 1 the same question; 2 `{problem, order: [{id, moves}]}`, JSON text | 1 the checked layouts in that order, JSON text |
 | 9 | `glb.read` | 1 the file, bytes; 2 one u32: 0 data only, 1 with topology (if left out), 2 with solid and volume | 1 the answer, JSON text; 2 positions, f64 in threes; 3 triangles, u32 in threes |
+| 10 | `buffer.keep` | the geometry of a mesh or of boxes, as `mesh.digest` and `boxes.ask` take it. Nothing if it is there already | the name, JSON text |
+| 11 | `buffer.drop` | none | what is held, JSON text |
+| 12 | `buffer.withdraw` | none | what is held, JSON text |
+
+`mesh.digest`, `mesh.topology`, `mesh.solid` and `boxes.ask` also take `held` in the text of the request in place of the geometry. The rules are in [buffer-reuse.md](../native-migration/buffer-reuse.md).
 
 The counts are 16 numbers of type u64: used vertices, edges, faces, components, boundary edges, non-manifold edges, non-manifold vertices, inconsistent edges, degenerate faces, duplicate faces, unused vertices, coincident vertices, Euler characteristic (as i64), 1 if watertight, 1 if there is a genus, genus. They mean what they mean in `src/spatial/geometry/mesh.ts`. The reasons are those of `solidDefect` there.
 
@@ -88,14 +93,14 @@ The answer has the status `refused`, one of these codes and a sentence for peopl
 | `WORK_BUDGET` | the steps ran out before there was an answer |
 | `CANCELLED` | the caller cancelled |
 | `OUT_OF_MEMORY` | the system gave no memory |
-| `STALE` | asked about another revision |
+| `STALE` | asked about another revision, other content or older rights |
 | `NOT_FOUND` | not there, or not visible to the one who asks; the two are never told apart |
-| `WITHHELD` | the answer depends on something that the one who asks may not see |
+| `WITHHELD` | the answer depends on something that the one who asks may not see, or the right to it was withdrawn |
 
 ## Run the tests that need the program
 
 The normal check skips them. Some also need the product; `docs/product-tests.md` says how to get it, and `SCENO_PRODUCT_PATH` and `SCENO_PRODUCT_MODULES` name it.
 
 ```bash
-(cd native && cargo build --release --locked) && node bin/run-tests.mjs tests/native/*.test.ts
+(cd native && cargo build --release --locked) && node bin/run-tests.mjs tests/native/*.test.ts tests/native/buffer-session/*.test.ts
 ```
