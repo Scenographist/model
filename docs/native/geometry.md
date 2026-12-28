@@ -123,6 +123,20 @@ One topology question about a torus, whose 12 counts are known on paper. 20 samp
 - The search for crossings is another question, about 30 times as dear as the topology. It must not be in a comparison of topology.
 - The reference here is the exact one, which nobody asks for speed. The fair opponent is the fast TypeScript above.
 
+## Changes that have a known effect
+
+Eight shapes with an answer on paper (a box, plates with one and two holes, two parts, a hollow box, and one each that is nested, crossing and open) are changed in ways whose effect is also known on paper:
+
+| Change | What has to happen, and does |
+|---|---|
+| all 24 turns and 24 mirrors that put axes on axes, at 2⁻¹², 1 and 2⁹ of the size, moved | the same counts and the same defect; the volume times the cube of the size, to the last digit; the same answer for points inside, on and outside |
+| a mirror | needs its faces written the other way round to be a solid again |
+| every face reversed | the volume with the other sign |
+| 150 slanting turns, sizes and places | the same counts and the same defect; the volume within what rounding of the corners can change |
+| six frames in a chain, 200 times | the same as one after the other, in whichever order they are put together; the way back ends at the start |
+
+No case was added to make a test pass, and none was taken out. The kernel needed no change.
+
 ## Limits
 
 - A cancel takes effect within about a second for 4 million faces, not at once.
