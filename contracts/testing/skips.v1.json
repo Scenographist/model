@@ -1300,6 +1300,22 @@
    "issue": 23,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/spatial/geometry/truth.test.ts",
+   "tests": [
+    "the pinned product is wrong only where #61 says, and not at all from oracle 2.0.0"
+   ],
+   "groups": [],
+   "reasons": [
+    "candidate not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 61,
+   "status": "ran and passed with everything there, at pin 0c37690 and at product fe546ba, 27 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   }
  ]
 }
