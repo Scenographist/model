@@ -153,6 +153,26 @@ def _optimize(root: Path, against: Path | None, turns: int) -> dict[str, object]
     return out
 
 
+def _glass(root: Path, solver: Path, sha256: str, check: bool) -> dict[str, object]:
+    """Asks the native program about every line of sight of the curriculum, and keeps the ledger or compares."""
+    from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+
+    from .curriculum import build, glass  # noqa: PLC0415
+
+    home = _in_repository(root) / "contracts/evaluation"
+    manifest = json.loads((home / "domain-curriculum/manifest.v1.json").read_text())
+    split = {e["id"]: e["split"] for e in manifest["entries"]}
+    rooms = build.everything()
+    parts = [rooms[i::4] for i in range(4)]
+    with ProcessPoolExecutor(4) as pool:
+        found = [e for part in pool.map(glass.compare, [solver] * 4, [sha256] * 4, parts) for e in part]
+    order = {c.sample.id: n for n, c in enumerate(rooms)}
+    found.sort(key=lambda e: order[e.case.sample.id])
+    ledger = glass.ledger(found, manifest["sha256"], split)
+    done = _kept(home / "glass-visibility", {"ledger.v1.json": ledger}, check)
+    return {done: ["ledger.v1.json"], "sha256": ledger["sha256"], "outcomes": ledger["outcomes"]}
+
+
 def _times() -> dict[str, object]:
     from .evaluation.compare import times  # noqa: PLC0415
     from .ranker.model import build  # noqa: PLC0415
@@ -330,6 +350,11 @@ def main(argv: list[str] | None = None) -> int:
     faster.add_argument("--root", type=Path, default=Path(), help="the repository")
     faster.add_argument("--against", type=Path, help="the `ml/src` folder of an older checkout")
     faster.add_argument("--turns", type=int, default=2)
+    glass = sub.add_parser("glass-ledger", help="ask the native program about every line of sight of those rooms, or check the committed ledger")
+    glass.add_argument("--root", type=Path, default=Path(), help="the repository")
+    glass.add_argument("--solver", type=Path, required=True, help="the program sceno-native")
+    glass.add_argument("--solver-sha256", required=True)
+    glass.add_argument("--check", action="store_true")
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -367,6 +392,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _optimize(args.root, args.against, args.turns)
             case "review":
                 out = _review(args.root, args.product, args.check, args.times)
+            case "glass-ledger":
+                out = _glass(args.root, args.solver, args.solver_sha256, args.check)
             case "times":
                 out = _times()
             case "evaluate":
