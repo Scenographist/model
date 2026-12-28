@@ -99,9 +99,9 @@ Product main `f8e349a0097ef0b040d1be85a26746d940ea5aac` with its own builder. Bo
 | Left: images, fixtures, tests | 634 | 672 |
 | Left: other | 91 | 103 |
 
-The other files are HTML, CSS, CSV, licence texts and lock files, a few type declarations, and Rust and shaders ([256](https://github.com/Scenographist/model/pull/256) reads those two). Sections over 32 KiB are left out and named, 14 at the pin, all of them stored measurements or registers.
+The other files are HTML, CSS, CSV, licence texts and lock files, a few type declarations, and Rust and shaders ([256](https://github.com/Scenographist/model/pull/256) reads those two). Sections over 32 KiB are left out and named, 14 at the pin, all of them stored measurements, inventories or registers.
 
-`missingReferences` lists what a document names and the commit doesn't hold: files, `path#name`, line numbers and npm scripts. It leaves out what the root `.gitignore` excludes. Of 1,254 names at the pin (1,636 at `f8e349a0`) **one is missing at both**: `docs/dashboard-and-queue.md` names `worker/test/fixtures/review-tables.ts`, a file that no commit of the product ever held. That is a reason to look, not a verdict: a person has to say whether the document is wrong before [memory](engineering-memory.md) may hold it as such. The check sees names in backticks only, and never whether a sentence is true.
+`missingReferences` lists what a document names and the commit doesn't hold: files, `path#name`, line numbers and npm scripts. It leaves out what the root `.gitignore` excludes. Of 1,254 names at the pin (1,636 at `f8e349a0`) **one is missing at both**: `docs/dashboard-and-queue.md` names `worker/test/fixtures/review-tables.ts`, a file that neither commit holds. That is a reason to look, not a verdict: a person has to say whether the document is wrong before [memory](engineering-memory.md) may hold it as such. The check sees names in backticks only, and never whether a sentence is true.
 
 ## A second list, by a separate author
 
