@@ -1,6 +1,6 @@
 {
  "schema": "sceno.model.cue-planner-outputs/v1",
- "note": "What the planner answered to one brief: move the case, and start the cue dusk at tick 900. Copied from the program, without its evidence. The first commit lost the cue, the second one keeps it.",
+ "note": "What the planner answered to one brief: move the case, and start the cue dusk at tick 900. Copied from the program, without its evidence. The first commit lost the cue, the second one keeps it, and the third gives the whole plan to a person.",
  "scene": {
   "schema": "sceno.model.cue-scene/v1",
   "note": "The scene of ml/tests/planner/test_pipeline.py on the planner's branch (#345).",
@@ -302,6 +302,178 @@
     "cues": [],
     "edit": null,
     "epoch": 4,
+    "permission": "grant-1",
+    "proposalOnly": true,
+    "reason": "cue-not-met",
+    "scene": {
+     "documentSha256": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "projectId": "project-1",
+     "revision": 3,
+     "sceneId": "scene-1",
+     "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+    },
+    "schema": "sceno.model.layout-proposal/v2",
+    "status": "abstained",
+    "wishes": [
+     {
+      "kind": "distance",
+      "met": null,
+      "missedBy": 2,
+      "missedByAfter": null,
+      "refs": [
+       "bar",
+       "case"
+      ],
+      "unit": "m",
+      "value": 3.5
+     },
+     {
+      "kind": "cue",
+      "met": null,
+      "missedBy": 8.503401360544218e-07,
+      "missedByAfter": null,
+      "refs": [
+       "dusk"
+      ],
+      "unit": "s",
+      "value": 900
+     }
+    ]
+   }
+  },
+  {
+   "commit": "ed1f5538",
+   "cueMayMove": true,
+   "proposal": {
+    "candidateId": null,
+    "cues": [
+     {
+      "cueId": "dusk",
+      "fromTick": 1500,
+      "toTick": 900
+     }
+    ],
+    "edit": null,
+    "epoch": 4,
+    "handoff": {
+     "action": "set-cue-times-by-hand",
+     "because": "CUE_HAS_NO_OPERATION",
+     "brief": "Give the case more room",
+     "candidateId": "cue-3ff93c128cbdc1fd",
+     "cues": [
+      {
+       "cueId": "dusk",
+       "fromTick": 1500,
+       "mayMove": true,
+       "muted": false,
+       "plannedTick": 900,
+       "wishedTicks": [
+        900
+       ]
+      }
+     ],
+     "heldEdit": {
+      "baseRevision": 3,
+      "body": {
+       "actions": [
+        {
+         "kind": "operation",
+         "op": {
+          "id": "case",
+          "position": {
+           "x": 0.5,
+           "y": 0.5,
+           "z": 0
+          },
+          "type": "move"
+         },
+         "units": {
+          "angle": "deg",
+          "length": "m"
+         }
+        }
+       ],
+       "kind": "edit",
+       "openQuestions": []
+      },
+      "contract": "scenographist-model.edit-request/v1",
+      "intent": "Give the case more room",
+      "mayChange": {
+       "case": [
+        "position"
+       ]
+      },
+      "projectId": "project-1",
+      "sceneDigest": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+      "sceneId": "scene-1"
+     }
+    },
+    "permission": "grant-1",
+    "proposalOnly": true,
+    "reason": "cue-needs-a-person",
+    "scene": {
+     "documentSha256": "1bf6ba4127dfe5ecc81842e91ffe44c40414e1c498af1713480c3c9d276d780b",
+     "projectId": "project-1",
+     "revision": 3,
+     "sceneId": "scene-1",
+     "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+    },
+    "schema": "sceno.model.layout-proposal/v2",
+    "status": "abstained",
+    "wishes": [
+     {
+      "kind": "distance",
+      "met": true,
+      "missedBy": 2,
+      "missedByAfter": 0,
+      "refs": [
+       "bar",
+       "case"
+      ],
+      "unit": "m",
+      "value": 3.5
+     },
+     {
+      "kind": "cue",
+      "met": true,
+      "missedBy": 8.503401360544218e-07,
+      "missedByAfter": 0,
+      "refs": [
+       "dusk"
+      ],
+      "unit": "s",
+      "value": 900
+     }
+    ]
+   }
+  },
+  {
+   "commit": "ed1f5538",
+   "cueMayMove": false,
+   "proposal": {
+    "candidateId": null,
+    "cues": [],
+    "edit": null,
+    "epoch": 4,
+    "handoff": {
+     "action": "set-cue-times-by-hand",
+     "because": "CUE_HAS_NO_OPERATION",
+     "brief": "Give the case more room",
+     "candidateId": null,
+     "cues": [
+      {
+       "cueId": "dusk",
+       "fromTick": 1500,
+       "mayMove": false,
+       "muted": false,
+       "plannedTick": null,
+       "wishedTicks": [
+        900
+       ]
+      }
+     ],
+     "heldEdit": null
+    },
     "permission": "grant-1",
     "proposalOnly": true,
     "reason": "cue-not-met",

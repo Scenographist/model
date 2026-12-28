@@ -28,6 +28,8 @@ from .cue_time import CLOCKS, MAX_TICK, SECONDS, Moment, Rate, Span, between, ex
 
 #: Both formats of the planner's proposal. What the second one says about its wishes is a claim, and is worked out here again.
 PROPOSALS = ("sceno.model.layout-proposal/v1", "sceno.model.layout-proposal/v2")
+#: The planner's reason when it gives the whole plan to a person (#349).
+CUE_HANDOFF = "cue-needs-a-person"
 SCENE, REQUEST, REPORT = "sceno.model.cue-scene/v1", "sceno.model.cue-request/v1", "sceno.model.cue-report/v1"
 #: The product's own limits for a score.
 MAX_CUES, MAX_TRACKS, MAX_RULES, MAX_OBJECTS = 2000, 500, 4000, 2000
@@ -643,6 +645,7 @@ def _judge_all(s: Scene, q: Any, proposal: Any | None, capability: Json, report:
     if proposal is not None:
         need(proposal["schema"] in PROPOSALS, "PROPOSAL_REFUSED", "a proposal of a format that is not known here")
         need(proposal["status"] in ("proposed", "abstained", "refused"), "PROPOSAL_REFUSED", "a proposal has a status")
+        proposal = _held(proposal)
         edit = proposal["edit"]
         actions = [] if edit is None else edit["body"]["actions"]
         need(all(a["kind"] == "operation" for a in actions), "OPERATION_REFUSED", "an action that is no operation")
@@ -725,6 +728,18 @@ def _judge_all(s: Scene, q: Any, proposal: Any | None, capability: Json, report:
         body["handoff"] = _handoff(s, changed, ops, affected, capability)
     elif ops and not any(f in ("refused", "ask", "conflict") for f in report.levels):
         say("spatial", "NO_CUE_CONCERNED", "Nobody asked for a cue, and every rule about time still holds.")
+
+
+def _held(proposal: Any) -> Any:
+    """The plan inside, when the planner gives a whole one to a person because it moves a cue. It is judged like any other."""
+    if (proposal["status"], proposal["reason"]) != ("abstained", CUE_HANDOFF):
+        return proposal
+    need(proposal["edit"] is None, "PROPOSAL_REFUSED", "a plan for a person, and yet an edit beside it")
+    h = proposal["handoff"]
+    planned = {c["cueId"]: (c["fromTick"], c["plannedTick"]) for c in h["cues"] if c["plannedTick"] is not None}
+    need(planned == {c["cueId"]: (c["fromTick"], c["toTick"]) for c in proposal["cues"]}, "PROPOSAL_REFUSED", "the plan gives two times for a cue")
+    need(any(a != b for a, b in planned.values()), "PROPOSAL_REFUSED", "a plan for a person because of a cue, and no cue moves")
+    return {**proposal, "status": "proposed", "edit": h["heldEdit"]}
 
 
 def _given(s: Scene, wishes: Mapping[str, Fraction], proposal: Any | None, say: Callable[..., None]) -> dict[str, int]:

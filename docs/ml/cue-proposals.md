@@ -76,6 +76,8 @@ so. In a proposal it would change cues without naming one, so it is refused as `
 
 `planner.v1.json` holds real answers of the planner to one brief. At `19b4da7a` it moved the case and lost the cue, which is
 refused here. At `e2fbad77` it keeps the cue, which gives `manual`, or says that it can't, which gives `ask`.
+Since `ed1f5538` ([#349](https://github.com/Scenographist/model/pull/349)) it gives such a plan to a person itself, with the edit under
+`handoff`. The plan in there is checked like any other, because its times can be wrong as well.
 
 ## Cost
 

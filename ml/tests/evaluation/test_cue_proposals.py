@@ -22,7 +22,7 @@ from scenographist_ml.evaluation.cue_time import CLOCKS, Moment, Rate, between, 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "check-cue-proposals.py"
 BASE, CASES, CAPABILITY = cue_cases.load()
-HEAD = {"schema": cp.PROPOSALS[1], "status": "proposed"}
+HEAD = {"schema": cp.PROPOSALS[1], "status": "proposed", "reason": None}
 RUNS = [(c, v) for c in CASES for v in c.get("clocks", [1, 2])]
 
 
@@ -72,14 +72,43 @@ def test_a_wish_that_is_met_does_not_hold_back_the_room() -> None:
 
 
 def test_what_the_planner_really_said() -> None:
-    """Its answers before and after it learned to keep a wished cue (#345)."""
+    """Its answers before and after it learned to keep a wished cue (#345), and to give it to a person (#349)."""
     held = json.loads((cue_cases.FOLDER / "planner.v1.json").read_text())
     reports: Any = [cp.check(held["scene"], wish(held["scene"], held["wishes"]), a["proposal"]) for a in held["answers"]]
     codes = [{f["code"] for f in r["findings"]} for r in reports]
-    assert [r["verdict"] for r in reports] == ["refused", "manual", "ask"]
+    assert [r["verdict"] for r in reports] == ["refused", "manual", "ask", "manual", "ask"]
     assert "CUE_WISH_DROPPED" in codes[0]
-    assert "PLANNER_GAVE_NONE" in codes[2]
-    assert reports[0]["withheld"] == reports[1]["withheld"] == [held["answers"][0]["proposal"]["edit"]["body"]["actions"][0]["op"]]
+    assert "PLANNER_GAVE_NONE" in codes[2] & codes[4]
+    assert [r["withheld"] for r in reports] == [[held["answers"][0]["proposal"]["edit"]["body"]["actions"][0]["op"]]] * 2 + [
+        [],
+        reports[0]["withheld"],
+        [],
+    ]
+    assert reports[1]["handoff"]["cues"] == reports[3]["handoff"]["cues"]
+
+
+def test_a_plan_for_a_person_is_not_believed_either() -> None:
+    held = json.loads((cue_cases.FOLDER / "planner.v1.json").read_text())
+    whole = held["answers"][3]["proposal"]
+
+    def said(change: Any) -> tuple[str, set[str]]:
+        p = json.loads(json.dumps(whole))
+        change(p)
+        report: Any = cp.check(held["scene"], wish(held["scene"], held["wishes"]), p)
+        assert report["automaticEditMayContinue"] is False
+        return report["verdict"], {f["code"] for f in report["findings"]}
+
+    def late(p: Any) -> None:
+        p["cues"][0]["toTick"] = p["handoff"]["cues"][0]["plannedTick"] = 901
+
+    assert said(late) == ("refused", {"CUE_TIME_WRONG", "CUE_SHIFT_HAS_NO_OPERATION", "EDIT_WITHHELD"})
+    for spoil in (
+        lambda p: p["cues"][0].update(toTick=901),
+        lambda p: p.update(edit=p["handoff"]["heldEdit"]),
+        lambda p: p.update(cues=[], handoff={**p["handoff"], "cues": []}),
+        lambda p: p.update(handoff=None),
+    ):
+        assert said(spoil)[0] == "refused"
 
 
 @pytest.mark.parametrize("version", [1, 2])
