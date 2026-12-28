@@ -2,7 +2,7 @@
   "schema": "sceno.model.withdrawal-cases/v1",
   "synthetic": true,
   "about": "One of two files is withdrawn at each barrier, in each way. The run must refuse, everything that rests on the file must stay gone, and a new run must equal one that never saw the file.",
-  "barriers": ["projection", "vectors", "search", "result", "context", "thinking", "proposal", "receipt", "note"],
+  "barriers": ["projection", "embedding", "vectors", "search", "result", "reranking", "context", "thinking", "proposal", "routing", "receipt", "note"],
   "ways": {
     "told": "The rights change and the lineage is told. The epoch stays.",
     "silent": "Only the rights change. The news is lost.",
