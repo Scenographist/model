@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compileCatalog } from '../../../../src/cloudflare/architecture/catalog/index.ts';
-import identity from '../../../../src/cloudflare/identity/profile/operations.ts';
+import identity from '../../../../src/cloudflare/identity/profile/fragment.ts';
 import { loadErrorMap, loadExpectations, runConformance, type Spec } from '../../../../src/cloudflare/verification/conformance/index.ts';
 import { type Ask, checkInspections, direct, INSPECT_CHECKS, VIEWS } from './inspections.ts';
 import { loadSiblings } from './siblings.ts';
@@ -32,7 +32,7 @@ for (const [name, [ask, row]] of Object.entries(DEFECTS)) test(`planted in ident
   assert.ok(!r.problems.some((p) => p.startsWith('the check broke')), r.problems.join('; '));
 });
 
-test('once it is registered, the suite knows each view and points here for the answers', async () => {
+test('the suite knows each view and points here for the answers', async () => {
   const at = 'contracts/cloudflare/verification/conformance/', specs = compileCatalog([identity], { ungated: true }).operations as unknown as Spec[], siblings = (await loadSiblings())!;
   const run = async (expectations: ReturnType<typeof loadExpectations>) => (await runConformance({ subject: 'identity.inspect', specs, make: siblings.make, expectations, errors: loadErrorMap(`${at}errors.json`), profiles: ['aurora-development'] })).rows;
   const known = loadExpectations(`${at}expectations.catalog.json`), rows = await run(known);

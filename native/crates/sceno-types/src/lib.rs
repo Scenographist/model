@@ -6,6 +6,7 @@
 //! computation; `f32` exists only in buffers from outside.
 
 mod buffer;
+mod cache;
 mod digest;
 mod error;
 mod frame;
@@ -13,6 +14,7 @@ mod key;
 mod limits;
 
 pub use buffer::{Endian, IndexType, Indices, Layout, Positions, ScalarType, read_indices, read_positions};
+pub use cache::{Cache, Keyed};
 pub use digest::{Digest, Hasher};
 pub use error::{Code, ERROR_VERSION, Error, Result};
 pub use frame::{Axes, Frame, FrameChange, LengthUnit};

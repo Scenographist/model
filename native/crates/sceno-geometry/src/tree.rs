@@ -2,8 +2,29 @@
 
 use crate::Aabb;
 use sceno_types::{Error, P3, Result, Work, reserve};
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
 
 const LEAF: usize = 4;
+
+/// An item with its value, in order of the value and then of the number.
+struct Kept<T>((u32, f64, T));
+impl<T> Ord for Kept<T> {
+    fn cmp(&self, o: &Self) -> Ordering {
+        self.0.1.total_cmp(&o.0.1).then(self.0.0.cmp(&o.0.0))
+    }
+}
+impl<T> PartialOrd for Kept<T> {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl<T> PartialEq for Kept<T> {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o).is_eq()
+    }
+}
+impl<T> Eq for Kept<T> {}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Node {
@@ -23,13 +44,16 @@ pub struct Tree {
     pub(crate) items: Vec<u32>,
     pub(crate) boxes: Vec<Aabb>,
 }
+fn checked(boxes: &[Aabb]) -> Result<()> {
+    if boxes.iter().any(|b| (0..3).any(|k| !(b.min[k] <= b.max[k] && b.min[k].is_finite() && b.max[k].is_finite()))) {
+        return Err(Error::malformed("a box is empty or not finite"));
+    }
+    Ok(())
+}
 impl Tree {
     /// Every box has to be finite, as [`Aabb::new`] and the points of a mesh are.
     pub fn build(boxes: Vec<Aabb>, work: &mut Work) -> Result<Tree> {
-        if boxes.iter().any(|b| (0..3).any(|k| !(b.min[k] <= b.max[k] && b.min[k].is_finite() && b.max[k].is_finite())))
-        {
-            return Err(Error::malformed("a box is empty or not finite"));
-        }
+        checked(&boxes)?;
         let n = u32::try_from(boxes.len()).map_err(|_| Error::malformed("too many boxes"))?;
         let mut items = reserve(boxes.len(), "a tree")?;
         items.extend(0..n);
@@ -66,6 +90,89 @@ impl Tree {
         self.split(left, first, work)?;
         self.nodes[here].at = self.nodes.len() as u32;
         self.split(right, first + half as u32, work)
+    }
+    /// Moves the boxes and keeps the shape of the tree. If that has become a poor fit, the tree is built again, which
+    /// the answer says. Nothing is ever left out in either case.
+    pub fn refit(&mut self, boxes: Vec<Aabb>, work: &mut Work) -> Result<bool> {
+        if boxes.len() != self.boxes.len() {
+            return Err(Error::malformed(format!("{} boxes for a tree of {}", boxes.len(), self.boxes.len())));
+        }
+        checked(&boxes)?;
+        work.take(boxes.len() as u64)?;
+        let before = self.cost();
+        self.boxes = boxes;
+        // A child has a higher number than its parent.
+        for i in (0..self.nodes.len()).rev() {
+            let n = &self.nodes[i];
+            self.nodes[i].bounds = if n.count == 0 {
+                self.nodes[i + 1].bounds.union(&self.nodes[n.at as usize].bounds)
+            } else {
+                let own = &self.items[n.at as usize..(n.at + n.count) as usize];
+                own.iter().fold(Aabb::EMPTY, |b, i| b.union(&self.boxes[*i as usize]))
+            };
+        }
+        if self.cost() <= before * 1.5 {
+            return Ok(false);
+        }
+        *self = Tree::build(std::mem::take(&mut self.boxes), work)?;
+        Ok(true)
+    }
+    /// How many nodes an average ray meets, relative to the surface of the whole.
+    fn cost(&self) -> f64 {
+        let half = |b: &Aabb| {
+            let s = b.size();
+            s[0] * s[1] + s[1] * s[2] + s[2] * s[0]
+        };
+        let whole = self.nodes.first().map_or(0.0, |n| half(&n.bounds));
+        if whole == 0.0 { 1.0 } else { self.nodes.iter().map(|n| half(&n.bounds)).sum::<f64>() / whole }
+    }
+    /// The best items first, at most `k` of them, by the value and then by the number.
+    ///
+    /// `low` gives a value that no item inside that box is below, or `None` if none of them counts. `value` is the value
+    /// of an item, or `None` if it does not count.
+    pub fn best<T: Copy>(
+        &self,
+        k: usize,
+        mut low: impl FnMut(&Aabb) -> Option<f64>,
+        mut value: impl FnMut(u32, &Aabb, &mut Work) -> Result<Option<(f64, T)>>,
+        work: &mut Work,
+        out: &mut Vec<(u32, f64, T)>,
+    ) -> Result<()> {
+        out.clear();
+        let Some(root) = self.nodes.first().and_then(|n| low(&n.bounds)).filter(|_| k > 0) else { return Ok(()) };
+        // The worst one is on top, so a new one costs few steps for any `k`.
+        let mut kept = BinaryHeap::<Kept<T>>::new();
+        let mut stack = vec![(root, 0u32)];
+        while let Some((at_least, i)) = stack.pop() {
+            work.tick()?;
+            // One that is equal can still win by its number.
+            if kept.len() == k && kept.peek().is_some_and(|w| at_least > w.0.1) {
+                continue;
+            }
+            let n = &self.nodes[i as usize];
+            if n.count > 0 {
+                for item in &self.items[n.at as usize..(n.at + n.count) as usize] {
+                    work.tick()?;
+                    if let Some((v, more)) = value(*item, &self.boxes[*item as usize], work)? {
+                        let new = Kept((*item, v, more));
+                        if kept.len() < k {
+                            kept.push(new);
+                        } else if let Some(mut worst) = kept.peek_mut().filter(|w| new < **w) {
+                            *worst = new;
+                        }
+                    }
+                }
+                continue;
+            }
+            let mut near = [i + 1, n.at].map(|c| (low(&self.nodes[c as usize].bounds), c));
+            // The nearer one is looked at first, so it goes on the stack last.
+            if near[0].0 < near[1].0 {
+                near.swap(0, 1);
+            }
+            stack.extend(near.iter().filter_map(|(v, c)| v.map(|v| (v, *c))));
+        }
+        out.extend(kept.into_sorted_vec().into_iter().map(|x| x.0));
+        Ok(())
     }
     pub fn len(&self) -> usize {
         self.boxes.len()

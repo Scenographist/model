@@ -104,20 +104,25 @@ impl Affine {
         let linear = [0, 1, 2].map(|i| [0, 1, 2].map(|j| c(j, i)));
         Affine::new(linear, apply(&linear, &self.origin).map(|x| -x + 0.0))
     }
-    /// The smallest box along the axes around a placed box, made larger by a bound for the rounding.
+    /// By how much [`Self::bounds`] is made larger on each side of each axis: a bound for the rounding.
+    pub fn slack(&self, b: &Aabb) -> P3 {
+        [0, 1, 2].map(|i| {
+            // The size of everything that is added: the error of a sum is relative to this.
+            let terms = (0..3).map(|k| (self.linear[i][k] * b.min[k]).abs().max((self.linear[i][k] * b.max[k]).abs()));
+            terms.fold(self.origin[i].abs(), |s, t| s + t) * 4.0 * f64::EPSILON
+        })
+    }
+    /// The smallest box along the axes around a placed box, made larger by [`Self::slack`].
     pub fn bounds(&self, b: &Aabb) -> Aabb {
-        let (mut min, mut max) = (self.origin, self.origin);
+        let (mut min, mut max, slack) = (self.origin, self.origin, self.slack(b));
         for i in 0..3 {
-            // The size of everything that was added: the error of a sum is relative to this.
-            let mut size = self.origin[i].abs();
             for k in 0..3 {
                 let (s, t) = (self.linear[i][k] * b.min[k], self.linear[i][k] * b.max[k]);
                 min[i] += s.min(t);
                 max[i] += s.max(t);
-                size += s.abs().max(t.abs());
             }
-            min[i] -= size * 4.0 * f64::EPSILON;
-            max[i] += size * 4.0 * f64::EPSILON;
+            min[i] -= slack[i];
+            max[i] += slack[i];
         }
         Aabb { min, max }
     }
