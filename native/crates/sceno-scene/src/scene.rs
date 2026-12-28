@@ -156,7 +156,35 @@ impl sceno_types::Keyed for Scene {
 fn around(size: &P3) -> Aabb {
     Aabb { min: size.map(|x| -x / 2.0), max: size.map(|x| x / 2.0) }
 }
+fn long(l: &Link) -> usize {
+    if let Link::To(s) = l { s.capacity() } else { 0 }
+}
 impl Scene {
+    /// Memory that it keeps, without what the system adds to each piece.
+    pub fn bytes(&self) -> usize {
+        let i = &self.input;
+        let objects: usize = i
+            .objects
+            .iter()
+            .map(|o| size_of::<Object>() + o.id.capacity() + o.kind.capacity() + long(&o.parent) + long(&o.material))
+            .sum();
+        let lights: usize =
+            i.lights.iter().map(|l| size_of::<Light>() + l.object.capacity() + long(&l.mounted_on)).sum();
+        let cameras: usize = i.cameras.iter().map(|c| size_of::<Camera>() + c.object.capacity()).sum();
+        let links = |all: &[Link]| all.iter().map(|l| size_of::<Link>() + long(l)).sum::<usize>();
+        let cues: usize = i.cues.iter().map(|c| size_of::<Cue>() + c.id.capacity() + links(&c.targets)).sum();
+        let rules: usize = i.rules.iter().map(|r| size_of::<Rule>() + r.id.capacity() + links(r.need.objects())).sum();
+        let numbers = (self.parent.capacity() + self.child_start.capacity() + self.child.capacity()) * size_of::<u32>();
+        size_of::<Scene>()
+            + objects
+            + lights
+            + cameras
+            + cues
+            + rules
+            + numbers
+            + self.world.capacity() * size_of::<Affine>()
+            + self.bounds.capacity() * size_of::<Option<Aabb>>()
+    }
     pub fn build(mut input: SceneInput, limits: &Limits, work: &mut Work) -> Result<Scene> {
         let n = input.objects.len();
         let targets: usize = input.cues.iter().map(|c| c.targets.len()).sum();

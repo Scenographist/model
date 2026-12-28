@@ -627,6 +627,33 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/buffer-session/session.test.ts",
+   "tests": [
+    "a cancel, a full line, too much memory and a wrong question are refusals, and the session goes on",
+    "a mesh is sent once, and every answer is the counted one",
+    "a new process knows no old handle, and gets the geometry once more",
+    "a scene stays, and answers as one that is sent along; under another name it is not held",
+    "a stolen handle is of no use to anybody else, and says nothing about itself",
+    "a withdrawal at the same epoch ends what is held, what runs and what waits, and nothing of another project",
+    "another file than the named program is not started",
+    "boxes stay, the questions about them change",
+    "every use is allowed anew: before it, and again before anybody sees the answer",
+    "what the caller does with its own memory afterwards reaches no answer",
+    "what was used longest ago is thrown out of a full process, and comes back when it is asked about"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH and SCENO_PRODUCT_MODULES, only for the test about a scene"
+   ],
+   "issue": 326,
+   "status": "ran and passed with everything there, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/corpus.test.ts",
    "tests": [
     "a no beside a door that nobody measured is a no of the exact reference too",

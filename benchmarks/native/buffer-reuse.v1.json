@@ -1,0 +1,27 @@
+{
+ "schema": "scenographist-model.native-buffer-reuse/v1",
+ "about": "What it saves to send a geometry once and ask about it many times (#326). Written and committed before there was any code for it. The limits of manifest.v4.json for one cold question stay as they are and are judged there.",
+ "limitsSet": "after a first look: the parts of one cold question were known from pull request 320, a warm question had never been timed",
+ "incumbents": {
+  "mesh": "fastTopology of src/bench/native/workloads.ts, in the same process, on arrays that are already there. It counts anew for every question, as the present path does",
+  "boxes": "fastBoxes of src/bench/native/exercises.ts, in the same process, on arrays that are already there"
+ },
+ "workloads": [
+  { "id": "mesh-10k", "kind": "mesh", "capability": "mesh.topology", "outer": 51, "inner": 11, "faces": 10416 },
+  { "id": "mesh-100k", "kind": "mesh", "capability": "mesh.topology", "outer": 161, "inner": 31, "faces": 101376 },
+  { "id": "mesh-100k-mixed", "kind": "mesh", "capability": "mesh.topology", "outer": 161, "inner": 31, "faces": 101376, "order": "faces and corners in a random order, seed 1" },
+  { "id": "mesh-1m", "kind": "mesh", "capability": "mesh.topology", "outer": 501, "inner": 1, "faces": 1008016 },
+  { "id": "boxes-10k", "kind": "boxes", "capability": "boxes.ask", "side": 22, "boxes": 10648, "questions": 500 },
+  { "id": "boxes-100k", "kind": "boxes", "capability": "boxes.ask", "side": 47, "boxes": 103823, "questions": 500 },
+  { "id": "boxes-1m", "kind": "boxes", "capability": "boxes.ask", "side": 100, "boxes": 1000000, "questions": 100 }
+ ],
+ "queries": [1, 10, 100],
+ "rounds": "At least 20 of each kind, cold, warm and incumbent in a random order inside every round. For the sizes of a million at least 20 as well; if that is too slow, fewer, and then no 95th percentile is given",
+ "limits": {
+  "wrongAnswers": { "value": 0, "why": "speed is worth nothing for a wrong answer" },
+  "warmSpeedup": { "value": 3, "why": "the issue asks for at least 3 times the incumbent for a question about a geometry that is already there; p50 against p50, for every workload by itself" },
+  "geometryBytesSentAgain": { "value": 0, "why": "nothing of a geometry that is reused is sent a second time" },
+  "heldBytes": { "value": 268435456, "why": "256 MiB in one process, for everything that is held together. What does not fit is thrown out, the one used longest ago first" }
+ },
+ "decision": "If one limit is not met for a workload, reuse stays off for it and the present path answers. Meeting them all switches nothing on either: that needs an approval, as for every native capability."
+}

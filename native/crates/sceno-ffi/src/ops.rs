@@ -1,7 +1,7 @@
 //! The operations a caller can ask for. Each takes typed sections and gives typed sections.
 
 use crate::frame::{Frame, Kind, Section};
-use sceno_geometry::{Defect, Mesh, Solid, Topology, topology};
+use sceno_geometry::{CheckedMesh, Defect, Mesh, Solid, Topology, topology};
 use sceno_types::*;
 
 /// Steps of a call that names no number.
@@ -33,7 +33,7 @@ pub const OPERATIONS: &[(u32, &str)] = &[
 pub const POSITIONS: u32 = 1;
 pub const TRIANGLES: u32 = 2;
 
-fn mesh(f: &Frame, limits: &Limits) -> Result<(Vec<P3>, Vec<Tri>)> {
+pub(crate) fn mesh(f: &Frame, limits: &Limits) -> Result<CheckedMesh> {
     let (p, t) = (f.section(POSITIONS)?, f.section(TRIANGLES)?);
     let kind = match p.kind {
         Kind::F64 => ScalarType::F64,
@@ -45,7 +45,7 @@ fn mesh(f: &Frame, limits: &Limits) -> Result<(Vec<P3>, Vec<Tri>)> {
     }
     let points = read_positions(&p.bytes, kind, Layout::packed(p.count() / 3), limits)?.points;
     let triangles = read_indices(&t.bytes, IndexType::U32, Layout::packed(t.count()), points.len(), limits)?.triangles;
-    Ok((points, triangles))
+    CheckedMesh::new(points, triangles, limits)
 }
 
 /// The digest that `meshDigest` of `src/spatial/geometry/acceleration.ts` gives.
@@ -85,6 +85,24 @@ fn counts(t: &Topology) -> Section {
     Section::u64s(1, &all)
 }
 
+pub(crate) fn topology_of(mesh: Mesh<'_>, work: &mut Work) -> Result<Vec<Section>> {
+    Ok(vec![counts(&topology(&mesh, work)?)])
+}
+pub(crate) fn solid_of(mesh: Mesh<'_>, work: &mut Work) -> Result<Vec<Section>> {
+    Ok(match Solid::check(mesh, work)? {
+        Ok(s) => vec![counts(s.topology()), Section::f64s(2, &[s.volume().value, s.volume().error])],
+        Err((t, d)) => {
+            let faces: &[u32] = match &d {
+                Defect::SelfIntersection(pair) => pair,
+                Defect::InwardOrientation(f) | Defect::NestedShell(f) => std::slice::from_ref(f),
+                _ => &[],
+            };
+            let faces: Vec<u64> = faces.iter().map(|f| u64::from(*f)).collect();
+            vec![counts(&t), Section::text(3, d.as_str()), Section::u64s(4, &faces)]
+        }
+    })
+}
+
 fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
     match f.what {
         DESCRIBE => {
@@ -101,29 +119,13 @@ fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
             ])
         }
         MESH_DIGEST => {
-            let (points, triangles) = mesh(f, limits)?;
+            let mesh = mesh(f, limits)?;
+            let (points, triangles) = (mesh.view().vertices(), mesh.view().triangles());
             work.take((points.len() + triangles.len()) as u64)?;
-            Ok(vec![Section::text(1, &mesh_digest(&points, &triangles).to_string())])
+            Ok(vec![Section::text(1, &mesh_digest(points, triangles).to_string())])
         }
-        MESH_TOPOLOGY => {
-            let (points, triangles) = mesh(f, limits)?;
-            Ok(vec![counts(&topology(&Mesh::new(&points, &triangles, limits)?, work)?)])
-        }
-        MESH_SOLID => {
-            let (points, triangles) = mesh(f, limits)?;
-            Ok(match Solid::check(Mesh::new(&points, &triangles, limits)?, work)? {
-                Ok(s) => vec![counts(s.topology()), Section::f64s(2, &[s.volume().value, s.volume().error])],
-                Err((t, d)) => {
-                    let faces: &[u32] = match &d {
-                        Defect::SelfIntersection(pair) => pair,
-                        Defect::InwardOrientation(f) | Defect::NestedShell(f) => std::slice::from_ref(f),
-                        _ => &[],
-                    };
-                    let faces: Vec<u64> = faces.iter().map(|f| u64::from(*f)).collect();
-                    vec![counts(&t), Section::text(3, d.as_str()), Section::u64s(4, &faces)]
-                }
-            })
-        }
+        MESH_TOPOLOGY => topology_of(mesh(f, limits)?.view(), work),
+        MESH_SOLID => solid_of(mesh(f, limits)?.view(), work),
         LAYOUT_SOLVE => crate::layout::solve(f, limits, work),
         LAYOUT_CONFIRM => crate::layout::confirm(f, limits, work),
         GLB_READ => crate::glb::read(f, limits, work),
