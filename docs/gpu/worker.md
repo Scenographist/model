@@ -60,7 +60,7 @@ Eight faults were put into the recipes one at a time. The tests found all eight.
 
 ### Against the real job service
 
-`fleet.test.mjs` runs the same bundle against the product's own service (its Worker, database and storage in local emulation, no account), and breaks one thing at a time. Seen with the product at `fe546ba4`, 7 of 7. What counts is what the service accepted.
+`fleet.test.mjs` runs the same bundle against the product's own service (its Worker, database and storage in local emulation, no account), and breaks one thing at a time. Seen with the product at `fe546ba4`, 7 of 7. What counts is what the service accepted. On 28 December 2026 both tests were run again with product `main` at `5cdf6cce`: 10 of 10 and 7 of 7. That product also needs its `scripts` folder, which the test now copies.
 
 | Asked for | What happens |
 | --- | --- |
