@@ -4,11 +4,12 @@ import { ManualClock } from '../../../../src/core/clock.ts';
 import { Refusal } from '../../../../src/core/refusal.ts';
 import { compileCatalog, type ResourceKind, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { createInventory, INVENTORY_FRAGMENT, READERS, type TransportResult, underIdentity } from '../../../../src/cloudflare/inventory/graph/index.ts';
+import { WORKER_FRAGMENT } from '../../../../src/cloudflare/inventory/worker-map/index.ts';
 import { ACCOUNT, ALL_READS, counter, hex, page, REF_KEY, REQUEST_ID, ZONE } from './support/fakes.ts';
 import { integrated, missingIdentity } from './support/integrated.ts';
 
 const FRAGMENTS = [INVENTORY_FRAGMENT];
-const catalog = compileCatalog(FRAGMENTS, { ungated: true });
+const catalog = compileCatalog([...FRAGMENTS, WORKER_FRAGMENT], { ungated: true });
 type Outcome = 'deny' | 'read' | 'needsGrant' | 'approved';
 
 /** Small stand-ins for the authority, the engine and the ledger. */
@@ -85,6 +86,17 @@ test('without a running action nothing is read, and an action covers only what i
   await s.guard.call(s.inventory, { call: async (...a) => { inside = [await s.guard.lease('inventory.read-zone/default'), s.guard.ports.policy.authorize(s.guard.ports.session, '', { operationId: 'inventory.read-zone/default', risk: 'R' }, s.clock)]; return s.inventory.call(...a); } },
     'inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.projectRef(), kind: 'worker' });
   assert.deepEqual(inside, [null, 'deny']);
+});
+
+test('the credential is asked for the target, or for the zone when the target is not in it', async () => {
+  const s = setup();
+  const inspect = async (zone?: string) => {
+    s.leases.length = 0;
+    const target = s.inventory.session.refOf([...s.inventory.graph().nodes.values()].find((n) => n.alias === 'api')!.key);
+    await s.guard.call(s.inventory, { call: async () => { await s.guard.lease(zone === undefined ? 'worker.read-settings/default' : 'worker.read-routes/default', zone); throw new Error('seen enough'); } }, 'worker.inspect', { v: 1, requestId: REQUEST_ID, target, view: zone === undefined ? 'settings' : 'routes' }).catch(() => null);
+    return s.leases.map((l) => l.split(' ').at(-1));
+  };
+  assert.deepEqual([await inspect(), await inspect(ZONE), await inspect(hex(0xbad))], [['ref_handle-of-worker-api'], ['ref_handle-of-zone-site'], []]);
 });
 
 test('a refusal says no more than it must, and leaves a record', async () => {

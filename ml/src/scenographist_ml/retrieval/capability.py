@@ -28,7 +28,7 @@ def clock_ms() -> int:
 
 
 class EmbedCapability:
-    """One process, one encoder. The records of a project stay until its epoch rises."""
+    """One process, one encoder. Vectors of a project stay until its rights change or end, and texts only during the work."""
 
     def __init__(
         self, encoder: Encoder, *, store: ProjectionStore | None = None, limits: BatchLimits | None = None, now_ms: Callable[[], int] = clock_ms
@@ -59,6 +59,7 @@ class EmbedCapability:
         need(buffers.keys() <= {"projection"}, "EMBED_REQUEST_REFUSED", "an unknown buffer")
         need(question is not None or "projection" in buffers, "EMBED_REQUEST_REFUSED", "there is nothing to embed")
         dtype: Dtype = "float32" if wanted == "float32" else "float16"
+        self._store.sweep(self._now())
         # A newer epoch counts at once, also when nothing else comes with it.
         self._store.revoke(project, epoch)
 
@@ -68,7 +69,9 @@ class EmbedCapability:
             check()
             now = self._now()
             self._encoder.allow(project, epoch, now)
-            if projection is not None:
+            if projection is None:
+                self._store.check_epoch(project, epoch)
+            else:
                 self._store.check_current(projection, now_ms=now)
 
         go_on()
@@ -82,28 +85,34 @@ class EmbedCapability:
             "question": None,
         }
         out = dict[str, Floats | Halves]()
-        if "projection" in buffers:
-            now = self._now()
-            projection = read_projection(buffers["projection"], project=project, use="embed", now_ms=now)
-            need(projection.epoch == epoch, "EMBED_REQUEST_REFUSED", "the projection is of another epoch")
-            self._store.receive(projection)
-            made = EmbeddingEngine(self._encoder, self._store, limits=self._limits, dtype=dtype).records(
-                project, epoch=epoch, now_ms=now, check=go_on
-            )
-            reply["records"] = {
-                "projection": projection.digest,
-                "subjects": list(made.subjects),
-                "skipped": dict(made.skipped),
-                "computed": made.computed,
-                "reused": made.reused,
-            }
-            out["vectors"] = made.matrix
-        if question is not None:
-            # It is what the person typed, so it needs no projection. It is not kept.
-            one = embed_texts(self._encoder, [question], limits=self._limits, dtype=dtype, questions=True, check=go_on)
-            reply["question"] = "embedded" if isinstance(one.rows[0], int) else one.rows[0]
-            out["question"] = one.matrix
-        answer = canonical(reply)
-        buffers_out: dict[str, Floats | Halves] = {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}
-        go_on()
-        return answer, buffers_out
+        try:
+            if "projection" in buffers:
+                now = self._now()
+                projection = read_projection(buffers["projection"], project=project, use="embed", now_ms=now)
+                need(projection.epoch == epoch, "EMBED_REQUEST_REFUSED", "the projection is of another epoch")
+                self._store.receive(projection)
+                made = EmbeddingEngine(self._encoder, self._store, limits=self._limits, dtype=dtype).records(
+                    project, epoch=epoch, now_ms=now, check=go_on
+                )
+                reply["records"] = {
+                    "projection": projection.digest,
+                    "subjects": list(made.subjects),
+                    "skipped": dict(made.skipped),
+                    "computed": made.computed,
+                    "reused": made.reused,
+                }
+                out["vectors"] = made.matrix
+            if question is not None:
+                # It is what the person typed, so it needs no projection. It is not kept.
+                one = embed_texts(self._encoder, [question], limits=self._limits, dtype=dtype, questions=True, check=go_on)
+                reply["question"] = "embedded" if isinstance(one.rows[0], int) else one.rows[0]
+                out["question"] = one.matrix
+            answer = canonical(reply)
+            buffers_out: dict[str, Floats | Halves] = {k: v.astype(np.dtype(dtype).newbyteorder("<"), copy=False) for k, v in out.items()}
+            # Last of all, when nothing is left to do but to hand it over.
+            go_on()
+            return answer, buffers_out
+        finally:
+            # Whatever happened, the texts of the records go now. Their vectors stay for as long as the right does.
+            if projection is not None:
+                self._store.settle(projection)

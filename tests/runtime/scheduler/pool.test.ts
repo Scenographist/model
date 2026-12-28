@@ -1,33 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { available } from '../../../src/bench/hardware/observation.ts';
-import { summarize } from '../../../src/bench/hardware/receipt.ts';
-import type { ServingCell } from '../../../src/bench/hardware/serving.ts';
 import { NativeAdmission } from '../../../src/admission/native-grant.ts';
 import { FIXTURE_EPOCH, ManualClock } from '../../../src/core/clock.ts';
-import { digestJson } from '../../../src/core/digest.ts';
 import { BackendError } from '../../../src/runtime/backend.ts';
-import { Gateway } from '../../../src/runtime/gateway.ts';
-import { sealProfile } from '../../../src/runtime/profile.ts';
 import { type PoolOptions, serve, WarmPool } from '../../../src/runtime/scheduler/pool.ts';
-import type { RuntimeOption } from '../../../src/runtime/scheduler/select.ts';
-import { type FixtureBackend, fixtureBackend, type FixtureBackendOptions, fixtureProfile } from '../../../src/testing/fixture-backend.ts';
-import { MACHINE, nativeGrant, SCOPE, syntheticAuthority, type SyntheticAuthority } from '../../../src/testing/synthetic-authority.ts';
-import { checkedFact, fixtureBuild, fixtureCandidate, fixtureRegistry, fixtureResult, fixtureTask } from '../../../src/testing/synthetic-models.ts';
+import { MACHINE, SCOPE, syntheticAuthority } from '../../../src/testing/synthetic-authority.ts';
 import { refusal } from '../supervisor/helpers.ts';
+import { loads, make, served, settle, text, LIMIT } from './helpers.ts';
 
-const text = { kind: 'text' } as const, LIMIT = 4096;
-interface Made { readonly option: RuntimeOption; readonly authority: SyntheticAuthority; readonly backends: FixtureBackend[] }
-
-function make(clock: ManualClock, id: string, { lanes = 1, shared = true, requests, limitBytes = LIMIT, project = SCOPE.project, approvedBy = 'owner', ...backend }: FixtureBackendOptions & { lanes?: number; shared?: boolean; requests?: number; limitBytes?: number; project?: string; approvedBy?: string } = {}): Made {
-  const profile = fixtureProfile({ endpoint: `inproc:${id}`, memory: { ...fixtureProfile().memory, limitBytes } }), authority = syntheticAuthority(), scope = { ...SCOPE, project }, first = nativeGrant(profile, { scope, approvedBy }), backends: FixtureBackend[] = [];
-  const admission = new NativeAdmission({ signed: authority.issue({ ...first, budgets: { ...first.budgets, ...(requests ? { requests } : {}) } }), authority, scope, purpose: 'evaluation', machine: MACHINE, clock });
-  const open = (): readonly Gateway[] => Array.from({ length: lanes }, () => { const b = fixtureBackend(profile, { clock, ...backend }); backends.push(b); return new Gateway({ profile, shared, backend: b, grant: admission, epoch: () => 1, deviceBytes: 2 ** 30, clock }); });
-  return { authority, backends, option: { id, candidate: id, build: id, runtime: 'fixture-runtime', platform: 'cpu', profile, admission, lanes, structured: 'checked', open } };
-}
 const pool = (clock: ManualClock, more: Partial<PoolOptions> = {}): WarmPool => new WarmPool({ clock, budgetBytes: () => 2 * LIMIT, maxWaiting: 1, idleMs: 10_000, ...more });
-const settle = async (): Promise<void> => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
-const loads = (m: Made): number => m.backends.filter((b) => b.calls.includes('load')).length;
 
 test('a model is loaded once, waits in turn, and its queue is bounded', async () => {
   const clock = new ManualClock(FIXTURE_EPOCH), p = pool(clock), a = make(clock, 'a');
@@ -201,16 +182,3 @@ test('serving chooses once: when the chosen runtime fails, no other one is tried
   assert.deepEqual([none.result, none.refusal], [null, 'NONE_ELIGIBLE']);
   await p.close();
 });
-
-/** Two options that are equal but for their names, so that the first name wins. */
-function served(options: readonly RuntimeOption[], clock: ManualClock): Parameters<typeof serve>[1] {
-  const one = summarize([available(1), available(1)]), GIB = 2 ** 30;
-  const candidates = options.map(({ id, profile: { identity } }) => fixtureCandidate({ id, builds: [fixtureBuild({ id, tokenizerSha256: checkedFact(identity.tokenizerDigest), chatTemplateSha256: checkedFact(identity.chatTemplateDigest), files: checkedFact([{ name: 'w', bytes: 2 * GIB, sha256: identity.modelDigest }]), runtimes: checkedFact([{ name: 'fixture-runtime', platform: 'cpu', modalities: ['text'] }]) })] }));
-  const cells = options.map((o): ServingCell => ({ id: o.id, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 64, concurrency: 1, state: 'synthetic', reason: null, launchDigest: o.admission.grant!.runtime.launchDigest, profileDigest: sealProfile(o.profile).digest, model: null, inputTokens: available(1), firstLoadMs: available(1), repeatLoadMs: available(1), peakBytes: available(1), attempts: 1, failures: {}, metrics: { firstTextMs: one, inputTokensPerSecond: one, decodeTokensPerSecond: one, wallMs: one, cancelMs: one } }));
-  const body = { schema: 'sceno.model.serving-receipt/v1', measuredAt: new Date(FIXTURE_EPOCH).toISOString(), hostFingerprint: MACHINE.fingerprint, plan: { contexts: [64], concurrency: [1], outputTokens: 4, warmups: 1, repetitions: 1, cancellations: 0, seed: 1 }, cells, counts: { measured: 0, synthetic: cells.length, unsupported: 0, blocked: 0, failed: 0 } } as const;
-  return {
-    options, registry: fixtureRegistry(candidates), results: candidates.map((c) => fixtureResult(c, { platform: 'cpu' })), receipts: [{ ...body, digest: digestJson(body) }], now: clock.now(),
-    machine: { fingerprint: MACHINE.fingerprint, memory: () => ({ totalBytes: 16 * GIB, freeBytes: 8 * GIB }) },
-    need: { scope: SCOPE, purpose: 'evaluation', task: fixtureTask({ contextTokens: 64 }), structured: null, concurrency: 1, outputTokens: 4, maxFirstTextMs: 10, minDecodeTokensPerSecond: 1, maxCancelMs: 10, maxMemoryBytes: GIB },
-  };
-}
