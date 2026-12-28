@@ -1,0 +1,464 @@
+{
+ "schema": "scenographist-model.native-benchmark/v1",
+ "version": "1.0.0",
+ "about": "What is measured and what is good enough. Change it only with a new version: old receipts then stop counting.",
+ "workloads": [
+  {
+   "id": "channel-empty",
+   "class": "channel",
+   "task": "channel.echo",
+   "question": "What does a call cost that does nothing?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "pseudo-random bytes",
+    "size": {
+     "bytes": 0
+    },
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "expected": {
+    "same": true
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 10,
+     "why": "A tenth of the 100 ms that feel immediate."
+    }
+   },
+   "limitsSet": "after a first look"
+  },
+  {
+   "id": "channel-12-mb",
+   "class": "channel",
+   "task": "channel.echo",
+   "question": "What does it cost to send 12 MB and get them back?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "pseudo-random bytes",
+    "size": {
+     "bytes": 12000000
+    },
+    "sha256": "a923cfba14a25eb2cb1360934af8b70137c7fccd4644b801d7db7d00d1940ab3"
+   },
+   "expected": {
+    "same": true
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 150,
+     "why": "A million vertices once per edit, still quick next to any work on them."
+    }
+   },
+   "limitsSet": "after a first look"
+  },
+  {
+   "id": "channel-two-at-once",
+   "class": "channel",
+   "task": "channel.echo",
+   "question": "Do two processes at once disturb each other?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "pseudo-random bytes",
+    "size": {
+     "bytes": 1200000
+    },
+    "sha256": "5cfdf1970f207a5f624ec65e7a19c9fa9ac0d49331353bad494b81782a06af75"
+   },
+   "expected": {
+    "same": true
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 2,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 40,
+     "why": "Twice what one alone may take."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "channel-cancel",
+   "class": "channel",
+   "task": "channel.cancel",
+   "question": "How long from a cancel to the answer?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "pseudo-random bytes",
+    "size": {
+     "bytes": 0
+    },
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "expected": {
+    "code": "CANCELLED"
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 100,
+     "why": "What feels immediate."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "channel-restart",
+   "class": "channel",
+   "task": "channel.restart",
+   "question": "How long until a new process answers after a crash?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "pseudo-random bytes",
+    "size": {
+     "bytes": 0
+    },
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "expected": {
+    "code": "WORKER_ENDED",
+    "then": "completed"
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 1000,
+     "why": "One repeated request may be this late."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "mesh-topology-10k",
+   "class": "geometry",
+   "task": "mesh.topology",
+   "question": "Is a small mesh closed, and how many holes has it?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "frame mesh",
+    "size": {
+     "outer": 51,
+     "inner": 11
+    },
+    "sha256": "d8184d8dd821f4ace2c8c2159ea156b9fb5f42b6a0b8786ad2743b3129f2037d"
+   },
+   "expected": {
+    "faces": 10416,
+    "edges": 15624,
+    "vertices": 5208,
+    "components": 1,
+    "watertight": true,
+    "genus": 1
+   },
+   "baseline": "fastTopology in TypeScript, same process",
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 20,
+     "why": "Many small parts are checked in one edit."
+    },
+    "speedup": {
+     "value": 1,
+     "why": "Slower than TypeScript is no reason to move."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "mesh-topology-100k",
+   "class": "geometry",
+   "task": "mesh.topology",
+   "question": "The same for a large mesh.",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "frame mesh",
+    "size": {
+     "outer": 161,
+     "inner": 31
+    },
+    "sha256": "2fae3a35fbc5dab0c821abda19ece784d2c7b7c6dc6cac870d97d10cf925a58b"
+   },
+   "expected": {
+    "faces": 101376,
+    "edges": 152064,
+    "vertices": 50688,
+    "components": 1,
+    "watertight": true,
+    "genus": 1
+   },
+   "baseline": "fastTopology in TypeScript, same process",
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 100,
+     "why": "What feels immediate."
+    },
+    "speedup": {
+     "value": 3,
+     "why": "Less is not worth a second language."
+    },
+    "peakBytes": {
+     "value": 268435456,
+     "why": "A sixteenth of a small machine."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "mesh-solid-10k",
+   "class": "geometry",
+   "task": "mesh.solid",
+   "question": "Does it bound a solid, and how large is that?",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "frame mesh",
+    "size": {
+     "outer": 51,
+     "inner": 11
+    },
+    "sha256": "d8184d8dd821f4ace2c8c2159ea156b9fb5f42b6a0b8786ad2743b3129f2037d"
+   },
+   "expected": {
+    "solid": true,
+    "volume": 2480
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 500,
+     "why": "A check after an edit, not during it."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "mesh-solid-100k",
+   "class": "geometry",
+   "task": "mesh.solid",
+   "question": "The same for a large mesh.",
+   "needs": [
+    "cpu"
+   ],
+   "input": {
+    "make": "frame mesh",
+    "size": {
+     "outer": 161,
+     "inner": 31
+    },
+    "sha256": "2fae3a35fbc5dab0c821abda19ece784d2c7b7c6dc6cac870d97d10cf925a58b"
+   },
+   "expected": {
+    "solid": true,
+    "volume": 24960
+   },
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 3000,
+     "why": "A check before an export."
+    },
+    "peakBytes": {
+     "value": 536870912,
+     "why": "An eighth of a small machine."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "gpu-ray-boxes",
+   "class": "gpu",
+   "task": null,
+   "question": "Nearest box for each of a million rays, with the way to the GPU and back.",
+   "needs": [
+    "nvidia-gpu"
+   ],
+   "input": null,
+   "expected": null,
+   "baseline": "the Rust kernel on the CPU",
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "speedup": {
+     "value": 2,
+     "why": "With both transfers counted. Less is not worth a GPU."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "tensor-batch",
+   "class": "tensor",
+   "task": null,
+   "question": "Time and memory of one batch through a small network.",
+   "needs": [
+    "cpu",
+    "torch"
+   ],
+   "input": null,
+   "expected": null,
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 100,
+     "why": "A ranking has to feel immediate."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "inference-first-token",
+   "class": "inference",
+   "task": null,
+   "question": "Time to the first token with a scene of 4,096 tokens.",
+   "needs": [
+    "nvidia-gpu",
+    "approved-weights"
+   ],
+   "input": null,
+   "expected": null,
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 2000,
+     "why": "After two seconds people think that nothing happens."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "inference-first-token-apple",
+   "class": "inference",
+   "task": null,
+   "question": "The same on Apple hardware.",
+   "needs": [
+    "apple-gpu",
+    "approved-weights"
+   ],
+   "input": null,
+   "expected": null,
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 2000,
+     "why": "The same."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "retrieval-embedding",
+   "class": "retrieval",
+   "task": null,
+   "question": "Time to embed a question and rank a hundred thousand excerpts.",
+   "needs": [
+    "torch",
+    "approved-weights",
+    "sealed-holdout"
+   ],
+   "input": null,
+   "expected": null,
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 300,
+     "why": "One step of several in an answer."
+    }
+   },
+   "limitsSet": "before any measurement"
+  },
+  {
+   "id": "ranker-candidates",
+   "class": "ranker",
+   "task": null,
+   "question": "Time to rank a hundred checked candidates for one scene.",
+   "needs": [
+    "torch",
+    "approved-weights",
+    "sealed-holdout"
+   ],
+   "input": null,
+   "expected": null,
+   "baseline": null,
+   "warmup": 3,
+   "samples": 20,
+   "concurrency": 1,
+   "timeoutMs": 30000,
+   "limits": {
+    "p95Ms": {
+     "value": 200,
+     "why": "Alternatives appear while a person looks at the scene."
+    }
+   },
+   "limitsSet": "before any measurement"
+  }
+ ]
+}

@@ -45,6 +45,11 @@ test('a skip that cannot be read by name still counts', () => {
 });
 
 test('no listed skip still waits for a file of this repository that is there', () => {
-  for (const e of EXPECTED) if (e.unless?.includes('/')) assert.deepEqual(unexpected([{ test: e.test }], {}), [], e.test);
+  for (const e of EXPECTED) if (e.unless?.includes('/')) {
+    const skip = [{ test: e.test, reason: e.reason ?? '' }];
+    // A program that is built here is no file of the repository. Its excuse holds without it, and ends with it.
+    if (e.unless.startsWith('native/target/')) assert.deepEqual([unexpected(skip, {}, () => false), unexpected(skip, {}, (p) => p === e.unless)], [[], [e.test]], e.test);
+    else assert.deepEqual(unexpected(skip, {}), [], e.test);
+  }
   assert.equal(new Set(EXPECTED.map((e) => `${e.test}: ${e.reason}`)).size, EXPECTED.length);
 });

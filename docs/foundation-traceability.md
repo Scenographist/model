@@ -56,6 +56,20 @@ No review of these issues by a person is on record, and each one asks for it. So
 | #106 | The planner runs on the real policy, ledger and store | `broker-release/host/` | `planned.test.ts` | Done, on a simulated provider |
 | #106 | A real client package with evidence of its integrity | none | none | **Owner**. No provider package is installed |
 
+## Whether the tests notice a broken rule
+
+On 28 December 2026 the code of the profile, policy, ledger, transport, server and broker host was damaged in 240 places, picked at random out of 2,611. Each time one comparison was turned around, or one check was left out.
+
+| | Places |
+| --- | --- |
+| Noticed by the tests of that day | 194 |
+| Noticed since by the tests named `guards.test.ts` and two tests next to them | 29 |
+| Not noticed | 17 |
+
+No damage means a fault in the code: the code was right, and nobody would have seen it break. The gaps that mattered most were that a sensitive answer is never kept for a second caller, that recovery evidence must still hold before anybody is asked to approve a destructive plan, that records and plans must both be on disk, and that two names for one resource are refused.
+
+The 17 are a second check behind another one, the two command lines that write contracts, and the wording or class of an internal error. By reading, none lets a request through that is refused today. That is not proven for each. The other 2,371 places were not tried.
+
 ## Decisions that were checked
 
 | Decision | Evidence |

@@ -37,6 +37,9 @@ export const EXPECTED: readonly { readonly test: string; /** A variable, or a fi
   { test: 'the applications give the recorded results again', unless: 'SCENO_RECEIVERS', why: 'It needs the receiving applications. docs/receiver-qualification.md says how to run it.' },
   ...drawn.map((test) => ({ test, unless: 'SCENO_BPY_PYTHON', reason: NO_RENDERER, why: 'It needs a Python with Blender. docs/gpu/render.md says how to run it.' })),
   { test: 'three.js and Cycles show the same objects in the same places, and the same direct light', unless: 'SCENO_PLAYWRIGHT', reason: 'SCENO_PLAYWRIGHT is not set', why: 'With Blender it also needs a browser.' },
+  ...['the program gives the digest, the counts, the verdict and the volume of the reference', 'the program refuses with the codes of the reference and goes on']
+    .map((test) => ({ test, unless: 'native/target/release/sceno-native', why: 'It needs the built Rust program. The workflow Native builds it and runs these.' })),
+  { test: 'the Rust process gives the counted answers for every known mesh', unless: 'native/target/release/sceno-compute', why: 'It needs the built Rust program. The workflow Native builds it and runs this.' },
   ...['mesh.unionVolume', 'mesh.intersectionVolume', 'polygon.offsetArea'].map((test) => ({ test, unless: null, reason: 'the product has no such operation', why: 'The pinned product does not offer it. The exact reference runs it.' })),
 ];
 
