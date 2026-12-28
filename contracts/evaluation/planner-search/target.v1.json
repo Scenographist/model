@@ -1,0 +1,8 @@
+{
+ "schema": "sceno.model.planner-search-target/v1",
+ "invalidAccepted": 0,
+ "falseInfeasible": 0,
+ "leastGain": 0.15,
+ "p": 0.05,
+ "msAt95": 2000
+}

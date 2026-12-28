@@ -1,0 +1,3965 @@
+{
+ "synthetic": true,
+ "cases": [
+  {
+   "candidateId": "cand-db62deaaefc5f2fc",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o2",
+        "position": {
+         "x": -0.22999999999999998,
+         "y": 0.45,
+         "z": 0
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "The workbench goes as near to the kiln as the rule of 1.05 m allows.",
+    "mayChange": {
+     "o2": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "ca0c8330c49f1"
+   },
+   "kind": "a-centimetre",
+   "scene": {
+    "bounds": {
+     "depth": 8,
+     "height": 3.5,
+     "width": 9.83
+    },
+    "discipline": "interior",
+    "id": "ca0c8330c49f1",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "box",
+      "locked": true,
+      "material": null,
+      "name": "Kiln",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -2.87,
+       "y": 0.7,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.4,
+       "width": 1.2
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Workbench",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 2.77,
+       "y": 0.45,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.8,
+       "height": 0.9,
+       "width": 1.6
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 4.24,
+     "missedByAfter": 1.2400000000000002,
+     "refs": [
+      "o1",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 1.4
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-ddc97cfa85010c33",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": -0.5159910000000001,
+         "y": 1.3,
+         "z": 0.5074380000000001
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": 5.975210000000001,
+         "y": 0.9,
+         "z": 0.086933
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "The loudspeaker plays 2.49 m from the listener, never within 1.46 m, and stays out of the quiet zone.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ],
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w77bd82a91d58"
+   },
+   "kind": "acoustics",
+   "scene": {
+    "bounds": {
+     "depth": 8.94,
+     "height": 3.89,
+     "width": 13.97
+    },
+    "discipline": "interior",
+    "id": "w77bd82a91d58",
+    "objects": [
+     {
+      "asset": null,
+      "group": "world",
+      "id": "o1",
+      "kind": "volume",
+      "locked": true,
+      "material": null,
+      "name": "Quiet zone",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -3.49,
+       "y": 1.4,
+       "z": 0.13
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 3,
+       "height": 2.8,
+       "width": 3.32
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o2",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Listener",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 2.36,
+       "y": 0.875,
+       "z": 1.04
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Loudspeaker",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -3.49,
+       "y": 1.3,
+       "z": 0.13
+      },
+      "role": "sound-emitter",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.6,
+       "width": 0.4
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Absorber",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 5.99,
+       "y": 0.9,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1.8,
+       "height": 1.8,
+       "width": 0.2
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 3.4303547191025636,
+     "missedByAfter": 0.43488401751676253,
+     "refs": [
+      "o3",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 2.49
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-994242c99e549143",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o2",
+        "position": {
+         "x": 2,
+         "y": 0.55,
+         "z": -1.03
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 3,
+         "y": 0.55,
+         "z": -0.33
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Visitors go from Stop A to Stop B to Stop C, with 1.21 m between the first two.",
+    "mayChange": {
+     "o2": [
+      "position"
+     ],
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "wca37b3b2e4b0"
+   },
+   "kind": "circulation",
+   "scene": {
+    "bounds": {
+     "depth": 8.56,
+     "height": 4.74,
+     "width": 12
+    },
+    "discipline": "architecture",
+    "id": "wca37b3b2e4b0",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Stop A",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -4,
+       "y": 0.55,
+       "z": 0.42
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Stop B",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 3,
+       "y": 0.55,
+       "z": -1.03
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Stop C",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.55,
+       "z": -0.33
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 3.9302948509750735,
+     "missedByAfter": 0.9599360798356384,
+     "refs": [
+      "o1",
+      "o3"
+     ],
+     "unit": "m",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "candidateId": "cue-6e4f1a58ab8dfed4",
+   "cueTicks": {
+    "light-1": 6350400000,
+    "sound-1": 4233600000,
+    "visit-1": 14112000000,
+    "visit-2": 22579200000,
+    "zone-b": 10584000000
+   },
+   "cues": [
+    {
+     "cueId": "light-1",
+     "fromTick": 6350400000,
+     "toTick": 4233600000
+    }
+   ],
+   "edit": null,
+   "kind": "cues",
+   "scene": {
+    "bounds": {
+     "depth": 10.85,
+     "height": 4,
+     "width": 11.92
+    },
+    "discipline": "interior",
+    "id": "w74303816d33d",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Plinth",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.5,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 5
+   },
+   "wishes": [
+    {
+     "kind": "cue",
+     "met": true,
+     "missedBy": 3,
+     "missedByAfter": 0,
+     "refs": [
+      "light-1"
+     ],
+     "unit": "s",
+     "value": 4233600000
+    },
+    {
+     "kind": "cue",
+     "met": true,
+     "missedBy": 0,
+     "missedByAfter": 0,
+     "refs": [
+      "visit-2"
+     ],
+     "unit": "s",
+     "value": 22579200000
+    }
+   ]
+  },
+  {
+   "candidateId": "cue-62d3ce137d23fdc4",
+   "cueTicks": {
+    "house": 1411200000,
+    "light": 8467200000,
+    "music": 11995200000,
+    "scene-change": 4233600000
+   },
+   "cues": [
+    {
+     "cueId": "light",
+     "fromTick": 8467200000,
+     "toTick": 10584000000
+    },
+    {
+     "cueId": "music",
+     "fromTick": 11995200000,
+     "toTick": 14112000000
+    }
+   ],
+   "edit": null,
+   "kind": "cues-in-a-chain",
+   "scene": {
+    "bounds": {
+     "depth": 9,
+     "height": 6,
+     "width": 12.15
+    },
+    "discipline": "stage",
+    "id": "ccd5091a0c01a",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Wagon",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.58,
+       "y": 0.2,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1.6,
+       "height": 0.4,
+       "width": 2.4
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "cue",
+     "met": true,
+     "missedBy": 3,
+     "missedByAfter": 0,
+     "refs": [
+      "light"
+     ],
+     "unit": "s",
+     "value": 10584000000
+    },
+    {
+     "kind": "cue",
+     "met": true,
+     "missedBy": 3,
+     "missedByAfter": 0,
+     "refs": [
+      "music"
+     ],
+     "unit": "s",
+     "value": 14112000000
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-58ab8dd55e80b45d",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 0.03448399999999996,
+         "y": 1.3,
+         "z": -2.039764
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": -0.069649,
+         "y": 0.75,
+         "z": 2.604508
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Place the loudspeaker 3.04 m from both listeners and never within 1.02 m.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ],
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w7edc6884c29d"
+   },
+   "kind": "emitter",
+   "scene": {
+    "bounds": {
+     "depth": 8.11,
+     "height": 3.32,
+     "width": 10.34
+    },
+    "discipline": "interior",
+    "id": "w7edc6884c29d",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": false,
+      "material": null,
+      "name": "Listener 1",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -2.23,
+       "y": 0.875,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o2",
+      "kind": "figure",
+      "locked": false,
+      "material": null,
+      "name": "Listener 2",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 2.27,
+       "y": 0.875,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Loudspeaker",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -2.39,
+       "y": 1.3,
+       "z": -1.2
+      },
+      "role": "sound-emitter",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.6,
+       "width": 0.4
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Absorber",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.75,
+       "z": 2.56
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.2,
+       "height": 1.5,
+       "width": 1.5
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 1.8293803239662756,
+     "missedByAfter": 0.007708149077270132,
+     "refs": [
+      "o3",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 3.04
+    },
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 1.7720266000927305,
+     "missedByAfter": 0.01375332103412319,
+     "refs": [
+      "o3",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 3.04
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-9758add9e5df08a9",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o2",
+        "position": {
+         "x": -0.903,
+         "y": 0.6,
+         "z": 0.599
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Visitors need 1.61 m between Vitrine A and Vitrine B. Keep the bench about 2.2 m from Vitrine B.",
+    "mayChange": {
+     "o2": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w04a9e200945e"
+   },
+   "kind": "exhibition",
+   "scene": {
+    "bounds": {
+     "depth": 11.38,
+     "height": 4.68,
+     "width": 15.24
+    },
+    "discipline": "architecture",
+    "id": "w04a9e200945e",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Vitrine A",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -3.81,
+       "y": 0.6,
+       "z": -0.18
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.8,
+       "height": 1.2,
+       "width": 1.2
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Vitrine B",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -1.61,
+       "y": 0.6,
+       "z": -0.18
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.8,
+       "height": 1.2,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Bench",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 2.14,
+       "y": 0.225,
+       "z": 2.5
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.45,
+       "height": 0.45,
+       "width": 1.6
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o4",
+      "kind": "wall",
+      "locked": true,
+      "material": null,
+      "name": "Partition",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 7.12,
+       "y": 1.25,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 3,
+       "height": 2.5,
+       "width": 0.2
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 0.8099999999999996,
+     "missedByAfter": 0.00043358604598964234,
+     "refs": [
+      "o1",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 3.01
+    },
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 2.4092190227846624,
+     "missedByAfter": 1.3879869007564674,
+     "refs": [
+      "o3",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 2.2
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-fb3c9482267bdb3b",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 6,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 0.924,
+         "y": 1.78,
+         "z": 1.923
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Camera A sees the actor from 3.55 m at a height of 1.78 m.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w39fcf1b519c5"
+   },
+   "kind": "film",
+   "scene": {
+    "bounds": {
+     "depth": 9.34,
+     "height": 4.86,
+     "width": 10.07
+    },
+    "discipline": "film",
+    "id": "w39fcf1b519c5",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Actor",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.02,
+       "y": 0.875,
+       "z": -1.51
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "wall",
+      "locked": true,
+      "material": null,
+      "name": "Flag",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.3,
+       "z": 0.82
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.1,
+       "height": 2.6,
+       "width": 1.13
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "cameras",
+      "id": "o3",
+      "kind": "camera",
+      "locked": false,
+      "material": null,
+      "name": "Camera A",
+      "notes": null,
+      "params": {
+       "aperture": 2.8,
+       "aspect": "16:9",
+       "focalLength": 35,
+       "focusDistance": 4,
+       "sensorFormat": "Super 35",
+       "sensorHeight": 14,
+       "sensorWidth": 24.9
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.45,
+       "z": 3.1
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.3,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Monitor cart",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -3.5,
+       "y": 0.6,
+       "z": 2.5
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.6,
+       "height": 1.2,
+       "width": 0.7
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 6
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": true,
+     "missedBy": 1.0600433837438024,
+     "missedByAfter": 2.8873122019934527e-05,
+     "refs": [
+      "o3",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 3.55
+    },
+    {
+     "kind": "height",
+     "met": true,
+     "missedBy": 0.33000000000000007,
+     "missedByAfter": 0,
+     "refs": [
+      "o3"
+     ],
+     "unit": "m",
+     "value": 1.78
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-b4ab8a819f32f2e7",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 5,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 0.113,
+         "y": 1.2,
+         "z": 0.745
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "The two starts must not see each other. Leave 2.4 m around each start, and put the cover 3.25 m from the flag.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "we793e4cf30ff"
+   },
+   "kind": "game",
+   "scene": {
+    "bounds": {
+     "depth": 11.22,
+     "height": 7.25,
+     "width": 15.02
+    },
+    "discipline": "game",
+    "id": "we793e4cf30ff",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Start blue",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -6.08,
+       "y": 0.875,
+       "z": 0.39
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o2",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Start red",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 6.08,
+       "y": 0.875,
+       "z": -0.68
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Cover",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.49,
+       "y": 1.2,
+       "z": 3.72
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 2.13,
+       "height": 2.4,
+       "width": 1.21
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Flag stand",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.75,
+       "z": -3.29
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.5,
+       "height": 1.5,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o5",
+      "kind": "ramp",
+      "locked": true,
+      "material": null,
+      "name": "Ramp",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -3.75,
+       "y": 0.3,
+       "z": -3.5
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 0.6,
+       "width": 1.5
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 5
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 3.7771046669307546,
+     "missedByAfter": 0.7865819699344643,
+     "refs": [
+      "o3",
+      "o4"
+     ],
+     "unit": "m",
+     "value": 3.25
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-f6feb0bab06c59b7",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o2",
+        "position": {
+         "x": 0,
+         "y": 1.61,
+         "z": -2.34
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Raise the screen so that its centre is at 1.61 m, 3.97 m from the visitor. Never closer than 1.81 m.",
+    "mayChange": {
+     "o2": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w5ad1befad690"
+   },
+   "kind": "immersive",
+   "scene": {
+    "bounds": {
+     "depth": 11.6,
+     "height": 4.89,
+     "width": 12.99
+    },
+    "discipline": "interior",
+    "id": "w5ad1befad690",
+    "objects": [
+     {
+      "asset": null,
+      "group": "world",
+      "id": "o1",
+      "kind": "volume",
+      "locked": false,
+      "material": null,
+      "name": "Projection volume",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.75,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 7,
+       "height": 3.5,
+       "width": 8
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Screen",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.1,
+       "z": -2.34
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.1,
+       "height": 1.6,
+       "width": 2.75
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o3",
+      "kind": "figure",
+      "locked": false,
+      "material": null,
+      "name": "Visitor",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.875,
+       "z": 1.84
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Plinth",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 3.16,
+       "y": 0.45,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.6,
+       "height": 0.9,
+       "width": 0.6
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "height",
+     "met": true,
+     "missedBy": 0.51,
+     "missedByAfter": 0,
+     "refs": [
+      "o2"
+     ],
+     "unit": "m",
+     "value": 1.61
+    },
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 0.20999999999999952,
+     "missedByAfter": 0.20999999999999952,
+     "refs": [
+      "o2",
+      "o3"
+     ],
+     "unit": "m",
+     "value": 3.97
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-99cc0d5523127709",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 1.7,
+         "y": 1.45,
+         "z": 0.864
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Camera A sees the actor from 3.4 m, past the flag, from either side.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "ca43de3a722c6"
+   },
+   "kind": "left-or-right",
+   "scene": {
+    "bounds": {
+     "depth": 10,
+     "height": 5,
+     "width": 10.99
+    },
+    "discipline": "film",
+    "id": "ca43de3a722c6",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Actor",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.875,
+       "z": -2.08
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "wall",
+      "locked": true,
+      "material": null,
+      "name": "Flag",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.3,
+       "z": -0.48
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.1,
+       "height": 2.6,
+       "width": 1.1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "cameras",
+      "id": "o3",
+      "kind": "camera",
+      "locked": false,
+      "material": null,
+      "name": "Camera A",
+      "notes": null,
+      "params": {
+       "aperture": 2.8,
+       "aspect": "16:9",
+       "focalLength": 35,
+       "focusDistance": 4,
+       "sensorFormat": "Super 35",
+       "sensorHeight": 14,
+       "sensorWidth": 24.9
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.45,
+       "z": 2.92
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.3,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 1.6,
+     "missedByAfter": 0.0004212025605290215,
+     "refs": [
+      "o3",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 3.4
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-2a95e059db5dc022",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 4,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 3.229,
+         "y": 4.86,
+         "z": 2.71
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Hang the key light at 4.86 m, 3.58 m in front of the performer.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w000970035308"
+   },
+   "kind": "lighting",
+   "scene": {
+    "bounds": {
+     "depth": 8.38,
+     "height": 7.14,
+     "width": 10.92
+    },
+    "discipline": "stage",
+    "id": "w000970035308",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": false,
+      "material": null,
+      "name": "Performer",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.89,
+       "y": 0.875,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "lights",
+      "id": "o2",
+      "kind": "lighting_position",
+      "locked": false,
+      "material": null,
+      "name": "Bar 1",
+      "notes": null,
+      "params": {
+       "height": 4.86,
+       "label": "LX1",
+       "length": 8,
+       "type": "bar"
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 4.885,
+       "z": 3
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.05,
+       "height": 0.05,
+       "width": 8
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "lights",
+      "id": "o3",
+      "kind": "fixture",
+      "locked": false,
+      "material": null,
+      "name": "Key light",
+      "notes": null,
+      "params": {
+       "address": 192,
+       "beamAngle": 18,
+       "channel": 55,
+       "colour": "#ffffff",
+       "focus": {
+        "x": 0.89,
+        "y": 0.875,
+        "z": 0
+       },
+       "mode": "standard",
+       "offset": 0,
+       "positionId": null,
+       "purpose": "key light",
+       "type": "wash",
+       "universe": 1
+      },
+      "parentId": null,
+      "position": {
+       "x": 3.48,
+       "y": 2.2,
+       "z": 3
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 0.4,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Stand",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 2.09,
+       "y": 0.5,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.5,
+       "height": 1,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 4
+   },
+   "wishes": [
+    {
+     "kind": "height",
+     "met": true,
+     "missedBy": 2.66,
+     "missedByAfter": 0,
+     "refs": [
+      "o3"
+     ],
+     "unit": "m",
+     "value": 4.86
+    },
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 0.3833445472227113,
+     "missedByAfter": 0.00019260294635436992,
+     "refs": [
+      "o3",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 3.58
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-b9992b5f129d2400",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 0,
+         "y": 4.41,
+         "z": 4.5
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "One key light at 4.41 m, 1.65 m from the actor and 1.65 m from the throne.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "c9fda7c0b8bab"
+   },
+   "kind": "lights-at-odds",
+   "scene": {
+    "bounds": {
+     "depth": 12,
+     "height": 8,
+     "width": 18
+    },
+    "discipline": "stage",
+    "id": "c9fda7c0b8bab",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Actor",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -3.39,
+       "y": 0.875,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "box",
+      "locked": true,
+      "material": null,
+      "name": "Throne",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 3.39,
+       "y": 1,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 2,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "lights",
+      "id": "o3",
+      "kind": "fixture",
+      "locked": false,
+      "material": null,
+      "name": "Key light",
+      "notes": null,
+      "params": {
+       "address": 222,
+       "beamAngle": 16,
+       "channel": 58,
+       "colour": "#ffffff",
+       "focus": {
+        "x": -3.39,
+        "y": 0.875,
+        "z": 0
+       },
+       "mode": "standard",
+       "offset": 0,
+       "positionId": null,
+       "purpose": "key light",
+       "type": "wash",
+       "universe": 1
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 2.2,
+       "z": 4.5
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 0.4,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 3.984012779538222,
+     "missedByAfter": 3.984012779538222,
+     "refs": [
+      "o3",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 1.65
+    },
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 3.984012779538222,
+     "missedByAfter": 3.984012779538222,
+     "refs": [
+      "o3",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 1.65
+    },
+    {
+     "kind": "height",
+     "met": true,
+     "missedBy": 2.21,
+     "missedByAfter": 0,
+     "refs": [
+      "o3"
+     ],
+     "unit": "m",
+     "value": 4.41
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-bbfbee2271bf5d90",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o2",
+        "position": {
+         "x": -0.736166,
+         "y": 0.5,
+         "z": -2.526619
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 0.92304,
+         "y": 0.95,
+         "z": -2.5461160000000005
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": 5.5177890000000005,
+         "y": 0.225,
+         "z": 2.025088
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Keep 2.0 m clear before the entrance. The planter and the totem stand 3 m apart.",
+    "mayChange": {
+     "o2": [
+      "position"
+     ],
+     "o3": [
+      "position"
+     ],
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "c77e197deb10f"
+   },
+   "kind": "obstructed-entrance",
+   "scene": {
+    "bounds": {
+     "depth": 10.41,
+     "height": 3.5,
+     "width": 14.06
+    },
+    "discipline": "architecture",
+    "id": "c77e197deb10f",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "opening",
+      "locked": true,
+      "material": null,
+      "name": "Entrance",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.11,
+       "y": 1.05,
+       "z": -5.08
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.2,
+       "height": 2.1,
+       "width": 1.8
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o2",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Planter",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -0.49,
+       "y": 0.5,
+       "z": -4.09
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.8,
+       "height": 1,
+       "width": 0.8
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Totem",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.71,
+       "y": 0.95,
+       "z": -4.15
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.8,
+       "height": 1.9,
+       "width": 0.8
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Bench",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 5.53,
+       "y": 0.225,
+       "z": 2
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.45,
+       "height": 0.45,
+       "width": 1.6
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 1.798500936329953,
+     "missedByAfter": 1.3406794512677787,
+     "refs": [
+      "o2",
+      "o3"
+     ],
+     "unit": "m",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-6f8a09064b0a1014",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o2",
+        "position": {
+         "x": 0.26789700000000005,
+         "y": 0.65,
+         "z": -3.208354
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 3.124454,
+         "y": 0.55,
+         "z": 0.515709
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Keep 1.51 m clear between the doorway and the display case. The case belongs 4.43 m from the reception desk.",
+    "mayChange": {
+     "o2": [
+      "position"
+     ],
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w278d556a494a"
+   },
+   "kind": "openings",
+   "scene": {
+    "bounds": {
+     "depth": 10.69,
+     "height": 4.02,
+     "width": 14.67
+    },
+    "discipline": "architecture",
+    "id": "w278d556a494a",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "opening",
+      "locked": false,
+      "material": null,
+      "name": "Doorway",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.46,
+       "y": 1.05,
+       "z": -5.22
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.2,
+       "height": 2.1,
+       "width": 2.07
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Display case",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.46,
+       "y": 0.65,
+       "z": -4.22
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.8,
+       "height": 1.3,
+       "width": 1.3
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Reception desk",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 3.14,
+       "y": 0.55,
+       "z": 0.5
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.7,
+       "height": 1.1,
+       "width": 1.4
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o4",
+      "kind": "column",
+      "locked": true,
+      "material": null,
+      "name": "Column",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -6.74,
+       "y": 1.5,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 3,
+       "width": 0.4
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 0.9977803934941951,
+     "missedByAfter": 0.26345961122688255,
+     "refs": [
+      "o2",
+      "o3"
+     ],
+     "unit": "m",
+     "value": 4.43
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-129eefa3fba20d88",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": 2.952344,
+         "y": 0.55,
+         "z": -1.023568
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Visitors pass Stop 1, Stop 2 and Stop 3 in that order. The way along the wall stays 1.59 m wide. Stop 2 is 3.34 m from Stop 1.",
+    "mayChange": {
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "cb71a7545cf27"
+   },
+   "kind": "restricted-route",
+   "scene": {
+    "bounds": {
+     "depth": 9,
+     "height": 3.5,
+     "width": 16.59
+    },
+    "discipline": "architecture",
+    "id": "cb71a7545cf27",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "wall",
+      "locked": true,
+      "material": null,
+      "name": "Long wall",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.5,
+       "z": -3.5
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.2,
+       "height": 3,
+       "width": 15.59
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o2",
+      "kind": "box",
+      "locked": true,
+      "material": null,
+      "name": "Stop 1",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -5.53,
+       "y": 0.55,
+       "z": -1.09
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": true,
+      "material": null,
+      "name": "Stop 3",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 4.15,
+       "y": 0.55,
+       "z": -1.09
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Stop 2",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 5.95,
+       "y": 0.55,
+       "z": -1.09
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 1,
+       "height": 1.1,
+       "width": 1
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 8.14,
+     "missedByAfter": 5.142604136994725,
+     "refs": [
+      "o2",
+      "o4"
+     ],
+     "unit": "m",
+     "value": 3.34
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-6f1236489596ff22",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 4,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": 0.43904699999999997,
+         "y": 1.2,
+         "z": 2.286985
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Both seats must see the performer. The flat belongs 4.15 m from the performer.",
+    "mayChange": {
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "wb33f857a1b12"
+   },
+   "kind": "sightlines",
+   "scene": {
+    "bounds": {
+     "depth": 11.42,
+     "height": 7.71,
+     "width": 13.03
+    },
+    "discipline": "stage",
+    "id": "wb33f857a1b12",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Performer",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -0.09,
+       "y": 0.875,
+       "z": -1.83
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o2",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Seat left",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -1.58,
+       "y": 0.875,
+       "z": 3.79
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o3",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Seat right",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 1.77,
+       "y": 0.875,
+       "z": 3.23
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Flat",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.6,
+       "y": 1.2,
+       "z": 0.82
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.2,
+       "height": 2.4,
+       "width": 1.47
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o5",
+      "kind": "column",
+      "locked": true,
+      "material": null,
+      "name": "Column",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -5.81,
+       "y": 2,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 4,
+       "width": 0.4
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 4
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 1.4116428282636324,
+     "missedByAfter": 0.0008380139959687227,
+     "refs": [
+      "o4",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 4.15
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-cfbadbdbe57c35a1",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o1",
+        "position": {
+         "x": 0.284354,
+         "y": 0.2,
+         "z": -0.49725300000000006
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      },
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 5.605288,
+         "y": 1.5,
+         "z": 0.060348
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Leave 1.48 m between the column and the flat. The flat belongs 5.32 m from the riser.",
+    "mayChange": {
+     "o1": [
+      "position"
+     ],
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "w0b3d8c4489b6"
+   },
+   "kind": "stage",
+   "scene": {
+    "bounds": {
+     "depth": 12.65,
+     "height": 5.59,
+     "width": 13.01
+    },
+    "discipline": "stage",
+    "id": "w0b3d8c4489b6",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Riser",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.31,
+       "y": 0.2,
+       "z": -0.55
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 2,
+       "height": 0.4,
+       "width": 3
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "column",
+      "locked": true,
+      "material": null,
+      "name": "Column",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 3.74,
+       "y": 2,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.5,
+       "height": 4,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o3",
+      "kind": "wall",
+      "locked": false,
+      "material": null,
+      "name": "Flat",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 4.74,
+       "y": 1.5,
+       "z": 0
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 2.4,
+       "height": 3,
+       "width": 0.2
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "cameras",
+      "id": "o4",
+      "kind": "camera",
+      "locked": false,
+      "material": null,
+      "name": "Camera 1",
+      "notes": null,
+      "params": {
+       "aperture": 2.8,
+       "aspect": "16:9",
+       "focalLength": 35,
+       "focusDistance": 4,
+       "sensorFormat": "Super 35",
+       "sensorHeight": 14,
+       "sensorWidth": 24.9
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.55,
+       "z": 3.89
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.3,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 0.8559883512696782,
+     "missedByAfter": 0.03007079463038398,
+     "refs": [
+      "o3",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 5.32
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-08e769dc5b747319",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": 0.18785399999999974,
+         "y": 4.9,
+         "z": 0.44606800000000013
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Hang the spot 3.45 m before the singer and 2.88 m before the drummer. The rig stays.",
+    "mayChange": {
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "cb9e8e8b1c6d2"
+   },
+   "kind": "turned-parent",
+   "scene": {
+    "bounds": {
+     "depth": 13,
+     "height": 7,
+     "width": 16
+    },
+    "discipline": "stage",
+    "id": "cb9e8e8b1c6d2",
+    "objects": [
+     {
+      "asset": null,
+      "group": "lights",
+      "id": "o1",
+      "kind": "lighting_position",
+      "locked": false,
+      "material": null,
+      "name": "Rig",
+      "notes": null,
+      "params": {
+       "height": 5,
+       "label": "LX1",
+       "length": 4,
+       "type": "bar"
+      },
+      "parentId": null,
+      "position": {
+       "x": -2.14,
+       "y": 5.025,
+       "z": 2.33
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": -44,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.05,
+       "height": 0.05,
+       "width": 4
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o2",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Singer",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0.86,
+       "y": 0.875,
+       "z": -2.92
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o3",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Drummer",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 4.21,
+       "y": 0.875,
+       "z": -2.35
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "lights",
+      "id": "o4",
+      "kind": "fixture",
+      "locked": false,
+      "material": null,
+      "name": "Spot",
+      "notes": null,
+      "params": {
+       "address": 190,
+       "beamAngle": 19,
+       "channel": 52,
+       "colour": "#ffffff",
+       "focus": {
+        "x": 0.86,
+        "y": 0.875,
+        "z": -2.92
+       },
+       "mode": "standard",
+       "offset": 0,
+       "positionId": null,
+       "purpose": "key light",
+       "type": "profile",
+       "universe": 1
+      },
+      "parentId": "o1",
+      "position": {
+       "x": -2.14,
+       "y": 4.9,
+       "z": 2.33
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 0.4,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 2.5966933112239117,
+     "missedByAfter": 0.01747993073019316,
+     "refs": [
+      "o4",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 3.45
+    },
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 5.008276110786183,
+     "missedByAfter": 2.018535975772762,
+     "refs": [
+      "o4",
+      "o3"
+     ],
+     "unit": "m",
+     "value": 2.88
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-b260c49d4a1628bc",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 0,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o4",
+        "position": {
+         "x": -1.374,
+         "y": 1.45,
+         "z": 2.129
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Camera B sees the whole actor from 5.31 m.",
+    "mayChange": {
+     "o4": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "c439cfa7d3b92"
+   },
+   "kind": "two-in-the-way",
+   "scene": {
+    "bounds": {
+     "depth": 11,
+     "height": 5,
+     "width": 11
+    },
+    "discipline": "film",
+    "id": "c439cfa7d3b92",
+    "objects": [
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o1",
+      "kind": "figure",
+      "locked": true,
+      "material": null,
+      "name": "Actor",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 0.875,
+       "z": -3
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o2",
+      "kind": "column",
+      "locked": true,
+      "material": null,
+      "name": "Column",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 2,
+       "z": -1.24
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.5,
+       "height": 4,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o3",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Prop cart",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -0.01,
+       "y": 0.95,
+       "z": 0.6
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.6,
+       "height": 1.9,
+       "width": 1.2
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "cameras",
+      "id": "o4",
+      "kind": "camera",
+      "locked": false,
+      "material": null,
+      "name": "Camera B",
+      "notes": null,
+      "params": {
+       "aperture": 2.8,
+       "aspect": "16:9",
+       "focalLength": 35,
+       "focusDistance": 4,
+       "sensorFormat": "Super 35",
+       "sensorHeight": 14,
+       "sensorWidth": 24.9
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.45,
+       "z": 3
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.3,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 0
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 0.6900000000000004,
+     "missedByAfter": 0.00014906047260154764,
+     "refs": [
+      "o4",
+      "o1"
+     ],
+     "unit": "m",
+     "value": 5.31
+    }
+   ]
+  },
+  {
+   "candidateId": "cand-308a926364478253",
+   "cueTicks": {},
+   "cues": [],
+   "edit": {
+    "baseRevision": 1,
+    "body": {
+     "actions": [
+      {
+       "kind": "operation",
+       "op": {
+        "id": "o3",
+        "position": {
+         "x": 0.055,
+         "y": 1.45,
+         "z": -0.301
+        },
+        "type": "move"
+       },
+       "units": {
+        "angle": "deg",
+        "length": "m"
+       }
+      }
+     ],
+     "kind": "edit",
+     "openQuestions": []
+    },
+    "contract": "scenographist-model.edit-request/v1",
+    "intent": "Keep the camera 4.37 m or more from the LED wall and 2.53 m from the actor. The actor stays 1.5 m from the wall.",
+    "mayChange": {
+     "o3": [
+      "position"
+     ]
+    },
+    "projectId": "synthetic",
+    "sceneDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sceneId": "wa98c3f4fd388"
+   },
+   "kind": "virtual-production",
+   "scene": {
+    "bounds": {
+     "depth": 11.93,
+     "height": 5.78,
+     "width": 10.31
+    },
+    "discipline": "film",
+    "id": "wa98c3f4fd388",
+    "objects": [
+     {
+      "asset": null,
+      "group": "set",
+      "id": "o1",
+      "kind": "wall",
+      "locked": true,
+      "material": null,
+      "name": "LED wall",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 2,
+       "z": -5.37
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.2,
+       "height": 4,
+       "width": 7.11
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "people",
+      "id": "o2",
+      "kind": "figure",
+      "locked": false,
+      "material": null,
+      "name": "Actor",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": -0.03,
+       "y": 0.875,
+       "z": -2.83
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.3,
+       "height": 1.75,
+       "width": 0.5
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "cameras",
+      "id": "o3",
+      "kind": "camera",
+      "locked": false,
+      "material": null,
+      "name": "Camera A",
+      "notes": null,
+      "params": {
+       "aperture": 2.8,
+       "aspect": "16:9",
+       "focalLength": 35,
+       "focusDistance": 4,
+       "sensorFormat": "Super 35",
+       "sensorHeight": 14,
+       "sensorWidth": 24.9
+      },
+      "parentId": null,
+      "position": {
+       "x": 0,
+       "y": 1.45,
+       "z": -1.94
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.4,
+       "height": 0.3,
+       "width": 0.3
+      },
+      "status": "blockout",
+      "visible": true
+     },
+     {
+      "asset": null,
+      "group": "props",
+      "id": "o4",
+      "kind": "box",
+      "locked": false,
+      "material": null,
+      "name": "Lens case",
+      "notes": null,
+      "params": {},
+      "parentId": null,
+      "position": {
+       "x": 3.5,
+       "y": 0.25,
+       "z": 2
+      },
+      "role": "",
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "size": {
+       "depth": 0.5,
+       "height": 0.5,
+       "width": 0.8
+      },
+      "status": "blockout",
+      "visible": true
+     }
+    ],
+    "revision": 1
+   },
+   "wishes": [
+    {
+     "kind": "distance",
+     "met": false,
+     "missedBy": 1.639494525564272,
+     "missedByAfter": 0.00042802703416189303,
+     "refs": [
+      "o3",
+      "o2"
+     ],
+     "unit": "m",
+     "value": 2.53
+    }
+   ]
+  }
+ ]
+}

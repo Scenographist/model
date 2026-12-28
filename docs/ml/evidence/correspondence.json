@@ -1,0 +1,287 @@
+{
+ "schema": "scenographist.visual-correspondence-record.v1",
+ "evidence": "synthetic",
+ "device": "cpu",
+ "python": "3.13.18",
+ "numpy": "2.5.5",
+ "exact": {
+  "scenes": {
+   "doorway": {
+    "asked": 777351,
+    "right": 771864,
+    "saidSeenButNot": 176,
+    "ofThoseNotBesideAnEdge": 0,
+    "seenBesideAnEdge": 13444,
+    "saidNotSeenButIs": 0,
+    "noAnswer": 5311,
+    "pairs": 12,
+    "farthestPixel": 2.1e-05,
+    "leastOverlap": 0.8056,
+    "meanOverlap": 0.9766,
+    "regions": 30
+   },
+   "twins": {
+    "asked": 705183,
+    "right": 693527,
+    "saidSeenButNot": 1079,
+    "ofThoseNotBesideAnEdge": 19,
+    "seenBesideAnEdge": 20622,
+    "saidNotSeenButIs": 31,
+    "noAnswer": 10546,
+    "pairs": 12,
+    "farthestPixel": 2.9e-05,
+    "leastOverlap": 0.8559,
+    "meanOverlap": 0.9679,
+    "regions": 72
+   },
+   "stage": {
+    "asked": 591954,
+    "right": 581580,
+    "saidSeenButNot": 497,
+    "ofThoseNotBesideAnEdge": 3,
+    "seenBesideAnEdge": 27842,
+    "saidNotSeenButIs": 1,
+    "noAnswer": 9876,
+    "pairs": 12,
+    "farthestPixel": 2.3e-05,
+    "leastOverlap": 0.8666,
+    "meanOverlap": 0.9642,
+    "regions": 70
+   },
+   "tilted": {
+    "asked": 837270,
+    "right": 823724,
+    "saidSeenButNot": 1151,
+    "ofThoseNotBesideAnEdge": 5,
+    "seenBesideAnEdge": 21893,
+    "saidNotSeenButIs": 46,
+    "noAnswer": 12349,
+    "pairs": 12,
+    "farthestPixel": 2.2e-05,
+    "leastOverlap": 0.7824,
+    "meanOverlap": 0.9748,
+    "regions": 48
+   }
+  },
+  "reasons": {
+   "AT_AN_EDGE": 37660,
+   "NOT_THERE": 422
+  }
+ },
+ "association": {
+  "geometry": {
+   "must": 214,
+   "found": 213,
+   "wrong": 0,
+   "regions": 225,
+   "matched": 218,
+   "not-visible": 6,
+   "ambiguous": 1,
+   "accuracy": 0.9953,
+   "falseShare": 0.0
+  },
+  "geometry with fair noise": {
+   "must": 214,
+   "found": 187,
+   "wrong": 0,
+   "regions": 225,
+   "matched": 187,
+   "not-visible": 32,
+   "ambiguous": 6,
+   "accuracy": 0.8738,
+   "falseShare": 0.0
+  },
+  "colour": {
+   "must": 214,
+   "found": 154,
+   "wrong": 0,
+   "regions": 225,
+   "matched": 162,
+   "not-visible": 3,
+   "ambiguous": 60,
+   "accuracy": 0.7196,
+   "falseShare": 0.0
+  },
+  "colour, always answers": {
+   "must": 214,
+   "found": 166,
+   "wrong": 51,
+   "regions": 225,
+   "matched": 225,
+   "accuracy": 0.7757,
+   "falseShare": 0.2267
+  }
+ },
+ "noise": {
+  "good": {
+   "asked": 136402,
+   "right": 128719,
+   "saidSeenButNot": 55,
+   "ofThoseNotBesideAnEdge": 55,
+   "seenBesideAnEdge": 0,
+   "saidNotSeenButIs": 9,
+   "noAnswer": 7619,
+   "holds": {
+    "50": 0.4854,
+    "90": 0.8851,
+    "95": 0.9364
+   },
+   "independentPairs": 576,
+   "calibrationError": 0.0149,
+   "medianRadius95Pixels": 1.83
+  },
+  "fair": {
+   "asked": 136006,
+   "right": 100801,
+   "saidSeenButNot": 24,
+   "ofThoseNotBesideAnEdge": 24,
+   "seenBesideAnEdge": 0,
+   "saidNotSeenButIs": 6,
+   "noAnswer": 35175,
+   "holds": {
+    "50": 0.493,
+    "90": 0.898,
+    "95": 0.9476
+   },
+   "independentPairs": 576,
+   "calibrationError": 0.007,
+   "medianRadius95Pixels": 7.18
+  },
+  "poor": {
+   "asked": 135274,
+   "right": 24300,
+   "saidSeenButNot": 5,
+   "ofThoseNotBesideAnEdge": 5,
+   "seenBesideAnEdge": 0,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 110969,
+   "holds": {
+    "50": 0.5032,
+    "90": 0.919,
+    "95": 0.9599
+   },
+   "independentPairs": 576,
+   "calibrationError": 0.019,
+   "medianRadius95Pixels": 20.5
+  }
+ },
+ "revisions": {
+  "cube pushed 40 cm aside": {
+   "expected": "moved",
+   "found": "moved",
+   "repainted": false,
+   "asked": 55348,
+   "right": 54830,
+   "saidSeenButNot": 26,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1691,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 492,
+   "silentWithoutChanges": 55348
+  },
+  "cube turned by 30 degrees": {
+   "expected": "moved",
+   "found": "moved",
+   "repainted": false,
+   "asked": 55348,
+   "right": 54823,
+   "saidSeenButNot": 30,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1895,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 495,
+   "silentWithoutChanges": 55348
+  },
+  "cube painted": {
+   "expected": "same",
+   "found": "same",
+   "repainted": true,
+   "asked": 55348,
+   "right": 54913,
+   "saidSeenButNot": 28,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1734,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 407,
+   "silentWithoutChanges": 55348
+  },
+  "crate from behind the wall into the open": {
+   "expected": "moved",
+   "found": "moved",
+   "repainted": false,
+   "asked": 63764,
+   "right": 63317,
+   "saidSeenButNot": 33,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1338,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 414,
+   "silentWithoutChanges": 63764
+  },
+  "plinth moved and painted": {
+   "expected": "moved",
+   "found": "moved",
+   "repainted": true,
+   "asked": 44984,
+   "right": 44426,
+   "saidSeenButNot": 26,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1938,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 532,
+   "silentWithoutChanges": 44984
+  },
+  "lamp made larger": {
+   "expected": "reshaped",
+   "found": "reshaped",
+   "repainted": false,
+   "asked": 44984,
+   "right": 44319,
+   "saidSeenButNot": 15,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1940,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 650,
+   "silentWithoutChanges": 44984
+  },
+  "plinth gone": {
+   "expected": "gone",
+   "found": "gone",
+   "repainted": false,
+   "asked": 44984,
+   "right": 44534,
+   "saidSeenButNot": 16,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1757,
+   "saidNotSeenButIs": 0,
+   "noAnswer": 434,
+   "silentWithoutChanges": 44984
+  },
+  "table whole, moved": {
+   "expected": "moved",
+   "found": "moved",
+   "repainted": false,
+   "asked": 63368,
+   "right": 62422,
+   "saidSeenButNot": 70,
+   "ofThoseNotBesideAnEdge": 0,
+   "seenBesideAnEdge": 1645,
+   "saidNotSeenButIs": 5,
+   "noAnswer": 871,
+   "silentWithoutChanges": 63368
+  }
+ },
+ "cost": {
+  "320": {
+   "pixels": 76800,
+   "medianMs": 105.6,
+   "peakMiB": 35.1
+  },
+  "640": {
+   "pixels": 307200,
+   "medianMs": 468.9,
+   "peakMiB": 140.1
+  }
+ },
+ "learnedEncoder": "not run: none is admitted"
+}
