@@ -39,6 +39,7 @@ cd ml && uv run --locked sceno-ml train configs/compact-set.v1.json --data ../..
 ```
 
 - It takes at most 2,000 steps or 5 minutes, on the CPU, without the network.
+- It reads one row at a time and keeps the features in an unnamed temporary file, about 1.3 KB for each list. What that costs: [streaming](streaming.md).
 - Ctrl+C cancels it at the next step, and `kill` pauses it after the epoch. The last two finished epochs stay, as `epoch-0007` and so on, and there is no `best`. `state` says how it ended, and `ranker-run-1/run.jsonl` has every step on the way.
 - A run that is out of time gives no ranker either.
 - When the permission is withdrawn, the run ends at the next step and its files are removed.
@@ -60,7 +61,7 @@ cd ml && uv run --locked sceno-ml measure ../../ranker-run-1/best CHECKPOINT_SHA
 ## What the owner has to add first
 
 1. A reviewed change of `REVIEWED_AUTHORITY`: the public keys, and where the epoch, the approvals and the kill switch are read.
-2. A decision that synthetic data may be used for training. The samples themselves say `not-granted`, and stay so: the permission is in the grant.
+2. ~~A decision that synthetic data may be used for training.~~ The owner decided on 28 December 2026 that it may. This covers the made-up scenes and cues of this repository and nothing else. The samples themselves still say `not-granted`, and stay so: a permission is in a grant, for one run. **It starts nothing: 1 is still open, and so is a signed grant.**
 
 ## Going back
 
