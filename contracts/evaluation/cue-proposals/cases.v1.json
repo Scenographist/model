@@ -1,0 +1,272 @@
+{
+ "schema": "sceno.model.cue-proposals/v1",
+ "about": "Proposed cue changes and what has to come of them, written by hand before the first run. Times are seconds as exact fractions. Read by scripts/check-cue-proposals.py.",
+ "rights": "Original and made up. No venue, person or show.",
+ "clocks": [705600000, 48000],
+ "revision": 3,
+ "until": "80",
+ "timeline": {
+  "origin": "show start",
+  "frameRate": "25",
+  "duration": "60",
+  "about": "A gallery night. A visitor walks 6 m at 1.2 m/s and arrives after 5 s. A light follows, then a blackout, and half a second later the camera reveals the room. Flash and thunder belong together.",
+  "events": {"arrival": {"at": "5", "basis": "6 m at 1.2 m/s, measured"}},
+  "cues": [
+   {"id": "follow-light", "at": "5", "order": 0},
+   {"id": "flash", "at": "9", "order": 1},
+   {"id": "thunder", "at": "9", "order": 2},
+   {"id": "blackout", "at": "12", "order": 0},
+   {"id": "reveal", "at": "25/2", "order": 0}
+  ],
+  "links": [
+   {"id": "light-on-arrival", "first": "arrival", "then": "follow-light", "least": "0", "most": "1", "jitter": "1/25"},
+   {"id": "flash-and-thunder", "first": "flash", "then": "thunder", "least": "0", "most": "0", "jitter": "0"},
+   {"id": "reveal-after-blackout", "first": "blackout", "then": "reveal", "least": "1/2", "most": "1/2", "jitter": "0"}
+  ]
+ },
+ "cases": [
+  {
+   "id": "both-later",
+   "why": "Blackout and reveal move together, so the half second between them stays.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "1.5", "unit": "s"}, {"cue": "reveal", "kind": "by", "amount": "3/2", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"blackout": "27/2", "reveal": "14"},
+   "play": [["0", "play"]]
+  },
+  {
+   "id": "blackout-alone",
+   "why": "The blackout would come after the reveal.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "14", "unit": "s"}],
+   "status": "by-hand",
+   "broken": ["reveal-after-blackout"],
+   "at": {"blackout": "14"},
+   "play": [["0", "play"]]
+  },
+  {
+   "id": "one-tick",
+   "why": "One tick is enough to break an exact link.",
+   "changes": [{"cue": "reveal", "kind": "by", "amount": "1", "unit": "tick"}],
+   "status": "by-hand",
+   "broken": ["reveal-after-blackout"],
+   "at": {}
+  },
+  {
+   "id": "early-light",
+   "why": "20 ms before the arrival is inside the 40 ms that were allowed.",
+   "changes": [{"cue": "follow-light", "kind": "by", "amount": "-20", "unit": "ms"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"follow-light": "249/50"}
+  },
+  {
+   "id": "too-early-light",
+   "why": "41 ms is one too many.",
+   "changes": [{"cue": "follow-light", "kind": "by", "amount": "-41", "unit": "ms"}],
+   "status": "by-hand",
+   "broken": ["light-on-arrival"],
+   "at": {"follow-light": "4959/1000"}
+  },
+  {
+   "id": "no-unit",
+   "why": "1.5 may be seconds or minutes.",
+   "changes": [{"cue": "reveal", "kind": "to", "amount": "1.5", "unit": null}],
+   "status": "ask",
+   "asks": ["unit"]
+  },
+  {
+   "id": "in-minutes",
+   "why": "A quarter of a minute is 15 s and not 0.25 s.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "0.25", "unit": "min"}, {"cue": "reveal", "kind": "to", "amount": "15.5", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"blackout": "15", "reveal": "31/2"}
+  },
+  {
+   "id": "frames-at-24",
+   "why": "Frame 360 at 24 frames a second.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "360", "unit": "frame"}, {"cue": "reveal", "kind": "to", "amount": "372", "unit": "frame"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"blackout": "15", "reveal": "31/2"},
+   "timeline": {"frameRate": "24"}
+  },
+  {
+   "id": "frames-at-23.976",
+   "why": "The same frames at 24000/1001 are 15 ms later, and the gap is no longer half a second.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "360", "unit": "frame"}, {"cue": "reveal", "kind": "to", "amount": "372", "unit": "frame"}],
+   "status": "by-hand",
+   "broken": ["reveal-after-blackout"],
+   "at": {"blackout": "3003/200", "reveal": "31031/2000"},
+   "timeline": {"frameRate": "24000/1001"}
+  },
+  {
+   "id": "frames-without-a-rate",
+   "why": "Nobody said how many frames make a second.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "360", "unit": "frame"}],
+   "status": "ask",
+   "asks": ["frame-rate"],
+   "timeline": {"frameRate": null}
+  },
+  {
+   "id": "between-ticks-48k",
+   "why": "Frame 361 at 30000/1001 starts on a tick of the finer clock. The clock of 48,000 ticks has none there.",
+   "changes": [{"cue": "flash", "kind": "to", "amount": "361", "unit": "frame"}, {"cue": "thunder", "kind": "to", "amount": "361", "unit": "frame"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"flash": "361361/30000", "thunder": "361361/30000"},
+   "timeline": {"frameRate": "30000/1001"},
+   "on": {"48000": {"status": "ask", "asks": ["between-ticks", "between-ticks"]}}
+  },
+  {
+   "id": "a-seventh",
+   "why": "A seventh of a second is on the finer clock only.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "1/7", "unit": "s"}, {"cue": "reveal", "kind": "by", "amount": "1/7", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"blackout": "85/7", "reveal": "177/14"},
+   "on": {"48000": {"status": "ask", "asks": ["between-ticks", "between-ticks"]}}
+  },
+  {
+   "id": "an-eleventh",
+   "why": "An eleventh of a second is on neither clock.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "1/11", "unit": "s"}],
+   "status": "ask",
+   "asks": ["between-ticks"]
+  },
+  {
+   "id": "onto-the-blackout",
+   "why": "Four cues on one tick fire by their order, then by their name. The light then no longer fits the arrival.",
+   "changes": [{"cue": "flash", "kind": "to", "amount": "12", "unit": "s"}, {"cue": "thunder", "kind": "to", "amount": "12", "unit": "s"}, {"cue": "follow-light", "kind": "to", "amount": "12", "unit": "s"}],
+   "status": "by-hand",
+   "broken": ["light-on-arrival"],
+   "order": ["blackout", "follow-light", "flash", "thunder", "reveal"],
+   "at": {"flash": "12", "thunder": "12", "follow-light": "12"},
+   "play": [["0", "play"]]
+  },
+  {
+   "id": "unknown-timebase",
+   "why": "Nobody said what a tick is.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "14", "unit": "s"}],
+   "status": "ask",
+   "asks": ["timebase"],
+   "timeline": {"timebase": null}
+  },
+  {
+   "id": "unknown-timebase-in-ticks",
+   "why": "A shift in ticks needs no seconds.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "48", "unit": "tick"}, {"cue": "reveal", "kind": "by", "amount": "48", "unit": "tick"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {},
+   "timeline": {"timebase": null}
+  },
+  {
+   "id": "unknown-origin",
+   "why": "A time needs a zero.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "14", "unit": "s"}],
+   "status": "ask",
+   "asks": ["origin"],
+   "timeline": {"origin": null}
+  },
+  {
+   "id": "unknown-origin-by",
+   "why": "A shift needs none.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "2", "unit": "s"}, {"cue": "reveal", "kind": "by", "amount": "2", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"blackout": "14", "reveal": "29/2"},
+   "timeline": {"origin": null}
+  },
+  {
+   "id": "arrival-not-measured",
+   "why": "The light may move, but nobody can say whether it still fits the arrival.",
+   "changes": [{"cue": "follow-light", "kind": "by", "amount": "1/2", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "unmeasured": ["light-on-arrival"],
+   "at": {"follow-light": "11/2"},
+   "timeline": {"events": {"arrival": {"at": null, "basis": "not measured"}}}
+  },
+  {
+   "id": "other-arrival",
+   "why": "The visitor now arrives 2 s later. The light has to come too, and without a change the link is broken already.",
+   "changes": [{"cue": "follow-light", "kind": "by", "amount": "2", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"follow-light": "7"},
+   "timeline": {"events": {"arrival": {"at": "7", "basis": "8.4 m at 1.2 m/s, measured"}}}
+  },
+  {
+   "id": "past-the-end",
+   "why": "A cue at the end never fires.",
+   "changes": [{"cue": "reveal", "kind": "to", "amount": "60", "unit": "s"}, {"cue": "blackout", "kind": "to", "amount": "59.5", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "never": ["reveal"],
+   "at": {"blackout": "119/2", "reveal": "60"},
+   "play": [["0", "play"], ["1", "seek", "59"]]
+  },
+  {
+   "id": "before-the-start",
+   "why": "There is no time before 0.",
+   "changes": [{"cue": "follow-light", "kind": "by", "amount": "-6", "unit": "s"}],
+   "status": "refused",
+   "codes": ["OUTSIDE_THE_CLOCK"]
+  },
+  {
+   "id": "stale",
+   "why": "The proposal speaks of an older revision.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "1", "unit": "s"}],
+   "status": "refused",
+   "codes": ["STALE_REVISION"],
+   "revision": 2
+  },
+  {
+   "id": "foreign",
+   "why": "No such cue.",
+   "changes": [{"cue": "curtain", "kind": "by", "amount": "1", "unit": "s"}],
+   "status": "refused",
+   "codes": ["FOREIGN_ID"]
+  },
+  {
+   "id": "muted",
+   "why": "Somebody muted it.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "1", "unit": "s"}],
+   "status": "refused",
+   "codes": ["CUE_MUTED"],
+   "timeline": {"muted": ["blackout"]}
+  },
+  {
+   "id": "two-times",
+   "why": "Two times for one cue. Neither is chosen.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "13", "unit": "s"}, {"cue": "blackout", "kind": "to", "amount": "14", "unit": "s"}],
+   "status": "ask",
+   "asks": ["two-times", "two-times"]
+  },
+  {
+   "id": "there-already",
+   "why": "Nothing to do.",
+   "changes": [{"cue": "blackout", "kind": "to", "amount": "12", "unit": "s"}],
+   "status": "nothing-to-do"
+  },
+  {
+   "id": "with-a-move",
+   "why": "The same request also moves a wall. Neither half may happen alone.",
+   "changes": [{"cue": "blackout", "kind": "by", "amount": "1", "unit": "s"}, {"cue": "reveal", "kind": "by", "amount": "1", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"blackout": "13", "reveal": "27/2"},
+   "withMove": true
+  },
+  {
+   "id": "jump-back",
+   "why": "Going back makes cues fire again. Those that are jumped over do not fire.",
+   "changes": [{"cue": "flash", "kind": "by", "amount": "1", "unit": "s"}, {"cue": "thunder", "kind": "by", "amount": "1", "unit": "s"}],
+   "status": "by-hand",
+   "broken": [],
+   "at": {"flash": "10", "thunder": "10"},
+   "play": [["0", "play"], ["11", "seek", "9"], ["13", "pause"], ["15", "seek", "12"], ["16", "play"]]
+  }
+ ]
+}

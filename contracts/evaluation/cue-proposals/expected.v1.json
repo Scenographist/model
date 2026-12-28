@@ -1,0 +1,27 @@
+{
+ "about": "From exact fractions, by scripts/check-cue-proposals.py --write. The Rust clock and the product's playback have to give the same.",
+ "replays": [
+  {"case": "both-later", "clock": 705600000, "duration": 42336000000, "cues": [["follow-light", 3528000000, 0], ["flash", 6350400000, 1], ["thunder", 6350400000, 2], ["blackout", 9525600000, 0], ["reveal", 9878400000, 0]], "commands": [[0, "play", 0]], "until": 56448000000, "fired": [[3528000000, "follow-light"], [6350400000, "flash"], [6350400000, "thunder"], [9525600000, "blackout"], [9878400000, "reveal"]]},
+  {"case": "both-later", "clock": 48000, "duration": 2880000, "cues": [["follow-light", 240000, 0], ["flash", 432000, 1], ["thunder", 432000, 2], ["blackout", 648000, 0], ["reveal", 672000, 0]], "commands": [[0, "play", 0]], "until": 3840000, "fired": [[240000, "follow-light"], [432000, "flash"], [432000, "thunder"], [648000, "blackout"], [672000, "reveal"]]},
+  {"case": "blackout-alone", "clock": 705600000, "duration": 42336000000, "cues": [["follow-light", 3528000000, 0], ["flash", 6350400000, 1], ["thunder", 6350400000, 2], ["blackout", 9878400000, 0], ["reveal", 8820000000, 0]], "commands": [[0, "play", 0]], "until": 56448000000, "fired": [[3528000000, "follow-light"], [6350400000, "flash"], [6350400000, "thunder"], [8820000000, "reveal"], [9878400000, "blackout"]]},
+  {"case": "blackout-alone", "clock": 48000, "duration": 2880000, "cues": [["follow-light", 240000, 0], ["flash", 432000, 1], ["thunder", 432000, 2], ["blackout", 672000, 0], ["reveal", 600000, 0]], "commands": [[0, "play", 0]], "until": 3840000, "fired": [[240000, "follow-light"], [432000, "flash"], [432000, "thunder"], [600000, "reveal"], [672000, "blackout"]]},
+  {"case": "onto-the-blackout", "clock": 705600000, "duration": 42336000000, "cues": [["follow-light", 8467200000, 0], ["flash", 8467200000, 1], ["thunder", 8467200000, 2], ["blackout", 8467200000, 0], ["reveal", 8820000000, 0]], "commands": [[0, "play", 0]], "until": 56448000000, "fired": [[8467200000, "blackout"], [8467200000, "follow-light"], [8467200000, "flash"], [8467200000, "thunder"], [8820000000, "reveal"]]},
+  {"case": "onto-the-blackout", "clock": 48000, "duration": 2880000, "cues": [["follow-light", 576000, 0], ["flash", 576000, 1], ["thunder", 576000, 2], ["blackout", 576000, 0], ["reveal", 600000, 0]], "commands": [[0, "play", 0]], "until": 3840000, "fired": [[576000, "blackout"], [576000, "follow-light"], [576000, "flash"], [576000, "thunder"], [600000, "reveal"]]},
+  {"case": "past-the-end", "clock": 705600000, "duration": 42336000000, "cues": [["follow-light", 3528000000, 0], ["flash", 6350400000, 1], ["thunder", 6350400000, 2], ["blackout", 41983200000, 0], ["reveal", 42336000000, 0]], "commands": [[0, "play", 0], [705600000, "seek", 41630400000]], "until": 56448000000, "fired": [[1058400000, "blackout"]]},
+  {"case": "past-the-end", "clock": 48000, "duration": 2880000, "cues": [["follow-light", 240000, 0], ["flash", 432000, 1], ["thunder", 432000, 2], ["blackout", 2856000, 0], ["reveal", 2880000, 0]], "commands": [[0, "play", 0], [48000, "seek", 2832000]], "until": 3840000, "fired": [[72000, "blackout"]]},
+  {"case": "jump-back", "clock": 705600000, "duration": 42336000000, "cues": [["follow-light", 3528000000, 0], ["flash", 7056000000, 1], ["thunder", 7056000000, 2], ["blackout", 8467200000, 0], ["reveal", 8820000000, 0]], "commands": [[0, "play", 0], [7761600000, "seek", 6350400000], [9172800000, "pause", 0], [10584000000, "seek", 8467200000], [11289600000, "play", 0]], "until": 56448000000, "fired": [[3528000000, "follow-light"], [7056000000, "flash"], [7056000000, "thunder"], [8467200000, "flash"], [8467200000, "thunder"], [11289600000, "blackout"], [11642400000, "reveal"]]},
+  {"case": "jump-back", "clock": 48000, "duration": 2880000, "cues": [["follow-light", 240000, 0], ["flash", 480000, 1], ["thunder", 480000, 2], ["blackout", 576000, 0], ["reveal", 600000, 0]], "commands": [[0, "play", 0], [528000, "seek", 432000], [624000, "pause", 0], [720000, "seek", 576000], [768000, "play", 0]], "until": 3840000, "fired": [[240000, "follow-light"], [480000, "flash"], [480000, "thunder"], [576000, "flash"], [576000, "thunder"], [768000, "blackout"], [792000, "reveal"]]}
+ ],
+ "frames": [
+  [705600000, 360, 24, 1, 10584000000],
+  [705600000, 372, 24, 1, 10936800000],
+  [48000, 360, 24, 1, 720000],
+  [48000, 372, 24, 1, 744000],
+  [705600000, 360, 24000, 1001, 10594584000],
+  [705600000, 372, 24000, 1001, 10947736800],
+  [48000, 360, 24000, 1001, 720720],
+  [48000, 372, 24000, 1001, 744744],
+  [705600000, 361, 30000, 1001, 8499210720],
+  [48000, 361, 30000, 1001, null]
+ ]
+}
