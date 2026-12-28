@@ -1,0 +1,752 @@
+{
+ "schema": "sceno.model.planner-search-tasks/v1",
+ "seed": "planner-search-development-1",
+ "byKind": [
+  {
+   "id": "forest-hidden-clue-0",
+   "sha256": "1791cf7152f33676020a8fa6fffb3f977cc7f0426ae5fbc78422037f69d01395",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 76
+   }
+  },
+  {
+   "id": "forest-hidden-clue-1",
+   "sha256": "26f3b119df0616e61d9471d1c28cdfc9d2fd43578b467512835fd26ade5afb4b",
+   "kind": "plain",
+   "truth": {
+    "finished": 69,
+    "best": 3.989361,
+    "trap": false,
+    "conflict": false,
+    "states": 172
+   }
+  },
+  {
+   "id": "forest-hidden-clue-2",
+   "sha256": "b7f000c4792e79ad800b016721743d04482861dc1a7f5e5db3b9f32f33a11138",
+   "kind": "plain",
+   "truth": {
+    "finished": 55,
+    "best": 7.837196,
+    "trap": false,
+    "conflict": false,
+    "states": 172
+   }
+  },
+  {
+   "id": "forest-hidden-clue-3",
+   "sha256": "27e6de86d402b4b576bb8f1ac568bcb6199e55170c8d42e4490e7a5f18a02ca3",
+   "kind": "conflict",
+   "truth": {
+    "finished": 51,
+    "best": 8.332045,
+    "trap": false,
+    "conflict": true,
+    "states": 174
+   }
+  },
+  {
+   "id": "forest-hidden-clue-4",
+   "sha256": "b7dfe280312256ce205ddf4f01b04a3bb45000b1dc0df9d1879ac18edd1e0065",
+   "kind": "conflict",
+   "truth": {
+    "finished": 32,
+    "best": 7.658602999999999,
+    "trap": false,
+    "conflict": true,
+    "states": 104
+   }
+  },
+  {
+   "id": "forest-hidden-clue-12",
+   "sha256": "7a284b14508c04d0c4a7cbb4cdd9467e0f0007d98408d9404fd4deaeca2764c5",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 57
+   }
+  },
+  {
+   "id": "gallery-plinths-0",
+   "sha256": "81cbdeaec80271edc99506052db5b02121091800c9acdc0956fd8f6e5b3b13cf",
+   "kind": "conflict",
+   "truth": {
+    "finished": 10,
+    "best": 3.946954,
+    "trap": false,
+    "conflict": true,
+    "states": 142
+   }
+  },
+  {
+   "id": "gallery-plinths-1",
+   "sha256": "7065a7d78559d047074e156683749dd9961c3cacd5ee6cddbd40c1eab60f5c52",
+   "kind": "conflict",
+   "truth": {
+    "finished": 31,
+    "best": 4.996554,
+    "trap": false,
+    "conflict": true,
+    "states": 206
+   }
+  },
+  {
+   "id": "gallery-plinths-2",
+   "sha256": "b4683ed198684d2ace90fe195858c1667c30e78d772754d57179fadfc4b3409d",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 70
+   }
+  },
+  {
+   "id": "gallery-plinths-4",
+   "sha256": "c1cb377e27a89f6b9415bfacc4721b2db690989884774a5f2e68ade77fe862a5",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 113
+   }
+  },
+  {
+   "id": "gallery-plinths-8",
+   "sha256": "74e0e642b6dfcfaf2ee2d15eacc9e520bd1c0f52ffdd8e87add094ee0b2ba497",
+   "kind": "trap",
+   "truth": {
+    "finished": 4,
+    "best": 3.458479,
+    "trap": true,
+    "conflict": true,
+    "states": 100
+   }
+  },
+  {
+   "id": "gallery-plinths-13",
+   "sha256": "9fe0f95d293fc1ed466f304970af4652b2564087ce8cd278080836a7188b8816",
+   "kind": "trap",
+   "truth": {
+    "finished": 1,
+    "best": 6.236968,
+    "trap": true,
+    "conflict": false,
+    "states": 65
+   }
+  },
+  {
+   "id": "gallery-plinths-17",
+   "sha256": "a65a9426f6473abe52bf9d2e136f7b118f7acaa32eb0a0764ec01fae00394620",
+   "kind": "trap",
+   "truth": {
+    "finished": 18,
+    "best": 2.544256,
+    "trap": true,
+    "conflict": true,
+    "states": 164
+   }
+  },
+  {
+   "id": "gallery-plinths-27",
+   "sha256": "51685b3ddaf0b96cfc499b5f0a9eef85dd88a91748b739db2a39239485186a07",
+   "kind": "plain",
+   "truth": {
+    "finished": 48,
+    "best": 0.773144,
+    "trap": false,
+    "conflict": false,
+    "states": 252
+   }
+  },
+  {
+   "id": "gallery-plinths-115",
+   "sha256": "588a4c345d4840469d7498b6d6eed553ed52951f965f1ca9e3377e4d8b0caff0",
+   "kind": "plain",
+   "truth": {
+    "finished": 4,
+    "best": 2.8354530000000002,
+    "trap": false,
+    "conflict": false,
+    "states": 83
+   }
+  },
+  {
+   "id": "brief-office-0",
+   "sha256": "966526e44736c26cf28946f419316af9fd564cf42180e9f6d233aa3ee2183161",
+   "kind": "conflict",
+   "truth": {
+    "finished": 12,
+    "best": 1.2546380000000001,
+    "trap": false,
+    "conflict": true,
+    "states": 76
+   }
+  },
+  {
+   "id": "brief-office-1",
+   "sha256": "ae3e5ed8e76ece06f6043caaa5506031ad843f8c188e57cf9f65a500844b83e9",
+   "kind": "plain",
+   "truth": {
+    "finished": 2,
+    "best": 5.0409749999999995,
+    "trap": false,
+    "conflict": false,
+    "states": 38
+   }
+  },
+  {
+   "id": "brief-office-2",
+   "sha256": "38ae263e5b07801daf3709c31cd6182731f9baa635f483f076956a55efe82733",
+   "kind": "conflict",
+   "truth": {
+    "finished": 12,
+    "best": 2.583187,
+    "trap": false,
+    "conflict": true,
+    "states": 79
+   }
+  },
+  {
+   "id": "brief-office-3",
+   "sha256": "12623b749954b76990b4ff05d71be50769fe62b2b888552783668ef8707aeeb6",
+   "kind": "plain",
+   "truth": {
+    "finished": 57,
+    "best": 1.739701,
+    "trap": false,
+    "conflict": false,
+    "states": 160
+   }
+  },
+  {
+   "id": "brief-office-14",
+   "sha256": "5c92be96792de200b9ecaf38aab1ed6d24b8e42b0c054f0bb21caff504153bac",
+   "kind": "trap",
+   "truth": {
+    "finished": 14,
+    "best": 1.9937939999999998,
+    "trap": true,
+    "conflict": true,
+    "states": 68
+   }
+  },
+  {
+   "id": "brief-office-18",
+   "sha256": "d4826030367b350dfb7d5f9f5c16e472003451f27e02dc71416e85a776a62b18",
+   "kind": "trap",
+   "truth": {
+    "finished": 9,
+    "best": 4.658827,
+    "trap": true,
+    "conflict": true,
+    "states": 51
+   }
+  },
+  {
+   "id": "brief-office-21",
+   "sha256": "19a63bd21e241f856bcb9945f183647bc0ee1d3b41d8dd9d84474969aa7ae0b6",
+   "kind": "trap",
+   "truth": {
+    "finished": 6,
+    "best": 5.544515,
+    "trap": true,
+    "conflict": false,
+    "states": 64
+   }
+  },
+  {
+   "id": "brief-office-45",
+   "sha256": "2c78bce2c1a2e7788c5f5016087e658d80dd800ae4261a30dfa4216cdd2d25f2",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 44
+   }
+  },
+  {
+   "id": "brief-office-110",
+   "sha256": "d19a9de02ab38e30cd321ca04c1298299bfe051b64c4a697cf2b08664385cdd5",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 49
+   }
+  },
+  {
+   "id": "stage-throne-0",
+   "sha256": "174808b9f9a345d46992805c0d2f70b88173962abfedd4d39a5cb4e4555912ca",
+   "kind": "plain",
+   "truth": {
+    "finished": 50,
+    "best": 9.117082,
+    "trap": false,
+    "conflict": false,
+    "states": 178
+   }
+  },
+  {
+   "id": "stage-throne-1",
+   "sha256": "ab6222256f579c149e9a4a443654bf2265a68b9b69e38534e63b74447588e365",
+   "kind": "conflict",
+   "truth": {
+    "finished": 62,
+    "best": 15.308788000000002,
+    "trap": false,
+    "conflict": true,
+    "states": 196
+   }
+  },
+  {
+   "id": "stage-throne-2",
+   "sha256": "c24af50bb09b7ca049cafcdf950d2684d847d43f9f55773a576816bc1ee09ab4",
+   "kind": "conflict",
+   "truth": {
+    "finished": 16,
+    "best": 16.111897,
+    "trap": false,
+    "conflict": true,
+    "states": 98
+   }
+  },
+  {
+   "id": "stage-throne-3",
+   "sha256": "0a500fc8ed6158b8d5fd2a478d9ff9b00fedd78f1aecb616c5a61c0244fbe15a",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 79
+   }
+  },
+  {
+   "id": "stage-throne-9",
+   "sha256": "26a4ec8246f0fe31c6849516308ae13e4ea142c2ac2cc31c791fc47b063d1f11",
+   "kind": "plain",
+   "truth": {
+    "finished": 68,
+    "best": 9.804031,
+    "trap": false,
+    "conflict": false,
+    "states": 210
+   }
+  },
+  {
+   "id": "stage-throne-16",
+   "sha256": "65076bef2fdbb4b6960e89b700775195fb63561e8e8e0ae363670ed052648248",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 40
+   }
+  },
+  {
+   "id": "stage-throne-17",
+   "sha256": "daf9eefdb2092d682e24f5baf09b9543b84044c0cde5526d725f1d253f6081b3",
+   "kind": "trap",
+   "truth": {
+    "finished": 5,
+    "best": 13.610762,
+    "trap": true,
+    "conflict": false,
+    "states": 68
+   }
+  },
+  {
+   "id": "stage-throne-34",
+   "sha256": "62a0ddfb5f5a1535e3bee8e14a4804d3427e241cbda005fdece5143ec62d8825",
+   "kind": "trap",
+   "truth": {
+    "finished": 12,
+    "best": 15.098374,
+    "trap": true,
+    "conflict": true,
+    "states": 87
+   }
+  },
+  {
+   "id": "stage-throne-37",
+   "sha256": "dfc7a0a633d13f210a2edab223e71e919ba4f4821a5d76820eaf0c58cdab3545",
+   "kind": "trap",
+   "truth": {
+    "finished": 18,
+    "best": 13.745641,
+    "trap": true,
+    "conflict": false,
+    "states": 105
+   }
+  },
+  {
+   "id": "film-close-up-0",
+   "sha256": "7c767144ccc98774cba28fff9b4a4a9c83f70fc981b82a25bf8e60b87af89cca",
+   "kind": "plain",
+   "truth": {
+    "finished": 6,
+    "best": 0.899481,
+    "trap": false,
+    "conflict": false,
+    "states": 70
+   }
+  },
+  {
+   "id": "film-close-up-1",
+   "sha256": "5907852aacb007534f889246c9257a2065b424e1437e7cde0bf8bff89be0d8ca",
+   "kind": "plain",
+   "truth": {
+    "finished": 19,
+    "best": 0.643969,
+    "trap": false,
+    "conflict": false,
+    "states": 102
+   }
+  },
+  {
+   "id": "film-close-up-3",
+   "sha256": "9872179f906816e9d417f352619061dcc2ddaa0cf58f8362ca4363d37a21af8f",
+   "kind": "trap",
+   "truth": {
+    "finished": 6,
+    "best": 1.379976,
+    "trap": true,
+    "conflict": false,
+    "states": 69
+   }
+  },
+  {
+   "id": "film-close-up-4",
+   "sha256": "f86209893f17aee5f43f20cd2b251485cfb271b951d781ddc4b0754035e59f27",
+   "kind": "conflict",
+   "truth": {
+    "finished": 27,
+    "best": 1.387533,
+    "trap": false,
+    "conflict": true,
+    "states": 116
+   }
+  },
+  {
+   "id": "film-close-up-6",
+   "sha256": "fd304bf67defbdc91f18f9d2a122759298b2ce6402a36dee6cc77bd1c22e09ca",
+   "kind": "conflict",
+   "truth": {
+    "finished": 14,
+    "best": 1.5186790000000001,
+    "trap": false,
+    "conflict": true,
+    "states": 86
+   }
+  },
+  {
+   "id": "film-close-up-16",
+   "sha256": "6c9372a6e7aadc618a59da1327ac11a68383338fcbceed01117e6b1aa37d3d4a",
+   "kind": "trap",
+   "truth": {
+    "finished": 18,
+    "best": 1.28199,
+    "trap": true,
+    "conflict": false,
+    "states": 81
+   }
+  },
+  {
+   "id": "film-close-up-19",
+   "sha256": "894e2056c0b0ac691148dcd7cd3ae0895670e7b00ff62d37c581f873ed2f209d",
+   "kind": "trap",
+   "truth": {
+    "finished": 18,
+    "best": 1.514271,
+    "trap": true,
+    "conflict": false,
+    "states": 83
+   }
+  },
+  {
+   "id": "film-close-up-89",
+   "sha256": "b8c24251a5a6ae0654f4d7aa630204cf648471f0d17d06e7ef16750172ac46b7",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 72
+   }
+  },
+  {
+   "id": "film-close-up-94",
+   "sha256": "54196ca05b262b766e81f0495051647090b2b59c467ace250790ec1125c6fbd9",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 68
+   }
+  }
+ ],
+ "asDrawn": [
+  {
+   "id": "forest-hidden-clue-0",
+   "sha256": "81b00f9073f16c6fc5f3e16fed80fe460056a0ae4e0c56d06239ac28353a3c73",
+   "kind": "conflict",
+   "truth": {
+    "finished": 64,
+    "best": 3.364826,
+    "trap": false,
+    "conflict": true,
+    "states": 156
+   }
+  },
+  {
+   "id": "forest-hidden-clue-1",
+   "sha256": "a6d12a617e71b7d262c237fdbb49b5403fd0236432f7f50c97745e77629e73a5",
+   "kind": "plain",
+   "truth": {
+    "finished": 38,
+    "best": 3.877636,
+    "trap": false,
+    "conflict": false,
+    "states": 99
+   }
+  },
+  {
+   "id": "forest-hidden-clue-2",
+   "sha256": "26c53c832567ee6848df794b4c295aa7c4a840ed6e0b0673d8b4e7587f9ce540",
+   "kind": "conflict",
+   "truth": {
+    "finished": 90,
+    "best": 5.490428,
+    "trap": false,
+    "conflict": true,
+    "states": 258
+   }
+  },
+  {
+   "id": "forest-hidden-clue-3",
+   "sha256": "d22abd70aeecad3e0f8c0af5ebe67a34fea2daa654b5dbdb85ec85dedfc65847",
+   "kind": "conflict",
+   "truth": {
+    "finished": 54,
+    "best": 10.358074,
+    "trap": false,
+    "conflict": true,
+    "states": 190
+   }
+  },
+  {
+   "id": "gallery-plinths-0",
+   "sha256": "5ab72b4648ad96c9f3e608ce622fb67d5047f7b19eb0f44e2e2569ee130dc0b4",
+   "kind": "conflict",
+   "truth": {
+    "finished": 6,
+    "best": 3.868926,
+    "trap": false,
+    "conflict": true,
+    "states": 107
+   }
+  },
+  {
+   "id": "gallery-plinths-1",
+   "sha256": "e89764298138316eb7ce2b4d5e09e9c9490eab7baad10de311e0f0fb8ef16cba",
+   "kind": "conflict",
+   "truth": {
+    "finished": 20,
+    "best": 3.879896,
+    "trap": false,
+    "conflict": true,
+    "states": 187
+   }
+  },
+  {
+   "id": "gallery-plinths-2",
+   "sha256": "8017d1ea64762061af3930ef2d15de7049c2c6eec8e05893e3334b8ecfc59dd5",
+   "kind": "conflict",
+   "truth": {
+    "finished": 3,
+    "best": 4.834452,
+    "trap": false,
+    "conflict": true,
+    "states": 109
+   }
+  },
+  {
+   "id": "gallery-plinths-3",
+   "sha256": "22079dcab0433049cc47850199912f7a3faa622ed2d767324bd71370fe3af702",
+   "kind": "conflict",
+   "truth": {
+    "finished": 12,
+    "best": 2.841373,
+    "trap": false,
+    "conflict": true,
+    "states": 150
+   }
+  },
+  {
+   "id": "brief-office-0",
+   "sha256": "02381fcfe9c6a36d938c4a1a9f2e58b1d3f46204d54d0e6a360213b4d1ef14bc",
+   "kind": "trap",
+   "truth": {
+    "finished": 20,
+    "best": 1.706721,
+    "trap": true,
+    "conflict": false,
+    "states": 81
+   }
+  },
+  {
+   "id": "brief-office-1",
+   "sha256": "705c373e9d461509afd7fe4130092529acfee5e947f61e955418ac5c8f48243f",
+   "kind": "trap",
+   "truth": {
+    "finished": 12,
+    "best": 5.764485,
+    "trap": true,
+    "conflict": false,
+    "states": 104
+   }
+  },
+  {
+   "id": "brief-office-2",
+   "sha256": "0890721b057b96d74887f6d588be3a2119d93e95e1ba8b7a34625122793cf0f2",
+   "kind": "conflict",
+   "truth": {
+    "finished": 24,
+    "best": 0.956306,
+    "trap": false,
+    "conflict": true,
+    "states": 109
+   }
+  },
+  {
+   "id": "brief-office-3",
+   "sha256": "53cb781839f35fe0d0eac4a87249e7dabea40e13e33b1a74176f8640a89180bf",
+   "kind": "conflict",
+   "truth": {
+    "finished": 33,
+    "best": 0.8033870000000001,
+    "trap": false,
+    "conflict": true,
+    "states": 115
+   }
+  },
+  {
+   "id": "stage-throne-0",
+   "sha256": "50d3045e97b9093abcd2a5444161acff05d54c8797cb7977d5588a84ec3a0b8c",
+   "kind": "conflict",
+   "truth": {
+    "finished": 21,
+    "best": 18.399291,
+    "trap": false,
+    "conflict": true,
+    "states": 109
+   }
+  },
+  {
+   "id": "stage-throne-1",
+   "sha256": "45705b7bbb6a699ae7f33a844c8e48d03f962d8ea489bd41425cad77e2d3e516",
+   "kind": "conflict",
+   "truth": {
+    "finished": 5,
+    "best": 13.999416,
+    "trap": false,
+    "conflict": true,
+    "states": 64
+   }
+  },
+  {
+   "id": "stage-throne-2",
+   "sha256": "b178e946aae49bf50711157fcf5c3a46fbbe01cc561472dd072a5febcb08b056",
+   "kind": "conflict",
+   "truth": {
+    "finished": 18,
+    "best": 7.827857,
+    "trap": false,
+    "conflict": true,
+    "states": 103
+   }
+  },
+  {
+   "id": "stage-throne-3",
+   "sha256": "406508908317fd046f2556d47fa6ddf1f38d42fc2268e70da70e89735ab884eb",
+   "kind": "impossible",
+   "truth": {
+    "finished": 0,
+    "best": null,
+    "trap": false,
+    "conflict": false,
+    "states": 79
+   }
+  },
+  {
+   "id": "film-close-up-0",
+   "sha256": "3f26e209d2aa1a50bd5f2102927d5b4bb040793a4ac4cb11fd2c2b0de17c6797",
+   "kind": "plain",
+   "truth": {
+    "finished": 20,
+    "best": 1.2536740000000002,
+    "trap": false,
+    "conflict": false,
+    "states": 104
+   }
+  },
+  {
+   "id": "film-close-up-1",
+   "sha256": "5b9d300c2693c68a55dc8cbde0f590e041cc2b5d692a8c19a7f41fab86ab5a85",
+   "kind": "trap",
+   "truth": {
+    "finished": 8,
+    "best": 0.7327089999999999,
+    "trap": true,
+    "conflict": true,
+    "states": 75
+   }
+  },
+  {
+   "id": "film-close-up-2",
+   "sha256": "6e4c880789facf34766bc400bdd7f1a611711a3402f95800f08255d76e7b0427",
+   "kind": "trap",
+   "truth": {
+    "finished": 19,
+    "best": 1.1610969999999998,
+    "trap": true,
+    "conflict": true,
+    "states": 97
+   }
+  },
+  {
+   "id": "film-close-up-3",
+   "sha256": "d1d4496cd31d0d7d96a2b0afeaa7c51b1bc3779c678b90bcd636bf033e41adf4",
+   "kind": "conflict",
+   "truth": {
+    "finished": 16,
+    "best": 1.023431,
+    "trap": false,
+    "conflict": true,
+    "states": 90
+   }
+  }
+ ]
+}
