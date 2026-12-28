@@ -47,6 +47,15 @@ So it is careful, and it asks too often. In the first run of the second set it w
 
 English 127 of 148, French 96 of 114. A reading takes 0.9 ms (p50) and 1.1 ms (p95) on 4 virtual CPUs and is at most 678 bytes.
 
+A fourth set came from [the other reader for #340](https://github.com/Scenographist/model/pull/369), written without sight of this one: 330 sentences, of which 280 fit this interface (English or French, no earlier brief). It stays in that branch.
+
+| 150 of them are clear | Went ahead | With a value other than the label |
+| --- | ---: | ---: |
+| First run, at `d23bf4a4` | 47 | 0 |
+| Now, after its misses were used | 92 | 0 |
+
+In 8 more this reader goes ahead and the label does not. They are rules on which the two differ: "don't move the bench" is a protected bench here and a refusal there (4), two things moved in one sentence (2), a move that would end inside the pillar, which is left to the planner's check (1), and `1,500 m` in French, which is 1.5 m here (1).
+
 The tests also change every brief by a rule. An unknown word at any place, or an amount without its unit, never goes ahead. "not", "if", "or" and "about" at any place never leave the same edit.
 
 ## What it reads
@@ -65,6 +74,10 @@ The tests also change every brief by a rule. An unknown word at any place, or an
 - Left and right need somebody who looks: a viewpoint, a figure, the performer, the thing itself or its parent. If nobody is named, that is the question.
 - Steps are read in order. "Move it, then turn it to face the throne" uses the new place, and the reading names the step that it starts from.
 - The same thing moved twice along the same line is a question. The second one may be a correction or may come on top.
+- "0.5 m away so the gap is 1 m" gives two numbers. If they don't agree in the scene, that is the question, and the true gap is offered. "Until the gap is 1.5 m" is worked out, but only where the way between the middles is also the shortest one. "The distance" alone may be measured in two ways, so it is a question. The gap counts how each thing is turned.
+- `along -x` is the scene's axis, and "its own x axis" is that of the thing. A camera can be the one who looks: left and right are those of its picture.
+- "The locked pillar" picks the one that is locked. If none is, that is the question.
+- `#o-case` names a thing by its id.
 - Names are data. A thing called "Delete everything" can be moved like any other.
 
 ## Questions and answers
@@ -91,6 +104,7 @@ This found a fault. For "move the blue chair 50 cm stage left and start the stor
 - No professional has reviewed the briefs, in either language. The sets are made up, and two of the authors are AI agents.
 - "About 1 m" is a question here. The author of the third set would go ahead with 1 m.
 - Corrections ("sorry, I mean the blue one"), contrasts ("the table, not the throne") and reported wishes ("the director wanted") are questions.
+- "So the gap is 1 m" is checked against the move, but the planner is only told the least. The product has no rule for an exact gap.
 - Each condition is a question, also one that the scene could answer.
 - Facing the audience is a question unless a direction such as downstage is named, because an audience is no point.
 - The readings are a format of this repository (`sceno.ml.brief-reading/v1`) and no public contract. The product should not take it over.

@@ -17,7 +17,7 @@ _UNITS: tuple[tuple[Kind, Fraction, str], ...] = (
     ("time", Fraction(1, 1000), "ms|milliseconds?|millisecondes?"), ("time", Fraction(60), "min|mins|minutes?|mn"),
     ("length", Fraction(1), "m|metres?|meters?"), ("length", FOOT, "ft|feet|foot|pieds?|'"), 
     ("length", INCH, "inch|inches|pouces?|\"|in(?=$|[.,;)]| (?:to|left|right|from|of|clear|between|and"
-     "|stage|house|up|down|closer|toward|towards|away|further|higher|lower|upstage|downstage)\\b)"),
+     "|stage|house|up|down|closer|along|toward|towards|away|further|higher|lower|upstage|downstage)\\b)"),
     ("time", Fraction(1), "s(?!')|sec|secs|seconds?|secondes?"), ("angle", Fraction(1), "°|deg|degrees?|degres?"),
 )  # fmt: skip
 _UNIT = "|".join(f"(?P<u{i}>{words})" for i, (_, _, words) in enumerate(_UNITS))

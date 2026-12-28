@@ -5,6 +5,7 @@ that is skipped may be the one that turns the meaning round. Steps are read in o
 earlier ones did. Directions are those of the product (`shared/spatial-meaning.ts`).
 """
 
+import itertools
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -13,11 +14,11 @@ from fractions import Fraction
 from typing import Literal, get_args
 
 from ..canonical import Json, digest_of
-from ..data.scene import TICKS_PER_SECOND, half_extents
+from ..data.scene import TICKS_PER_SECOND, SceneObject, half_extents
 from ..errors import need
 from .quantity import Amount, read
 from .words import LOCALES, WORDS, Locale, fold
-from .world import Exact, Viewpoint, World, exact, turned, upright
+from .world import Exact, Viewpoint, World, exact, gap, turned, upright
 
 type Ask = Literal[
     "contradiction", "unknown-object", "which-object", "condition", "ambiguous-number", "missing-unit", "missing-amount", "whose-side",
@@ -36,6 +37,10 @@ FIXED: Mapping[str, tuple[int, int, int]] = {
     "UP": (0, 1, 0), "DOWN": (0, -1, 0),
 }  # fmt: skip
 AXES: Mapping[str, tuple[int, int, int]] = {"AXISX": (1, 0, 0), "AXISY": (0, 1, 0), "AXISZ": (0, 0, 1)}
+#: "along -x" says the way, and a minus sign in front of the amount as well would say it twice.
+SIGNED: Mapping[str, tuple[int, int, int]] = {f"{k}{g}": (x * n, y * n, z * n) for k, (x, y, z) in AXES.items() for g, n in (("+", 1), ("-", -1))}
+#: Two lengths this close are the same length, in metres. The product's scorer uses the same number.
+SAME = 1e-3
 STAGE = frozenset(FIXED) - {"UP", "DOWN"}
 
 
@@ -204,6 +209,10 @@ class _Clause:
     #: Who looks, said at the start of the sentence.
     leading: Token | None = None
     span: tuple[int, int] = (0, 0)
+    #: The clear space that this step has to end with, if the brief gives that and no distance.
+    goal: Token | None = None
+    #: "So that the gap is 1 m": not a rule for the least, but what the step before leaves.
+    stated: bool = False
 
     def __post_init__(self) -> None:
         if self.tokens:
@@ -211,6 +220,9 @@ class _Clause:
 
     def has(self, *signs: str) -> Token | None:
         return next((t for t in self.tokens if t.sign in signs), None)
+
+    def goal_wanted(self) -> bool:
+        return self.has("TOWARD", "AWAY") is not None and self.has("AMOUNT", "FEW") is None
 
     def take(self, *signs: str) -> Token | None:
         found = self.has(*signs)
@@ -267,7 +279,8 @@ def _clauses(found: list[Token]) -> list[_Clause]:
         whole = joint is not None and joint.sign == "AND" and any(t.sign == "KEEP" for t in now) and not any(t.sign == "INPLACE" for t in now)
         verb = any(t.sign in VERBS and not (whole and t.sign == "INPLACE") for t in part)
         sides = any(
-            t.sign in SIDES or t.sign in FIXED or t.sign in ("TOWARD", "AWAY", "LATER", "EARLIER", "CLOCKWISE", "COUNTER", "AT") for t in part
+            t.sign in SIDES or t.sign in FIXED or t.sign in SIGNED or t.sign in ("TOWARD", "AWAY", "LATER", "EARLIER", "CLOCKWISE", "COUNTER", "AT")
+            for t in part
         )
         if joint is not None and joint.sign == ".":
             close()
@@ -344,16 +357,41 @@ class _State:
     def viewpoint(self, t: Token) -> Viewpoint | str:
         """Somebody who looks. A person in the scene is one too."""
         points, people = {v.id: v for v in self.world.viewpoints}, {o.id for o in self.world.scene.objects if o.kind == "figure"}
-        i = self.one(t, lambda i: i in points or i in people)
-        return points.get(i, i)
+        cameras = {o.id: o for o in self.world.scene.objects if o.kind == "camera"}
+        i = self.one(t, lambda i: i in points or i in people or i in cameras)
+        if i not in cameras:
+            return points.get(i, i)
+        # A camera looks along its local -Z. Its left is the left of the picture. One that is rolled has none on the floor.
+        o = cameras[i]
+        if o.rotation[2] % 360:
+            raise _Open("whose-side", t)
+        x, z = turned(Fraction(0), Fraction(-1), self.yaw[i])
+        return Viewpoint(i, o.position, (float(x), 0.0, float(z)))
+
+    def now(self, i: str) -> SceneObject:
+        """The thing as the steps so far have left it."""
+        x, y, z = map(float, self.at[i])
+        o = self.world.scene.by_id()[i]
+        return replace(o, position=(x, y, z), rotation=(o.rotation[0], float(self.yaw[i]), o.rotation[2]))
+
+    def reach(self, i: str, k: int) -> Fraction:
+        """From its middle to its side along one axis."""
+        return exact(round(half_extents(replace(self.world.scene.by_id()[i], rotation=(0.0, float(self.yaw[i]), 0.0)))[k], 9))
 
     # ---- directions
 
     def direction(self, c: _Clause, around: str, anchor: str | None) -> tuple[tuple[Fraction, Fraction, Fraction], str, Token]:
         """The way on the floor or up, whose way it is, and the word that says it."""
-        if line := c.take(*AXES):
-            x, y, z = AXES[line.sign]
-            return (Fraction(x), Fraction(y), Fraction(z)), "scene", line
+        if line := c.take(*AXES, *SIGNED):
+            x, y, z = {**AXES, **SIGNED}[line.sign]
+            c.take("ALONG")
+            owner = None if c.take("WORLD") else around if c.take("OWN") else None
+            if of := c.after("OF"):
+                owner = self.object(of[1])
+            if owner is None or y:
+                return (Fraction(x), Fraction(y), Fraction(z)), "scene", line
+            ax, az = turned(Fraction(x), Fraction(z), self._yaw(owner, line))
+            return (ax, Fraction(0), az), f"object:{owner}", line
         t = c.take(*SIDES, *FIXED)
         if t is None:
             raise _Open("whose-side", c.span)
@@ -364,7 +402,8 @@ class _State:
             return (Fraction(x), Fraction(y), Fraction(z)), "up" if y else "stage", t
         dx, dz = map(Fraction, SIDES[t.sign])
         seen = c.after("SEEN", "FROM")
-        c.take("SEESIT")
+        if c.take("SEESIT") and not seen and (seen := c.after("AS")) is None:
+            raise _Open("whose-side", t)
         looks: tuple[Fraction, Fraction]
         if c.take("OWN"):
             c.take("SEEN")
@@ -533,11 +572,13 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     if few := c.has("FEW"):
         raise _Open("missing-amount", few)
     toward = c.after("TOWARD", "AWAY")
-    if toward is None and (way := c.has("TOWARD", "AWAY")) and c.has("OWN", *SIDES, *FIXED):
+    if toward is None and (way := c.has("TOWARD", "AWAY")) and c.has("OWN", *SIDES, *FIXED, *SIGNED):
         c.tokens.remove(way)
     got = _amount(c, "length", span)
     if near := c.has("NEAR", "ATLEAST", "ATMOST"):
         raise _Open("missing-amount" if near.sign == "NEAR" and got is None else "whose-side" if near.sign == "NEAR" else "not-understood", near)
+    if got is None and c.goal and toward and len(ids) == 1:
+        got = _until(s, ids[0], toward, c.goal)
     if got is None:
         raise _Open("missing-amount", (subjects[-1].end, subjects[-1].end))
     far, amount = got
@@ -562,6 +603,7 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     # "2 m to the right of the pillar", "a 2 m a droite du pilier", "1 m above the table"
     objects = s.world.scene.by_id().keys()
     side = c.has(*SIDES, *FIXED)
+    along = c.has(*AXES, *SIGNED)
     anchor: tuple[Token, Token] | None = None
     if side:
         n = c.tokens.index(side)
@@ -576,11 +618,11 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         elif (ref2 := c.after("OF", "FROM")) and ref2[1].ids & objects:
             # "A 2 m du trone, cote face."
             anchor = ref2
-    elif ref2 := c.after("FROM", "OF"):
+    elif along is None and (ref2 := c.after("FROM", "OF")):
         s.object(ref2[1])
         raise _Open("whose-side", (amount.start, amount.end))
     other = s.object(anchor[1]) if anchor else None
-    way3, frame, word = s.direction(c, other or ids[0], other) if other or len(ids) == 1 or side or c.has(*AXES) else ((), "", amount)
+    way3, frame, word = s.direction(c, other or ids[0], other) if other or len(ids) == 1 or side or along else ((), "", amount)
     clear, middles = c.take("CLEAR"), c.take("MIDDLES")
     _done(c)
     if (clear or middles) and other is None:
@@ -592,7 +634,7 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
         raise _Open("which-measure", amount, [s.text[amount.start : amount.end] + w for w in words])
     for i in ids:
         if other is None:
-            if frame.startswith("object:") and len(ids) > 1:
+            if frame.startswith("object:") and len(ids) > 1 and along is None:
                 # "Each to its own left."
                 x, z = SIDES[word.sign]
                 wx, wz = turned(Fraction(x), Fraction(z), s.yaw[i])
@@ -604,13 +646,29 @@ def _move(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
             raise _Open("not-understood", word)
         k, reach = axis[0], far
         if clear:
-            reach += sum(
-                (exact(round(half_extents(replace(s.world.scene.by_id()[o], rotation=(0.0, float(s.yaw[o]), 0.0)))[k], 9)) for o in (i, other)),
-                Fraction(0),
-            )
+            reach += s.reach(i, k) + s.reach(other, k)
         spot = list(s.at[i])
         spot[k] = s.at[other][k] + way3[k] * reach
         _placed(s, i, (spot[0], spot[1], spot[2]), span, frame, _said(amount, word, clear or middles), [(other, "at"), (other, "yaw")])
+
+
+def _until(s: _State, i: str, toward: tuple[Token, Token], goal: Token) -> tuple[Fraction, Token] | None:
+    """How far to go so that the clear space is what was said. Only where the way between the middles is the shortest way too."""
+    way, ref = toward
+    if goal.amount is None or goal.amount.problem or goal.amount.kind != "length" or not (s.world.scene.by_id().keys() & ref.ids or ref.sign == "IT"):
+        return None
+    other = s.object(ref)
+    dx, dz = s.at[other][0] - s.at[i][0], s.at[other][2] - s.at[i][2]
+    if (dx == 0) == (dz == 0) or any(s.yaw[o] % 90 for o in (i, other)):
+        # Off the axes, or turned: the two ways differ, and the brief doesn't say which.
+        raise _Open("which-measure", goal)
+    k = 0 if dx else 2
+    now = abs(dx or dz) - s.reach(i, k) - s.reach(other, k)
+    far = (goal.amount.value - now) * (1 if way.sign == "AWAY" else -1)
+    if now < 0 or far < 0:
+        # It overlaps, or it would have to go the other way.
+        raise _Open("contradiction", goal)
+    return far, goal
 
 
 def _size(dx: Fraction, dz: Fraction) -> Fraction:
@@ -629,6 +687,21 @@ def _point(s: _State, t: Token) -> Exact:
     return exact(v.at[0]), exact(v.at[1]), exact(v.at[2])
 
 
+def _one_target(s: _State, c: _Clause, verb: Token) -> None:
+    """Nothing can face two things. "Face the door and the screen" doesn't say either which of them turns."""
+    names = [t for t in c.tokens if t.sign in ("NAME", "IT")]
+    pivot = max([verb, *(t for t in c.tokens if t.sign in ("FACE", "TOWARD"))], key=lambda t: t.start)
+    if pivot.sign == "TURN" or not names:
+        return
+    behind = [t for t in names if t.start >= pivot.end]
+    if len(behind) < len(names) and len(behind) > 1:
+        raise _Open("not-understood", behind[1])
+    if len(behind) == len(names) > 1:
+        a, b = behind[-2:]
+        if "," in s.text[a.end : b.start] or any(t.sign == "AND" and a.end <= t.start < b.start for t in c.tokens):
+            raise _Open("not-understood", b)
+
+
 def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     c.tokens.remove(verb)
     face = verb if verb.sign == "FACE" else c.take("FACE")
@@ -638,6 +711,7 @@ def _turn(s: _State, c: _Clause, verb: Token, span: tuple[int, int]) -> None:
     c.take("KEEP")
     if face is None and c.has("TOWARD"):
         face = verb
+    _one_target(s, c, verb)
     subjects = _subjects(s, c, verb)
     not_ = c.has("NOT")
     if len(subjects) > 1 and face and not c.has("NAME", "IT"):
@@ -707,6 +781,7 @@ def _yawed(  # noqa: PLR0917
 def _keep(s: _State, c: _Clause, span: tuple[int, int]) -> None:
     """Clear space between two things."""
     # "Keep a gap" says it twice.
+    gone, clear = [t for t in c.tokens if t.sign == "KEEP" and "distance" in s.text[t.start : t.end].lower()], c.has("CLEAR")
     c.tokens = [t for t in c.tokens if t.sign != "KEEP"]
     if few := c.has("FEW"):
         raise _Open("missing-amount", few)
@@ -724,6 +799,12 @@ def _keep(s: _State, c: _Clause, span: tuple[int, int]) -> None:
     got = _amount(c, "length", span)
     if got is None:
         raise _Open("missing-amount", span)
+    if c.stated and gone and not clear:
+        raise _Open("which-measure", got[1])
+    before_it = s.wants[-1] if s.wants else None
+    if not ids and c.stated and before_it and before_it.kind == "move" and (before_it.frame or "").startswith("line:"):
+        # "… away from the pillar so that the gap is 1 m" is the gap to the pillar.
+        ids = [before_it.ids[0], (before_it.frame or "").removeprefix("line:")]
     if len(ids) != 2:
         unknown = c.has("UNKNOWN")
         raise _Open("unknown-object" if unknown else "which-object", unknown or span)
@@ -731,6 +812,11 @@ def _keep(s: _State, c: _Clause, span: tuple[int, int]) -> None:
     _done(c, "ATLEAST", "CLEAR", "BETWEEN", "APART")
     if ids[0] == ids[1]:
         raise _Open("not-understood", span)
+    if c.stated and s.by.keys() & {(i, part) for i in ids for part in ("at", "yaw")}:
+        real = gap(s.now(ids[0]), s.now(ids[1])) if all(upright(s.world.scene.by_id()[i]) for i in ids) else math.nan
+        if not abs(real - float(got[0])) <= SAME:
+            # The two numbers don't agree. Both are the person's, so neither is dropped.
+            raise _Open("contradiction", got[1], [f"{round(real, 3):g} m"] if real > SAME else ())
     s.add(Want("gap", (ids[0], ids[1]), span, value=got[0], frame="floor", said=_said(got[1])), [(i, "at") for i in ids])
 
 
@@ -834,7 +920,7 @@ def _unsaid(c: _Clause) -> Token | None:
         return Token("START", amount.start, amount.start)
     if amount.amount.kind == "angle":
         return Token("TURN", amount.start, amount.start)
-    moves = c.has(*SIDES, *FIXED, *AXES) and (amount.amount.kind == "length" or amount.amount.problem)
+    moves = c.has(*SIDES, *FIXED, *AXES, *SIGNED) and (amount.amount.kind == "length" or amount.amount.problem)
     unknown = c.has("UNKNOWN")
     if moves and unknown and not c.has("NAME"):
         raise _Open("unknown-object", unknown)
@@ -915,6 +1001,37 @@ def _clause(s: _State, c: _Clause) -> tuple[tuple[int, int], list[Token]] | None
     return None
 
 
+def _state_words(s: _State, found: list[Token]) -> list[Token]:
+    """ "The locked pillar" is the pillar that is locked. If none is, the person sees another scene than this one."""
+    objects, out = s.world.scene.by_id(), list(found)
+    for t in found:
+        i = out.index(t)
+        order = s.locale == "fr" and fold(s.text[t.start : t.end]) in ("verrouille", "verrouillee")
+        beside = i - 1 if order else i + 1
+        if not (t.sign == "LOCKED" or order) or not 0 <= beside < len(out) or out[beside].sign != "NAME":
+            continue
+        locked = frozenset(o for o in out[beside].ids if o in objects and objects[o].locked)
+        if not locked:
+            raise _Open("contradiction", t)
+        out[beside] = replace(out[beside], ids=locked)
+        del out[i]
+    return out
+
+
+_IS = {"en": re.compile(r"\b(?:is|becomes|be)\b"), "fr": re.compile(r"\b(?:est|soit|devienne)\b")}
+
+
+def _goals(clauses: list[_Clause], text: str, locale: Locale) -> list[_Clause]:
+    """Ties "so that the gap is 1 m" to the step before it."""
+    for a, b in itertools.pairwise(clauses):
+        words = _IS[locale].search(fold(text)[b.span[0] : b.span[1]])
+        if b.has("KEEP") and b.has("AMOUNT") and not b.has("ATLEAST", "ATMOST", "MIDDLES", "NOT") and (words or a.goal_wanted()):
+            b.stated = True
+            if a.goal_wanted() and (b.has("CLEAR") or not any("distance" in fold(text)[t.start : t.end] for t in b.tokens if t.sign == "KEEP")):
+                a.goal = b.has("AMOUNT")
+    return clauses
+
+
 def ground(text: str, locale: Locale, world: World) -> Reading:
     """What the brief asks for, or the one thing to ask first, or why it can't be done."""
     need(locale in LOCALES, "LOCALE_REFUSED", "the reader knows English and French")
@@ -924,10 +1041,21 @@ def ground(text: str, locale: Locale, world: World) -> Reading:
     open_: list[Question] = []
     denied: list[_Denied] = []
     rest: list[tuple[int, int]] = []
-    for c in _clauses(tokens(text, locale, world.called(locale))):
+    found = tokens(text, locale, world.called(locale))
+    try:
+        found = _state_words(s, found)
+    except _Open as q:
+        open_.append(q.question)
+    broken = False
+    for c in _goals(_clauses(found), text, locale):
+        if c.stated and broken and not c.has("NAME", "IT"):
+            # It says something about a step that is already in question.
+            continue
+        broken = True
         try:
             if left := _clause(s, c):
                 rest.append(left[0])
+            broken = False
         except _Open as q:
             open_.append(q.question)
         except _Denied as d:

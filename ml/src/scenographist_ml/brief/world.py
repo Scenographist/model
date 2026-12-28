@@ -63,6 +63,9 @@ class World:
         full += [(fold(n), i) for i, names in self.names.get(locale, {}).items() for n in names]
         for name, i in full:
             out.setdefault(name, (set(), False))[0].add(i)
+        # An id with "#" in front is always one thing, whatever else has that name.
+        for i in (*(o.id for o in self.scene.objects), *self.timing.cues, *(v.id for v in self.viewpoints)):
+            out[f"#{fold(i)}"] = ({i}, False)
         # "the chair" for one of "red chair" and "blue chair". English puts the noun last and French puts it first.
         for name, i in full:
             words = name.split()
@@ -80,6 +83,36 @@ def turned(x: Fraction, z: Fraction, degrees: Fraction) -> tuple[Fraction, Fract
         return x * c + z * s, -x * s + z * c
     c2, s2 = Fraction(math.cos(math.radians(degrees))), Fraction(math.sin(math.radians(degrees)))
     return x * c2 + z * s2, -x * s2 + z * c2
+
+
+def gap(a: SceneObject, b: SceneObject) -> float:
+    """The shortest way on the floor plan between two footprints with their turns, in metres. 0 if they touch or overlap."""
+    one, two = _outline(a), _outline(b)
+    for (px, pz), (qx, qz) in (*_edges(one), *_edges(two)):
+        nx, nz = pz - qz, qx - px
+        first, second = [x * nx + z * nz for x, z in one], [x * nx + z * nz for x, z in two]
+        if max(first) < min(second) or max(second) < min(first):
+            break
+    else:
+        return 0.0
+    return min(_near(p, *e) for these, those in ((one, two), (two, one)) for p in these for e in _edges(those))
+
+
+def _outline(o: SceneObject) -> list[tuple[float, float]]:
+    w, d, a = abs(o.size[0]) / 2, abs(o.size[1]) / 2, math.radians(o.rotation[1])
+    c, s = math.cos(a), math.sin(a)
+    return [(o.position[0] + x * c + z * s, o.position[2] - x * s + z * c) for x, z in ((-w, -d), (w, -d), (w, d), (-w, d))]
+
+
+def _edges(corners: list[tuple[float, float]]) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    return list(zip(corners, [*corners[1:], corners[0]], strict=True))
+
+
+def _near(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    long = dx * dx + dz * dz
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / long)) if long else 0.0
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz)
 
 
 def upright(o: SceneObject) -> bool:

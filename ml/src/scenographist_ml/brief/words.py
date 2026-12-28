@@ -37,7 +37,7 @@ _EN = _table({
         "i would like|i'd like|we need|we want|want|let's|let us|just|that|by|"
         "to|on|its position|is|are|be|has|have|must|should|needs|need|will|would like|you|us|me|make sure|make|now|exactly|on the floor|"
         "of floor|there|this|show|light|cue|sound cue|at all times|always|both|also|too|thanks|thank you|in|time|please make",
-    "SOTHAT": "so that|so|while|making sure|whilst",
+    "SOTHAT": "so that|so|while|making sure|whilst|until|till",
     "NEAR": "next to|beside|near|close to|alongside",
     "MOVE UP": "raise|lift|raises",
     "MOVE DOWN": "lower|lowers",
@@ -48,7 +48,8 @@ _EN = _table({
     "TURN": "turn|turns|turned|rotate|rotates|rotated|spin|pivot|swivel",
     "FACE": "face|faces|facing|point|points|look at|looks at|look|looks|turn to face|aim",
     "KEEP":
-        "keep|keeping|leaving|leave|maintain|allow|hold|guarantee|ensure|keep a gap|keep a gap of|leave a gap of|a gap of|gap of|gap|"
+        "keep|keeping|leaving|leave|maintain|the gap|the distance|"
+        "the clearance|allow|hold|guarantee|ensure|keep a gap|keep a gap of|leave a gap of|a gap of|gap of|gap|"
         "clearance of|clearance|distance of|space",
     "START": "start|starts|fire|fires|trigger|triggers|run|play|begin|begins|comes|come|happens|happen|call|launch|hit|hits",
     "DELAY": "delay|delays|postpone|push back|hold back",
@@ -95,6 +96,10 @@ _EN = _table({
         "as seen from|seen from|as viewed from|viewed from|from the point of view of|as you see it from|looking from|when seen from|"
         "from the side of|from the perspective of|as seen by|as the",
     "SEESIT": "sees it|sees them|see it",
+    "AS": "as",
+    "ALONG": "along|on the|along the|axis",
+    "WORLD": "world|the world|world's|of the world|in world space",
+    "LOCKED": "locked",
     "OWN": "its|its own|their own|his|her|his own|her own|the object's own",
     "PARENT": "in its parent's frame|in the parent's frame|in the frame of its parent|relative to its parent|in its parent frame",
     "FROMABOVE": "from above|seen from above|viewed from above|looking down from above|looking down",
@@ -118,9 +123,15 @@ _EN = _table({
     "FEW": "a bit|a little|slightly|a touch|a few|some|a little bit|a bit more|a hair",
     "APART": "apart",
     "SAMEAMOUNT": "the same amount|the same distance|as much|same",
-    "AXISX": "along x|along the x axis|on the x axis|in x",
-    "AXISY": "along y|along the y axis|on the y axis|in y",
-    "AXISZ": "along z|along the z axis|on the z axis|in z",
+    "AXISX+": "along +x|along the +x axis|along the +x direction|in the +x direction|on the +x axis|in +x|towards +x|+x",
+    "AXISX-": "along -x|along the -x axis|along the -x direction|in the -x direction|on the -x axis|in -x|towards -x|-x",
+    "AXISY+": "along +y|along the +y axis|along the +y direction|in the +y direction|on the +y axis|in +y|towards +y|+y",
+    "AXISY-": "along -y|along the -y axis|along the -y direction|in the -y direction|on the -y axis|in -y|towards -y|-y",
+    "AXISZ+": "along +z|along the +z axis|along the +z direction|in the +z direction|on the +z axis|in +z|towards +z|+z",
+    "AXISZ-": "along -z|along the -z axis|along the -z direction|in the -z direction|on the -z axis|in -z|towards -z|-z",
+    "AXISX": "along x|along the x axis|on the x axis|in x|x axis",
+    "AXISY": "along y|along the y axis|on the y axis|in y|y axis",
+    "AXISZ": "along z|along the z axis|on the z axis|in z|z axis",
     "BAD":
         "strike|get rid of|scrap|print out|delete|remove|erase|buy|order|rent|render|paint|repaint|recolour|recolor|colour|color|resize|scale|"
         "enlarge|shrink|bigger|smaller|larger|taller|wider|narrower|double|duplicate|copy|clone|add|create|build|send|email|share|publish|"
@@ -135,7 +146,8 @@ _FR = _table({
         "peux tu|pouvez vous|faut|veux|que|qu'|doit|doivent|devrait|soit|soient|est|sont|a la|il|on|toujours|bien|exactement|au sol|effet|"
         "l'effet|la conduite|conduite|pour|aussi|egalement|les deux|en tout temps|pouvoir|etre|y|avoir|ait|ce|cette|son emplacement|te|vous|"
         "pourrais-tu|pourriez-vous|maintenant",
-    "SOTHAT": "pour que|afin que|afin qu'|pour qu'|de sorte que|de sorte qu'|tout en|en veillant a ce que|de facon a ce que|de facon a",
+    "SOTHAT":
+        "jusqu'a ce que|pour que|afin que|afin qu'|pour qu'|de sorte que|de sorte qu'|tout en|en veillant a ce que|de facon a ce que|de facon a",
     "NEAR": "a cote de|a cote du|pres de|pres du|proche de",
     "MOVE UP": "monte|montez|monter|leve|levez|sureleve|surelevez",
     "MOVE DOWN": "descends|descendez|descendre|abaisse|abaissez",
@@ -149,6 +161,7 @@ _FR = _table({
     "TURN": "tourne|tournez|tourner|pivote|pivotez|pivoter|fais pivoter|faites pivoter|faire pivoter|fais tourner|faites tourner",
     "FACE": "oriente|orientez|orienter|regarde|regarder|face a|fait face a|fasse face a|faire face a|dirige|dirigez|face au|regarde vers",
     "KEEP":
+        "l'ecart|l'espace|"
         "garde|gardant|laissant|en gardant|en laissant|gardez|garder|laisse|laissez|laisser|maintiens|maintenez|maintenir|conserve|conservez|"
         "conserver|prevois|prevoyez|un passage de|passage de|passage|un espace de|espace de|un ecart de|ecart de|une distance de|distance de|"
         "respecte|respectez",
@@ -181,7 +194,7 @@ _FR = _table({
     "FRONT": "devant|en avant|vers l'avant",
     "BACK": "derriere|en arriere|vers l'arriere",
     "TOWARD": "vers|en direction de|plus pres de|plus proche de",
-    "AWAY": "loin de|plus loin de",
+    "AWAY": "loin de|plus loin de|loin du|plus loin du|loin des|plus loin des",
     "FROM": "depuis",
     "OF": "de|du|des|d'",
     "BETWEEN": "entre",
@@ -199,6 +212,8 @@ _FR = _table({
         "du point de vue de l'interprete|du point de vue du comedien|de l'interprete|du comedien|de la comedienne|vu de l'interprete|"
         "vu par l'interprete|vue par l'interprete",
     "OWN": "sa|son|sa propre|son propre|leur|leur propre",
+    "ALONG": "le long de",
+    "WORLD": "du monde",
     "PARENT": "dans le repere de son parent|dans le repere du parent|par rapport a son parent|dans son repere parent|dans le repere parent",
     "FROMABOVE": "vu de dessus|vue de dessus|vu du dessus|vue du dessus|vus de dessus|vues de dessus",
     "CLOCKWISE": "dans le sens horaire|sens horaire|dans le sens des aiguilles d'une montre|dans le sens des aiguilles",
@@ -221,9 +236,15 @@ _FR = _table({
     "FEW": "un peu|un peu plus|legerement|quelques|un poil|un petit peu|un chouia",
     "APART": "l'un de l'autre|l'une de l'autre",
     "SAMEAMOUNT": "autant|de meme|d'autant|la meme distance",
-    "AXISX": "sur l'axe x|selon x|le long de x|le long de l'axe x|en x",
-    "AXISY": "sur l'axe y|selon y|le long de y|le long de l'axe y|en y",
-    "AXISZ": "sur l'axe z|selon z|le long de z|le long de l'axe z|en z",
+    "AXISX+": "le long de +x|le long de l'axe +x|selon +x|selon l'axe +x|sur l'axe +x|vers +x|en +x|+x",
+    "AXISX-": "le long de -x|le long de l'axe -x|selon -x|selon l'axe -x|sur l'axe -x|vers -x|en -x|-x",
+    "AXISY+": "le long de +y|le long de l'axe +y|selon +y|selon l'axe +y|sur l'axe +y|vers +y|en +y|+y",
+    "AXISY-": "le long de -y|le long de l'axe -y|selon -y|selon l'axe -y|sur l'axe -y|vers -y|en -y|-y",
+    "AXISZ+": "le long de +z|le long de l'axe +z|selon +z|selon l'axe +z|sur l'axe +z|vers +z|en +z|+z",
+    "AXISZ-": "le long de -z|le long de l'axe -z|selon -z|selon l'axe -z|sur l'axe -z|vers -z|en -z|-z",
+    "AXISX": "sur l'axe x|selon l'axe x|selon x|le long de x|le long de l'axe x|en x",
+    "AXISY": "sur l'axe y|selon l'axe y|selon y|le long de y|le long de l'axe y|en y",
+    "AXISZ": "sur l'axe z|selon l'axe z|selon z|le long de z|le long de l'axe z|en z",
     "BAD":
         "passe en|passez en|peindre|supprime|supprimez|supprimer|efface|effacez|enleve|enlevez|enlever|retire|retirez|retirer|achete|achetez|"
         "acheter|commande|commandez|loue|louez|peins|peignez|peindre|repeins|repeignez|colore|agrandis|agrandissez|agrandir|retrecis|reduis|"

@@ -290,3 +290,88 @@ def test_odd_text_ends_in_a_question_and_never_in_a_crash() -> None:
             words.append(pieces[(state >> 8) % len(pieces)])
         for world in (G, S):
             assert ground(" ".join(words), "en", world).status in ("proceed", "ask", "refuse")
+
+
+HEADS = (
+    "Move the display case 0.5 m along +x", "Move the display case 0.5 m away from the pillar", "Raise the statue by 0.2 m",
+    "Move the display case 0.5 m away from the pillar so the gap is 1 m", "Turn the statue to face the pillar",
+    "Keep 1 m between the statue and the pillar",
+)  # fmt: skip
+MORE = (
+    " and the rope post|, the rope post|, no, the rope post| or the rope post|, the rope post too| with the rope post| like the rope post|"
+    " from the rope post| to the rope post|, also the rope post| then the rope post|, but the rope post|, wait, the rope post| (the rope post)|"
+    "; the rope post|. The rope post|, rather the rope post| for the rope post| in the rope post| on the rope post| by the rope post|"
+    " at the rope post| near the rope post| and 2 m|, 2 m| or 2 m| (2 m)|. 2 m| to 2 m| by 2 m| in 3 s| at 3 s| along +z| and +z|, +z| left|"
+    ", left| down"
+).split("|")
+
+
+@pytest.mark.parametrize("head", HEADS)
+def test_an_afterthought_never_vanishes(head: str) -> None:
+    """The list is from the other reader for #340 (pull request 369). It found that "face A and B" turned B as well."""
+    assert ground(f"{head}.", "en", G).status == "proceed"
+    assert [m for m in MORE if ground(f"{head}{m}.", "en", G).status == "proceed"] == []
+
+
+@pytest.mark.parametrize("text", ["Face the statue and the display case.", "The statue faces the pillar and the display case."])
+def test_nothing_faces_two_things(text: str) -> None:
+    assert ground(text, "en", G).status == "ask"
+
+
+def test_a_stated_gap_has_to_be_the_one_that_the_move_leaves() -> None:
+    both = ground("Move the display case 0.5 m away from the locked pillar so the gap is 1 m.", "en", G)
+    assert both.meaning() == {"moves": {"o-case": [0.5, 0.0, 0.0]}, "gaps": [["o-case", "o-pillar", 1.0]]}
+    off = ground("Move the display case 0.7 m away from the pillar so the gap is 1 m.", "en", G)
+    assert off.question is not None
+    assert (off.question.about, off.question.options) == ("contradiction", ("1.2 m",))
+    assert reply(off, "1.2 m", G).status == "proceed"
+    until = ground("Move the display case away from the pillar until the gap is 1.5 m.", "en", G)
+    assert until.meaning()["moves"] == {"o-case": [1.0, 0.0, 0.0]}
+    nearer = ground("Move the display case closer to the pillar until the gap is 0.2 m.", "en", G)
+    assert nearer.meaning()["moves"] == {"o-case": [-0.3, 0.0, 0.0]}
+    assert topic(ground("Move the display case away from the pillar until the gap is 0.3 m.", "en", G)) == "contradiction"
+    assert ground("Move the display case away from the pillar so that the distance is 1 m.", "en", G).status == "ask"
+    assert topic(ground("Move the display case 0.5 m away from the pillar so that the distance is 1 m.", "en", G)) == "which-measure"
+
+
+def test_the_gap_counts_the_turn_of_a_thing() -> None:
+    def spin(o: SceneObject) -> SceneObject:
+        return replace(o, rotation=(0.0, 45.0, 0.0)) if o.id == "o-case" else o
+
+    world = replace(G, scene=replace(G.scene, objects=tuple(map(spin, G.scene.objects))))
+    r = ground("Move the display case 0.5 m away from the pillar so the gap is 1 m.", "en", world)
+    assert r.question is not None
+    # The corner reaches half a diagonal, 0.707 m, and not 0.5 m.
+    assert r.question.options == ("0.793 m",)
+    assert topic(ground("Move the display case away from the pillar until the gap is 1 m.", "en", world)) == "which-measure"
+
+
+def test_a_word_about_the_scene_has_to_be_true() -> None:
+    assert topic(ground("Move the locked display case 1 m along +x.", "en", G)) == "contradiction"
+    assert topic(ground("Déplace la vitrine de 0,5 m loin du pilier verrouillé.", "fr", G)) is None
+    assert ground("Verrouille le pilier.", "fr", G).status == "refuse"
+
+
+def test_axes_of_the_scene_and_of_a_thing() -> None:
+    def way(text: str) -> object:
+        return ground(text, "en", G).meaning()["moves"]
+
+    assert way("Move the display case 1 m along -x.") == {"o-case": [-1.0, 0.0, 0.0]}
+    assert way("Move the display case 1 m in the +z direction.") == {"o-case": [0.0, 0.0, 1.0]}
+    # The statue stands at 90 degrees: its own x is the scene's -z.
+    assert way("Move the statue 1 m along its own x axis.") == {"o-statue": [0.0, 0.0, -1.0]}
+    assert way("Move the display case 1 m along the x axis of the statue.") == {"o-case": [0.0, 0.0, -1.0]}
+    assert ground("Move the display case -1 m along -x.", "en", G).status == "ask"
+
+
+def test_a_camera_can_be_the_one_who_looks() -> None:
+    """At yaw 0 it looks along -z, so its right is +x."""
+    r = ground("Move the display case 1 m to the right as the gallery camera sees it.", "en", G)
+    assert r.meaning() == {"moves": {"o-case": [1.0, 0.0, 0.0]}}
+    assert r.wants[0].frame == "viewpoint:o-cam"
+
+
+def test_an_id_names_one_thing() -> None:
+    twin = replace(G.scene.by_id()["o-case"], id="o-y", position=(-7.0, 0.5, 7.0))
+    world = replace(G, scene=replace(G.scene, objects=(*G.scene.objects, twin)))
+    assert ground("Move #o-case 1 m along +x.", "en", world).meaning() == {"moves": {"o-case": [1.0, 0.0, 0.0]}}
