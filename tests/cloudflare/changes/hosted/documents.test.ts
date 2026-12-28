@@ -200,8 +200,9 @@ test('old documents go only when nothing needs them any more', async () => {
   await next.cases.save(c);
   assert.equal((await next.retire(clock.now() - 31 * DAY, ports)).dropped, 0);
   clock.advance(32 * DAY);
-  assert.equal((await next.retire(clock.now() - 31 * DAY, ports)).dropped, 2);
-  assert.deepEqual(await next.cases.get(c.ref), null);
+  // The newest known release stays, also after it has expired: during an incident it is the way back.
+  assert.deepEqual(await next.retire(clock.now() - 31 * DAY, ports), { dropped: 0, heldBy: good });
+  assert.ok(Date.parse((await next.knownGood.get(good))!.expiresAt) < clock.now());
 });
 
 test('a case whose change is unknown stays, however old it is', async () => {
@@ -227,5 +228,78 @@ test('a release of development code is kept the same way', async () => {
   await no({ packet: { ...old.packet, worker: 'other' } });
   await no({ revision: 1 });
   await no({ token: 'x' });
+  await no({ status: 'banana' });
+  await no({ phase: 'finished' });
+  await no({ code: 'free text of a provider' });
+  await no({ status: 'done', phase: 'healthy' });
+  await no({ fields: ['two\nlines'] });
+  await no({ history: [...old.history, { ...old.history[0]!, note: 'x' }] });
+  // Its last word and its history say the same.
+  await no({ code: 'OTHER' });
   await next.releases.save({ ...old, revision: 2 });
+});
+
+test('a recorded step of a release cannot be erased or rewritten, and it is done only with its own receipt', async () => {
+  const x = await openReleases(), { h, begin, step, finish, docsOf } = x, s = h.session(), first = await begin(s), docs = docsOf(h);
+  const at = async (ref: string): Promise<Release> => (await docs.releases.get(ref))!, no = async (ref: string, d: (r: Release) => object): Promise<void> => { const r = await at(ref); await assert.rejects(docs.releases.save({ ...r, revision: r.revision + 1, ...d(r) } as Release), code('DOCUMENT_REFUSED')); };
+  for (let i = 0; i < 20 && !(await at(first.ref)).steps.some((q) => q.entryRef !== null); i++) { await step(h, s, first.ref); await h.wait(MINUTE / 2); }
+  const [one] = (await at(first.ref)).steps;
+  await no(first.ref, () => ({ steps: [] }));
+  await no(first.ref, () => ({ steps: [{ ...one, token: 'x' }] }));
+  await no(first.ref, () => ({ steps: [{ ...one, grantRef: 'ref_another-approval-0001' }] }));
+  await no(first.ref, () => ({ steps: [{ ...one, outcome: 'open', code: 'REOPENED' }] }));
+  await no(first.ref, () => ({ phase: 'prepared' }));
+  const done = await finish(h, s, first.ref);
+  assert.deepEqual([done.status, done.receipt!.entries.length], ['done', done.steps.length]);
+  // The same release in another journal, with the right receipt, and nobody saw its steps.
+  const y = await openReleases(), r = await y.begin(y.h.session()), end = { phase: 'healthy', status: 'done', code: 'VERIFIED' } as const;
+  assert.equal(r.ref, first.ref);
+  await assert.rejects(y.docsOf(y.h).releases.save({ ...r, ...end, revision: 2, versionRef: done.versionRef, steps: done.steps, receipt: done.receipt, history: [...r.history, { ...end, at: r.since }] }), code('DOCUMENT_REFUSED'));
+});
+
+test('an expired release that is the newest of its service still lets an incident go on after old documents went', async () => {
+  const x = await openRecoveries(), { w, h, start, baseline, docsOf } = x, s = h.session(), good = await baseline(h, s), docs = docsOf(h);
+  await h.wait(0); w.clock.advance(70 * DAY);
+  assert.equal((await docs.retire(w.clock.now() - 31 * DAY, { clock: w.clock, ledger: h.ledger })).dropped, 1, 'the case went, and the release stayed');
+  const host = await x.restart(), { version, pkg } = w.upload({ n: 2 });
+  w.lab.setTraffic([{ version_id: version, percentage: 100 }]); w.deploySite(pkg);
+  w.upload({ n: 3 });
+  const c = await start(host, host.session(), { purpose: 'promote', workerTarget: w.targets.worker, candidate: { api: commitOf(3), web: commitOf(3) }, knownGoodRef: good, incident: w.incident() });
+  assert.deepEqual([c.status, c.code, c.packet.knownGoodRef], ['open', 'READY', good]);
+});
+
+test('a case is not verified by the receipt of another one, or before all its steps were seen', async () => {
+  const x = await openRecoveries(), { w, h, start, baseline, docsOf } = x, s = h.session(), good = await baseline(h, s), docs = docsOf(h);
+  w.upload({ n: 2 });
+  const c = await start(h, s, { purpose: 'promote', workerTarget: w.targets.worker, candidate: { api: commitOf(2), web: commitOf(2) }, knownGoodRef: good }), old = (await docs.cases.get((await docs.knownGood.get(good))!.caseRef))!.receipt!;
+  assert.ok(c.packet.steps.length > 0 && c.done === 0);
+  /** Another receipt, with every name and digest made to fit this case. */
+  const forged = (more: object, moreGood: object) => {
+    const { ref: _r, digest: _d, ...k } = { ...old.knownGood, caseRef: c.ref, ...moreGood }, knownGood = { ...k, ref: refFor('good', k), digest: digestJson(k) }, { digest: _x, ...body } = { ...old, caseRef: c.ref, packetDigest: c.packetDigest, knownGood, ...more };
+    return { ...body, digest: digestJson(body) };
+  };
+  const p = c.packet, fits = [{ purpose: p.purpose, scope: p.scope, identity: p.identities, rollback: p.rollback, entries: [] }, { commits: p.to, versionRef: p.versionRef }] as const, all = p.steps.length;
+  for (const [done, receipt] of [[0, forged({}, {})], [0, forged(...fits)], [all, forged(...fits)]] as const) {
+    await assert.rejects(docs.cases.save({ ...c, revision: 2, done, passed: done, status: 'verified', code: 'HEALTHY', receipt } as RecoveryCase), code('DOCUMENT_REFUSED'));
+  }
+  assert.equal((await docs.cases.get(c.ref))!.status, 'open');
+});
+
+test('a known release without its case is taken only from the part of a journal that was thinned out', async () => {
+  const x = await openRecoveries(), good = await x.baseline(x.h, x.h.session()), docs = x.docsOf(x.h), known = (await docs.knownGood.get(good))!, line = async (store: JournalStore): Promise<void> => {
+    const found = (await store.load())!, last = JSON.parse(found.lines.at(-1) ?? 'null') as { seq: number; digest: string } | null, body = { seq: last ? last.seq + 1 : 0, previous: last?.digest ?? found.header.start.previous, kind: 'known-good', doc: known };
+    await store.append(canonicalJson({ ...body, digest: digestJson(body) }), body.previous);
+  };
+  const forged = new MemoryJournal();
+  await ReleaseDocuments.open({ store: forged, ...where });
+  await line(forged);
+  await assert.rejects(ReleaseDocuments.open({ store: forged, ...where }), code('JOURNAL_DAMAGED'));
+  // Here the case went because it was old, and the journal says so.
+  x.w.clock.advance(70 * DAY);
+  await docs.retire(x.w.clock.now() - 31 * DAY, { clock: x.w.clock, ledger: x.h.ledger });
+  const next = await ReleaseDocuments.open({ store: x.documents, ...where });
+  assert.deepEqual([await next.cases.get(known.caseRef), (await next.knownGood.get(good))!.ref], [null, good]);
+  // After that line nothing was thinned out, so the same words are refused again.
+  await line(x.documents);
+  await assert.rejects(ReleaseDocuments.open({ store: x.documents, ...where }), code('JOURNAL_DAMAGED'));
 });
