@@ -32,7 +32,7 @@ Two rounds of messages, each the mean over a thing's neighbours, then a score. 5
   gives twice every length and no other time.
 - A forbidden edit has no graph and gets minus infinity, and no other score hears of it.
 - Scores agree with a second implementation in NumPy within 1e-10, and slopes with differences by hand.
-- The same seed gives the same bits forward and backward. A pause in the shared training loop does too, on made-up numbers.
+- The same seed gives the same bits forward and backward, and every process builds the same graph. A pause in the shared training loop does too, on made-up numbers.
 - Nobody can train or load it by name: the recipe and the checkpoint reader refuse it.
 
 ## What it costs
@@ -41,13 +41,13 @@ One list, one thread, from the scene to the scores, with the hard rules:
 
 | | 4 things, p50 and p95 | 72 things, p50 and p95 | Kept for the way back |
 | --- | --- | --- | --- |
-| rules and `wishes/2`, no network | 1.7 and 2.2 ms | 19 and 27 ms | |
-| `pairwise-linear/1`, 8 parameters | 1.4 and 2.3 ms | 20 and 21 ms | 2 KB |
-| `compact-set/1` | 1.7 and 2.1 ms | 20 and 22 ms | 39 KB |
-| `relational-set/1` | 1.6 and **3.4 ms** | 12 and 19 ms | 230 KB |
+| rules and `wishes/2`, no network | 1.2 and 2.2 ms | 18 and 21 ms | |
+| `pairwise-linear/1`, 8 parameters | 0.9 and 1.6 ms | 13 and 20 ms | 2 KB |
+| `compact-set/1` | 1.1 and 1.7 ms | 13 and 15 ms | 39 KB |
+| `relational-set/1` | 1.2 and **2.3 ms** | 10 and 13 ms | 230 KB |
 
-**It misses one limit:** in small rooms its p95 may be 1.25 times that of `compact-set/1` and is 1.6 times. An earlier run
-gave 1.8 times. The limit stays.
+**It misses one limit:** in small rooms its p95 may be 1.25 times that of `compact-set/1` and is 1.4 times. Two earlier
+runs gave 1.6 and 1.8 times. The limit stays.
 
 With C edits, F features, width W, N nodes and E edges for each edit, `compact-set/1` grows with C·F·W, and this one with
 C·(N + E)·W². N stops at 32. E grows with the number of rules, and was at most 19.
@@ -62,12 +62,12 @@ lists of the curriculum's learning split hold 515 pairs that are ranked differen
 | `pairwise-linear/1` | 72 | 24 |
 | `compact-set/1` | **0** | **0** |
 | `relational-set/1` | 0 | 0 |
-| without wishes | 0 | 4 |
-| without any relation | 0 | 21 |
+| without wishes | 0 | 24 |
+| without any relation | 0 | 24 |
 
 **So these data can't show a need for it.** `compact-set/1` can already tell apart all that is ranked differently here. No
-surprise: the labels come from a formula, and its features measure the terms of that formula. Leaving out any other single
-relation changes nothing either, so nothing here says that sight, zones or neighbours are worth their cost. This is a limit
+surprise: the labels come from a formula, and its features measure the terms of that formula. Without the wishes it is as blind for whole choices as
+the linear one. Leaving out any other single relation changes nothing, so nothing here says that sight, zones or neighbours are worth their cost. This is a limit
 of what can be learned, and no quality: who can tell two edits apart may still order them wrongly.
 
 What `compact-set/1` can't see at all is what a thing is made of, which other things there are around the edit, and which

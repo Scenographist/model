@@ -20,9 +20,10 @@ from scenographist_ml.data.generate import Dice
 from scenographist_ml.data.scene import KINDS, Scene, SceneObject, Witness, box, eye, scene_violations
 from scenographist_ml.data.schema import Labels, Sample, Task, judge
 from scenographist_ml.errors import Refusal
+from scenographist_ml.optimization import variants as variants_module
 from scenographist_ml.optimization.handover import handover
 from scenographist_ml.optimization.measure import GATE, one, verdict
-from scenographist_ml.optimization.variants import BLOCKED, _cast, batches, study, variants
+from scenographist_ml.optimization.variants import BLOCKED, Variant, _cast, batches, study, variants
 from scenographist_ml.planner import baseline
 from scenographist_ml.planner.baseline import gate, plan, revision_of
 from scenographist_ml.planner.score import BASELINES, WISHES
@@ -151,6 +152,8 @@ def run(p95: float, peak: float = 100, features_: str = "f", answers: str = "a")
         (run(10, peak=80), []),
         (run(8.1, peak=90), ["no gain of 0.2 anywhere"]),
         (run(10.6, peak=50), ["small: network is slower"]),
+        (run(5, peak=105), []),
+        (run(5, peak=106), ["small: more memory"]),
         (run(1, features_="g"), ["small: other features"]),
         (run(1, answers="b"), ["small: other answers"]),
     ],
@@ -187,6 +190,33 @@ def test_other_arithmetic_on_random_weights() -> None:
     for name in ("bfloat16", "float16", "int8 weights"):
         assert got["variants"][name]["sizeBytes"] < same["sizeBytes"] and got["variants"][name]["largestScoreError"] > 0
     assert set(BLOCKED) <= set(got["blocked"])
+
+
+def test_a_variant_that_forgets_the_mask_is_against_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    pairs = [(s.task, own) for s, own in few() if own.expected == "rank"][:4]
+    small = copy.deepcopy(FROZEN)
+    small["otherArithmetic"]["seeds"] = 1
+    real = variants_module.variants
+
+    def one_more(model: Any) -> Any:
+        ways, blocked = real(model)
+        return [*ways, Variant("forgets", lambda b: ways[0].score(b).masked_fill(~b.mask, 100.0), 1)], blocked
+
+    monkeypatch.setattr(variants_module, "variants", one_more)
+    got: Any = study(pairs, small)["variants"]
+    assert got["forgets"]["notAllowedProposed"] == len(pairs) and not got["forgets"]["sameEnough"]
+    assert "a forbidden first answer in 4" in got["forgets"]["against"]
+    assert all(v["notAllowedProposed"] == 0 for n, v in got.items() if n != "forgets")
+
+
+def test_two_edits_with_one_id_are_refused() -> None:
+    """The later one's verdict would stand for both, and a forbidden edit would be ranked."""
+    task = few()[0][0].task
+    first, second, *_ = task.candidates
+    twice = replace(task, candidates=(first, replace(second, id=first.id)))
+    for use in (gate, lambda t: inputs([t])):
+        with pytest.raises(Refusal, match="CANDIDATES_REFUSED"):
+            use(twice)
 
 
 def test_a_variant_that_overflows_is_refused_and_not_ranked() -> None:
