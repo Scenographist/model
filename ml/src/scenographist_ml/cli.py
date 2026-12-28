@@ -3,11 +3,12 @@
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .errors import Refusal
+from .errors import Refusal, need
 
 
 def _doctor() -> dict[str, object]:
@@ -42,6 +43,27 @@ def _dataset(root: Path, check: bool, out: Path | None) -> dict[str, object]:
     return {"files": {n: len(b) for n, b in files.items()}, "changed": [] if check else stale}
 
 
+def _kept(where: Path, documents: Mapping[str, Mapping[str, Any]], check: bool) -> str:
+    """Writes documents that the code makes, or refuses when one of the committed ones is another."""
+    files = {}
+    for name, v in documents.items():
+        # Hundreds of entries take one line each.
+        many = {**v, "entries": 0} if "entries" in v else v
+        text = json.dumps(many, indent=1) + "\n"
+        if many is not v:
+            lines = ",\n  ".join(json.dumps(e, separators=(",", ":")) for e in v["entries"])
+            text = text.replace('"entries": 0', f'"entries": [\n  {lines}\n ]')
+        files[name] = text
+    if check:
+        changed = [n for n, text in files.items() if not (where / n).is_file() or (where / n).read_text() != text]
+        need(not changed, "CONTRACT_CHANGED", f"{', '.join(changed)} is not what the code makes")
+        return "checked"
+    where.mkdir(parents=True, exist_ok=True)
+    for n, text in files.items():
+        (where / n).write_text(text)
+    return "written"
+
+
 def _expert(root: Path, check: bool) -> dict[str, object]:
     """Compiles the made-up expert edits and keeps what it gives, or compares."""
     import tempfile  # noqa: PLC0415
@@ -50,21 +72,24 @@ def _expert(root: Path, check: bool) -> dict[str, object]:
     from .data.expert_fixture import write  # noqa: PLC0415
     from .data.expert_pairs import export  # noqa: PLC0415
 
-    where = root / "contracts/ml/expert-pairs"
     with tempfile.TemporaryDirectory() as scratch:
         intake, rights = write(Path(scratch) / "in")
         manifest, receipt = export(Path(scratch) / "in", Path(scratch) / "out", intake, rights)
         listed = parse_json((Path(scratch) / "in/intake.json").read_bytes())
-    files = {f"{k}.v1.json": json.dumps(v, indent=1) + "\n" for k, v in (("intake", listed), ("manifest", manifest), ("receipt", receipt))}
-    if check:
-        changed = [n for n, text in files.items() if not (where / n).is_file() or (where / n).read_text() != text]
-        if changed:
-            raise Refusal("CONTRACT_CHANGED", f"{', '.join(changed)} is not what the code makes")
-    else:
-        where.mkdir(parents=True, exist_ok=True)
-        for n, text in files.items():
-            (where / n).write_text(text)
-    return {"checked" if check else "written": sorted(files), "synthetic": True, "totals": receipt["totals"], "refused": receipt["refused"]}
+    files = {"intake.v1.json": listed, "manifest.v1.json": manifest, "receipt.v1.json": receipt}
+    done = _kept(root / "contracts/ml/expert-pairs", files, check)
+    return {done: sorted(files), "synthetic": True, "totals": receipt["totals"], "refused": receipt["refused"]}
+
+
+def _curriculum(root: Path, check: bool) -> dict[str, object]:
+    """Makes the rooms of all six fields and keeps the manifest and the report, or compares."""
+    from .curriculum import build  # noqa: PLC0415
+
+    found = build.everything()
+    manifest = build.manifest(found)
+    files = {"manifest.v1.json": manifest, "report.v1.json": build.report(found, str(manifest["sha256"]))}
+    done = _kept(root / "contracts/evaluation/domain-curriculum", files, check)
+    return {done: sorted(files), "manifestSha256": manifest["sha256"], "counts": manifest["counts"]}
 
 
 def _times() -> dict[str, object]:
@@ -195,6 +220,9 @@ def main(argv: list[str] | None = None) -> int:
     expert = sub.add_parser("expert-pairs", help="compile the made-up expert edits into the committed contract, or check it")
     expert.add_argument("--root", type=Path, default=Path(), help="the repository")
     expert.add_argument("--check", action="store_true")
+    rooms = sub.add_parser("curriculum", help="make the rooms of six fields of work and their twins, or check the committed manifest")
+    rooms.add_argument("--root", type=Path, default=Path(), help="the repository")
+    rooms.add_argument("--check", action="store_true")
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -215,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
                 out = _smoke()
             case "expert-pairs":
                 out = _expert(args.root, args.check)
+            case "curriculum":
+                out = _curriculum(args.root, args.check)
             case "times":
                 out = _times()
             case "evaluate":
