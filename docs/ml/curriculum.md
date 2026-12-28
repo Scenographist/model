@@ -78,8 +78,9 @@ are. Glass is left out here, because nobody gets any of its 36 samples right.
 
 ## An order for learning
 
-`order` gives the training samples in four stages: possible, impossible and unknown first; then numbers, times and places;
-then relations and viewpoints; then glass. Each run of six samples has every field once. `next_rooms` says how many new
+`order` gives the training samples in three stages: possible, impossible and unknown first; then numbers, times and places;
+then relations and viewpoints. Glass is in none: there the hard rules forbid the
+right edit, so a ranker would never see it and learn an order among the others. Each run of six samples has every field once. `next_rooms` says how many new
 rooms each field should get, by the errors made while choosing. It refuses errors from any other split, and it knows
 counts only, so no answer can be copied.
 
