@@ -12,8 +12,8 @@ import type { TrustedSession as ServerSession } from '../../mcp/server/contract.
 import type { ChangePlan, EffectResult, Kind } from '../planner/index.ts';
 import type { HostedChanges } from './hosted.ts';
 
-/** What an executor does with an approved plan, such as `applyState`. `input` is what the agent sent, for handles of its own such as `knownGoodRef`. */
-export type Carry = (session: TrustedSession, plan: ChangePlan, grantRef: string, q: { readonly requestId: string; readonly input: Readonly<Record<string, unknown>> }) => Promise<EffectResult>;
+/** What an executor does with an approved plan. `carries` has one for each. `input` is what the agent sent, for handles of its own such as `knownGoodRef`. */
+export type Carry = (session: TrustedSession, plan: ChangePlan, grantRef: string, q: { readonly requestId: string; readonly input: Readonly<Record<string, unknown>> }) => Promise<Pick<EffectResult, 'status'>>;
 
 export interface ChangeJobsOptions extends Pick<LedgerEffects, 'clock' | 'sessions' | 'reader' | 'queue'> {
   readonly hosted: HostedChanges;
@@ -41,7 +41,10 @@ export function changeJobs({ hosted, plans, authority, engine, ledger, carry, ..
       if (r.status === 'ok') return 'accepted';
       if (!sent && (r.status === 'denied' || r.status === 'failed')) return 'not-sent';
       // Once the write was allowed only the ledger says what became of it, and not the answer of the executor.
-      if (sent && ledger.byPlan(plan.ref)?.status === 'failed') return 'rejected';
+      // A release can still be `pending` after its change was seen, because nobody knows yet whether it is healthy.
+      const became = sent ? ledger.byPlan(plan.ref)?.status : undefined;
+      if (became === 'failed') return 'rejected';
+      if (became === 'succeeded') return 'accepted';
       throw new Error('the outcome is not known');
     },
     settle: (session, e) => hosted.settle(session, e.auditId),

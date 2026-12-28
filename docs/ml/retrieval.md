@@ -101,7 +101,7 @@ Almost all of these texts fill the 512 tokens: the fixture's word list is tiny, 
 
 ## Limits
 
-- The transport of #222 isn't connected yet. Both sides are tested against one file, `contracts/native-compute/capabilities/retrieval-embed.cases.v1.json`.
+- `src/retrieval/embed-worker.ts` asks the real process over the channel of #222 ([how](embedding-worker.md)). It is off, and only the baseline without a model answers.
 - `HashEncoder` made search worse when it was tried with #240. It's a floor to beat and not a feature.
 - Reranking has never been measured on questions, because no scorer is admitted.
 
