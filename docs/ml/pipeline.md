@@ -54,6 +54,10 @@ An end for another reason, such as `cue-not-met` or `proved-infeasible`, has the
 
 `wishes` lists every distance, height and cue time that was asked for: by how much it is missed now, by how much after the edit, and whether it is met. A distance or height may stay unmet in a proposal. Then `met` is `false`, and whoever shows the proposal shows that too. Version 1 had no such list.
 
+A cue is listed only if its time changes, with the time before. Until 28 December 2026 a wished cue that was already on time could be listed as well, as a change to the same time.
+
+**Taking it back:** `contracts/ml/planner/proposal-journeys.v1.json` has one real proposal for each of 21 kinds of task. A test gives the 19 that change the room to the product's own code. It drafts exactly what was asked for, with the state before and after, changes nothing until somebody plays it, takes it back to the same scene, and refuses it once the scene or the right has changed. The product has no operation for cues, so whoever plays a cue change also has to undo it, with `fromTick`.
+
 The evidence has the digests of the solver program, question, answer and confirmation, every candidate id, every refusal with its witness, the ranker with its weights, the context and the model's steps. One digest covers all of it. It shows that nothing was changed, not who wrote it.
 
 ## As a process
