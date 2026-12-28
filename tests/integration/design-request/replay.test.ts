@@ -18,7 +18,7 @@ function good(): Report {
   });
   const spread = (samples: number) => ({ samples, p50Ms: 1, p95Ms: 2, mostMs: 3 }), { cold, warm } = fixture.measured;
   return structuredClone({
-    schema: REPORT, at: '2026-12-27T12:00:00.000Z', offline: true, qualifies: false, model: now.model, product: { run: 'pinned', commit: PRODUCT_SHA }, inputs: now.inputs, machine: { cpu: 'x', cores: 4, node: 'v22', python: '3.13' }, boundaries: now.boundaries,
+    schema: REPORT, at: '2026-12-27T12:00:00.000Z', offline: true, qualifies: false, model: now.model, product: { run: PRODUCT_SHA === fixture.product.pinned ? 'pinned' : 'candidate', commit: PRODUCT_SHA }, inputs: now.inputs, machine: { cpu: 'x', cores: 4, node: 'v22', python: '3.13' }, boundaries: now.boundaries,
     runs: [run(1), run(2)], interruptions: { seed: 's', rounds: fixture.interruptions.map((i) => ({ place: i.place, asked: i.asked, then: i.then, askedAfter: 1, newRequest: 'cand-1' })) },
     measured: { cold: spread(cold), warm: spread(warm), bytes: { request: 9, reply: 9 }, plannerQuestions: { asked: cold + warm, previews: cold + warm }, peakBytes: { service: 1, plan: 1, rank: 1, confirm: 1 } },
   } satisfies Report);
@@ -29,7 +29,7 @@ test('a whole report counts, and one that lacks or hides something does not', ()
   type Open<T> = T extends object ? { -readonly [K in keyof T]: Open<T[K]> } : T;
   const changes: Record<string, (r: Open<Report>) => unknown> = {
     'another commit': (r) => { r.model.commit = '0'.repeat(40); }, 'uncommitted files': (r) => { r.model.clean = false; }, 'another lock': (r) => { r.inputs['a.lock'] = '0'.repeat(64); }, 'an unknown program': (r) => { r.inputs = { 'a.lock': 'a'.repeat(64) }; },
-    'another product': (r) => { r.product.commit = '0'.repeat(40); }, 'a candidate that calls itself pinned': (r) => { r.product.run = 'candidate'; }, 'a qualification': (r) => { (r as { qualifies: boolean }).qualifies = true; },
+    'another product': (r) => { r.product.commit = '0'.repeat(40); }, 'a candidate that calls itself pinned': (r) => { r.product.run = r.product.run === 'pinned' ? 'candidate' : 'pinned'; }, 'a qualification': (r) => { (r as { qualifies: boolean }).qualifies = true; },
     'one run': (r) => r.runs.pop(), 'a run twice': (r) => { r.runs[1]!.run = 1; }, 'two different edits': (r) => { r.runs[1]!.verified.candidateId = 'cand-2'; },
     'an undo that leaves something': (r) => { for (const x of r.runs) x.verified.content.undone = '3'; }, 'an edit that does nothing': (r) => { for (const x of r.runs) x.verified.content.applied = '1'; },
     'a case that is not there': (r) => r.runs[0]!.cases.pop(), 'another refusal': (r) => { r.runs[0]!.cases[3]!.code = 'OTHER'; }, 'a refusal somewhere else': (r) => { r.runs[1]!.cases[0]!.at = 'preview'; }, 'a preview that should not be': (r) => { r.runs[0]!.cases[5]!.previews = 1; },
