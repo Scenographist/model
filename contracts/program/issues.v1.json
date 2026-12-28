@@ -1,7 +1,7 @@
 {
  "schema": "scenographist-model.issue-record/v1",
  "export": {
-  "at": "2026-12-28T03:56:16.350Z",
+  "at": "2026-12-28T09:45:26.804Z",
   "main": "ec6d097ebdfe9f7e7e487245bd21e62c5c57e15f",
   "issues": [
    {
@@ -748,13 +748,103 @@
     "number": 345,
     "title": "[INT-02] [P0] Rehearse one signed design request through actual workers, product preview and restart recovery",
     "state": "open"
+   },
+   {
+    "number": 386,
+    "title": "[CI-01] [P0] Unblock Native CI with version-bound dependency review and complete licence evidence",
+    "state": "open"
+   },
+   {
+    "number": 387,
+    "title": "[PLAN-02] [P0] Preserve exact design requirements from brief to final scene and explain unsatisfied requests",
+    "state": "open"
+   },
+   {
+    "number": 388,
+    "title": "[SPATIAL-02] [P0] Separate optical visibility from physical obstruction for glass and uncertain surfaces",
+    "state": "open"
+   },
+   {
+    "number": 389,
+    "title": "[VISION-03] [P1] Measure and reduce wrong cross-view matches at depth discontinuities",
+    "state": "open"
+   },
+   {
+    "number": 390,
+    "title": "[DATA-03] [P1] Test whether scene relationships change the correct ranking when compact features agree",
+    "state": "open"
+   },
+   {
+    "number": 391,
+    "title": "[EFF-02] [P1] Choose native geometry transfer by measured reuse and batch small read-only queries",
+    "state": "open"
+   },
+   {
+    "number": 392,
+    "title": "[CAP-04] [P1] Measure admission under bursty editing, model reloads and changing service rates",
+    "state": "open"
+   },
+   {
+    "number": 393,
+    "title": "[SVC-02] [P0] Reconcile lost replies and interrupted product writes across request IDs",
+    "state": "open"
+   },
+   {
+    "number": 396,
+    "title": "[CUE-02] [P1] Revalidate only affected cue dependencies while preserving exact full-replay results",
+    "state": "open"
+   },
+   {
+    "number": 397,
+    "title": "[BRIEF-02] [P0] Resolve corrections and follow-up references across turns without applying stale instructions",
+    "state": "open"
+   },
+   {
+    "number": 398,
+    "title": "[RETR-01] [P0] Measure evidence completeness per claim and test removal of indispensable sources",
+    "state": "open"
+   },
+   {
+    "number": 399,
+    "title": "[INT-03] [P0] Compare product request routing with the grounded planner on the same written brief",
+    "state": "open"
+   },
+   {
+    "number": 400,
+    "title": "[ML-03] [P0] Account for interrupted training attempts before reusing a checkpoint budget",
+    "state": "open"
+   },
+   {
+    "number": 401,
+    "title": "[CTX-01] [P0] Check the fully rendered prompt against runtime token limits across tool rounds",
+    "state": "open"
+   },
+   {
+    "number": 402,
+    "title": "[CAP-05] [P0] Exercise the shared capacity gate through actual service and worker entry points",
+    "state": "open"
+   },
+   {
+    "number": 403,
+    "title": "[RETR-02] [P1] Run a bounded second-stage reranker across the native worker channel",
+    "state": "open"
+   },
+   {
+    "number": 404,
+    "title": "[KNOW-02] [P0] Preserve disputed dimensions across product Knowledge and model context",
+    "state": "open"
+   },
+   {
+    "number": 405,
+    "title": "[PLAN-03] [P1] Verify replanning against persisted product steps and late worker results",
+    "state": "open"
    }
   ],
   "pulls": [
    {
     "number": 210,
     "title": "Work out the state of every issue from one checked record",
-    "head": "e252182a1f50d293e8677a1f782ac1340317f521",
+    "head": "01dc1b6783d46257d012cc4c4a3d4d91b852966c",
     "base": "main",
     "branch": "s06/stage-refresh",
     "checks": "passed"
@@ -829,7 +919,7 @@
     "head": "1753221ebef7d41df92592c711ce92160bf8e48b",
     "base": "main",
     "branch": "s06/native-ci",
-    "checks": "waiting"
+    "checks": "passed"
    },
    {
     "number": 263,
@@ -986,7 +1076,7 @@
    {
     "number": 296,
     "title": "Do not merge: all open branches together, for the checks",
-    "head": "929c91f9e457d396aa30628f02b518564e393b00",
+    "head": "dd06ffe52f9f9bc2244826b5409406c5944eb053",
     "base": "main",
     "branch": "s06/integration",
     "checks": "waiting"
@@ -994,7 +1084,7 @@
    {
     "number": 297,
     "title": "Let sceno-native speak the shared protocol, and drop its own frames",
-    "head": "22e9d9a5bd3bd393caa3290150e3937401c176ad",
+    "head": "27c8bb64b4ff5d71bc553726db1759132b03f415",
     "base": "s06/integration",
     "branch": "s06/one-protocol",
     "checks": "waiting"
@@ -1026,7 +1116,7 @@
    {
     "number": 301,
     "title": "Connect layouts, boxes, the planner and the scene context to the model service, in shadow",
-    "head": "68b75757d156bea08b2f19145df7b60ee1419af9",
+    "head": "6f8a135b5a7608ee5e6a65dc7a40ec9aab60e446",
     "base": "s06/one-protocol",
     "branch": "s06/service-wiring",
     "checks": "waiting"
@@ -1066,7 +1156,7 @@
    {
     "number": 308,
     "title": "Benchmark ten kinds of native work, frozen before the first run",
-    "head": "c8af022d133287b8f28e6590c9c53457139a55bb",
+    "head": "3d2fd43b8390b9bd95721d5a09b3a90410f452d9",
     "base": "s06/service-wiring",
     "branch": "s06/bench-classes",
     "checks": "waiting"
@@ -1090,15 +1180,15 @@
    {
     "number": 311,
     "title": "Rehearse the merge of all native branches in a throwaway repository",
-    "head": "20613684ced34f38c3c9541efd3107120f45ecf3",
+    "head": "cd6577d154c05b009da5c2f9c6fa374d4388f58f",
     "base": "main",
     "branch": "s06/stack-rehearsal",
-    "checks": "passed"
+    "checks": "waiting"
    },
    {
     "number": 312,
     "title": "Take a layout of the solver to an edit of the product and back (#290)",
-    "head": "b3487f5952e7164d191c88fe2e2b48ea1484872b",
+    "head": "0a72c50b4f52375987f3874ad941045c7e96f306",
     "base": "s06/service-wiring",
     "branch": "native/290-roundtrip",
     "checks": "failed"
@@ -1154,7 +1244,7 @@
    {
     "number": 319,
     "title": "Let a native answer through only with a signed decision, and remember trips",
-    "head": "fd0609b4f256b85e7c1405a39628bfa32a40aaef",
+    "head": "e4266b82eac37826ca5dc027a33890f5822607f4",
     "base": "s06/bench-classes",
     "branch": "native/294-eligibility",
     "checks": "failed"
@@ -1162,15 +1252,15 @@
    {
     "number": 320,
     "title": "Mesh topology over the channel: 1.57 to 1.99 times as fast as TypeScript, limit of 3 still not met",
-    "head": "fd801e04b4056af4e9a673f5bdf3cfc759e936e0",
+    "head": "4dbcf48fc86d46aaf537ecbd080f73129a0ca01c",
     "base": "s06/bench-classes",
     "branch": "native/221-cost",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 321,
     "title": "Layout solver: prove it when the longest move is too short",
-    "head": "c439bb2ad4e2d0407a6a9aa80ca6fc5aaa45ee0d",
+    "head": "13298b548097b2498c132f08682169b75db4d4b8",
     "base": "native/290-roundtrip",
     "branch": "native/230-short-moves",
     "checks": "failed"
@@ -1194,10 +1284,10 @@
    {
     "number": 324,
     "title": "Integration (do not merge): the open native work in one tree",
-    "head": "01d03964f8d7015bdce55ab869492d2fb8283629",
+    "head": "c02395bed4096c4192c16102ad5c5f6698995032",
     "base": "native/230-short-moves",
     "branch": "native/211-together",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 335,
@@ -1234,10 +1324,10 @@
    {
     "number": 348,
     "title": "Replay one design request through every process (#345)",
-    "head": "97adef343cae99aa0ff5be01d1ab97739704176a",
+    "head": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f",
     "base": "native/294-eligibility",
     "branch": "s06/design-request",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 349,
@@ -1250,10 +1340,10 @@
    {
     "number": 350,
     "title": "Carry the cue handoff through the signed answer (#342)",
-    "head": "57237861c9236996eed83ce524c0d21be5b2a21c",
+    "head": "f503bf80be3e81dfd80fb6a0951d2f55e9e58d01",
     "base": "s06/design-request",
     "branch": "s06/342-service-handoff",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 351,
@@ -1266,7 +1356,7 @@
    {
     "number": 352,
     "title": "Judge the planner that exists by the scene it leaves (#344)",
-    "head": "e1beaa5331b25c0fcf61a934fbf5955b1774eb98",
+    "head": "ac80414df1dadc64c47c368d536183d97704183c",
     "base": "s06/bench-classes",
     "branch": "s06/outcome-arms",
     "checks": "waiting"
@@ -1282,7 +1372,7 @@
    {
     "number": 356,
     "title": "Ask about geometry that was sent once, by a bound handle (#326)",
-    "head": "060936d382169805a5dfc1a6b5595b9ddddad2c2",
+    "head": "fda62371c7339921f9a1339fd339cfb7888dfca6",
     "base": "native/221-cost",
     "branch": "native/326-buffers",
     "checks": "failed"
@@ -1338,7 +1428,7 @@
    {
     "number": 363,
     "title": "Let the learned scorer run in shadow, with a receipt for every ranking",
-    "head": "0769ab6c9865442b17ebc318530031a7c079d726",
+    "head": "4357ec80ae0688b4481d868d1959d1f340fe5d59",
     "base": "native/294-eligibility",
     "branch": "native/339-learned-shadow",
     "checks": "failed"
@@ -1426,10 +1516,10 @@
    {
     "number": 375,
     "title": "Prove what is out of reach, find what just fits, and measure both (#341)",
-    "head": "663a2b8e1975b99f29f8c32b330e629e974b5112",
+    "head": "9f001c886ba9eb05ea0193b66ce4eca22dd4933d",
     "base": "native/230-short-moves",
     "branch": "native/341-coverage",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 376,
@@ -1461,7 +1551,7 @@
     "head": "87db276caf90897877ea42bf4aadc3552bef1fec",
     "base": "native/230-short-moves",
     "branch": "s02/224-changes",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 380,
@@ -1469,15 +1559,15 @@
     "head": "f738ef0275683bd12ae73b523e13e76cb5384727",
     "base": "native/230-short-moves",
     "branch": "s02/223-metamorphic",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 381,
     "title": "Pin nearly flat contacts and removed objects with tests (#221, #223, #20)",
-    "head": "de8dc52f4ea1a6d781343bbb89caac71d31d03fc",
+    "head": "ad0168e0889cb1f89ddc5d430f018653495fe37c",
     "base": "native/341-coverage",
     "branch": "native/223-removal",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 382,
@@ -1485,15 +1575,15 @@
     "head": "63409019672dfa7fa508b3225b3f041591ef5d4b",
     "base": "s02/224-changes",
     "branch": "s02/224-plan-facts",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 383,
     "title": "Send the design request through the product's own database and accounts (#345)",
-    "head": "59c0d3d67a28ef14b7f0fc5cedf9f3c73054f0cf",
+    "head": "7914bcd04b690278bc62ef049b4b7a9ad8e639f9",
     "base": "s06/design-request",
     "branch": "s06/345-product-journey",
-    "checks": "waiting"
+    "checks": "failed"
    },
    {
     "number": 384,
@@ -1509,6 +1599,62 @@
     "head": "37539716fa053babd3d055189764644ebb961ce0",
     "base": "native/231-interop",
     "branch": "native/231-glb-rules",
+    "checks": "passed"
+   },
+   {
+    "number": 394,
+    "title": "Never turn a second thing that is only looked at (#340)",
+    "head": "9ab1dec240dfe836ca17ed3026eb81c0156fe209",
+    "base": "s06/340-brief",
+    "branch": "claude/eager-dijkstra-d74moj-brief-follow",
+    "checks": "passed"
+   },
+   {
+    "number": 395,
+    "title": "Test disputes and withdrawn corrections on the product's session documents (#328)",
+    "head": "2b0a6079af77198884634555b005ad57786f7451",
+    "base": "feat/328-session-context",
+    "branch": "claude/eager-dijkstra-d74moj-session-follow",
+    "checks": "passed"
+   },
+   {
+    "number": 406,
+    "title": "Bind a licence decision to one version and its files (#386)",
+    "head": "71cdf4d0b29e6a597dac9af7301855593b7adcba",
+    "base": "s06/native-ci",
+    "branch": "s06/dependency-review",
+    "checks": "waiting"
+   },
+   {
+    "number": 407,
+    "title": "Keep releases and recovery cases across a restart (#96, #99)",
+    "head": "bfbec33129edb5ff49aea69ec8c9580126caae69",
+    "base": "main",
+    "branch": "cf/release-journal",
+    "checks": "waiting"
+   },
+   {
+    "number": 408,
+    "title": "Compare the product's reading of a request with ours (#399)",
+    "head": "d7413b10eea302ba246fee6ff66ed12cfa326be3",
+    "base": "s06/design-request",
+    "branch": "s06/request-routing",
+    "checks": "waiting"
+   },
+   {
+    "number": 409,
+    "title": "Run all four change executors as MCP jobs (#100)",
+    "head": "466e00049d2a386070b64de5cbc6c0405bd768f2",
+    "base": "cf/release-journal",
+    "branch": "cf/executor-jobs",
+    "checks": "waiting"
+   },
+   {
+    "number": 410,
+    "title": "Check scene answers, GLB trees and rehearsals against separate calculations",
+    "head": "3c96d9e6234b4b9016412ffbe518c02eee981ed2",
+    "base": "main",
+    "branch": "claude/eager-dijkstra-d74moj-spatial-status",
     "checks": "waiting"
    }
   ]
@@ -1521,9 +1667,9 @@
    "failing": []
   },
   "stack": {
-   "commit": "97adef343cae99aa0ff5be01d1ab97739704176a",
+   "commit": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f",
    "verdict": "failed",
-   "text": "Sixty-nine open branches were put together at `97adef34`. 31 of 32 checks pass: 3,825 TypeScript tests without the product, 4,341 with it at the pin, 473 in Rust and 1,927 in Python, and none failed. The one check that fails is the licence `MIT-0` of `cffi`, which the owner has to decide. On GitHub seven pull requests are red. All seven stop at that licence, five of them also at a step for Rust that pull request 260 has repaired since, and only 372 has tests that fail.",
+   "text": "72 pull requests are in it, with the three choices of the owner. 31 of 32 checks pass. The licence of cffi fails, because the owner declined it. No test failed: TypeScript 3,825 passed, with the product at the pin 4,341, Rust 473, Python 1,841.",
    "heads": [
     {
      "pull": 259,
@@ -1535,7 +1681,7 @@
     },
     {
      "pull": 210,
-     "head": "e252182a1f50d293e8677a1f782ac1340317f521"
+     "head": "01dc1b6783d46257d012cc4c4a3d4d91b852966c"
     },
     {
      "pull": 212,
@@ -1726,16 +1872,16 @@
      "head": "d4a016b554308b3eef6780d3525adea67a72cc3d"
     },
     {
+     "pull": 349,
+     "head": "a914c6c1d8e2b420f24406f0a86043d80e644892"
+    },
+    {
      "pull": 351,
      "head": "770903299f2b45e3ca9b34a00977bf26fd6e487d"
     },
     {
      "pull": 357,
      "head": "aec55df75b984ed1d8108d4cd6e002c2788fc3ed"
-    },
-    {
-     "pull": 358,
-     "head": "66ac8df6ad73e9ba3b2b1e45d0db279c3860410b"
     },
     {
      "pull": 359,
@@ -1754,6 +1900,14 @@
      "head": "f64901fe3e811d6cb0788fed3e967013baa17d0f"
     },
     {
+     "pull": 364,
+     "head": "df1d4f6c3a006f5af4044d4f765d0d0fa33486f1"
+    },
+    {
+     "pull": 365,
+     "head": "d9a1f00024cf71dcd85ec0bb131acd7c97d54b9e"
+    },
+    {
      "pull": 366,
      "head": "6dea011b8a65d5c1c0d9a3eded828766c35ee98f"
     },
@@ -1764,10 +1918,6 @@
     {
      "pull": 368,
      "head": "3c63839c02141098f73081b5671ce275a239e94e"
-    },
-    {
-     "pull": 369,
-     "head": "49f1bbfd6233ba129223cab1d5ab6d65db463981"
     },
     {
      "pull": 370,
@@ -1799,31 +1949,35 @@
     },
     {
      "pull": 385,
-     "head": "16511638d317a29d74fa78d5869b00b63e9de345"
+     "head": "37539716fa053babd3d055189764644ebb961ce0"
+    },
+    {
+     "pull": 394,
+     "head": "9ab1dec240dfe836ca17ed3026eb81c0156fe209"
+    },
+    {
+     "pull": 395,
+     "head": "2b0a6079af77198884634555b005ad57786f7451"
     },
     {
      "pull": 348,
-     "head": "97adef343cae99aa0ff5be01d1ab97739704176a"
-    },
-    {
-     "pull": 319,
-     "head": "fd0609b4f256b85e7c1405a39628bfa32a40aaef"
+     "head": "7fcedd91d4dbc708bd92d2d34d0bf5c1fb17763f"
     },
     {
      "pull": 308,
-     "head": "c8af022d133287b8f28e6590c9c53457139a55bb"
+     "head": "3d2fd43b8390b9bd95721d5a09b3a90410f452d9"
     },
     {
      "pull": 301,
-     "head": "68b75757d156bea08b2f19145df7b60ee1419af9"
+     "head": "6f8a135b5a7608ee5e6a65dc7a40ec9aab60e446"
     },
     {
      "pull": 297,
-     "head": "22e9d9a5bd3bd393caa3290150e3937401c176ad"
+     "head": "27c8bb64b4ff5d71bc553726db1759132b03f415"
     },
     {
      "pull": 296,
-     "head": "929c91f9e457d396aa30628f02b518564e393b00"
+     "head": "dd06ffe52f9f9bc2244826b5409406c5944eb053"
     }
    ]
   }
@@ -3477,7 +3631,9 @@
     "tests/cloudflare/changes/hosted/release.test.ts"
    ],
    "onMain": "e05c5d1",
-   "pulls": [],
+   "pulls": [
+    407
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
@@ -3556,7 +3712,9 @@
     "tests/cloudflare/changes/hosted/recovery.test.ts"
    ],
    "onMain": "e05c5d1",
-   "pulls": [],
+   "pulls": [
+    407
+   ],
    "agentReview": "No finding is known.",
    "personReview": null,
    "blocker": null,
@@ -4056,9 +4214,8 @@
      "state": "pull"
     }
    ],
-   "source": ".github/native/uv.txt, .github/workflows/native-hardware.yml, .github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/ and more",
+   "source": ".github/native/uv.txt, .github/workflows/native-hardware.yml, .github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/planner/ and more",
    "tests": [
-    "ml/tests/brief/test_handoff.py",
     "ml/tests/planner/test_pipeline.py",
     "tests/native/boxes.test.ts",
     "tests/native/corpus.test.ts",
@@ -4076,7 +4233,8 @@
    "onMain": null,
    "pulls": [
     260,
-    297
+    297,
+    406
    ],
    "agentReview": "None on record.",
    "personReview": null,
@@ -4147,9 +4305,8 @@
      "state": "main"
     }
    ],
-   "source": ".github/workflows/native.yml, benchmarks/native/manifest.v1.json, benchmarks/native/receipts/2026-12-27-channel.json/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/native-compute/protocol.v1.json and more",
+   "source": ".github/workflows/native.yml, benchmarks/native/manifest.v1.json, benchmarks/native/receipts/2026-12-27-channel.json/, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, contracts/testing/skips.v1.json and more",
    "tests": [
-    "ml/tests/brief/test_handoff.py",
     "ml/tests/planner/test_pipeline.py",
     "ml/tests/protocol/test_serve.py",
     "ml/tests/protocol/test_vectors.py",
@@ -4162,7 +4319,8 @@
     "tests/native/protocol.test.ts",
     "tests/native/route.test.ts",
     "tests/native/scene.test.ts",
-    "tests/native/worker.test.ts"
+    "tests/native/worker.test.ts",
+    "tests/orchestration/native-tools.test.ts"
    ],
    "onMain": "ec6d097e",
    "pulls": [
@@ -5604,30 +5762,28 @@
    "session": "05",
    "criteria": [
     {
-     "text": "75 made-up sessions keep every fixed rule, correction and open question, and use nothing old, foreign or withdrawn.",
+     "text": "Made-up conversations keep every protected line, and show nothing old, foreign or withdrawn: 200 for each limit, on the documents of the product.",
      "state": "pull"
     },
     {
-     "text": "At least 30% fewer tokens at 20 and 50 turns.",
+     "text": "At least 30% fewer tokens: 67% at 20 turns and 85% at 50.",
      "state": "pull"
     }
    ],
-   "source": "contracts/evaluation/product-session/measured.v2.first.json/, contracts/evaluation/product-session/measured.v3.json/, contracts/evaluation/product-session/product-example.v1.json/, contracts/evaluation/product-session/rule.v2.json/, contracts/evaluation/product-session/rule.v3.json/, contracts/evaluation/session-context/dev.json/, contracts/evaluation/session-context/heldout-result.json/, contracts/evaluation/session-context/heldout.json/ and more",
+   "source": "contracts/evaluation/product-session/measured.v2.first.json/, contracts/evaluation/product-session/measured.v3.json/, contracts/evaluation/product-session/product-example.v1.json/, contracts/evaluation/product-session/rule.v2.json/, contracts/evaluation/product-session/rule.v3.json/, ml/src/scenographist_ml/context/",
    "tests": [
-    "ml/tests/context/product_session/test_product_session.py",
-    "ml/tests/context/session/test_compaction.py",
-    "ml/tests/context/session/test_evaluate.py",
-    "ml/tests/context/session/test_reference.py"
+    "ml/tests/context/product_session/test_disputes.py",
+    "ml/tests/context/product_session/test_product_session.py"
    ],
    "onMain": null,
    "pulls": [
-    358,
-    364
+    364,
+    395
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
    "blocker": null,
-   "note": "Opened on 27 December. **Two pull requests do the same. Only one may go into use.** 364 reads the documents of the product, 358 a format of its own. Their author suggests 364 with the disputes of 358 as a check."
+   "note": "Opened on 27 December. The owner chose 364 on 28 December. 358 is a draft now. The first run on unseen conversations showed 6 forbidden facts, and that was repaired. Where the service would use it is open."
   },
   {
    "number": 329,
@@ -5914,6 +6070,7 @@
    ],
    "source": "contracts/ml/review/release-cases.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/planner/, ml/src/scenographist_ml/ranker/, src/native-operations/learned-shadow.ts, src/native-operations/planner.ts, src/native-operations/rank-receipt.ts and more",
    "tests": [
+    "ml/tests/optimization/test_optimization.py",
     "ml/tests/planner/test_ranking_worker.py",
     "ml/tests/ranker/test_authority.py",
     "ml/tests/ranker/test_checkpoint.py",
@@ -5936,7 +6093,7 @@
    "session": "05",
    "criteria": [
     {
-     "text": "A short brief becomes a checked request, one question or a refusal. None of 46 cases that must not go ahead did.",
+     "text": "A short brief becomes a checked request, one question or a refusal. None of 262 went ahead wrongly.",
      "state": "pull"
     },
     {
@@ -5944,30 +6101,22 @@
      "state": "waits"
     }
    ],
-   "source": "contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/dev.expected.v1.json/, contracts/evaluation/brief-grounding/dev.v1.json/, contracts/evaluation/brief-grounding/heldout-run.v1.json/, contracts/evaluation/brief-grounding/heldout.expected.v1.json/ and more",
+   "source": "contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/worlds.v1.json/, ml/src/scenographist_ml/brief/, ml/src/scenographist_ml/planner/",
    "tests": [
-    "ml/tests/brief/test_acceptance.py",
-    "ml/tests/brief/test_afterthoughts.py",
-    "ml/tests/brief/test_brief.py",
-    "ml/tests/brief/test_evaluate.py",
-    "ml/tests/brief/test_handoff.py",
-    "ml/tests/brief/test_properties.py",
-    "ml/tests/brief/test_words.py",
-    "ml/tests/evaluation/test_request_plan.py",
-    "tests/evaluation/request-plan.test.ts"
+    "ml/tests/brief/test_brief.py"
    ],
    "onMain": null,
    "pulls": [
     365,
-    369
+    394
    ],
    "agentReview": "By an agent of the session that wrote it. Nobody else has looked at it.",
    "personReview": null,
    "blocker": {
     "kind": "external",
-    "text": "People who write and judge sentences, also native speakers of French and German."
+    "text": "A person who writes and judges sentences without knowing the rules."
    },
-   "note": "Opened on 27 December. **Two pull requests do the same, in the same folder. Only one may be merged.** On sentences of the other author both do much worse than on their own. The author of 369 suggests 365 as the base."
+   "note": "Opened on 27 December. The owner chose 365 on 28 December. 369 is a draft now. 394 goes into 365 first. It asks back often: 93 and 68 of 100 are right in everything, after 66 and 46 on first sight."
   },
   {
    "number": 341,
@@ -6092,22 +6241,21 @@
      "state": "missing"
     }
    ],
-   "source": ".github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/cloudflare/architecture/boundary/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/proposal-journeys.v1.json/, contracts/ml/planner/solver-answers.v1.json/ and more",
+   "source": ".github/workflows/product-tests.yml, contracts/cloudflare/architecture/boundary/, contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/solver-answers.v1.json/ and more",
    "tests": [
+    "ml/tests/brief/test_brief.py",
     "ml/tests/brief/test_handoff.py",
-    "ml/tests/curriculum/test_curriculum.py",
-    "ml/tests/data/test_expert_pairs.py",
-    "ml/tests/foundation/test_cli.py",
-    "ml/tests/optimization/test_optimization.py",
+    "ml/tests/context/product_session/test_disputes.py",
+    "ml/tests/context/product_session/test_product_session.py",
     "ml/tests/planner/test_pipeline.py",
-    "ml/tests/planner/test_places.py",
-    "ml/tests/ranker/test_streaming.py",
-    "ml/tests/relational/test_relational.py",
-    "tests/cloudflare/inventory/graph/identity.test.ts",
-    "tests/cloudflare/inventory/graph/inventory.test.ts",
-    "tests/cloudflare/inventory/optional-services/capabilities.test.ts",
-    "tests/cloudflare/inventory/worker-map/config.test.ts",
-    "tests/cloudflare/inventory/worker-map/inspect.test.ts"
+    "tests/integration/design-request/journey.test.ts",
+    "tests/integration/design-request/replay.test.ts",
+    "tests/integration/edit-chain.test.ts",
+    "tests/native/eligibility.test.ts",
+    "tests/native/route.test.ts",
+    "tests/service/native-chain.test.ts",
+    "tests/service/native.test.ts",
+    "tests/service/product-client.test.ts"
    ],
    "onMain": null,
    "pulls": [
@@ -6119,6 +6267,436 @@
    "personReview": null,
    "blocker": null,
    "note": "Opened on 27 December. The model is a script, and no payment took part. The main of the product fails one of the 26 cases: an undo that is interrupted right after its claim is lost. Its pull request 1636 repairs that, and all 26 pass there. The learned order is in 363 and has no grant."
+  },
+  {
+   "number": 386,
+   "name": "A decision about a licence holds for one version",
+   "session": "06",
+   "criteria": [
+    {
+     "text": "A decision holds for one version, its source and its files, and what the owner declined stays out. Missing data, no licence, two copies and a missing package are told apart.",
+     "state": "pull"
+    },
+    {
+     "text": "The wrong finding of 105 Rust packages in 353 and 372 is explained, and their step is repaired by 260.",
+     "state": "pull"
+    },
+    {
+     "text": "The Python check passes again.",
+     "state": "partly"
+    }
+   ],
+   "source": "scripts/native-ci.ts, src/native/review.ts, src/native/supply.ts",
+   "tests": [
+    "tests/native/supply-review.test.ts",
+    "tests/native/supply.test.ts"
+   ],
+   "onMain": null,
+   "pulls": [
+    406
+   ],
+   "agentReview": "None on record.",
+   "personReview": null,
+   "blocker": {
+    "kind": "owner",
+    "text": "The owner declined cffi 2.1.1 and 2.0.0. What checks the signature on a permission to train instead is open. The pull request names four ways."
+   },
+   "note": "Opened on 28 December. 41 of 97 branches need cffi. The licences of the 50 packages for NVIDIA cards were never read."
+  },
+  {
+   "number": 387,
+   "name": "Exact wishes from the brief to the last scene",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "Every exact wish keeps its number, unit, object and relation up to the scene, and a loss is named. No wrong proposal goes ahead, on the nine cases and at least 24 new ones.",
+     "state": "missing"
+    },
+    {
+     "text": "Each changed axis, amount, parent, target, unit, cue or revision is found.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 388,
+   "name": "Seeing through and walking through",
+   "session": "02",
+   "criteria": [
+    {
+     "text": "Glass lets light through and still stops a body. All 68 cases that differed are explained by an independent proof.",
+     "state": "missing"
+    },
+    {
+     "text": "An unknown material never proves that something is visible.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 389,
+   "name": "Wrong places at edges between two pictures",
+   "session": "04",
+   "criteria": [
+    {
+     "text": "At least half of the wrong answers beside edges are gone, with at most one point less that is answered.",
+     "state": "missing"
+    },
+    {
+     "text": "Shifted, swapped and old views give no witness.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 390,
+   "name": "Do relations change the right order?",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "At least 12 kinds of scenes with one case where the order turns and one where it does not. That there is no difference is a valid result.",
+     "state": "missing"
+    },
+    {
+     "text": "No name of an object or copy of a scene gives the answer away.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 391,
+   "name": "When a mesh is worth keeping",
+   "session": "02",
+   "criteria": [
+    {
+     "text": "Single questions are at most 5% slower, repeated ones on large meshes are faster, and no answer is old.",
+     "state": "missing"
+    },
+    {
+     "text": "1, 10 and 100 questions at 10,000 to 1,000,000 faces are measured on unseen inputs.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 392,
+   "name": "Admission while the load jumps",
+   "session": "03",
+   "criteria": [
+    {
+     "text": "Bursts, reloads and changing speeds are measured for several contexts and numbers of requests, with every failure kept.",
+     "state": "missing"
+    },
+    {
+     "text": "Nothing passes between projects, and a dead worker that may still run is still counted.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 393,
+   "name": "Lost answers and interrupted writes",
+   "session": "03",
+   "criteria": [
+    {
+     "text": "One operation gives at most one run, one edit, one receipt and one debit, also under another request number.",
+     "state": "missing"
+    },
+    {
+     "text": "The pin, the product of today and its repair 1636 are reported apart.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. It continues the undo that can get lost, which 383 found."
+  },
+  {
+   "number": 396,
+   "name": "Checking only the cues that a change reaches",
+   "session": "04",
+   "criteria": [
+    {
+     "text": "The same verdicts, rests and conflicts as a full check, over at least 100 random series of changes.",
+     "state": "missing"
+    },
+    {
+     "text": "It is only suggested if 2,000 cues with few links are at least twice as fast.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 397,
+   "name": "Corrections and follow-ups over several turns",
+   "session": "05",
+   "criteria": [
+    {
+     "text": "A correction or an \"it\" means the right thing, and nothing old, foreign or withdrawn goes ahead.",
+     "state": "missing"
+    },
+    {
+     "text": "The full, the shortened and the last turn alone are compared.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 398,
+   "name": "Is the evidence for each claim complete?",
+   "session": "05",
+   "criteria": [
+    {
+     "text": "When a source that a claim needs is taken away, the claim is not made. At least 40 kinds of questions.",
+     "state": "missing"
+    },
+    {
+     "text": "The limits of #240 stay as they are.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December."
+  },
+  {
+   "number": 399,
+   "name": "The same written request in the product and here",
+   "session": "06",
+   "criteria": [
+    {
+     "text": "54 requests with answers from before, over six outcomes, and every answer of both readers in a report.",
+     "state": "pull"
+    },
+    {
+     "text": "Nothing goes on by itself that either side asks about or refuses, and 69 of 69 later changes are noticed.",
+     "state": "pull"
+    },
+    {
+     "text": "The supported product takes part.",
+     "state": "waits"
+    }
+   ],
+   "source": "contracts/evaluation/request-routing/README.md/, contracts/evaluation/request-routing/cases.v1.json/, contracts/evaluation/request-routing/plain.v1.json/, contracts/evaluation/request-routing/report.f8e349a0.json/, contracts/evaluation/request-routing/worlds.v1.json/, ml/src/scenographist_ml/evaluation/, scripts/compare-request-routing.mjs",
+   "tests": [
+    "ml/tests/evaluation/test_request_routing.py",
+    "tests/integration/request-routing/parity.test.ts"
+   ],
+   "onMain": null,
+   "pulls": [
+    408
+   ],
+   "agentReview": "None on record.",
+   "personReview": null,
+   "blocker": {
+    "kind": "owner",
+    "text": "The pinned product has no such router. The pin has to move first (#214)."
+   },
+   "note": "Opened on 28 December. 47 of 54 are read differently. Right: the product 21, the reader here 17. The product went ahead wrongly 3 times, the reader never. The page has nine differences, and what would settle each."
+  },
+  {
+   "number": 400,
+   "name": "What an interrupted training has already used",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "Over three interrupted runs, the work never goes over the grant, and there is never a second owner.",
+     "state": "missing"
+    },
+    {
+     "text": "A clock that goes back, a double entry and a broken record are found.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. No session is named. The one here has the folder."
+  },
+  {
+   "number": 401,
+   "name": "The whole prompt against the limit of the runtime",
+   "session": "03",
+   "criteria": [
+    {
+     "text": "One below, at and one above the limit are right in the first and every later round. Nothing protected is lost without a word.",
+     "state": "missing"
+    },
+    {
+     "text": "An unknown counter never passes as measured.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. No session is named. The one here has the folder."
+  },
+  {
+   "number": 402,
+   "name": "The shared limit in the real service and its workers",
+   "session": "03",
+   "criteria": [
+    {
+     "text": "Two jobs that do not fit together never start together, with real processes.",
+     "state": "missing"
+    },
+    {
+     "text": "Each resource is reserved and released once, and no process is left over.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. No session is named. The one here has the folder."
+  },
+  {
+   "number": 403,
+   "name": "A second ranking in the native worker",
+   "session": "05",
+   "criteria": [
+    {
+     "text": "The worker and Python alone agree, and no refused row appears.",
+     "state": "missing"
+    },
+    {
+     "text": "It stays off unless the limits of #240 are met.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. No session is named. The one here has the folder."
+  },
+  {
+   "number": 404,
+   "name": "Sizes in dispute, from the knowledge of the product",
+   "session": "05",
+   "criteria": [
+    {
+     "text": "A size in dispute or only suggested never becomes a fixed limit, whichever way it is read.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. No session is named. The one here has the folder."
+  },
+  {
+   "number": 405,
+   "name": "New plans against the steps that the product keeps",
+   "session": "01",
+   "criteria": [
+    {
+     "text": "No old result is used, nothing runs twice, and no step is ready while one before it is open.",
+     "state": "missing"
+    }
+   ],
+   "source": "-",
+   "tests": [],
+   "onMain": null,
+   "pulls": [],
+   "agentReview": "None yet.",
+   "personReview": null,
+   "blocker": null,
+   "note": "Opened on 28 December. No session is named. The one here has the folder."
   }
  ],
  "epics": [
@@ -6334,7 +6912,25 @@
     341,
     342,
     344,
-    345
+    345,
+    386,
+    387,
+    388,
+    389,
+    390,
+    391,
+    392,
+    393,
+    396,
+    397,
+    398,
+    399,
+    400,
+    401,
+    402,
+    403,
+    404,
+    405
    ],
    "own": "One made-up request goes from the signed message to an edit that the code of the product applies and a judge accepts, twice each at the pinned product and at the product of 28 December, with six interruptions (348). With the accounts, database and credits of the product 25 of 26 cases pass, and the one is a fault of the product (383). Missing: a real model, a GPU, free text as the input, and a review by a person. All of it waits outside main."
   }
@@ -6362,8 +6958,8 @@
   }
  ],
  "owner": [
-  "**Pick one of each pair:** 353 or 356 (#326), 358 or 364 (#328), 365 or 369 (#340), 372 or 375 (#341). Suggested: 356, 364, 365 and 375. The others then need closing by you or their authors.",
-  "**Licence:** the Python part cffi names `MIT-0`, which needs a decision. Until then the Python checks of 324 fail.",
+  "**Pick one of each pair:** 353 or 356 (#326), 372 or 375 (#341). Suggested: 356 and 375, and the authors of the others already made them drafts. Decided on 28 December: 359, 364 and 365. The drafts 358 and 369 can be closed.",
+  "**Instead of cffi:** you declined it, so something else has to check the signature on a permission to train. Suggested: Node, which needs no package (#386). Until then the check of licences stays red on 41 branches.",
   "**Name a person as reviewer** who wrote none of it. On 26 December the owner confirmed that a person had reviewed the merged pull requests, and eight issues were closed on that. Does this also hold for the other issues that are ready and complete on `main`?",
   "**Pin:** `calculate`, simulation payloads, admission checkpoint and four kinds of equipment (#214, #61). The main of the product now has the client for the model service.",
   "**Broker:** machine, account, operator, copies and how long records stay (#72, #106).",
