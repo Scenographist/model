@@ -81,7 +81,8 @@ def fit(
     """`batches(epoch)` gives losses to minimise. Ends at the first limit reached and returns the best state seen.
 
     `guard` refuses when the permission is gone. It is asked before a batch is read, before a weight changes and before
-    the validation. `paused` is asked after a whole epoch, because only such a one can go on.
+    the validation. `paused` is asked after a whole epoch, because only such a one can go on. Whoever reads batches or
+    validates may refuse with `CANCELLED`, which ends it like `cancelled` does.
     """
     optimizer = optimizer or make_optimizer(model, recipe)
     at = progress or Progress()
@@ -97,32 +98,34 @@ def fit(
             break
         losses: list[float] = []
         halted: Stop | None = None
-        for compute in batches(at.epoch):
-            at.seconds = before + clock() - start
-            halted = "cancelled" if cancelled() else "seconds" if at.seconds >= recipe.maxSeconds else "steps" if at.step >= recipe.maxSteps else None
-            if halted:
-                break
-            guard()
-            loss = compute()
-            backward(model, loss, recipe.clip)
-            for group in optimizer.param_groups:
-                group["lr"] = recipe.learningRate * rate(at.step, recipe, total)
-            guard()
-            optimizer.step()
-            at.step += 1
-            losses.append(float(loss.detach()))
-        if halted:
-            # Part of an epoch was never validated, so it can't become the best state.
-            stop = halted
-            break
-        guard()
         try:
-            with torch.no_grad():
-                score = validate()
+            for compute in batches(at.epoch):
+                at.seconds = before + clock() - start
+                late, enough = at.seconds >= recipe.maxSeconds, at.step >= recipe.maxSteps
+                halted = "cancelled" if cancelled() else "seconds" if late else "steps" if enough else None
+                if halted:
+                    break
+                guard()
+                loss = compute()
+                backward(model, loss, recipe.clip)
+                for group in optimizer.param_groups:
+                    group["lr"] = recipe.learningRate * rate(at.step, recipe, total)
+                guard()
+                optimizer.step()
+                at.step += 1
+                losses.append(float(loss.detach()))
+            score = math.nan
+            if not halted:
+                guard()
+                with torch.no_grad():
+                    score = validate()
         except Refusal as refusal:
             if refusal.code != "CANCELLED":
                 raise
-            stop = "cancelled"
+            halted = "cancelled"
+        if halted:
+            # Part of an epoch was never validated, so it can't become the best state.
+            stop = halted
             break
         at.seconds = before + clock() - start
         need(math.isfinite(score), "NOT_FINITE", "the validation loss is not finite")

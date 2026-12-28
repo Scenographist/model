@@ -15,28 +15,34 @@ from .batch import Batch
 FARTHEST = 10.0
 
 
-class Running:
-    """Mean and spread of the columns of many tables, in float64 and without keeping a table (Chan, Golub and LeVeque)."""
+class Spread:
+    """Mean and spread of the columns of rows that come in parts, in float64 and without keeping a row.
 
-    def __init__(self, columns: int) -> None:
+    Two parts are joined by their counts, means and sums of squared distances (Chan, Golub and LeVeque). Summing the
+    squares themselves would lose every digit of a small spread far from zero.
+    """
+
+    def __init__(self, width: int) -> None:
         self.count = 0
-        self.mean, self.squares = (torch.zeros(columns, dtype=torch.float64) for _ in range(2))
+        self.mean = torch.zeros(width, dtype=torch.float64)
+        self._squares = torch.zeros(width, dtype=torch.float64)
 
     def add(self, rows: Tensor) -> None:
-        if not len(rows):
-            return
         rows = rows.detach().to("cpu", torch.float64)
-        own, total = rows.mean(0), self.count + len(rows)
-        away = own - self.mean
-        self.squares += (rows - own).square().sum(0) + away.square() * (self.count * len(rows) / total)
-        self.mean += away * (len(rows) / total)
+        if (n := len(rows)) == 0:
+            return
+        mean = rows.mean(0)
+        away, total = mean - self.mean, self.count + n
+        self._squares += (rows - mean).square().sum(0) + away.square() * (self.count * n / total)
+        self.mean += away * (n / total)
         self.count = total
 
-    def result(self) -> tuple[Tensor, Tensor]:
+    def spread(self) -> Tensor:
+        """Of these rows, and no estimate for others: divided by their count."""
         need(self.count > 1, "BATCH_REFUSED", "a spread needs two rows")
-        spread = (self.squares / self.count).sqrt()
-        need(bool(torch.isfinite(self.mean).all() and torch.isfinite(spread).all()), "NOT_FINITE", "a mean or spread is too large")
-        return self.mean, spread
+        out = (self._squares / self.count).sqrt()
+        need(bool(torch.isfinite(self.mean).all() and torch.isfinite(out).all()), "NOT_FINITE", "a feature is too large to measure")
+        return out
 
 
 class Ranker(nn.Module):
@@ -59,13 +65,13 @@ class Ranker(nn.Module):
 
     def fit_scale(self, batches: Iterable[Batch]) -> None:
         """Mean and spread of each feature, over the lists and over the candidates that may be scored. Hand it training
-        batches only. It goes through them once and keeps none."""
-        seen = {"scene": Running(len(SCENE_FEATURES)), "candidate": Running(len(CANDIDATE_FEATURES))}
+        batches only. Each is looked at once and let go. Nothing changes before the last one was read."""
+        seen = {"scene": Spread(len(SCENE_FEATURES)), "candidate": Spread(len(CANDIDATE_FEATURES))}
         for b in batches:
             seen["scene"].add(b.scene)
             seen["candidate"].add(b.candidates[b.mask])
-        for name, found in seen.items():
-            mean, spread = found.result()
+        found = {name: (s.mean, s.spread()) for name, s in seen.items()}
+        for name, (mean, spread) in found.items():
             self.get_buffer(f"{name}_mean").copy_(mean)
             # A feature that never changes says nothing here. It keeps its unit, so that a change later stays small.
             self.get_buffer(f"{name}_scale").copy_(torch.where(spread > 1e-6, spread, torch.ones_like(spread)))
