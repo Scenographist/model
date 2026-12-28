@@ -32,12 +32,12 @@ export interface Ports {
   readonly recall: (component: string) => Recall;
   /** Admitted research only. */
   readonly research: (question: string) => readonly { readonly text: string; readonly source: string }[];
-  /** Sections of the product's own documents, workflows and settings at the base commit. Optional: without it a run has none. */
-  readonly documents?: (question: string) => readonly { readonly text: string; readonly source: string }[];
   readonly plan: (input: { readonly issue: Issue; readonly evidence: readonly Evidence[] }, signal: AbortSignal) => Promise<Told<Plan | null>>;
   /** `rejected` holds reasons of earlier attempts, never what a sealed check saw. */
   readonly repair: (input: { readonly issue: Issue; readonly evidence: readonly Evidence[]; readonly plan: Plan; readonly rejected: readonly string[] }, signal: AbortSignal) => Promise<Told<Buffer | null>>;
   readonly engineering: { submit(work: Work): Promise<{ readonly receipt: EngineeringReceipt; readonly patch: Buffer | null }>; issued(digest: string): boolean };
+  /** Sections of the product's own documents, workflows and settings at the base commit. Optional: without it a run has none. */
+  readonly documents?: (question: string) => readonly { readonly text: string; readonly source: string }[];
 }
 
 export interface Limits {
@@ -174,8 +174,6 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     const known = await call('retrieve', () => ports.recall(issue.component), (v) => KNOWN.parse(v));
     const papers = await call('retrieve', () => ports.research(issue.text), (v) => PAPERS.parse(v));
 
-    const pages = ports.documents ? await call('retrieve', () => ports.documents!(issue.text), (v) => PAPERS.parse(v)) : [];
-
     const found: Omit<Evidence, 'id'>[] = answer.claims.flatMap((c) => c.citations.map((x) => ({ kind: 'code' as const, text: `${c.text}\n${x.quote}`, source: `${x.span.path}:${x.span.startLine}-${x.span.endLine}@${x.span.commit}` })));
     if (known.status === 'found') {
       // What was checked comes first. The summary is only the words of its author, and says so.
@@ -187,10 +185,11 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     }
     // One bad entry is left out. It does not cost the run.
     for (const p of papers.slice(0, 200).map((x) => PAPER.safeParse(x))) if (p.success) found.push({ kind: 'research', ...p.data }); else leftOut++;
-    leftOut += Math.max(0, papers.length - 200);
+    const pages = ports.documents ? await call('retrieve', () => ports.documents!(issue.text), (v) => PAPERS.parse(v)) : [];
     // Last, so that a long document never crowds out code. It says what somebody wrote and not what the code does.
     for (const p of pages.slice(0, MOST_PAGES).map((x) => PAPER.safeParse(x))) if (p.success) found.push({ kind: 'document', text: `a document or settings file says, which may be out of date:\n${p.data.text}`, source: p.data.source }); else leftOut++;
     leftOut += Math.max(0, pages.length - MOST_PAGES);
+    leftOut += Math.max(0, papers.length - 200);
     for (const e of found) {
       const size = Buffer.byteLength(e.text) + Buffer.byteLength(e.source);
       if (cost.contextBytes + size > limits.contextBytes) { leftOut++; continue; }

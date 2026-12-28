@@ -18,6 +18,7 @@ test("a workflow gives one section for each job, and text in a script is no key"
   assert.deepEqual(split("yaml", "# About\nname: ci\non:\n  push:\njobs:\n  # why\n  build:\n    steps:\n      - run: |\n          jobs:\n  not: this\n  test:\n    needs: build\n"),
     ["name@1-2", "on@3-4", "jobs@5-5", "jobs > build@6-10", "jobs > not@11-11", "jobs > test@12-13"]);
   assert.deepEqual(split("yaml", "a: |\n  jobs:\n  b: 1\n\"c d\": 2\n"), ["a@1-3", "c d@4-4"]);
+  assert.deepEqual(split("yaml", "jobs: |\n  fake: 1\n\n  more: 2\nnext: 1\n"), ["jobs@1-4", "next@5-5"]);
 });
 
 test("settings are cut at tables and keys, with the comment above them", () => {
