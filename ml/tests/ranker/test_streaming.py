@@ -31,7 +31,7 @@ from scenographist_ml.data.stream import MAX_PREFETCH, prefetched, rows
 from scenographist_ml.errors import Refusal
 from scenographist_ml.ranker import bench, lifecycle, loss
 from scenographist_ml.ranker import train as training
-from scenographist_ml.ranker.checkpoint import state_digest
+from scenographist_ml.ranker.checkpoint import save, state_digest
 from scenographist_ml.ranker.config import Recipe
 from scenographist_ml.ranker.grant import Grant, Request
 from scenographist_ml.ranker.loop import Progress, copy_state, fit, make_optimizer
@@ -468,6 +468,65 @@ def test_reading_counts_against_the_seconds_that_were_permitted(data: Path, tmp_
     with refused("ENOUGH"):
         training.train(data, tmp_path / "b", RECIPE, CODE, verifier=verifier, signals=signals)
     assert begun[0].seconds == pytest.approx(len(read) * each) and read
+
+
+def test_every_attempt_after_a_pause_uses_the_same_seconds(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A made-up pause with random weights. No loop runs here, so no weight changes."""
+    now, each, out = [100.0], [0.0], tmp_path / "run"
+
+    def slow(*given: Any) -> Any:
+        for row in rows(*given):
+            now[0] += each[0]
+            yield row
+
+    def verifier(request: Request) -> Grant:
+        return Grant("made-up-for-a-test", request)
+
+    with training._Data.read(data, RECIPE) as d:
+        steps, lists = d.steps, len(d.training) + len(d.validation)
+    model = build(RECIPE.architecture, 1)
+    optimizer = make_optimizer(model, RECIPE)
+    m = save(out / "epoch-0001", "paused", copy_state(model), RECIPE, code_revision=CODE, manifest_sha256=read_manifest(data)["sha256"],
+             grant="made-up-for-a-test", progress=Progress(1, steps, 1.0, 0, 20.0), optimizer=optimizer, current=copy_state(model))  # fmt: skip
+
+    def paused_at_20() -> None:
+        record = lifecycle.Record(out, "run", "none", "none")
+        record.used = lambda: 20_000
+        record.add("paused", 1, steps)
+
+    paused_at_20()
+    given: list[float] = []
+
+    def noted(*args: Any, **named: Any) -> Any:
+        given.append(named["progress"].seconds)
+        now[0] += 1000
+        # The loop looks at the time itself, so a read for it doesn't end the run as a fault.
+        with torch.no_grad():
+            assert math.isfinite(args[2]())
+        raise Refusal("ENOUGH", "no step is made here")
+
+    def again() -> Any:
+        monkeypatch.setattr(training, "rows", slow)
+        monkeypatch.setattr(training, "fit", noted)
+        signals = training.Signals(clock=lambda: now[0])
+        paused = {"resume": out / "epoch-0001", "resume_sha256": str(m["sha256"])}
+        return training.train(data, out, RECIPE, CODE, verifier=verifier, signals=signals, **paused)  # type: ignore[arg-type]
+
+    # 20 of 60 seconds are gone. Reading the first 32 rows takes 41 more.
+    each[0] = 41 / 32
+    end = again()
+    assert (end.stop, end.progress.seconds, given) == ("seconds", pytest.approx(61), [])
+    assert lifecycle.history(out)[-1].used_ms == 61_000
+    # The next one from the same pause has nothing left, however fast it reads.
+    each[0] = 0.0
+    assert again().stop == "seconds" and given == []
+    # Without that attempt it goes on with what the pause and the reading took.
+    (out / lifecycle.NAME).unlink()
+    paused_at_20()
+    each[0] = 0.01
+    with refused("ENOUGH"):
+        again()
+    assert 20 + 0.01 * lists <= given[0] < 40
 
 
 @pytest.mark.parametrize("how", ["withdrawn", "cancelled"])

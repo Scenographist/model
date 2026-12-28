@@ -209,6 +209,14 @@ def test_one_state_written_in_two_ways_is_one_edit(made: Made) -> None:
         return lambda v: v.update(rejected=[other_way(v)[which]])
 
     assert change(made, "chosen", reject(0)) == change(made, "chosen", reject(1)) == "EDIT_REFUSED"
+
+    def tie_with_itself(v: dict[str, Any]) -> None:
+        other_way(v)
+        same = v["shown"].pop()
+        v["shown"] = [c for c in v["shown"] if c["ops"] != v["accepted"][0]["ops"]]
+        v.update(outcome="tie", rejected=[], accepted=[v["accepted"][0], {k: same[k] for k in ("ops", "cues")}])
+
+    assert change(made, "chosen", tie_with_itself) == "EDIT_REFUSED"
     # Nobody spoke about the second way, so it is in no pair and the first one keeps its name.
     v = record(made, "chosen")
     own, same = other_way(v)

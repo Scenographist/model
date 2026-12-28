@@ -157,10 +157,15 @@ def train(
     need((resume is None) == (resume_sha256 is None), "RESUME_REFUSED", "a paused run and its digest go together")
     request = request_for(root, recipe, code_revision, resume_sha256, out.name)
     grant = permitted(request, verifier)
-    spent = float(permitted_pause(resume, request)["progress"]["seconds"]) if resume else 0.0
-    began = signals.clock()
-    job = Job(out, recipe, request, verifier, grant, signals, read_until=began + recipe.maxSeconds - spent)
+    if resume:
+        permitted_pause(resume, request)
+    # The clock of this attempt starts here, before anything is read.
+    job = Job(out, recipe, request, verifier, grant, signals, reading=True)
     with alone(out, resume), deterministic(recipe.seed):
+        if resume:
+            # Attempts after the pause count too, also those that saved nothing.
+            tried = max((line.used_ms for line in lifecycle.history(out)), default=0) / 1000
+            job.spent = max(float(checkpoint.read_manifest(resume)["progress"]["seconds"]), tried)
         try:
             # Reading and measuring the features takes time too. An operator or the authority can stop it, and it counts
             # against the seconds that were permitted.
@@ -172,7 +177,7 @@ def train(
                     progress, best = restore(resume, model, optimizer, request)
                     need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
                 # From here on the loop keeps the time.
-                progress.seconds, job.read_until = spent + signals.clock() - began, math.inf
+                progress.seconds, job.reading = job.used(), False
                 return run_job(job, data, Start(model, optimizer, started, progress, best))
         except Refusal as refusal:
             # `run_job` never lets these out, so nothing has begun yet and nothing was written.
@@ -190,7 +195,7 @@ def _never_began(job: "Job", resume: Path | None, code: str) -> Outcome:
     record = _record(job)
     record.add("running", p["epoch"], p["step"])
     record.add(state, p["epoch"], p["step"], reason=code)
-    return Outcome(stop, Progress(p["epoch"], p["step"]), (), {})
+    return Outcome(stop, Progress(p["epoch"], p["step"], seconds=job.used()), (), {})
 
 
 class Work(Protocol):
@@ -226,8 +231,17 @@ class Job:
     signals: Signals = field(default_factory=Signals)
     #: Folders that this job made. No other is ever removed.
     written: list[Path] = field(default_factory=list)
-    #: When reading ends at the latest, by the clock of the signals.
-    read_until: float = math.inf
+    #: Whether the data is still being read before the first step. Later the loop looks at the time.
+    reading: bool = False
+    #: Seconds that this run used before this attempt.
+    spent: float = 0.0
+    began: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.began = self.signals.clock()
+
+    def used(self) -> float:
+        return self.spent + self.signals.clock() - self.began
 
     def allowed(self) -> None:
         permitted(self.request, self.verifier)
@@ -240,7 +254,7 @@ class Job:
         """Before every read of the data, also when it is read ahead."""
         self.allowed()
         need(not self.signals.cancelled(), "CANCELLED", "the run was cancelled, so no more data is read")
-        need(self.signals.clock() < self.read_until, "OUT_OF_TIME", "the permitted seconds went into reading")
+        need(not self.reading or self.used() < self.recipe.maxSeconds, "OUT_OF_TIME", "the permitted seconds went into reading")
 
 
 def _best_digest(out: Path) -> str | None:
@@ -300,7 +314,9 @@ def _free(out: Path, resume: Path | None) -> None:
 
 
 def _record(job: Job) -> lifecycle.Record:
-    return lifecycle.Record(job.out, job.request.run, digest_of(request_json(job.request)), job.grant.reference)
+    record = lifecycle.Record(job.out, job.request.run, digest_of(request_json(job.request)), job.grant.reference)
+    record.used = lambda: math.ceil(job.used() * 1000)
+    return record
 
 
 def run_job(job: Job, data: Work, start: Start) -> Outcome:
