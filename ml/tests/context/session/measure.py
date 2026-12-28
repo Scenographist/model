@@ -1,4 +1,4 @@
-"""`PYTHONPATH=src python -m tests.context.session.measure 1000 1199 > result.json`, from `ml/`. Prints counts and no text."""
+"""`PYTHONPATH=src python -m tests.context.session.measure 2000 2199 > result.json`, from `ml/`. Prints counts and no text."""
 
 import json
 import os
@@ -30,7 +30,7 @@ def speed(turns: int) -> dict[str, float]:
 
 
 def main(first: int, last: int) -> None:
-    out: dict[str, object] = {"schema": "sceno.model.session-context-measured/v1", "seeds": [first, last], "made_up": True, "tokens": "estimate"}
+    out: dict[str, object] = {"schema": "sceno.model.session-context-measured/v2", "seeds": [first, last], "made_up": True, "tokens": "estimate"}
     out["speed"] = [speed(n) for n in (5, 20, 50)]
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         for turns in (5, 20, 50):
@@ -42,9 +42,8 @@ def main(first: int, last: int) -> None:
                     "mean_tokens": round(sum(r[kind].tokens for r in results) / len(results)),
                     "less_than_full_replay": round(1 - sum(r[kind].tokens for r in results) / full, 3),
                     "forbidden_facts_shown": sum(r[kind].forbidden for r in results),
-                    "constraints_lost": sum(r[kind].lost for r in results),
+                    "protected_lines_lost": sum(r[kind].protected_lost for r in results),
                     "open_questions_lost": sum(r[kind].question_lost for r in results),
-                    "disputes_one_sided": sum(r[kind].one_sided for r in results),
                 }
                 for kind in ("full-replay", "structured", "no-history")
             }

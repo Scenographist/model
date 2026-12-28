@@ -1,171 +1,81 @@
 """What a planner is given of a long conversation (#328).
 
-There is no summary, and nothing is kept here from one turn to the next. The
-product sends what is true now, and the context is made anew from it. An earlier
-answer comes back only when everything it rested on still holds. So a source that
-was withdrawn, a fact that was corrected and an old state of the scene can't live
-on inside a paraphrase.
+In come the product's documents for one turn, `scenographist.session-context/v1`,
+and out come the same documents with fewer earlier messages. No line is reworded.
+There is no summary, and nothing is kept here from one turn to the next.
 
-`Compacted.rests` names what a new answer rests on. The product keeps these ids
-with the answer, without a text, and sends them again with the next turn.
+The product keeps a manifest with every answer: the ids and digests of all that
+the answer was given. An earlier answer comes back only when all of that still
+holds. So a source that was withdrawn, a fact that was corrected and an old state
+of the scene can't live on inside a paraphrase.
+
+What a person kept, a pin or an accepted memory, is stronger. A change of the scene
+doesn't touch it. It goes only when it was taken from an answer that saw a source
+that may no longer be used.
 """
 
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final, Literal
+from typing import Any, Final
 
-from ..canonical import MAX_SAFE_INTEGER, Json, canonical, digest_of, parse_json
+from ..canonical import parse_json, sha256_hex
 from ..errors import need
 
-SCHEMA: Final = "sceno.model.session-projection/v1"
-LIMITS: Final = {
-    "bytes": 2 * 1024 * 1024,
-    "turns": 400,
-    "holds": 200,
-    "witnesses": 200,
-    "objects": 200,
-    "refs": 50,
-    "rests": 1_000,
-    "text": 10_000,
-    "lifetime_ms": 60_000,
-}
-HOLDS: Final = frozenset({"lock", "refusal", "rights", "pin", "fact", "preference", "decision", "venue-constraint", "exclusion", "name", "safety"})
-"""The ledger, the pins and the accepted memory of a session, under the product's own names."""
-EVENTS: Final = frozenset({"question", "proposal", "applied", "undone", "scene-changed"})
-OUTCOMES: Final = frozenset({"applied", "rejected", "set-aside"})
-STATUS: Final = frozenset({"confirmed", "unconfirmed", "disputed"})
-BASIS: Final = frozenset({"stated", "calibrated", "estimated"})
+FORMAT: Final = "scenographist.session-context/v1"
+PARTS: Final = ("rules", "memory", "pins", "ledger", "summary", "turns", "references", "evidence", "budget")
+MAX_BYTES: Final = 2 * 1024 * 1024
+MAX_LINES: Final = 2_000
 
-_HEX64: Final = re.compile(r"[0-9a-f]{64}")
-_HALF: Final = re.compile("[\ud800-\udfff]")
 _WORD: Final = re.compile(r"\w+")
-_ID: Final = re.compile(r"[\w:.\-]{1,100}", re.ASCII)
-_TOP: Final = frozenset(
-    {
-        "schema", "projectId", "sessionId", "generation", "clearedThrough", "epoch", "issuedAt", "expiresAt", "scene", "question", "refs",
-        "turns", "holds", "witnesses", "objects", "digest",
-    }
-)  # fmt: skip
-_SCENE: Final = frozenset({"id", "revision", "sha256"})
-_TURN: Final = frozenset({"seq", "role", "text", "refs", "event", "revision", "rests"})
-_EVENT: Final = frozenset({"kind", "id", "outcome"})
-_HOLD: Final = frozenset({"id", "kind", "topic", "text", "objectId", "seq", "supersededBy", "rests"})
-_WITNESS: Final = frozenset({"id", "source", "revision", "sha256", "text", "status", "measurement", "dispute", "expiresAt"})
-_MEASUREMENT: Final = frozenset({"value", "unit", "basis"})
-_OBJECT: Final = frozenset({"id", "name", "state", "replacedBy"})
+_DOCUMENT: Final = frozenset({"ref", "part", "kind", "mediaType", "text"})
+_ITEM: Final = frozenset({"part", "kind", "id", "trust", "tokens", "sha256"})
+_NO_NEWS: Final = frozenset({"rules", "budget", "summary"})
+"""Parts that an answer may have seen in another form without having become wrong. A summary is never passed on."""
+_GONE: Final = "no-longer-holds"
+
+type Manifest = Mapping[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
-class Scene:
-    id: str
-    revision: int
-    sha256: str
+class Scope:
+    """From the signed-in request, never from the documents."""
 
-
-@dataclass(frozen=True, slots=True)
-class Turn:
-    seq: int
-    role: Literal["user", "assistant"]
-    text: str
-    refs: tuple[str, ...]
-    event: tuple[str, str | None, str | None] | None
-    """Kind, id and outcome."""
-    revision: int | None
-    """The state of the scene that an answer was about. None when it was about none."""
-    rests: tuple[str, ...]
-    """What it was made from: ids of holds and witnesses, and `turn:3` for a turn."""
-
-    @property
-    def id(self) -> str:
-        return f"turn:{self.seq}"
-
-
-@dataclass(frozen=True, slots=True)
-class Hold:
-    id: str
-    kind: str
-    topic: str | None
-    text: str
-    object_id: str | None
-    seq: int | None
-    """The message it was read from."""
-    superseded_by: str | None
-    rests: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class Witness:
-    id: str
-    source: str
-    revision: str
-    sha256: str
-    text: str
-    status: str
-    measurement: tuple[float, str, str] | None
-    """Value, unit as written in the source, and basis."""
-    dispute: str | None
-    expires_at: int
-
-    @property
-    def verified(self) -> bool:
-        """A number that a person confirmed, and that the source states or a calibration gave. An estimate never is one."""
-        return self.measurement is not None and self.status == "confirmed" and self.measurement[2] != "estimated"
-
-
-@dataclass(frozen=True, slots=True)
-class Object:
-    id: str
-    name: str
-    gone: bool
-    replaced_by: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class SessionProjection:
     project: str
     session: str
-    epoch: int
-    expires_at: int
-    scene: Scene | None
-    question: str
-    refs: tuple[str, ...]
-    turns: tuple[Turn, ...]
-    holds: tuple[Hold, ...]
-    witnesses: tuple[Witness, ...]
-    objects: tuple[Object, ...]
-    digest: str
+    generation: int
 
 
-@dataclass(frozen=True, slots=True)
-class Budget:
-    """In tokens. What is kept for the answer and the tools is never used for history."""
-
-    total: int
-    output: int
-    tools: int
-    history: int
-    """The most that earlier turns may take, also when more would fit."""
+type Source = tuple[str, str]
+"""The id of a text from Knowledge, and the digest of its line as a manifest has it."""
 
 
 @dataclass(frozen=True, slots=True)
 class Compacted:
-    data: str
-    """One line of JSON for a prompt. An order that somebody quoted inside stays a string."""
-    rests: tuple[str, ...]
+    documents: tuple[Mapping[str, str], ...]
+    manifest: Manifest
+    """To be kept with the new answer in place of the first one. It holds no text."""
     tokens: int
-    counted: Literal["tokenizer", "estimate"]
-    shown: tuple[int, ...]
-    """The earlier turns that are in `data`."""
-    left_out_for_space: int
-    withheld: bool
-    """Something no longer holds and was left out. How much is not said, because that would count what may not be seen."""
-    projection: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Line:
+    part: str
+    kind: str
+    id: str
+    trust: str
+    text: str
+    value: Mapping[str, Any]
+    """Empty for the rules, which are plain text."""
+
+    @property
+    def key(self) -> tuple[str, str, str, str]:
+        return self.part, self.kind, self.id, sha256_hex(self.text)
 
 
 def estimate(text: str) -> int:
-    """Without an admitted tokenizer: three bytes for a token. More than most have in English, so it rather leaves space."""
+    """As the product does without a tokenizer: three bytes for a token."""
     return -(-len(text.encode("utf-8")) // 3)
 
 
@@ -173,316 +83,181 @@ def _shape(ok: object, why: str) -> None:
     need(ok, "SESSION_SHAPE", why)
 
 
-def _closed(value: Any, keys: frozenset[str]) -> Mapping[str, Any]:
-    _shape(isinstance(value, dict) and value.keys() == keys, "the fields are not those of the contract")
-    result: Mapping[str, Any] = value
-    return result
-
-
-def _text(value: Any, most: int = 512, least: int = 1) -> str:
-    _shape(isinstance(value, str) and least <= len(value) <= most, "a text is missing, empty or too long")
-    return str(value)
-
-
-def _id(value: Any) -> str:
-    _shape(isinstance(value, str) and _ID.fullmatch(value), "an id is malformed")
-    return str(value)
-
-
-def _maybe_id(value: Any) -> str | None:
-    return None if value is None else _id(value)
-
-
-def _hex(value: Any) -> str:
-    _shape(isinstance(value, str) and _HEX64.fullmatch(value), "a digest is not a SHA-256")
-    return str(value)
-
-
-def _count(value: Any, least: int = 0) -> int:
-    _shape(type(value) is int and least <= value <= MAX_SAFE_INTEGER, "a number is not a whole number in range")
-    return int(value)
-
-
-def _list(value: Any, most: int) -> list[Any]:
-    _shape(isinstance(value, list) and len(value) <= most, "a list is missing or too long")
-    result: list[Any] = value
-    return result
-
-
-def _ids(value: Any, most: int) -> tuple[str, ...]:
-    found = tuple(_id(v) for v in _list(value, most))
-    _shape(len(set(found)) == len(found), "an id is there twice")
-    return found
-
-
-def _one_of(value: Any, known: frozenset[str]) -> str:
-    _shape(isinstance(value, str) and value in known, "an unknown kind")
-    return str(value)
-
-
-def _event(value: Any) -> tuple[str, str | None, str | None]:
-    v = _closed(value, _EVENT)
-    kind = _one_of(v["kind"], EVENTS)
-    outcome = None if v["outcome"] is None else _one_of(v["outcome"], OUTCOMES)
-    _shape(outcome is None or kind == "proposal", "only a proposal has an outcome")
-    return kind, _maybe_id(v["id"]), outcome
-
-
-def _turn(value: Any) -> Turn:
-    v = _closed(value, _TURN)
-    role: Literal["user", "assistant"] = "user" if _one_of(v["role"], frozenset({"user", "assistant"})) == "user" else "assistant"
-    return Turn(
-        _count(v["seq"], 1),
-        role,
-        _text(v["text"], LIMITS["text"], 0),
-        _ids(v["refs"], LIMITS["refs"]),
-        None if v["event"] is None else _event(v["event"]),
-        None if v["revision"] is None else _count(v["revision"]),
-        _ids(v["rests"], LIMITS["rests"]),
-    )
-
-
-def _hold(value: Any) -> Hold:
-    v = _closed(value, _HOLD)
-    return Hold(
-        _id(v["id"]),
-        _one_of(v["kind"], HOLDS),
-        None if v["topic"] is None else _text(v["topic"], 100),
-        _text(v["text"], 2000),
-        _maybe_id(v["objectId"]),
-        None if v["seq"] is None else _count(v["seq"], 1),
-        _maybe_id(v["supersededBy"]),
-        _ids(v["rests"], LIMITS["rests"]),
-    )
-
-
-def _witness(value: Any) -> Witness:
-    v = _closed(value, _WITNESS)
-    measurement = None
-    if v["measurement"] is not None:
-        m = _closed(v["measurement"], _MEASUREMENT)
-        number = m["value"]
-        _shape(isinstance(number, int | float) and not isinstance(number, bool), "a measurement has no number")
-        measurement = (number, _text(m["unit"], 20), _one_of(m["basis"], BASIS))
-    dispute, status = _maybe_id(v["dispute"]), _one_of(v["status"], STATUS)
-    _shape((dispute is not None) == (status == "disputed"), "a dispute and its state do not fit")
-    return Witness(
-        _id(v["id"]),
-        _text(v["source"]),
-        _text(v["revision"]),
-        _hex(v["sha256"]),
-        _text(v["text"], 2000),
-        status,
-        measurement,
-        dispute,
-        _count(v["expiresAt"]),
-    )
-
-
-def _object(value: Any) -> Object:
-    v = _closed(value, _OBJECT)
-    state, replaced = _one_of(v["state"], frozenset({"current", "deleted"})), _maybe_id(v["replacedBy"])
-    _shape(replaced is None or state == "deleted", "an object that is there was replaced")
-    return Object(_id(v["id"]), _text(v["name"], 200), state == "deleted", replaced)
-
-
-def read_session(raw: bytes, *, project: str, session: str, epoch: int, scene: Scene | None, now_ms: int) -> SessionProjection:
-    """All of it or a refusal. The scope comes from the authenticated caller and never from the document alone."""
-    need(len(raw) <= LIMITS["bytes"], "SESSION_TOO_LARGE", "the projection is too large")
-    value = _closed(parse_json(raw), _TOP)
-    _shape(not _HALF.search(json.dumps(value, ensure_ascii=False)), "a text is not well-formed")
-    _shape(value["schema"] == SCHEMA, "another contract")
+def _read(documents: Sequence[Mapping[str, Any]], manifest: Manifest, scope: Scope) -> list[_Line]:
+    """Every line, or a refusal. Documents and manifest have to be one and the same."""
+    _shape(manifest.get("format") == FORMAT, "another contract")
     need(
-        digest_of({k: v for k, v in value.items() if k != "digest"}) == value["digest"],
-        "SESSION_DIGEST",
-        "the projection is not the one its digest names",
-    )
-    need(
-        (_id(value["projectId"]), _id(value["sessionId"]), _count(value["epoch"])) == (project, session, epoch),
+        (manifest.get("projectId"), manifest.get("sessionId"), manifest.get("generation")) == (scope.project, scope.session, scope.generation),
         "SESSION_SCOPE",
-        "the projection belongs to another scope",
+        "the documents belong to another scope",
     )
-    s = None if value["scene"] is None else _closed(value["scene"], _SCENE)
-    held = None if s is None else Scene(_id(s["id"]), _count(s["revision"]), _hex(s["sha256"]))
-    need(held == scene, "SESSION_STALE", "the projection is of another state of the scene")
-    issued, expires, cleared = _count(value["issuedAt"]), _count(value["expiresAt"]), _count(value["clearedThrough"])
-    _count(value["generation"])
-    _shape(issued <= now_ms and issued < expires <= issued + LIMITS["lifetime_ms"], "the projection lives too long, or comes from the future")
-    need(now_ms < expires, "SESSION_EXPIRED", "the projection has run out")
-    turns = tuple(_turn(t) for t in _list(value["turns"], LIMITS["turns"]))
-    _shape(all(a.seq < b.seq for a, b in zip(turns, turns[1:], strict=False)), "the turns are not in order")
-    _shape(all(t.seq > cleared for t in turns), "a turn was cleared")
-    _shape(held is None or all(t.revision is None or t.revision <= held.revision for t in turns), "an answer is about a later scene")
-    holds = tuple(_hold(h) for h in _list(value["holds"], LIMITS["holds"]))
-    witnesses = tuple(_witness(w) for w in _list(value["witnesses"], LIMITS["witnesses"]))
-    objects = tuple(_object(o) for o in _list(value["objects"], LIMITS["objects"]))
-    named = [*(h.id for h in holds), *(w.id for w in witnesses)]
-    _shape(len(set(named)) == len(named) and len({o.id for o in objects}) == len(objects), "an id is there twice")
-    later = {h.id: h.superseded_by for h in holds}
-    for h in holds:
-        seen, at = {h.id}, h.superseded_by
-        while at is not None:
-            _shape(at in later and at not in seen, "a correction names nothing, or itself")
-            seen.add(at)
-            at = later[at]
-    sides = [w.dispute for w in witnesses if w.dispute is not None]
-    _shape(all(sides.count(d) > 1 for d in sides), "one side of a dispute is missing")
-    need(all(w.expires_at >= expires for w in witnesses), "SESSION_SHAPE", "a right ends before the projection does")
-    return SessionProjection(
-        project,
-        session,
-        epoch,
-        expires,
-        held,
-        _text(value["question"], LIMITS["text"]),
-        _ids(value["refs"], LIMITS["refs"]),
-        turns,
-        holds,
-        witnesses,
-        objects,
-        str(value["digest"]),
+    _shape(
+        all(isinstance(d, Mapping) and d.keys() == _DOCUMENT and all(isinstance(v, str) for v in d.values()) for d in documents),
+        "a document is malformed",
     )
+    need(sum(len(d["text"]) for d in documents) <= MAX_BYTES, "SESSION_TOO_LARGE", "the documents are too large")
+    places = [PARTS.index(d["part"]) if d["part"] in PARTS else -1 for d in documents]
+    _shape(-1 not in places and places == sorted(set(places)), "the parts are unknown or out of order")
+    items = manifest.get("items")
+    _shape(
+        isinstance(items, list) and len(items) <= MAX_LINES and all(isinstance(i, dict) and i.keys() == _ITEM for i in items),
+        "a manifest without items",
+    )
+    assert isinstance(items, list)  # noqa: S101 - for the type checker
+    lines, at = list[_Line](), 0
+    for d in documents:
+        _shape(d["text"].endswith("\n"), "a document ends in the middle of a line")
+        texts = [d["text"][:-1]] if d["part"] == "rules" else d["text"][:-1].split("\n")
+        for text in texts:
+            _shape(at < len(items) and items[at]["part"] == d["part"], "the manifest names other lines")
+            item = items[at]
+            at += 1
+            need(sha256_hex(text.encode("utf-8", "surrogatepass")) == item["sha256"], "SESSION_DIGEST", "a line is not the one its digest names")
+            value = {} if d["part"] == "rules" else parse_json(text)
+            _shape(isinstance(value, dict) and (d["part"] == "rules" or value.get("id") == item["id"]), "a line without its id")
+            lines.append(_Line(d["part"], item["kind"], item["id"], item["trust"], text, value))
+    _shape(at == len(items), "the manifest names more lines")
+    turns = [x for x in lines if x.part == "turns"]
+    _shape(all(type(t.value.get("seq")) is int and isinstance(t.value.get("text"), str) for t in turns), "a message is malformed")
+    _shape(all(a.value["seq"] < b.value["seq"] for a, b in zip(turns, turns[1:], strict=False)), "the messages are not in order")
+    _shape(turns and turns[-1].value.get("role") == "user", "there is no question")
+    return lines
+
+
+def _items(gave: Manifest, scope: Scope) -> list[Mapping[str, Any]]:
+    """What an earlier answer was given. Nothing, if nobody can tell; then the answer falls."""
+    items = gave.get("items")
+    if gave.get("format") != FORMAT or gave.get("projectId") != scope.project or not isinstance(items, list):
+        return []
+    return items if all(isinstance(i, dict) and i.keys() == _ITEM for i in items) else []
 
 
 def _words(text: str) -> frozenset[str]:
     return frozenset(w for w in _WORD.findall(text.casefold()) if len(w) > 2)
 
 
-def _line(value: Json) -> str:
-    return canonical(value).replace("<", "\\u003c").replace(">", "\\u003e").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+def _refs(line: _Line) -> frozenset[str]:
+    refs = line.value.get("refs")
+    return frozenset(str(r.get("id")) for r in refs if isinstance(r, dict)) if isinstance(refs, list) else frozenset()
+
+
+def _instead(line: _Line, **more: Any) -> _Line:
+    """Says that something was here and has to be asked about again, and not what it was."""
+    value = {"id": line.id, "trust": "computed", **more, "state": _GONE}
+    return _Line(line.part, _GONE, line.id, "computed", json.dumps(value, ensure_ascii=False, separators=(",", ":")), value)
 
 
 def compact(
-    p: SessionProjection,
-    budget: Budget,
+    documents: Sequence[Mapping[str, Any]],
+    manifest: Manifest,
+    earlier: Mapping[str, Manifest | None],
     *,
-    now_ms: Callable[[], int],
-    check: Callable[[Sequence[str]], None],
+    scope: Scope,
+    history: int,
+    allowed: Callable[[frozenset[Source]], Collection[Source]],
+    origin: Mapping[str, str] | None = None,
+    corrected: Collection[str] = (),
     count: Callable[[str], int] | None = None,
 ) -> Compacted:
-    """Everything that binds the answer, and then as much of the conversation as fits.
+    """Leaves out earlier messages that no longer hold, and then those that don't fit into `history` tokens.
 
-    `check` gets the ids of the witnesses and raises when one may no longer be used. It is asked before the work and
-    once more before the context leaves. When the binding part doesn't fit, this refuses. It never drops a constraint.
+    `earlier` has every message of this session that something here may name: the manifest of an answer, or None for
+    the words of a person. A message that isn't in it counts as gone. `origin` names the message that a memory was
+    read from. `corrected` are the messages whose memory was replaced or taken back since.
+
+    `allowed` gets every source that is given now or was seen by an earlier answer, and returns those that may still
+    be used. A source that isn't among today's documents may only have been of no use for this question, so it has to
+    be asked. It is asked before the work and again before the documents leave.
+
+    Memory, pins, ledger and the question stay word for word, but for the case above. Then a line says that something
+    was there, and not what.
     """
-    need(min(budget.total, budget.output, budget.tools, budget.history) >= 0, "SESSION_BUDGET", "a budget is negative")
-    size = count or estimate
-    sources = [w.id for w in p.witnesses]
+    need(history >= 0, "SESSION_BUDGET", "a budget is negative")
+    size, origin = count or estimate, origin or {}
+    lines = _read(documents, manifest, scope)
+    items_of = {m: _items(gave, scope) for m, gave in earlier.items() if gave is not None}
+    given_now = {(x.id, sha256_hex(x.text)) for x in lines if x.part == "evidence"}
+    named = frozenset(given_now | {(i["id"], i["sha256"]) for items in items_of.values() for i in items if i["part"] == "evidence"})
+    usable = frozenset(allowed(named)) & named
+    need(given_now <= usable, "ACCESS_WITHDRAWN", "a source may no longer be used")
 
-    def still(ids: Sequence[str]) -> None:
-        need(now_ms() < p.expires_at, "SESSION_EXPIRED", "the projection has run out")
-        check(ids)
+    now = {x.key for x in lines if x.part not in _NO_NEWS}
 
-    still(sources)
-    witness = {w.id: w for w in p.witnesses}
-    # A hold stands when nothing replaced it and all that it rests on stands. What is unknown doesn't.
-    active = {h.id: h for h in p.holds if h.superseded_by is None}
-    standing = dict(active)
-    while lost := [i for i, h in standing.items() if not all(r in standing or r in witness for r in h.rests)]:
-        for i in lost:
-            del standing[i]
-    replaced = {h.seq for h in p.holds if h.id not in standing and h.seq is not None}
+    def as_given(i: Mapping[str, Any]) -> bool:
+        if i["part"] == "evidence":
+            return (i["id"], i["sha256"]) in usable
+        return i["part"] in {"turns", *_NO_NEWS} or i["kind"] in ("contradiction", _GONE) or (i["part"], i["kind"], i["id"], i["sha256"]) in now
 
-    # An answer that saw a turn may repeat it, so it falls with it. The turns are in order, so one pass is enough.
-    usable: dict[str, Turn] = {}
-    for t in p.turns:
-        # An old answer about another state of the scene isn't repeated.
-        now = t.role == "user" or t.revision is None or (p.scene is not None and t.revision == p.scene.revision)
-        if now and t.seq not in replaced and all(r in standing or r in witness or r in usable for r in t.rests):
-            usable[t.id] = t
-
-    objects = {o.id: o for o in p.objects}
-    good = [t for t in usable.values() if t.text]
-    # A question of ours is open until the person has said something after it.
-    said = max((t.seq for t in p.turns if t.role == "user"), default=0)
-    asked = [t for t in p.turns if t.event and t.event[0] == "question" and t.seq > said]
-    questions = [t for t in asked if t in good]
-    lost_decisions = sorted({h.kind for i, h in active.items() if i not in standing})
-    wanted, about = _words(p.question), set(p.refs)
-
-    def card(i: str) -> Json:
-        o = objects.get(i)
-        if o is None:
-            return {"id": i, "state": "unknown"}
-        return {"id": i, "name": o.name, "state": "deleted" if o.gone else "current", "now": o.replaced_by}
-
-    def shown_witness(w: Witness) -> Json:
-        m = w.measurement
-        return {
-            "id": w.id,
-            "text": w.text,
-            "source": w.source,
-            "revision": w.revision,
-            "status": w.status,
-            "dispute": w.dispute,
-            "measurement": None if m is None else {"value": m[0], "unit": m[1], "basis": m[2], "verified": w.verified},
+    def standing(fits: Callable[[Mapping[str, Any]], bool], out: Collection[str] = ()) -> Collection[str]:
+        """The messages that saw nothing but what fits. An answer that saw another may repeat it, so it falls with it."""
+        saw = {
+            m: [i["id"] for i in items_of.get(m, ()) if i["part"] == "turns" and i["kind"] != _GONE]
+            for m, gave in earlier.items()
+            if m not in out and (gave is None or (items_of[m] and all(map(fits, items_of[m]))))
         }
+        while fallen := [m for m, below in saw.items() if any(b not in saw for b in below)]:
+            for m in fallen:
+                del saw[m]
+        return saw
 
-    def build(turns: Sequence[Turn], extra: Sequence[Witness]) -> tuple[str, tuple[str, ...]]:
-        """The ids that the texts rest on come with them, so none is shown without its source."""
-        ids = {r for h in standing.values() for r in h.rests} | {r for t in (*turns, *questions) for r in t.rests} | {w.id for w in extra}
-        groups = {witness[i].dispute for i in ids if i in witness} - {None}
-        seen = [w for w in p.witnesses if w.id in ids or w.dispute in groups]
-        named = {*p.refs, *(h.object_id for h in standing.values() if h.object_id), *(r for t in (*turns, *questions) for r in t.refs)}
-        # A replaced object brings the one that is there now.
-        named |= {n for i in list(named) if (o := objects.get(i)) and (n := o.replaced_by)}
-        value: Json = {
-            "question": p.question,
-            "refs": list(p.refs),
-            "holds": [{"id": h.id, "kind": h.kind, "topic": h.topic, "text": h.text, "object": h.object_id} for h in standing.values()],
-            "evidence": [shown_witness(w) for w in seen],
-            "objects": [card(i) for i in sorted(named)],
-            "open": [
-                # A question that may not be repeated is still open.
-                *({"kind": "question", "text": t.text if t in questions else None} for t in asked),
-                *({"kind": "decision-lost-its-source", "about": k} for k in lost_decisions),
-                *({"kind": "sources-disagree", "about": g} for g in sorted({w.dispute for w in seen if w.dispute})),
-            ],
-            "turns": [
-                {
-                    "role": t.role,
-                    "text": t.text,
-                    "refs": list(t.refs),
-                    "event": None if t.event is None else {"kind": t.event[0], "outcome": t.event[2]},
-                }
-                for t in turns
-            ],
-            "complete": len(turns) + len(questions) == len(p.turns) and not lost_decisions,
-        }
-        return _line(value), (*standing, *(w.id for w in seen), *sorted((t.id for t in (*turns, *questions)), key=lambda i: int(i[5:])))
+    good = standing(as_given, corrected)
+    clean = standing(lambda i: i["part"] != "evidence" or as_given(i))
 
-    def near(text: str, refs: Sequence[str], at: float) -> float:
-        shared = len(wanted & _words(text)) / max(1, len(wanted))
-        return 3 * bool(about & set(refs)) + 2 * shared + at
-
-    room = budget.total - budget.output - budget.tools
-    bare, _ = build((), ())
-    base = size(bare)
-    need(base <= room, "SESSION_BUDGET", "what binds the answer does not fit")
-    # The nearest first; at the same distance the later one. Sizes are of the parts, so the whole is measured once more below.
-    extra: list[Witness] = []
-    turns: list[Turn] = []
-    used = 0
-    pool: list[tuple[float, int, Turn | Witness]] = [
-        *((near(t.text, t.refs, t.seq / max(1, p.turns[-1].seq)), t.seq, t) for t in good if t not in questions),
-        *((s, 0, w) for w in p.witnesses if (s := near(w.text, (), 0.0)) > 0),
-    ]
-    for _, _, part in sorted(pool, key=lambda x: (-x[0], -x[1])):
-        try_turns = sorted([*turns, part], key=lambda t: t.seq) if isinstance(part, Turn) else turns
-        try_extra = [*extra, part] if isinstance(part, Witness) else extra
-        whole = size(build(try_turns, try_extra)[0])
-        if whole <= room and whole - base <= budget.history:
-            turns, extra, used = try_turns, try_extra, whole - base
-    data, rests = build(turns, extra)
-    result = Compacted(
-        data=data,
-        rests=rests,
-        tokens=base + used,
-        counted="estimate" if count is None else "tokenizer",
-        shown=tuple(t.seq for t in turns),
-        left_out_for_space=len(good) - len(questions) - len(turns),
-        withheld=len(good) < sum(bool(t.text) for t in p.turns) or bool(lost_decisions),
-        projection=p.digest,
+    turns = [x for x in lines if x.part == "turns"]
+    *before, question = turns
+    stands = [t for t in before if t.id in good]
+    fixed = list[_Line]()
+    for x in lines:
+        if x.part in ("summary", "turns"):
+            continue
+        read_from = x.value.get("message") if x.part == "pins" else origin.get(x.id) if x.part == "memory" and x.kind != "contradiction" else None
+        fixed.append(x if read_from is None or read_from in clean else _instead(x))
+    # The person may be answering a question of the assistant. It stays, or its place says that it is gone.
+    asked = (
+        before[-1]
+        if before and before[-1].value.get("role") == "assistant" and (before[-1].value.get("event") or {}).get("kind") == "question"
+        else None
     )
-    still(sources)
+    kept = [question] if asked is None else [asked if asked in stands else _instead(asked, seq=asked.value["seq"]), question]
+
+    wanted, about, last = _words(question.value["text"]), _refs(question), question.value["seq"]
+
+    def near(t: _Line) -> float:
+        return 3 * bool(about & _refs(t)) + 2 * len(wanted & _words(t.value["text"])) / max(1, len(wanted)) + float(t.value["seq"] / last)
+
+    used = 0
+    for t in sorted((t for t in stands if t is not asked), key=lambda t: (-near(t), -t.value["seq"])):
+        if used + (cost := size(f"{t.text}\n")) <= history:
+            used += cost
+            kept.append(t)
+    kept.sort(key=lambda t: t.value["seq"])
+
+    out, sums, items, tokens = list[Mapping[str, str]](), list[dict[str, Any]](), list[dict[str, Any]](), 0
+    same = {d["part"]: d for d in documents}
+    for part in PARTS:
+        here = kept if part == "turns" else [x for x in fixed if x.part == part]
+        if not here:
+            continue
+        text = "".join(f"{x.text}\n" for x in here)
+        out.append({**same[part], "text": text})
+        sums.append({"part": part, "tokens": size(text), "sha256": sha256_hex(text)})
+        tokens += sums[-1]["tokens"]
+        items += [
+            {"part": x.part, "kind": x.kind, "id": x.id, "trust": x.trust, "tokens": size(f"{x.text}\n"), "sha256": sha256_hex(x.text)} for x in here
+        ]
+    given = manifest.get("budget")
+    limit = given.get("maxInputTokens") if isinstance(given, Mapping) else None
+    _shape(type(limit) is int, "a manifest without a budget")
+    need(tokens <= int(limit or 0), "SESSION_BUDGET", "what has to be there does not fit")
+    left = manifest.get("leftOut")
+    gone = [
+        *({"part": x.part, "kind": x.kind, "id": x.id, "reason": _GONE} for x in lines if x.part == "summary"),
+        *({"part": "turns", "kind": t.kind, "id": t.id, "reason": "budget" if t in stands else _GONE} for t in before if t not in kept),
+    ]
+    result = Compacted(
+        tuple(out),
+        {**manifest, "tokens": tokens, "documents": sums, "items": items, "leftOut": [*(left if isinstance(left, list) else []), *gone]},
+        tokens,
+    )
+    need(usable <= set(allowed(named)), "ACCESS_WITHDRAWN", "a source was withdrawn meanwhile")
     return result
