@@ -93,6 +93,23 @@ One brief takes about 8 ms (p95 10 ms) on the machine used, and an answer has ab
 
 A review with 384 new sentences then found **two kinds of false PROCEED** that neither set has: "Move the bench 0.5 m along +x **and the case**" and "…, **no, the case**" moved only the bench. Both are refused now, and `tests/brief/test_afterthoughts.py` holds seven requests with 39 afterthoughts each. No held-out answer changed. The zero in the tables above therefore holds for those sentences and not for language as a whole, and a clean measurement needs new sentences by somebody else.
 
+### On sentences by others
+
+[#365](https://github.com/Scenographist/model/pull/365) is a second reader for the same issue, made at the same time. Its 262 sentences in English and French were written without this package in view, 200 of them by agents that saw neither reader. This package was run on them once at `513be186` and not changed after.
+
+| Of 262 sentences by others | |
+| --- | ---: |
+| Good requests that went ahead | **42 of 147** |
+| Good requests that were refused or asked about | 105 of 147 |
+| Should ask: asked / refused / went ahead | 25 / 48 / 0 of 73 |
+| Should be refused: refused / asked / went ahead | 40 / 1 / 1 of 42 |
+
+- **So the 91% above says how well the rules fit their author. Among strangers, seven of ten good requests are turned away.**
+- Of the 42, 38 have the same result as the label. In three the camera looks another way, because these scenes keep its view apart from the object and the conversion lost it. In one, "1 m closer" means along the shortest gap here and between the middles there.
+- The one that went ahead against its label turns an object that may only be moved. This package knows one permission for each object, and the conversion could not say more.
+
+The other way round, the reader of #365 went ahead with 41 of 142 good requests of these two sets, and it asks about the sentence at the top of this page. Neither replaces the other yet.
+
 ## Limits
 
 - One author wrote the rules, the sentences and the labels, and knew the held-out sentences while writing the rules. The numbers show agreement with that author, not understanding of people.
