@@ -10,7 +10,7 @@ import json
 import math
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -351,6 +351,107 @@ def evaluate(contract: Mapping[str, Any], scene: Mapping[str, Any], capture: Cap
     }
 
 
+def _nearest(scene: Mapping[str, Any], points: Array, owner: Array) -> tuple[Array, Array]:
+    """How far each point is from the surface of its object, less than 0 inside, and the way out."""
+    far, out = np.full(len(points), np.inf), np.zeros((len(points), 3))
+    for o in scene["objects"]:
+        own = np.flatnonzero(owner == o["id"])
+        for b in o["boxes"]:
+            turn = _yaw(b["yawDeg"])
+            local = (points[own] - np.array(b["center"], dtype=float)) @ turn
+            over = np.abs(local) - np.array(b["size"], dtype=float) / 2
+            side, reach = np.where(local < 0, -1.0, 1.0), np.maximum(over, 0)
+            length, inside = np.linalg.norm(reach, axis=1), over.max(1)
+            way = np.where((length > 0)[:, None], reach * side / np.where(length > 0, length, 1)[:, None], np.eye(3)[over.argmax(1)] * side)
+            away = np.where(length > 0, length, inside)
+            closer = np.abs(away) < np.abs(far[own])
+            far[own[closer]], out[own[closer]] = away[closer], (way @ turn.T)[closer]
+    return far, out
+
+
+def camera_of(scene: Mapping[str, Any], c: Capture, *, lens: bool = False) -> dict[str, Any] | None:
+    """Where the camera must have stood for these passes to show this scene, or None if no place is found.
+
+    It starts at the camera of the scene and moves it until the points that the depth stands for lie on their objects.
+    With `lens`, the focal length and the middle of the picture are looked for as well.
+    """
+    if c.depth is None or c.object is None:
+        return None
+    f, cx, cy = _scaled(scene, c.width, c.height)
+    rows, columns = np.nonzero((c.depth > 0) & (c.object > 0))
+    if len(rows) < 100:
+        return None
+    # The same number from each object, so that the floor does not decide alone.
+    owner, picked = c.object[rows, columns], []
+    for i in np.unique(owner):
+        own = np.flatnonzero(owner == i)
+        picked.append(own[np.linspace(0, len(own) - 1, min(len(own), 800)).astype(int)])
+    use = np.concatenate(picked)
+    rows, columns, owner = rows[use], columns[use], owner[use]
+    d = c.depth[rows, columns].astype(float)
+    m = np.array(scene["camera"]["worldFromCamera"], dtype=float)
+    turn, place = m[:3, :3], m[:3, 3]
+    for attempt in range(120):
+        seen = np.stack([(columns + 0.5 - cx) / f * d, (cy - rows - 0.5) / f * d, -d], -1)
+        points = seen @ turn.T + place
+        away, way = _nearest(scene, points, owner)
+        middle = points.mean(0)
+        parts = [np.cross(points - middle, way), way]
+        if lens:
+            # What moves a point when the middle goes one pixel right or down, or the focal length grows by one.
+            near = way @ turn
+            parts.append(np.stack([-near[:, 0] * d, near[:, 1] * d, -(near[:, 0] * seen[:, 0] + near[:, 1] * seen[:, 1])], -1) / f)
+        # In the middle third the points that fit badly count less. They can lie next to the wrong face, and hold the rest back.
+        trust = 1 / np.maximum(np.abs(away), max(float(np.median(np.abs(away))), 1e-6)) if 40 <= attempt < 80 else np.ones(len(away))
+        step = np.linalg.lstsq(np.hstack(parts) * trust[:, None], -away * trust, rcond=1e-9)[0]
+        angle = float(np.linalg.norm(step[:3]))
+        x, y, z = step[:3] / angle if angle else (0.0, 0.0, 0.0)
+        k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+        by = np.eye(3) + math.sin(angle) * k + (1 - math.cos(angle)) * k @ k
+        turn, place = by @ turn, by @ (place - middle) + middle + step[3:6]
+        if lens:
+            cx, cy, f = cx + float(step[6]), cy + float(step[7]), f + float(step[8])
+            if f <= 0:
+                return None
+        if np.abs(step).max() < 1e-10 and np.abs(away).max() < 1e-3:
+            break
+    u, _, v = np.linalg.svd(turn)
+    turn = u @ v
+    size = c.width / 320
+    found = {"fx": f / size, "fy": f / size, "cx": cx / size, "cy": cy / size} if lens else {}
+    return {**scene["camera"], **found, "worldFromCamera": [*(np.hstack([turn, place[:, None]]).tolist()), [0.0, 0.0, 0.0, 1.0]]}
+
+
+def why_different(contract: Mapping[str, Any], scene: Mapping[str, Any], c: Capture) -> dict[str, Any]:
+    """Whether another camera explains a difference in geometry completely.
+
+    It must: seen by the camera that was found, the same scene has to pass every check. Otherwise the cause is open.
+    """
+    for lens in (False, True):
+        camera = camera_of(scene, c, lens=lens)
+        if camera is None:
+            break
+        there = changed(scene, camera=camera)
+        try:
+            again = evaluate(contract, there, replace(c, scene=there["id"], revision=there["revision"]))
+        except Refusal:
+            continue
+        if again["geometry"]["verdict"] != "same":
+            continue
+        a, b = (np.array(s["camera"]["worldFromCamera"], dtype=float) for s in (scene, there))
+        by = b[:3, :3] @ a[:3, :3].T
+        sine = float(np.linalg.norm([by[2, 1] - by[1, 2], by[0, 2] - by[2, 0], by[1, 0] - by[0, 1]])) / 2
+        shift = {k: round(camera[k] - scene["camera"][k], 3) for k in ("fx", "cx", "cy")}
+        return {
+            "cause": "camera and lens" if lens else "camera",
+            "movedMetres": round(float(np.linalg.norm(b[:3, 3] - a[:3, 3])), 4),
+            "turnedDegrees": round(math.degrees(math.atan2(sine, (float(np.trace(by)) - 1) / 2)), 3),
+            **({"lensPixels": shift} if lens else {}),
+            "camera": camera,
+        }
+    return {"cause": "open", "reason": "no other camera explains it: the scene or the renderer differs, or both"}
+
+
 def _appearance(
     scene: Mapping[str, Any], capture: Capture, picture: Capture | None, *, want: Seen, inner: Array, limit: Mapping[str, float]
 ) -> dict[str, Any]:
@@ -419,6 +520,8 @@ def main(argv: list[str] | None = None) -> int:
         for folder in args.captures:
             capture = read_capture(folder)
             out = evaluate(contract, scene_of(contract, capture.scene), capture)
+            if out["geometry"]["verdict"] == "different":
+                out["why"] = why_different(contract, scene_of(contract, capture.scene), capture)
             same &= out["geometry"]["verdict"] == "same"
             print(json.dumps(out))
     except Refusal as refusal:
