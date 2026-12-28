@@ -1,7 +1,8 @@
 use std::fmt;
 
 /// Version of the set of codes. A code never changes its meaning; a new one raises this number.
-pub const ERROR_VERSION: u32 = 1;
+/// 2 added `WITHHELD`.
+pub const ERROR_VERSION: u32 = 2;
 
 /// Why something was refused. The names are the ones `src/spatial` uses, where it has the same case.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -29,10 +30,12 @@ pub enum Code {
     Stale,
     /// Not there, or not visible to the one who asks. The two are never told apart.
     NotFound,
+    /// The answer depends on something that the one who asks may not see. To say "there is none" would be untrue.
+    Withheld,
 }
 
 impl Code {
-    pub const ALL: [Code; 12] = [
+    pub const ALL: [Code; 13] = [
         Code::NonFinite,
         Code::MalformedInput,
         Code::OutOfBounds,
@@ -45,6 +48,7 @@ impl Code {
         Code::OutOfMemory,
         Code::Stale,
         Code::NotFound,
+        Code::Withheld,
     ];
     /// The stable name that crosses a process boundary.
     pub const fn as_str(self) -> &'static str {
@@ -61,6 +65,7 @@ impl Code {
             Code::OutOfMemory => "OUT_OF_MEMORY",
             Code::Stale => "STALE",
             Code::NotFound => "NOT_FOUND",
+            Code::Withheld => "WITHHELD",
         }
     }
 }

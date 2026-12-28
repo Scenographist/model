@@ -230,7 +230,8 @@
     "src/service",
     "src/runtime",
     "src/native",
-    "src/native-operations"
+    "src/native-operations",
+    "src/storage"
    ],
    "now": "TypeScript",
    "target": "TypeScript in front, Python, Rust and existing runtimes behind",

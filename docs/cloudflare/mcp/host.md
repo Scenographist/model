@@ -19,6 +19,25 @@ Issues #94, #100, #92 and #93. The modules of these issues were first written ag
 
 **A refusal:** the same call with the handle of another session answers `denied`. The ledger says `TARGET_NOT_AVAILABLE`, and no adapter is called.
 
+## Who am I, and what may I do
+
+`identity.inspect` (#75) is answered here and asks no provider. `src/cloudflare/mcp/server/identity.ts` connects it. The view `profile` is an ordinary read. The views `permissions` and `tokenHealth` describe credentials, so each needs the right to sensitive reads and a person's approval for that one view, for as long as the approval lasts. The adapter asks for the approval itself as well.
+
+A session can ask only about its own project. A handle of another session, a handle that is no project, and a session that has ended all get `denied` and no reason.
+
+`tests/cloudflare/mcp/host/inspections.test.ts` puts each view through the 13 checks of `docs/cloudflare/verification/conformance.md` a second time, now through the server, policy and ledger. All 39 hold, and no provider is asked. The answer to the client never says why. The ledger does:
+
+| Check | The function says | The ledger of the host says |
+| --- | --- | --- |
+| Nobody approved it | `GATE_DENIED` | `APPROVAL_REQUIRED` |
+| The session lacks the right | `GATE_DENIED` | `UNKNOWN_OPERATION`: the view is not offered to it |
+| The profile does not list it, or lists it for less risk | `OPERATION_NOT_ALLOWED` | `UNKNOWN_OPERATION` |
+| A view that does not exist | `REQUEST_INVALID` | `OTHER` |
+
+The other checks give the same in both. A client that is connected gets nothing more once its credential is rotated or revoked, its agent or profile is revoked, or its session runs out. After a revoked profile the status is `unavailable`, because no decision can be recorded without a policy in force.
+
+The broker for provider reads (`broker-release/compose.ts`) still answers `UNAVAILABLE` for it. A host sends the tool to `identityBroker`, as it does with `usage.inspect`.
+
 ## One change
 
 1. The gateway asks policy. Without an approval by a person the answer is `denied` with `approval-required`.

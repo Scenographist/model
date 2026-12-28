@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 sceno-geometry.workspace = true
+sceno-scene.workspace = true
+sceno-spatial.workspace = true
 sceno-types.workspace = true
 
 [lints]

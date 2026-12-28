@@ -14,16 +14,32 @@ Four items need software first:
 
 | Item | Why it is missing |
 | --- | --- |
-| `contract-subject` | The product's admission/v1 can be about test events, receipts, a manifest or a repair. It cannot name a checkpoint or runtime. |
+| `contract-subject` | The product's admission/v1 can be about test events, receipts, a manifest or a repair. It cannot name a checkpoint or runtime. A later product commit has `model-admission/v1`, which can; the pin does not have it. |
 | `contract-real-run` | The product runner accepts fixture models only. |
 | `contract-activation` | This repository's gateway refuses every real format and every live backend. |
-| `contract-signatures` | Nothing here can verify who signed an approval. |
+| `contract-signatures` | A [signed grant](native-admission.md) can be checked, but nobody has reviewed a key that may sign one. |
 
 Seven items need a person: rights, retrieval, model installation, hardware use, inference, benchmark and retention. Each is a separate decision, for one checkpoint, one machine and one purpose, with an end date. The person who decides, the one who produces the evidence and the one who checks it must be three different people. Approving one checkpoint does not qualify a specialist.
 
 Nothing passed to the live preflight can change its answer. An approval that is handed in is `UNVERIFIABLE`.
 
-## Rehearse
+## The plan for one first run
+
+```bash
+npm run --silent cli -- first-run --offline                      # what is open, and the empty plan
+npm run --silent cli -- first-run --offline --plan <plan.json>   # check a plan that was filled in
+npm run --silent cli -- first-run --offline --fixture            # rehearse its whole life with no model
+```
+
+The plan, `sceno.model.first-run/v1`, has eleven parts: workload, artifact and revision, rights, hardware, runtime, memory, evaluation, budget, kill switch, rollback and people. The workload can use synthetic or public data only. The kill switch must have been tried in the 7 days before the run, by somebody who did not ask for it. The empty one names who decides each. Keep a filled plan outside this repository.
+
+A part that is filled in is checked against the others and against this machine: whether the runtime reads that format on that device at the pinned version, whether the weights fit in the memory and the memory is free, whether the run ends within 7 days, costs nothing and is not approved by whoever asked for it. When everything fits, it prints the exact `model-admission/v1` document that the owner would approve in the product, and its digest. Printing it approves nothing.
+
+**The answer is `BLOCKED` for every plan**, with the gates that no plan can open: the product pin, the reviewed keys, the purpose, the host and the owner's signed grant.
+
+The rehearsal uses real confined processes with no model. It shows a start without approval and one with another start being refused, two answers, the end of the budget, a cancelled answer, the kill switch in the middle of an answer, and that nothing is left.
+
+## Rehearse the approvals
 
 ```bash
 npm run --silent cli -- commissioning --offline --fixture

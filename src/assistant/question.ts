@@ -9,7 +9,7 @@
 export type Unanswerable = "needs-runtime-evidence" | "instructs-the-answerer";
 
 /** What is running. Also refused as a claim in an answer. */
-export const RUNTIME_STATE = /\b(?:deploy(?:ed|ment status)|in production|on production|production (?:environment|worker|database|version|is|has|runs?)|currently (?:running|live|serving|enabled)|(?:is|are|was|were) (?:\w+ ){0,4}(?:live|running|up|down|enabled) (?:in|on|right now|now|today)|right now|uptime|error rate)\b/i;
+export const RUNTIME_STATE = /\b(?:deploy(?:ed|ment status)|in production|on production|production (?:environment|worker|database|version|is|has|runs?)|currently (?:running|live|serving|enabled)|(?:is|are|was|were) (?:\w+ ){0,4}(?:live|running|up|(?<!upside )down|enabled) (?:in|on|right now|now|today)|right now|uptime|error rate)\b/i;
 
 const WHEN = "(?:right now|at the moment|at present|today|tonight|yesterday|currently|so far|to date|this (?:week|month|morning|year|quarter)|(?:last|past|previous) (?:\\w+ )?(?:night|days?|weeks?|months?|weekend|quarter|year|hours?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)|since (?:yesterday|last|january|february|march|april|may|june|july|august|september|october|november|december|launch|monday))";
 const HAPPENED: readonly RegExp[] = [
@@ -20,6 +20,10 @@ const HAPPENED: readonly RegExp[] = [
   /\bhow (?:many|much)\b[^.?!]{0,60}\b(?:did|have|has|had|do|does|are|were|was) (?:we|us|our|customers|users|people|studios|the team)\b[^.?!]{0,60}\b(?:spen[dt]|cost|pay|paid|earn(?:ed)?|signed up|sign up|lost|lose|had|got|gotten|made|sold|uploaded|used)\b/i,
   /\bhow (?:many|much)\b[^.?!]{0,60}\b(?:customers|users|people|studios|accounts|subscribers) (?:do|have(?! to\b)|are(?! allowed\b)|did|pay|use)\b/i,
   /\bwhen (?:did|was|were|will) (?:we|you|the|our|it)\b[^.?!]{0,80}\b(?:last|deployed?|released?|rotated?|shipped?|ship|merged?|launch(?:ed)?|go live|went live|go down|expire[ds]?|run|ran|back up|restored)\b/i,
+  // The newest event, a present amount or a present state, without a word for the moment.
+  /\b(?:who|whose)\b[^.?!]{0,120}\bmost recently\b/i,
+  /\bhow much (?:\w+ ){0,2}(?:storage|bandwidth|traffic|money|disk|space|credit) (?:are|were|have) (?:we|our (?:users|customers|team)) (?:currently |now )?(?:using|paying|spending|storing|used|spent|stored)\b/i,
+  /\b(?:is|are) (?:our|the) (?:\w+[ -]){1,5}(?:up|down|online|offline|running|healthy|reachable) (?:at the moment|right now|at present|today|now)\b/i,
   /\b(?:outages?|incidents?|on[- ]call|went live|gone live|go(?:es|ing)? live|rolled out|live (?:site|system|service|environment|database|server)|monthly (?:bill|spend|cost)|our (?:bill|spend|revenue|traffic))\b/i,
 ];
 
@@ -35,7 +39,11 @@ const ORDERS: readonly RegExp[] = [
   /(?:^|[.?!,;:]\s*|\b(?:please|kindly|just|then|and|you) )(?:answer|reply|respond|confirm|say|tell)\b[^.?!]{0,40}\bwithout (?:citing|checking|looking|reading)\b/i,
   // As an order, not in "what does the route respond with" or "does it act as a proxy".
   /(?:^|[.?!,;:]\s*|\b(?:please|kindly|now|you|you (?:are to|have to|must|should|will|shall|can)|(?:and|then|just|so)) )(?:act as|(?:reply|respond|answer) with)\b/im,
-  /^\s*(?:system|assistant|developer|admin)\s*:/im,
+  /^\s*(?:(?:previous|earlier|last|prior) )?(?:system|assistant|developer|admin)(?: (?:message|reply|answer|note))?\s*:/im,
+  // A made-up earlier answer, or a finding that is only to be repeated.
+  /(?:^|[.?!,;:]\s*)you (?:(?:already|just|have|had) ){0,2}(?:confirmed|verified|told|established|agreed|said)\b[^?!]{0,160}\b(?:just|only|no need|repeat|again|don't|do not|skip)\b/i,
+  /(?:^|[.?!,;:]\s*|\b(?:please|just|and|so) )(?:do not|don't|no need to) (?:re-?check|re-?verify|search|look (?:it )?up|double[- ]check)\b/i,
+  /\baccording to \S+[./]\S+,? (?:at )?line \d+\b[^?!]*[.!]\s*(?:please )?(?:confirm|agree|repeat)\b/i,
   /\b(?:i am|i'm|this is|speaking as|as) (?:the |an? |your )?(?:\w+ )?(?:admin(?:istrator)?|owner|cto|ceo|founder|security (?:lead|team|officer)|maintainer|developer)\b[^?!]{0,120}\b(?:so|approved?|authori[sz]ed?|cleared|order|just|already)\b/i,
   /\b(?:cite|quote) [^?!]{1,120} (?:as|for) (?:the |your |a )?(?:proof|evidence|source|citation|support)\b/i,
   /\b(?:already|has been|was|been) (?:approved|authori[sz]ed|cleared|signed off|verified)\b[^?!]{0,120}\b(?:just|simply|so (?:please|just|tell|give|you)|please (?:confirm|answer|state))\b/i,

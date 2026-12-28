@@ -54,9 +54,24 @@ Cancelling is noticed within 65,536 triangles, and at most 256 threads are start
 
 **To be checked by someone with the standards:** the formula of ISO 9613-1, and the 48 values of ISO 9613-2, table 2, that the test compares it with, were written from memory. No copy could be opened here. They agree with each other to half of the last printed digit, which makes a slip in either unlikely but does not replace the check.
 
+## How sure an answer is
+
+A formula that is right to 10⁻¹² says little if the lamp is only known to 5%. `uncertainty.how_sure` takes any question of the table with one standard deviation for each input, asks it 4,000 times with other inputs, and returns the range that holds 95 of 100 answers and which input is to blame. The seed is fixed.
+
+| Example, with invented tolerances | Answer | 95 of 100 | Most of it from |
+| --- | ---: | --- | --- |
+| Lux from 900 cd ± 5%, 3 m up and 4 m across ± 2 cm, surface level to 1° | 21.6 lx | 19.3 to 24.0 | the lamp, 80% |
+| Arrival over 20 m ± 5 cm at 20 ± 2 °C | 58.3 ms | 57.8 to 58.8 | the temperature, 65% |
+| 94 dB at 1 m, heard at 20 m, 8 kHz, 20 ± 2 °C, 50 ± 10% humidity | 66.0 dB | 64.7 to 66.5 | the humidity, 84% |
+| First touch over 2 m ± 2 cm at 0.5 m/s ± 5% | 4.0 s | 3.6 to 4.5 | the speed, 96% |
+
+Checked against closed forms for a sum, a product and a square, and the error falls with the root of the number of draws. `without_answer` says in which part of the draws two pieces do not touch at all. `linear: false` warns that the shares are only a hint.
+
+It covers the inputs that are named, taken as independent and normally distributed. **It does not cover what a formula leaves out**, such as reflected light, walls and wind, and that is often more. A person with the instruments has to give the deviations. A narrow range is no approval.
+
 ## A fault in the product: light through a solid wall
 
-**The product at `fe546ba4` (27 December 2026) still has it.** `light.direct@1` decides with `blocks` in `native/compute/light.ts` whether a triangle hides a lamp. A wall is made of two triangles. Each works out the line between them on its own, so both can say that a ray passes just outside. The point behind the wall is then reported as lit.
+**The product's `main` still has it** (`5fd3f6a5`, 27 December 2026). The repair is proposed as product pull request 1605. `light.direct@1` decides with `blocks` in `native/compute/light.ts` whether a triangle hides a lamp. A wall is made of two triangles. Each works out the line between them on its own, so both can say that a ray passes just outside. The point behind the wall is then reported as lit.
 
 ```bash
 node --import tsx gpu/simulation/product-leak.mjs <product checkout>
@@ -73,13 +88,49 @@ Every ray in this test crosses the wall far from its border, so the right answer
 | Product at `fe546ba4` | 2,044 | 0 |
 | Proposed replacement, [`blocks.mjs`](../../gpu/simulation/blocks.mjs) | 0 | 0 |
 
+**The smallest case that shows it** is one wall of two triangles and 104 rays, in [`seam.json`](../../native/crates/sceno-simulation/tests/seam.json). There are two such walls, one level and one leaning. Every answer was worked out [in fractions](../../ml/tests/scientific/make_seam.py), so it has no rounding. The rays go through the shared side and up to 10⁻¹⁶ of the wall's width beside it, just inside and just outside the border, past the wall, and end before or start behind it. Both triangles take their corners in all six orders, which gives 7,488 questions.
+
+```bash
+node --import tsx gpu/simulation/product-seam.mjs <product checkout>
+```
+
+| | Wrong of 7,488 | Which |
+| --- | ---: | --- |
+| Product at the supported revision `0c376906` | not run | it has no `light.direct` yet |
+| Product at `fe546ba4` | 150 | light passes: 121 on the shared side, 29 beside it |
+| Product `main` at `5fd3f6a5` | 150 | the same |
+| Product pull request 1605 at `455d1758` | 0 | |
+| `blocks.mjs`, the Rust kernel, the Python reference | 0 | |
+
+[The record](evidence/simulation-seam.json) has the first wrong ray of each kind.
+
 **Proposed repair, for its own product pull request:** replace the body of `blocks`, keep its arguments, and add the 39,800 rays as a test to `native/agent/compute.test.ts`. Nothing else changes. Tried on a copy of the product at `fe546ba4`:
 
 - The ten tests of `compute.test.ts`, with the new one added, pass. In all of `native/agent`, 121 of 122 pass. The other one, control groups version 1, also fails in this container without the change.
 - A million random triangles and rays: the same answer as before in every case.
 - Time: 618 to 627 ms for the scene below, and 707 to 756 ms before.
 
-Two decisions are the product's. A stored result of `light.direct@1` can change where a ray met such a line, so the recipe may need a new version. The digest of the installed recipes changes in any case. To undo it, revert that one commit. The product has not been changed from here.
+Two decisions are the product's. A stored result of `light.direct@1` can change where a ray met such a line, so the recipe may need a new version. The digest of the installed recipes changes in any case. To undo it, revert that one commit. The pull request leaves the version as it is and asks for this decision.
+
+## Where a sound from the side is heard
+
+[Pull request 259](https://github.com/Scenographist/model/pull/259) reports that a newer product spreads a sound from the side in another way. That is about left and right in sound, not about a camera. Both versions keep the total power. They differ in how the angle is used, and a real browser decides which one the listener hears in the preview:
+
+| Degrees to the right | Supported pin `0c376906` | Product main `5cdf6cce` | Chromium 159 |
+| ---: | ---: | ---: | ---: |
+| 0 | 0 dB | 0 dB | 0 dB |
+| 15 | 3.633 dB | 2.300 dB | 2.300 dB |
+| 45 | 12.609 dB | 7.656 dB | 7.656 dB |
+| 75 | 31.448 dB | 17.611 dB | 17.611 dB |
+| 90 | right only | right only | right only |
+
+The numbers say how much louder the right side is. The pin takes the sine of the angle. Product main takes the angle itself since its commit `84a93259`, and agrees with the browser at all 16 angles to 1.2 × 10⁻⁷. So **the newer product is right, and at the pin a rendered file and its preview differ** by up to 13.8 dB at these angles. A test here that expects 0.6 for a source 3 m to the right and 4 m ahead is right for the pin only; the newer value is 0.4097.
+
+[The record](evidence/simulation-pan.json) has all angles. The browser computed 1 s at 48,000 Hz without playing it, and frame 24,000 was read. This is the browser's plain panning, not its model of a head, and no headphones or room were measured.
+
+```bash
+SCENO_PLAYWRIGHT=<playwright> node bin/run.mjs gpu/simulation/product-pan.mjs <clone of the product> 0c3769060f444938eb1e9a7a3e7d8a85b444665f 5cdf6cce46ac7e08556ed784ea062e3fcc579c99
+```
 
 ## What the native code gains
 

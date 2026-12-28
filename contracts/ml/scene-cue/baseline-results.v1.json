@@ -1,0 +1,919 @@
+{
+ "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+ "test": {
+  "evidence": "synthetic",
+  "reference": "wishes/1",
+  "samples": 126,
+  "schema": "scenographist-model.rank-evaluation/v1",
+  "scorers": {
+   "product-reference/1": {
+    "abstention": {
+     "correct": 44,
+     "expected": 44,
+     "interval95": [
+      0.919704,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 41,
+    "candidatesShown": 415,
+    "cueCount": 18,
+    "cueErrorSeconds": 0.416667,
+    "families": 63,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 0.564261,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 24,
+      "samples": 24
+     },
+     "circulation": {
+      "ndcg": 0.943137,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "cues": {
+      "ndcg": 0.719818,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "emitter": {
+      "ndcg": 0.505333,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "exhibition": {
+      "ndcg": 0.875429,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "film": {
+      "ndcg": 0.943603,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "game": {
+      "ndcg": 0.863928,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "immersive": {
+      "ndcg": 0.48976,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 20,
+      "samples": 20
+     },
+     "lighting": {
+      "ndcg": 0.314519,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "openings": {
+      "ndcg": 0.92258,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sequence": {
+      "ndcg": 0.704146,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "sightlines": {
+      "ndcg": 0.44204,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 0.939481,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "virtual-production": {
+      "ndcg": 0.93296,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.703957,
+    "ndcgCount": 82,
+    "ndcgMinusReference": {
+     "high95": -0.221793,
+     "low95": -0.364221,
+     "mean": -0.29309,
+     "samples": 82
+    },
+    "ranked": 82,
+    "retainedCount": 82,
+    "retainedLater": 0.963415,
+    "samples": 126,
+    "topIsBest": 0.426829,
+    "ungatedTopKCount": 246,
+    "ungatedTopKFeasible": 0.678862
+   },
+   "shuffled/1": {
+    "abstention": {
+     "correct": 44,
+     "expected": 44,
+     "interval95": [
+      0.919704,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 41,
+    "candidatesShown": 415,
+    "cueCount": 18,
+    "cueErrorSeconds": 2.111111,
+    "families": 63,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 0.622286,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 24,
+      "samples": 24
+     },
+     "circulation": {
+      "ndcg": 0.770563,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "cues": {
+      "ndcg": 0.541384,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "emitter": {
+      "ndcg": 0.678924,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "exhibition": {
+      "ndcg": 0.883792,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "film": {
+      "ndcg": 0.977653,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "game": {
+      "ndcg": 0.78646,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "immersive": {
+      "ndcg": 0.84597,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 20,
+      "samples": 20
+     },
+     "lighting": {
+      "ndcg": 0.53832,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "openings": {
+      "ndcg": 0.92258,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sequence": {
+      "ndcg": 0.691935,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "sightlines": {
+      "ndcg": 0.563043,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 0.878962,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "virtual-production": {
+      "ndcg": 0.915405,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.728247,
+    "ndcgCount": 82,
+    "ndcgMinusReference": {
+     "high95": -0.208018,
+     "low95": -0.331195,
+     "mean": -0.268801,
+     "samples": 82
+    },
+    "ranked": 82,
+    "retainedCount": 82,
+    "retainedLater": 0.97561,
+    "samples": 126,
+    "topIsBest": 0.512195,
+    "ungatedTopKCount": 246,
+    "ungatedTopKFeasible": 0.577236
+   },
+   "wishes/1": {
+    "abstention": {
+     "correct": 44,
+     "expected": 44,
+     "interval95": [
+      0.919704,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 41,
+    "candidatesShown": 415,
+    "cueCount": 18,
+    "cueErrorSeconds": 0.0,
+    "families": 63,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 24,
+      "samples": 24
+     },
+     "circulation": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "cues": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "emitter": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "exhibition": {
+      "ndcg": 0.96974,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "film": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "game": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "immersive": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 20,
+      "samples": 20
+     },
+     "lighting": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "openings": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sequence": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "sightlines": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "virtual-production": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.997048,
+    "ndcgCount": 82,
+    "ndcgMinusReference": {
+     "high95": 0.0,
+     "low95": 0.0,
+     "mean": 0.0,
+     "samples": 82
+    },
+    "ranked": 82,
+    "retainedCount": 82,
+    "retainedLater": 0.987805,
+    "samples": 126,
+    "topIsBest": 0.987805,
+    "ungatedTopKCount": 246,
+    "ungatedTopKFeasible": 0.861789
+   },
+   "worst-first/1": {
+    "abstention": {
+     "correct": 44,
+     "expected": 44,
+     "interval95": [
+      0.919704,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 41,
+    "candidatesShown": 415,
+    "cueCount": 18,
+    "cueErrorSeconds": 4.333333,
+    "families": 63,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 0.380415,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 24,
+      "samples": 24
+     },
+     "circulation": {
+      "ndcg": 0.634661,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "cues": {
+      "ndcg": 0.340091,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "emitter": {
+      "ndcg": 0.339731,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "exhibition": {
+      "ndcg": 0.831364,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "film": {
+      "ndcg": 0.86592,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "game": {
+      "ndcg": 0.73618,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "immersive": {
+      "ndcg": 0.378027,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 20,
+      "samples": 20
+     },
+     "lighting": {
+      "ndcg": 0.145622,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "openings": {
+      "ndcg": 0.826359,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sequence": {
+      "ndcg": 0.368665,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "sightlines": {
+      "ndcg": 0.393194,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 0.878962,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "virtual-production": {
+      "ndcg": 0.86592,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.518625,
+    "ndcgCount": 82,
+    "ndcgMinusReference": {
+     "high95": -0.391349,
+     "low95": -0.560359,
+     "mean": -0.478423,
+     "samples": 82
+    },
+    "ranked": 82,
+    "retainedCount": 82,
+    "retainedLater": 0.987805,
+    "samples": 126,
+    "topIsBest": 0.158537,
+    "ungatedTopKCount": 246,
+    "ungatedTopKFeasible": 0.284553
+   }
+  }
+ },
+ "validation": {
+  "evidence": "synthetic",
+  "reference": "wishes/1",
+  "samples": 110,
+  "schema": "scenographist-model.rank-evaluation/v1",
+  "scorers": {
+   "product-reference/1": {
+    "abstention": {
+     "correct": 34,
+     "expected": 34,
+     "interval95": [
+      0.898485,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 38,
+    "candidatesShown": 350,
+    "cueCount": 4,
+    "cueErrorSeconds": 0.4375,
+    "families": 55,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 0.513166,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 16,
+      "samples": 16
+     },
+     "circulation": {
+      "ndcg": 0.914954,
+      "noAnswer": 0,
+      "samples": 14
+     },
+     "cues": {
+      "ndcg": 0.815668,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "emitter": {
+      "ndcg": 0.611189,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "exhibition": {
+      "ndcg": 0.921787,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "film": {
+      "ndcg": 0.93296,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "game": {
+      "ndcg": 0.802256,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "immersive": {
+      "ndcg": 0.507982,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 18,
+      "samples": 18
+     },
+     "lighting": {
+      "ndcg": 0.299283,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "openings": {
+      "ndcg": 0.928328,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sightlines": {
+      "ndcg": 0.607108,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 0.962511,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "virtual-production": {
+      "ndcg": 0.86592,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.751151,
+    "ndcgCount": 76,
+    "ndcgMinusReference": {
+     "high95": -0.174103,
+     "low95": -0.319454,
+     "mean": -0.247782,
+     "samples": 76
+    },
+    "ranked": 76,
+    "retainedCount": 76,
+    "retainedLater": 0.960526,
+    "samples": 110,
+    "topIsBest": 0.486842,
+    "ungatedTopKCount": 228,
+    "ungatedTopKFeasible": 0.719298
+   },
+   "shuffled/1": {
+    "abstention": {
+     "correct": 34,
+     "expected": 34,
+     "interval95": [
+      0.898485,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 38,
+    "candidatesShown": 350,
+    "cueCount": 4,
+    "cueErrorSeconds": 0.65625,
+    "families": 55,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 0.806068,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 16,
+      "samples": 16
+     },
+     "circulation": {
+      "ndcg": 0.83075,
+      "noAnswer": 0,
+      "samples": 14
+     },
+     "cues": {
+      "ndcg": 0.703687,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "emitter": {
+      "ndcg": 0.646728,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "exhibition": {
+      "ndcg": 0.843574,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "film": {
+      "ndcg": 0.857143,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "game": {
+      "ndcg": 0.773129,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "immersive": {
+      "ndcg": 0.686554,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 18,
+      "samples": 18
+     },
+     "lighting": {
+      "ndcg": 0.549082,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "openings": {
+      "ndcg": 0.928328,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sightlines": {
+      "ndcg": 0.54178,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 0.954749,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "virtual-production": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.7689,
+    "ndcgCount": 76,
+    "ndcgMinusReference": {
+     "high95": -0.180649,
+     "low95": -0.28027,
+     "mean": -0.230033,
+     "samples": 76
+    },
+    "ranked": 76,
+    "retainedCount": 76,
+    "retainedLater": 0.960526,
+    "samples": 110,
+    "topIsBest": 0.592105,
+    "ungatedTopKCount": 228,
+    "ungatedTopKFeasible": 0.460526
+   },
+   "wishes/1": {
+    "abstention": {
+     "correct": 34,
+     "expected": 34,
+     "interval95": [
+      0.898485,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 38,
+    "candidatesShown": 350,
+    "cueCount": 4,
+    "cueErrorSeconds": 0.0,
+    "families": 55,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 16,
+      "samples": 16
+     },
+     "circulation": {
+      "ndcg": 0.997104,
+      "noAnswer": 0,
+      "samples": 14
+     },
+     "cues": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "emitter": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "exhibition": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "film": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "game": {
+      "ndcg": 0.995945,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "immersive": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 18,
+      "samples": 18
+     },
+     "lighting": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "openings": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sightlines": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "virtual-production": {
+      "ndcg": 1.0,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.998933,
+    "ndcgCount": 76,
+    "ndcgMinusReference": {
+     "high95": 0.0,
+     "low95": 0.0,
+     "mean": 0.0,
+     "samples": 76
+    },
+    "ranked": 76,
+    "retainedCount": 76,
+    "retainedLater": 0.960526,
+    "samples": 110,
+    "topIsBest": 1.0,
+    "ungatedTopKCount": 228,
+    "ungatedTopKFeasible": 0.846491
+   },
+   "worst-first/1": {
+    "abstention": {
+     "correct": 34,
+     "expected": 34,
+     "interval95": [
+      0.898485,
+      1.0
+     ],
+     "wrong": 0
+    },
+    "acceptedHardViolations": 0,
+    "answeredFamilies": 38,
+    "candidatesShown": 350,
+    "cueCount": 4,
+    "cueErrorSeconds": 6.0,
+    "families": 55,
+    "k": 3,
+    "kinds": {
+     "acoustics": {
+      "ndcg": 0.513166,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "ambiguous": {
+      "ndcg": null,
+      "noAnswer": 16,
+      "samples": 16
+     },
+     "circulation": {
+      "ndcg": 0.73693,
+      "noAnswer": 0,
+      "samples": 14
+     },
+     "cues": {
+      "ndcg": 0.340091,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "emitter": {
+      "ndcg": 0.337788,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "exhibition": {
+      "ndcg": 0.843574,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "film": {
+      "ndcg": 0.798881,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "game": {
+      "ndcg": 0.630952,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "immersive": {
+      "ndcg": 0.457703,
+      "noAnswer": 0,
+      "samples": 8
+     },
+     "infeasible": {
+      "ndcg": null,
+      "noAnswer": 18,
+      "samples": 18
+     },
+     "lighting": {
+      "ndcg": 0.215749,
+      "noAnswer": 0,
+      "samples": 6
+     },
+     "openings": {
+      "ndcg": 0.62159,
+      "noAnswer": 0,
+      "samples": 2
+     },
+     "sightlines": {
+      "ndcg": 0.415709,
+      "noAnswer": 0,
+      "samples": 4
+     },
+     "stage": {
+      "ndcg": 0.838189,
+      "noAnswer": 0,
+      "samples": 10
+     },
+     "virtual-production": {
+      "ndcg": 0.86592,
+      "noAnswer": 0,
+      "samples": 2
+     }
+    },
+    "ndcg": 0.586501,
+    "ndcgCount": 76,
+    "ndcgMinusReference": {
+     "high95": -0.339128,
+     "low95": -0.483126,
+     "mean": -0.412432,
+     "samples": 76
+    },
+    "ranked": 76,
+    "retainedCount": 76,
+    "retainedLater": 0.960526,
+    "samples": 110,
+    "topIsBest": 0.118421,
+    "ungatedTopKCount": 228,
+    "ungatedTopKFeasible": 0.22807
+   }
+  }
+ }
+}
