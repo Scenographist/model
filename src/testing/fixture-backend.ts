@@ -23,6 +23,8 @@ export interface FixtureBackendOptions {
   readonly respond?: (request: GenerateRequest) => string | readonly Step[];
   readonly identity?: Partial<Record<keyof ModelIdentity, unknown>>;
   readonly info?: Partial<ReturnType<Backend['info']>>;
+  /** Tokens of a prompt. One for each word when left out. */
+  readonly tokens?: (text: string) => number;
   /** Runs before the tokens are counted. */
   readonly count?: () => Promise<void>;
   readonly load?: () => Promise<void>;
@@ -45,6 +47,7 @@ const untilAborted = (signal: AbortSignal): Promise<never> => new Promise((_, re
 export function fixtureBackend(profile: RuntimeProfile, options: FixtureBackendOptions = {}): FixtureBackend {
   const calls: string[] = [];
   let loaded = false;
+  const tokens = options.tokens ?? words;
   return registerSyntheticBackend<FixtureBackend>({
     calls,
     info: () => ({ name: profile.runtime.name, version: profile.runtime.version, endpoint: profile.endpoint, ...options.info }),
@@ -57,7 +60,7 @@ export function fixtureBackend(profile: RuntimeProfile, options: FixtureBackendO
     async countTokens(text) {
       calls.push('countTokens');
       await options.count?.();
-      return words(text);
+      return tokens(text);
     },
     async *generate(request, signal): AsyncGenerator<StreamEvent> {
       calls.push('generate');
@@ -75,7 +78,7 @@ export function fixtureBackend(profile: RuntimeProfile, options: FixtureBackendO
       if (ended) return;
       const produced = words(output);
       const outputTokens = options.usage?.outputTokens ?? Math.min(produced, request.maxOutputTokens);
-      yield { type: 'end', stopReason: produced > request.maxOutputTokens ? 'length' : 'stop', usage: { inputTokens: options.usage?.inputTokens ?? words(request.prompt), outputTokens } };
+      yield { type: 'end', stopReason: produced > request.maxOutputTokens ? 'length' : 'stop', usage: { inputTokens: options.usage?.inputTokens ?? tokens(request.prompt), outputTokens } };
     },
     async unload() {
       calls.push('unload');

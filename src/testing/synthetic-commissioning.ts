@@ -53,7 +53,7 @@ export async function runScenario(name: Scenario, { store = new EphemeralStore()
     if (name === 'containment-failure') connections++;
     return correctAnswer(prompt);
   };
-  const chat: FakeHandler = ({ body }) => jsonResponse(llamaCompletion(profile, promptOf(body), answer(promptOf(body))));
+  const chat: FakeHandler = ({ body }) => llamaCompletion(profile, promptOf(body), answer(promptOf(body)));
   const { gateway, clock } = llamaGateway({
     profile,
     routes: { '/v1/chat/completions': chat, ...(name === 'unconfirmed-release' ? { '/slots': () => jsonResponse([]) } : {}),
