@@ -1,8 +1,10 @@
-# Context of a long conversation
+# Earlier messages in the product's session documents
 
-`ml/src/scenographist_ml/context/session_compaction.py` decides which earlier messages a planner is given (#328). It is off: nothing calls it.
+`ml/src/scenographist_ml/context/product_session.py` decides which earlier messages a planner is given (#328). It is off: nothing calls it.
 
 The product defines the documents: `scenographist.session-context/v1`, in Scenographist/scenographist#1630. This takes those documents and returns the same ones with fewer earlier messages. There is no other format, no summary and no second store of sessions.
+
+#358 works on the same issue with an input format of its own, made before the product's was published. Only one of the two should go into use. This one uses the manifests that the product stores, so nothing has to be converted. #358 also keeps both sides of a dispute and the latest correction by itself; here they come from the product's memory part.
 
 ## How it works
 
@@ -69,7 +71,7 @@ uv run --locked pytest tests/context
 ```
 
 ```bash
-PYTHONPATH=src uv run --locked python -m tests.context.session.measure 3000 3199
+PYTHONPATH=src uv run --locked python -m tests.context.product_session.measure 3000 3199
 ```
 
 To go back, revert the commits. Nothing depends on them.

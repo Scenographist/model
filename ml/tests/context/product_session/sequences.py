@@ -1,4 +1,4 @@
-"""Made-up conversations with a known truth, for `docs/ml/session-context.md`.
+"""Made-up conversations with a known truth, for `docs/ml/product-session.md`.
 
 The documents have the form that the product gives them (`shared/session-context.ts`
 of Scenographist/scenographist#1630). `documents` below repeats that in a few lines;
@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from scenographist_ml.canonical import sha256_hex
-from scenographist_ml.context.session_compaction import FORMAT, PARTS, Compacted, Manifest, Scope, compact, estimate
+from scenographist_ml.context.product_session import FORMAT, PARTS, Compacted, Manifest, Scope, compact, estimate
 
 HISTORY = 1_200
 MARK = re.compile(r"mk\d+x\d+")

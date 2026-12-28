@@ -1,4 +1,4 @@
-"""`PYTHONPATH=src python -m tests.context.session.measure 3000 3199 > result.json`, from `ml/`. Prints counts and no text."""
+"""`PYTHONPATH=src python -m tests.context.product_session.measure 3000 3199 > result.json`, from `ml/`. Prints counts and no text."""
 
 import json
 import os

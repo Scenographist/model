@@ -9,12 +9,12 @@ from typing import Any
 import pytest
 
 from scenographist_ml.canonical import sha256_hex
-from scenographist_ml.context.session_compaction import Compacted, Scope, Source, compact
+from scenographist_ml.context.product_session import Compacted, Scope, Source, compact
 from scenographist_ml.errors import Refusal
 
 from .sequences import MARK, Talk, documents, judge, line, run
 
-CONTRACTS = Path(__file__).parents[4] / "contracts/evaluation/session-context"
+CONTRACTS = Path(__file__).parents[4] / "contracts/evaluation/product-session"
 RULE = json.loads((CONTRACTS / "rule.v3.json").read_text("utf-8"))
 
 
@@ -282,7 +282,7 @@ def test_a_text_can_not_make_a_line() -> None:
 
 
 def test_after_a_restart_it_is_the_same() -> None:
-    code = "from tests.context.session.sequences import run\nt, _ = run(5, 12)\ngot = t.ask('What now?')\nprint(repr(got))"
+    code = "from tests.context.product_session.sequences import run\nt, _ = run(5, 12)\ngot = t.ask('What now?')\nprint(repr(got))"
     root = Path(__file__).parents[3]
     env = {"PYTHONPATH": f"{root / 'src'}{os.pathsep}{root}", "PATH": os.environ["PATH"]}
     out = [
