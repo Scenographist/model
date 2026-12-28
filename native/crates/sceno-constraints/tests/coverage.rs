@@ -163,3 +163,19 @@ fn a_requested_zone_does_not_move_the_original_grid() {
     // The full grid spans centres 0.5..6.5 m, and at z = 3 m, x = 5.5 m is a 2 m move.
     assert_eq!(out.baseline.best_loss, Some(2.0));
 }
+
+/// Once the grid has met the zone, the search still looks in the whole room, as it did before there was a zone.
+#[test]
+fn a_zone_that_the_grid_met_does_not_narrow_the_search() {
+    let (me, column) = ([3000, 2500, 4000, 3500], [0, 0, 1000, 1000]);
+    let p = question(
+        &[me, column],
+        20_000,
+        vec![LimitKind::Zone { object: 0, zone: poly([4900, 2000, 7100, 4000]) }],
+        Search { seed: 1, budget: 200, grid: 7 },
+    );
+    let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
+    assert!(out.baseline.permitted > 0 && out.search.permitted > 0);
+    // Inside the box around the zone every place is permitted, so a refused one was tried outside it.
+    assert!(out.search.permitted < out.search.tried);
+}

@@ -6,8 +6,6 @@ python3 scripts/layout-coverage.py --offline
 
 It needs Python 3.12 or later, no packages, and the program built in `native/`. `--torch`, with the Python of `ml/`, also runs the real set ranker. It takes about half a minute and ends with an error if a limit is missed. The rooms, lists and limits are in `contracts/native-compute/fixtures/layout-coverage/manifest.v1.json`, written and committed before the first run.
 
-**Regression follow-up:** the measured coverage and timings below describe the earlier clipped-grid implementation. Re-run the frozen coverage benchmark and update its receipt before using those numbers as evidence for the revised search. The existing planner golden answers are not regenerated to conceal a loss of quality.
-
 ## The ten reported cases
 
 [PR 300](https://github.com/Scenographist/model/pull/300) names ten tasks whose label says that an answer exists, and for which the planner has none. **None of the ten has an answer to the request that the planner got.** The request lets an object move by 3 m. The label is about a list of written edits, and those that are allowed move 4.0 to 5.9 m.
@@ -32,18 +30,18 @@ The labels in the data set are not changed. They answer another question and are
 | Layouts that break a rule | 0 | 0 | 0 |
 | Proofs that deny a place that is there | 0 | 0 | 0 |
 | Best choices, by trying everything | 495 | 81 | 81 |
-| kept with tries for the whole grid | 495 | 0 | 45 |
-| kept with the 2,000 tries of the planner | 479 | 1 | 44 |
-| kept in the 24 layouts that the planner takes | 188 | 1 | 24 |
-| Regret, median / largest | 0 / 1.16 m | 0.02 / 0.07 m | 0 / 0 m |
+| kept with tries for the whole grid | 495 | 0 | 13 |
+| kept with the 2,000 tries of the planner | 479 | 1 | 14 |
+| kept in the 24 layouts that the planner takes | 188 | 1 | 14 |
+| Regret, median / largest | 0 / 1.16 m | 0.02 / 0.07 m | 0 / 0.06 m |
 
 A best choice is one that no other place beats on every goal. It counts as kept if a layout that is given is as good on every goal. Regret is what the best layout given loses on the sum of the goals.
 
-- **A zone that is asked for** was not used to choose where to look. A zone of 1.4 m in a room of 8 m was met by luck. The original grid is retained, and the random-search range is clipped to the requested zone only when neither the unchanged layout nor that grid is permitted. Both implementations use the same search budget. This avoids moving the grid and losing an existing exact candidate.
+- **A zone that is asked for** was not used to choose where to look. A zone of 1.4 m in a room of 8 m was met by luck. The original grid is retained, and the random-search range is clipped to the requested zone only when neither the unchanged layout nor that grid is permitted. Both implementations use the same search budget. An earlier version of this change also clipped the grid. That kept more best choices in narrow rooms (24 in place of 14, and no regret), but it moved the places of the grid, and the planner then missed an exact answer it had before. So the grid stays, and the price is the smaller gain here.
 - In narrow rooms the reference and the grid have different places, so not every choice can be kept. In wide rooms they have the same places, so a loss there has a cause: 16 choices are lost to the budget and 291 to the 24 places in the list of the planner.
 - The largest regret, 1.16 m, is a room with two movable objects: 2,000 tries do not cover its 14,884 combinations.
 
-These rooms showed the fault with the zones, and the same rooms measure the repair. The change was not adjusted to them, and there was no second try. A proof about the rule stands behind it: a place outside that box breaks the limit.
+These rooms showed the fault with the zones, and the same rooms measure the repair. The change was not adjusted to them, and the second version was chosen for the recorded answers of the planner, not for these rooms. A proof about the rule stands behind it: a place outside that box breaks the limit.
 
 ## Lists longer than 64
 
@@ -57,17 +55,17 @@ The set ranker sees each edit beside the mean of all allowed edits. So its order
 
 | List | Allowed | Top 3 kept: chunks | Top 3 kept: 64 best | Two passes p50 / p95 | Memory of the two passes | List as text | v1 |
 |---|---|---|---|---|---|---|---|
-| 1 | 1 | 20 of 20 | 20 of 20 | 0.8 / 1.0 ms | 22 kB | 115 B | answers |
-| 16 | 7 | 60 of 60 | 60 of 60 | 2.5 / 2.9 ms | 54 kB | 1.8 kB | answers |
-| 63 | 25 | 60 of 60 | 60 of 60 | 8.1 / 8.4 ms | 169 kB | 7.3 kB | answers |
-| 64 | 29 | 60 of 60 | 60 of 60 | 8.3 / 8.6 ms | 173 kB | 7.4 kB | answers |
-| 65 | 29 | 60 of 60 | 60 of 60 | 8.2 / 8.7 ms | 170 kB | 7.5 kB | `LIMIT_REFUSED` |
-| 128 | 50 | 50 of 60 | 60 of 60 | 15 / 16 ms | 327 kB | 14.8 kB | `LIMIT_REFUSED` |
-| 1,024 | 447 | **20 of 60** | **21 of 60** | 124 / 127 ms | 2.5 MB | 118 kB | `LIMIT_REFUSED` |
+| 1 | 1 | 20 of 20 | 20 of 20 | 1.5 / 1.7 ms | 22 kB | 115 B | answers |
+| 16 | 7 | 60 of 60 | 60 of 60 | 4.1 / 4.5 ms | 54 kB | 1.8 kB | answers |
+| 63 | 25 | 60 of 60 | 60 of 60 | 8.3 / 12 ms | 169 kB | 7.3 kB | answers |
+| 64 | 29 | 60 of 60 | 60 of 60 | 9.1 / 10 ms | 173 kB | 7.4 kB | answers |
+| 65 | 29 | 60 of 60 | 60 of 60 | 11 / 16 ms | 170 kB | 7.5 kB | `LIMIT_REFUSED` |
+| 128 | 50 | 50 of 60 | 60 of 60 | 14 / 16 ms | 327 kB | 14.8 kB | `LIMIT_REFUSED` |
+| 1,024 | 447 | **20 of 60** | **21 of 60** | 105 / 153 ms | 2.5 MB | 118 kB | `LIMIT_REFUSED` |
 
 The numbers in the ranker are random, 20 seeds, and it has learned nothing. So this shows what can go wrong, and not how often it would with a trained ranker. The times are of plain Python in float64. The receipt is [layout-coverage.v1.json](evidence/layout-coverage.v1.json).
 
-The real `CompactRanker` in float32, also with random numbers: two passes differ from one by at most 1.8e-7, and always keep the same top 3. Chunks keep 80% at 65, 93% at 128 and 78% at 1,024. Two passes take 2.7 ms at 1,024, the whole list at once 0.8 ms.
+The real `CompactRanker` in float32, also with random numbers: two passes differ from one by at most 1.8e-7, and always keep the same top 3. Chunks keep 80% at 65, 93% at 128 and 78% at 1,024. Two passes take 2.0 ms at 1,024, the whole list at once 0.7 ms.
 
 Also tested: an edit that is not allowed may hold anything, for it is never read. Equal scores go by id. The list has one digest for the scene, the rights, the edits and what is allowed. If a lock, a revision, the rights or an edit changes between the passes, the result is `STALE_REVISION` and no order.
 

@@ -117,6 +117,8 @@ test('a requested zone does not move the original grid', () => {
   assert.equal(r.status, 'alternatives');
   // The uncut grid has x = 1.95 m and z = 2 m. The 1.05 m move is its nearest permitted point.
   assert.ok(Math.abs(r.effort!.baseline.bestLoss! - 1.05) < 1e-9);
+  // Nor does it narrow the search, once the grid has met it.
+  assert.ok(r.effort!.search.feasible > 0 && r.effort!.search.feasible < r.effort!.search.tried);
 });
 
 test('when the original grid misses, the search concentrates on the requested zone', () => {
