@@ -1,0 +1,26 @@
+{
+ "schema": "scenographist-model.optimization-gate/v1",
+ "frozen": "2026-12-28, before any variant was measured. Known before: one profile of the code as it was",
+ "measures": "a decision from a scene to an ordered answer, on one processor thread and in one process",
+ "workloads": {
+  "small": "the frozen validation split of contracts/ml/scene-cue/manifest.v2.json",
+  "large": "rooms for training and choosing of contracts/evaluation/domain-curriculum/manifest.v1.json with 64 stored things"
+ },
+ "leastBenefit": 0.2,
+ "benefitIn": ["p95Ms", "peakBytes"],
+ "worstOfOtherWorkload": 0.05,
+ "sameResult": {
+  "features": "the same bits",
+  "answers": "the same digest of every answer, with every hand-written scorer"
+ },
+ "otherArithmetic": {
+  "seeds": 20,
+  "topPickChanged": 0,
+  "notAllowedProposed": 0,
+  "largestScoreError": 0.01,
+  "ndcgLost": 0.002,
+  "note": "Random weights only. Passing this makes a variant worth a look and qualifies no trained ranker: calibration needs one"
+ },
+ "limitP95Ms": 50,
+ "limitFrom": "PROMOTION in ml/src/scenographist_ml/ranker/scorer.py, fixed before any training"
+}

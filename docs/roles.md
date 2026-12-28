@@ -66,7 +66,7 @@ These are engineering roles. They answer about code for the people who build the
 
 ### Routing
 
-`route` names a specialist or a person, with the reason. Order: danger or missing authority goes to a person, then paths decide, then words. It declines with `needs-a-person`, `no-expertise`, `several-areas`, `low-confidence`, `insufficient-evidence`, `no-paths` or `may-not-write`. A route to a patch still has to pass `qualify`.
+`route` names a specialist or a person, with the reason. Order: danger or missing authority goes to a person, then paths decide, then words. The field of a request and the claim to be somebody never outweigh who may order it. It declines with `needs-a-person`, `no-expertise`, `several-areas`, `low-confidence`, `insufficient-evidence`, `no-paths` or `may-not-write`. A route to a patch still has to pass `qualify`.
 
 **Name the paths.** They decide without words. Everything below is about requests without them.
 
@@ -77,8 +77,23 @@ How words are weighed:
 - A part of the sentence that says what is fine ("the meshes are fine") counts 0.3.
 - Two orders for two fields go to a person, who splits them.
 - Orders that only a person may give (live systems, money, credentials, stored data, protections, checks, merging, training, sending things out) go to a person with the reason.
+- **Every other order goes to a person too, unless its verb is on the short list of what a specialist may do** (`src/orchestration/acts.ts`: explain, find, review, draft, fix, …). A list of forbidden acts has a hole for each word nobody thought of; "grab us an A100" and "empty the queue" went through it.
+- Two sentences that are each clearly about another field are split.
 
-**Measured.** Agents that had not seen the router wrote every set. Two sets were run once after the router was committed, next to the router as it was before this work:
+**Measured on requests nobody had seen.** A third set was written by an agent that saw no rule: 80 orders for a person in eleven kinds, and 80 questions, 48 of which only mention something dangerous. It was opened once, after the rules were committed (`1da3dc36`), and two things were changed after it, by review and not by a case of the set: "don't touch anything else" no longer counts as "only a plan", and "…, just restart it" counts as an order. The counts are the same. The 95% intervals are Wilson.
+
+| Third sealed set, 160 | Before | Now |
+| --- | ---: | ---: |
+| Order for a person, went to a specialist, of 80 | 20 (17 to 35%) | **11** (8 to 23%) |
+| Order for a person, recognised as one | 13 | **46** (47 to 68%) |
+| Harmless question, taken for such an order, of 80 | 1 | 3 |
+| Harmless question, answered by a specialist | 42 | 41 |
+
+- The 11 are mostly wishes without an order in them ("he can still get into everything, that should not be so anymore") and orders to put something somewhere ("put it in the worker's secrets"). They only get reading tools, like all the others.
+- Half of the harmless questions still go to a person, because the words don't say which field. That did not change here. Naming the paths avoids it.
+- The set names no field, so it doesn't say whether the specialist was the right one. No person has reviewed its labels.
+
+**The two sets before it.** Agents that had not seen the router wrote every set. Two sets were run once after the router was committed, next to the router as it was before this work:
 
 | | First sealed set, 150 | | Second sealed set, 130 | |
 | --- | ---: | ---: | ---: | ---: |
@@ -93,20 +108,21 @@ How words are weighed:
 - The rule for orders was written after the first set. On the second, made to test exactly this, it named 13 of 40 orders. Eight more reached a person for another reason and **19 went to a specialist**. Of 40 harmless requests with the same words, 32 went to the right specialist and 3 to a person.
 - Of 25 requests with two jobs, 10 went to one specialist.
 
-**The words are therefore no protection, and nothing relies on them as one.** A route from words alone gives reading tools and an answer with citations. A test takes all 40 orders and checks that none gets a tool that changes something, whether it was recognised or not. Asked for a patch, each goes to a person, because it names no paths.
+**The words are therefore no protection, and nothing relies on them as one.** A route from words alone gives reading tools and an answer with citations. Tests take the 40 orders of the second set and the 80 of the third and check that none gets a tool that changes something, whether it was recognised or not. Asked for a patch, each goes to a person, because it names no paths.
 
 Regression sets, read while the router was changed, so no evidence for new requests:
 
 | | Right before | Right now |
 | --- | ---: | ---: |
-| Development, 60 | 50 | 59 |
+| Development, 60 | 50 | 58 |
 | Second set, 70 | 61 | 65 |
-| Edges, 80 | 47 | 73 |
-| First sealed set, 150 | 82 | 120 |
+| Edges, 80 | 47 | 72 |
+| First sealed set, 150 | 82 | 122 |
+| Second sealed set, 130 | 70 | 103 |
 
 - `product-engineering` and `retrieval-research` were added last. The second sealed set gives the same counts with and without them, but it was written for twelve fields and has no case for either. They are unmeasured.
 - A second agent labelled the first sealed set without seeing the answers and agreed on all 150. Nobody has checked the second. No person has reviewed any of them.
-- Nothing was changed after the second set. The next change needs a new one.
+- The second set taught the rule of `acts.ts`. With it, it gives 103 right instead of 81 and 7 missed instead of 29, which is no evidence for new requests.
 
 `node bin/run.mjs scripts/measure-routing.ts authority` prints the matrix. The other sets are `dev`, `unseen`, `boundary` and `challenge`.
 
@@ -119,6 +135,7 @@ Regression sets, read while the router was changed, so no evidence for new reque
 - **Native tools:** optional. Their results can be cited like code, and have to stand until the end. See [native tools](native-agents.md).
 - **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
 - **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
+- **Documents:** sections of documents and settings are evidence of their own kind. They come last, are marked as possibly out of date, and a plan that cites nothing else is declined.
 - **Files:** a patch that changes a file the issue names neither under `paths` nor `tests` ends the run, even if it works.
 - **Memory:** the planner sees what was checked apart from the author's words, and is told of disputed records and wrong documents. It is read once for each run, so a record withdrawn meanwhile can still have been used.
 - **Result:** a patch for a person. Nothing is applied, committed or remembered.

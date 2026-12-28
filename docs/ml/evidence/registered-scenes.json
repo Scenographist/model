@@ -1,8 +1,8 @@
 {
  "schema": "scenographist.registered-scene-record.v1",
- "date": "2026-12-27",
+ "date": "2026-12-28",
  "evidence": "synthetic",
- "note": "Every row was judged against the reference in registered_scene.py. No GPU was used. The product's passes are those of its unmerged pull request 1490.",
+ "note": "Every row was judged against the reference in registered_scene.py. No GPU was used. The product's passes are those of its main at 5cdf6cce, where pull request 1490 is merged as d8d613cf. The supported pin 0c376906 has no such passes. 'move-scene' turns and shears the scene in front of a level camera.",
  "contractSha256": "ca7a78c99acee80245463caaa325c8e49006961fad10dc8ca23f7f36c88b848c",
  "revisions": {
   "doorway": "39d717468caa311166f5cb52627380eca676c1bad78410165e758b1de1efd08c",
@@ -329,9 +329,10 @@
     240
    ],
    "renderer": "Scenographist geometry passes",
-   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "as-given",
    "seconds": {
-    "all": 0.052
+    "all": 0.047
    },
    "verdict": "same",
    "recall": 1.0,
@@ -361,9 +362,10 @@
     480
    ],
    "renderer": "Scenographist geometry passes",
-   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "as-given",
    "seconds": {
-    "all": 0.122
+    "all": 0.132
    },
    "verdict": "same",
    "recall": 1.0,
@@ -393,9 +395,10 @@
     240
    ],
    "renderer": "Scenographist geometry passes",
-   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "as-given",
    "seconds": {
-    "all": 0.037
+    "all": 0.04
    },
    "verdict": "same",
    "recall": 1.0,
@@ -421,13 +424,47 @@
   {
    "scene": "stage",
    "size": [
+    320,
+    240
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "move-scene",
+   "seconds": {
+    "all": 0.038
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "652bc3589ad63c2c96e7eb56a3e0e2805e664bfd8f477324a8e6ed47d2013779",
+    "depth": "07fa50da14f5c757f828315a07a19302a4f1827c9861c0175e7f0eb0aecb5403",
+    "normal": "045d9b91971fe47dc7032e5d63f9dbb7fdf5c7ae4612654e061c61a08e551190",
+    "object": "ece837d6e2722a65e35ae37fe9e462a08e16854c1c7e2557d2f07f1f7bdcb632"
+   }
+  },
+  {
+   "scene": "stage",
+   "size": [
     640,
     480
    ],
    "renderer": "Scenographist geometry passes",
-   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "as-given",
    "seconds": {
-    "all": 0.101
+    "all": 0.086
    },
    "verdict": "same",
    "recall": 1.0,
@@ -451,15 +488,115 @@
    }
   },
   {
+   "scene": "stage",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "move-scene",
+   "seconds": {
+    "all": 0.09
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "files": {
+    "rgb": "b5120878bc99a394453a5003301b7daaee3006c64e73031a98dfb38090f9c36b",
+    "depth": "a3c50660e3bd7621e6945c010ec723a6ffb38dc04f7cab58cc7667f46e939bdd",
+    "normal": "e9bbe3c1ba392f19e29a6396e9e06cfb1201cb092d8105dcd002e57240bcf50f",
+    "object": "19a1e84c33f1b188172d6e78f3821518b6ac1d14b0df3c1c06501c179da833ea"
+   }
+  },
+  {
+   "scene": "tilted",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "move-scene",
+   "seconds": {
+    "all": 0.041
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "files": {
+    "rgb": "b9de97ca898d38955a48ca7665bcc48b347cdba636aeba247d1de5267a0c783f",
+    "depth": "e2e88833d5d5e1d8f5f70310433214ef03e379a59d87c3c86e57f9a121f1c019",
+    "normal": "4de4d8c546044667cc777ce2e57e9bc6ba42877e38a4703f9d66e405e60d4e87",
+    "object": "d180f41c64d84fa60027a75c2875241e1d5ee77a7da3ea81278010598f71085c"
+   }
+  },
+  {
+   "scene": "tilted",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "move-scene",
+   "seconds": {
+    "all": 0.145
+   },
+   "verdict": "same",
+   "recall": 1.0,
+   "leastOverlap": 1.0,
+   "farthestOutlinePixels": 0.0,
+   "depthErrorMetres": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-06
+   },
+   "files": {
+    "rgb": "a8af8ccc57a22cdf90f2b453e6e5ac5e877d22e0396dfdc882951eecf929f455",
+    "depth": "d175a48b182e061f0cbcc9a481f6fe73c10b93c7af8857bc7c4358408b4fc78c",
+    "normal": "4c2da0d04a8e84d1abc41f0a55cfdfb46505be0992d24dce8a1e8aca1ea7ee31",
+    "object": "bb694c8056030dec046aafa0e7087f66081a189bc1a04f06d8fd938a43db9079"
+   }
+  },
+  {
    "scene": "twins",
    "size": [
     320,
     240
    ],
    "renderer": "Scenographist geometry passes",
-   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "as-given",
    "seconds": {
-    "all": 0.049
+    "all": 0.043
    },
    "verdict": "same",
    "recall": 1.0,
@@ -489,9 +626,10 @@
     480
    ],
    "renderer": "Scenographist geometry passes",
-   "version": "79a20a55012dfcfb3a7df74235f8c83d2a4ebbe6",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "as-given",
    "seconds": {
-    "all": 0.114
+    "all": 0.11
    },
    "verdict": "same",
    "recall": 1.0,
@@ -512,6 +650,112 @@
     "depth": "f12d87a4ab0cbcf69d744e0d1578a4b085c860ce248b92e7de5f7c9bd7a1abaa",
     "normal": "ab7b3410e5ae4353e1b6de3cc2e13cb3d9d46cf6d9e4038395edc56b3f434d06",
     "object": "9249baa9c34b80f0f1e6b8cf31f4bb3d258aff134597f3312ad18cf489261a15"
+   }
+  }
+ ],
+ "wrongOnPurpose": [
+  {
+   "scene": "tilted",
+   "size": [
+    320,
+    240
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "ignore-roll",
+   "seconds": {
+    "all": 0.053
+   },
+   "verdict": "different",
+   "recall": 0.5,
+   "leastOverlap": 0.21319,
+   "farthestOutlinePixels": null,
+   "depthErrorMetres": {
+    "median": 0.380689,
+    "p95": 1.709103,
+    "max": 3.197256
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 25.0,
+    "max": 90.000001
+   },
+   "files": {
+    "rgb": "2183b7b012ccd422c3abec41afcba3af33448647d012391ca6c23f7487d737a3",
+    "depth": "c5f087f5e6d8ac9e146dce7ba8cf082f52cae7b3f475ef5a97137e8762bbe5f7",
+    "normal": "0a9305c13d501f19349d9426c96fb0df318feb896c603d1f18cf24aeb6022bbc",
+    "object": "3edec50c26ea1c4fb03c1c7206d144374669c37b91a1355e31eff3e13f335d59"
+   },
+   "codes": [
+    "DEPTH_DIFFERS",
+    "MASK_DIFFERS",
+    "NORMALS_DIFFER",
+    "OBJECT_MISSING",
+    "OUTLINE_MOVED",
+    "SURFACE_ADDED",
+    "SURFACE_OPENED"
+   ],
+   "why": {
+    "cause": "camera and lens",
+    "movedMetres": 0.0,
+    "turnedDegrees": 12.0,
+    "lensPixels": {
+     "fx": -0.0,
+     "cx": 11.5,
+     "cy": -11.25
+    }
+   }
+  },
+  {
+   "scene": "tilted",
+   "size": [
+    640,
+    480
+   ],
+   "renderer": "Scenographist geometry passes",
+   "version": "5cdf6cce46ac7e08556ed784ea062e3fcc579c99",
+   "camera": "ignore-roll",
+   "seconds": {
+    "all": 0.142
+   },
+   "verdict": "different",
+   "recall": 0.5,
+   "leastOverlap": 0.219465,
+   "farthestOutlinePixels": null,
+   "depthErrorMetres": {
+    "median": 0.381817,
+    "p95": 1.730574,
+    "max": 3.198636
+   },
+   "normalErrorDegrees": {
+    "median": 0.0,
+    "p95": 90.0,
+    "max": 90.000001
+   },
+   "files": {
+    "rgb": "19135f06b236dd21bcf952232edf1d0b1892ba322e82f865c636c8743de20c7b",
+    "depth": "118c2b87e57302be166a2cc007e9306e9c4b9ebf735654b2707ae935584974db",
+    "normal": "639754c1bb6feaf0789054c1d45f9acbeaccdd66c254fc2177acebafd0a7c311",
+    "object": "1bc2f0a6a3b261c6f7873b1ee93a8fae3fd2e8c872280096e3a9203f4d585beb"
+   },
+   "codes": [
+    "DEPTH_DIFFERS",
+    "MASK_DIFFERS",
+    "NORMALS_DIFFER",
+    "OBJECT_MISSING",
+    "OUTLINE_MOVED",
+    "SURFACE_ADDED",
+    "SURFACE_OPENED"
+   ],
+   "why": {
+    "cause": "camera and lens",
+    "movedMetres": 0.0,
+    "turnedDegrees": 12.0,
+    "lensPixels": {
+     "fx": -0.0,
+     "cx": 11.5,
+     "cy": -11.25
+    }
    }
   }
  ]

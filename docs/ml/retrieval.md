@@ -93,11 +93,15 @@ Almost all of these texts fill the 512 tokens: the fixture's word list is tiny, 
 - Weights are safetensors only. Pickle, remote code and links are refused, and every file is read once and compared with its digest before anything is parsed.
 - Text is data. Nothing in it is run or obeyed.
 - The project comes from the authenticated frame of #222 and never from the request text.
-- The question of a person is embedded and not kept.
+- The question of a person is embedded and not kept. No word or trigram outlives the text it came from: nothing is cached for the whole process.
+- The rights are checked at the start, before every batch, when a cached vector is used, and once more when the answer is ready. A record that ran out, was withdrawn, or was replaced in the same epoch means no answer at all, also when the vectors were there already (#325).
+- A withdrawal may come from another thread. It never waits for a computation. A question alone doesn't depend on records, but it is refused when the epoch rises meanwhile.
+- `rerank` gets texts and doesn't know where they come from. Its `check` has to raise when a right ends. It is asked before every batch and before the scores leave.
+- Between the last check here and the use of the answer the rights can still change. The caller checks again before it releases anything (#293).
 
 ## Limits
 
-- The transport of #222 isn't connected yet. Both sides are tested against one file, `contracts/native-compute/capabilities/retrieval-embed.cases.v1.json`.
+- `src/retrieval/embed-worker.ts` asks the real process over the channel of #222 ([how](embedding-worker.md)). It is off, and only the baseline without a model answers.
 - `HashEncoder` made search worse when it was tried with #240. It's a floor to beat and not a feature.
 - Reranking has never been measured on questions, because no scorer is admitted.
 

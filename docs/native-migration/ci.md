@@ -37,7 +37,7 @@ Not run anywhere, because GitHub's machines lack what they need: the tests with 
 
 **List of parts.** Each run keeps one file for each lock, such as `native.cdx.json`, in the CycloneDX format, with name, version, digests and licence.
 
-**Same source, same file.** `rust` builds everything twice in two folders and compares SHA-256. The report keeps the digests with the commit, compiler and lock. It has not been compared between two machines.
+**Same source, same file.** `rust` builds everything twice, each time from an empty folder, and compares SHA-256. It is the same folder both times, because a program can carry its path: `sqlite3-parser` in `sceno-index` does. So a build elsewhere gives another file. The report keeps the digests with the commit, compiler and lock. It has not been compared between two machines.
 
 ## A GPU
 

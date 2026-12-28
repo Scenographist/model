@@ -1,0 +1,85 @@
+{
+ "schema": "scenographist-model.expert-manifest/v1",
+ "synthetic": true,
+ "purpose": "training",
+ "intakeSha256": "70aa0d8e4d5c497decdd9f17602704df5af5a6ff26fef294e39c74e92d862429",
+ "seed": "expert-fixture-1",
+ "epoch": 1,
+ "generatedAlternatives": {
+  "perEdit": 4,
+  "seed": 7
+ },
+ "shards": [
+  {
+   "sha256": "c33defa493e2c49952d8c978ec3926246f76bca2b85fac0d40231cd3d85bb42a",
+   "bytes": 15246,
+   "split": "train",
+   "lists": [
+    {
+     "list": "list-24117d4e1737df46",
+     "source": "cue",
+     "sourceSha256": "6eab58337e4b27961a64362c615a5c9d01cfdfa71a3e2d47f516a7c481262895",
+     "group": "cue",
+     "consentSha256": "c4bad2a22612e3ed7019987d33cd33f5baa6a4595efc2eec9c7b7fc032168197",
+     "permission": "made-up-cue",
+     "domain": "interior"
+    },
+    {
+     "list": "list-4b528e16fe37e7d2",
+     "source": "all-rejected-but-own",
+     "sourceSha256": "4b9f5aa625d5e0e247411f736199ec66dfe636963e7310c9f2aee06ecac2f0cf",
+     "group": "all-rejected-but-own",
+     "consentSha256": "c85bc009e58a28e9517b1a22b8831c80d65c969dbb050b60900affe905baf10f",
+     "permission": "made-up-all-rejected-but-own",
+     "domain": "game"
+    },
+    {
+     "list": "list-8b50a340a3ee2327",
+     "source": "chosen",
+     "sourceSha256": "7e55ec12a0ec094d9527d97c527be99ee3ab020f6344dac51aa305b9018f658f",
+     "group": "chosen",
+     "consentSha256": "cce82cc5787ea09cea723cdac1e7e2ebeae0dbee4555ea6f6b4f4ad8ef0dba86",
+     "permission": "made-up-chosen",
+     "domain": "stage"
+    },
+    {
+     "list": "list-cc396af42c8d0030",
+     "source": "tie",
+     "sourceSha256": "5687cfd5661d835867b3bc35052d3a7a0c9ed3bf61a3ab164f12efee88ca38a3",
+     "group": "tie",
+     "consentSha256": "17301f1cebb183f030dff669227c070602ee029ff1931d52bdc9482d145578e9",
+     "permission": "made-up-tie",
+     "domain": "architecture"
+    }
+   ]
+  },
+  {
+   "sha256": "bd7cc1123a3cc6b7c849f2523c576e4002b9468071a9583ab888d40155f74e9c",
+   "bytes": 7421,
+   "split": "validation",
+   "lists": [
+    {
+     "list": "list-331d027da66b2fc9",
+     "source": "compound",
+     "sourceSha256": "800710c417ca47d41fb064e11544f0f50c8e5f9cdb59eddd2dcdebe12ae3e753",
+     "group": "compound",
+     "consentSha256": "b9660b69f1b98094f03731be6e46ba3ff4e98b6fba5e76b550914c148f58179a",
+     "permission": "made-up-compound",
+     "domain": "film"
+    },
+    {
+     "list": "list-ed882f4ccb2978d3",
+     "source": "outside",
+     "sourceSha256": "236cd526d0b988bb7a5b3b58897b093e5476244023099ef1c0a9742374bccc65",
+     "group": "outside",
+     "consentSha256": "307e530910fff2e7e2fdf0b02a3e7cd887433b0ddd0c8a66fac2eeeeba9ee63b",
+     "permission": "made-up-outside",
+     "domain": "interior"
+    }
+   ]
+  }
+ ],
+ "withdrawn": [],
+ "replaces": null,
+ "sha256": "94f1b7f36fc7f4b01dd28c656d04a4b2104058b1a0d85bbbae81c5e747d1d033"
+}

@@ -14,6 +14,7 @@ import { ReferenceFinder, type RawUnresolved, type ReferenceKind } from "./refer
 
 export type { ReferenceKind } from "./references.ts";
 export { MAX_RECORD_TEXT, retrievalSymbols, type RetrievalSymbol } from "./retrieval-records.ts";
+export { missingReferences, type DocumentReference, type SectionFormat, sectionRecords, type SectionRecord, sectionsOf, formatOf } from "./documents.ts";
 export { gateCoverage, measureCoverage, type CoverageGate, type CoverageReport, type ReferenceSet } from "./coverage.ts";
 
 export const INDEX_CONTRACT = "scenographist-model.symbol-index/v1";
