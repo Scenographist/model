@@ -47,10 +47,37 @@ the same repair can still pass, so ask for the newest.
 | The session or the approver was revoked, or the session is of another project | `SESSION_STALE` | `published` | `none` | 0 |
 | Only one of two settings arrived and the answer was lost | `NO_ACK` | `published`, also with good values | `unknown` | 1 |
 
+## Where the evidence comes from
+
+`ConnectedEvidence` fills `EvidencePort` from sources that exist. `refresh` reads them before each step, and what was read counts for one minute.
+
+| Evidence | Source |
+|---|---|
+| Queue backlog, requests, share of failed requests | `metrics.query`, through `factsFromTools` |
+| Changes, with the state before and after | The ledger and the stored plans |
+| The live state | The reader of the executor |
+| Logs | None yet. They are named as missing, which lowers the confidence |
+| Alerts and their windows | The host. An agent cannot make one |
+
+- The list of changes counts as missing when somebody else may have changed something: the live state is not what our last change left, a deployment is listed that the ledger does not know, or an outcome is unknown. Then only a person decides.
+- Text of a provider does not get into an incident. Names of resources come from the host, everything else is a number or a digest.
+- No request in a period gives no error rate. It counts neither as good nor as bad.
+
+## After a restart
+
+`IncidentDocuments` keeps the incidents, their repairs and what was sent to GitHub in one journal for each project and environment, on the store of the ledger.
+
+- Each step is stored before the next one, and a repair before it is sent. If it cannot be stored, nothing is sent.
+- A repair on its way at the moment of a crash stays open in the next process. It is never sent again. The ledger says whether it ran.
+- Approvals are not stored. They end with their process, and a person signs again.
+- An issue whose answer was lost stays an open question. A person looks at GitHub and says `absent` before another one is made.
+- An incident counts as `resolved` only with a receipt. A changed proposal, a shortened history and a journal of another project are refused.
+- `retire` drops incidents that ended at least 30 days ago. Open ones stay, and so do those with an unknown change or an unknown issue.
+
 ## Try it
 
 ```bash
-node bin/run-tests.mjs tests/cloudflare/governance/supervised/rehearsal.test.ts tests/cloudflare/governance/supervised/repair.test.ts
+node bin/run-tests.mjs tests/cloudflare/governance/supervised/rehearsal.test.ts tests/cloudflare/governance/supervised/repair.test.ts tests/cloudflare/governance/supervised/connected.test.ts
 ```
 
 Example of a success: a change gave a queue a delay of 40,000 seconds. The old
@@ -63,8 +90,9 @@ in no packet, and naming it as the approval ends with `denied` and no write.
 
 - Only `restore-configuration` for queues and queue consumers has an executor here. Going back to a release needs the recovery case of #99, which has several steps, so a person starts it there. The other proposals are for a person as well.
 - The provider offers no write on a condition. Between the last compare and the write lies one more read of the adapter. A change in that moment is noticed only if the evidence port shows it at once.
-- Evidence is made up. The adapters of #92, #93 and #95 are not connected to `EvidencePort`.
-- Open incidents live in the process. After a restart the change is still in the ledger and at the reconciliation desk, but the incident has to be reported again.
+- In the tests the answers of `metrics.query` are made up in the form of the tool. The ledger, the policy engine and the executors are the real code on a simulated provider.
+- Logs (#93) and cost (#95) are not connected.
+- The journal is one file for one process, not a store for a deployed service. Without `documents` everything lives in the process, as before.
 - When a change was stopped or did not happen, a new proposal is possible only after the old one has expired, at most one hour.
 - The controlled autonomy of #108 stays separate. It can only refresh a simulated inventory.
 

@@ -185,7 +185,7 @@ development account (3), production (4). **3 and 4 have not started anywhere.**
 | Reconciliation desk (#99, #100) | yes | yes | yes | no | no |
 | Jobs (#100) | yes | yes | yes, with the changes of all four executors (#96 to #99) | no | no |
 | Clients (#101) | yes | yes | Claude Code without a model. Codex blocked | no | no |
-| Incident repair (#107) | yes | yes | one queue in development | no | no |
+| Incident repair (#107) | yes | yes | one queue in development, with evidence from the ledger and simulated metrics. Incidents survive a restart | no | no |
 | Controlled autonomy (#108) | yes | yes | no, it only refreshes a simulated inventory | no | no |
 
 Four things are missing before category 3: an independent review by a person, a

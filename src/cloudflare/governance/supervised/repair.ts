@@ -6,6 +6,7 @@ import { digestJson } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
 import type { ChangePlan, EffectResult } from '../../changes/planner/index.ts';
 import { planProblems } from '../../changes/planner/index.ts';
+import type { IncidentDocuments } from './documents.ts';
 import { type Entry, HOUSEKEEPING, type Ledger } from '../../identity/audit/index.ts';
 import type { ApprovalRequest, SignedApproval } from '../../identity/policy/index.ts';
 import type { TrustedSession } from '../../identity/profile/index.ts';
@@ -34,9 +35,18 @@ export interface SupervisedOptions {
   /** The host's desk, which knows what it published. */
   readonly desk: Pick<PublishingDesk, 'shown'>;
   readonly now: () => number;
+  /** Reads the evidence again. What was read earlier counts only for a short time. */
+  readonly refresh?: () => Promise<void>;
+  /** Keeps the incidents and their repairs for the next process. Without it a restart loses them, and only the ledger knows the change. */
+  readonly documents?: Pick<IncidentDocuments, 'repairs' | 'keep'>;
+  /** The plans of earlier processes. Needed with `documents`. */
+  readonly plans?: { read(planRef: string): ChangePlan | null };
 }
 
-interface Case { readonly packet: Packet; readonly plan: Plan; issue: number | null; /** Every change that was planned for it. The newest is last. */ readonly changes: ChangePlan[]; /** Something is being prepared or carried out. */ busy: boolean; approvers: readonly string[]; repairedAt: number | null }
+interface Case { readonly packet: Packet; readonly plan: Plan; issue: number | null; /** Every change that was planned for it. The newest is last. */ readonly changes: ChangePlan[]; /** Something is being prepared or carried out. */ busy: boolean; /** Who had signed the approval that the last run named. Stored before anything is sent. */ asked: { readonly grantRef: string; readonly people: readonly string[] } | null; approvers: readonly string[]; repairedAt: number | null }
+/** A repair as data. The changes are in the plan store, and what became of them is in the ledger. */
+export interface SavedRepair { readonly ref: string; readonly incidentId: string; readonly plan: Plan; readonly packet: Packet; readonly issue: number | null; readonly changes: readonly string[]; readonly asked: Case['asked']; readonly approvers: readonly string[]; readonly repairedAt: number | null }
+export const repairRef = (incidentId: string): string => `repair-${incidentId}`;
 export const RECORD_ID = 'sceno.model.cf-repair-record/v1';
 /** The operation under which the ledger keeps the digest of each record. No tool has this name. */
 export const RECORD_OPERATION = 'incident.repair/record';
@@ -61,11 +71,18 @@ export interface RepairRecord {
 export class SupervisedRepair {
   readonly #o: SupervisedOptions;
   readonly #cases = new Map<string, Case>();
-  constructor(options: SupervisedOptions) { this.#o = options; }
+  constructor(options: SupervisedOptions) {
+    this.#o = options;
+    for (const { incidentId, ref: _ref, changes, ...c } of options.documents?.repairs ?? []) {
+      const found = changes.map((ref) => { const p = options.plans?.read(ref); if (!p) throw new Refusal('PLAN_MISSING', 'the plan of a repair is not in the store'); return p; });
+      this.#cases.set(incidentId, { ...structuredClone(c), changes: found, busy: false });
+    }
+  }
 
   /** Investigates and proposes. A question to a person has no change behind it. */
   async report(session: TrustedSession, input: Parameters<Response['investigate']>[0]): Promise<{ readonly incident: Incident; readonly plan: Plan | null; readonly packet: Packet | null }> {
     const { response } = this.#o;
+    await this.#fresh();
     // A new proposal must not hide a change that may still arrive.
     // A step that hangs counts until its proposal expires. After that it can send nothing, and what it had sent is in the ledger.
     const busy = (c: Case): boolean => c.busy && this.#o.now() < c.plan.expiresAt, open = (c: Case): boolean => busy(c) || this.#standing(c) === 'unknown';
@@ -73,17 +90,19 @@ export class SupervisedRepair {
     // Asked at once and for all, because another one can start while the first is looked at.
     if ([...this.#cases.values()].some(open)) throw new Refusal('CHANGE_OPEN', 'a repair is under way, or nobody knows yet how an earlier one ended');
     const incident = response.investigate(input);
-    if (!['open', 'unresolved'].includes(incident.state)) { const old = this.#cases.get(incident.id); return { incident, plan: old?.plan ?? null, packet: old?.packet ?? null }; }
+    if (!['open', 'unresolved'].includes(incident.state)) { await this.#keep(incident.id); const old = this.#cases.get(incident.id); return { incident, plan: old?.plan ?? null, packet: old?.packet ?? null }; }
     const made = response.propose(incident.id);
-    this.#cases.set(incident.id, { ...made, issue: null, changes: [], busy: false, approvers: [], repairedAt: null });
+    this.#cases.set(incident.id, { ...made, issue: null, changes: [], busy: false, asked: null, approvers: [], repairedAt: null });
+    await this.#keep(incident.id);
     return { incident: this.#incident(incident.id), ...made };
   }
   /** The host published the packet at its desk, with the permission of a person. The desk is asked, and not the caller. */
-  published(id: string): void {
+  async published(id: string): Promise<void> {
     const c = this.#case(id), at = this.#o.desk.shown(c.packet);
     if (!at) throw new Refusal('NOT_PUBLISHED', 'nobody can read this proposal, or the issue shows an earlier one');
     this.#o.response.published(id, at);
     c.issue = at.issue;
+    await this.#keep(id);
   }
 
   /** Plans the change of the proposal and says what a person has to sign. It changes nothing. */
@@ -93,8 +112,10 @@ export class SupervisedRepair {
     if (incident.state !== 'published' || this.#ran(c) !== null) throw new Refusal('WRONG_STATE', 'only a published proposal without a change can be prepared');
     if (plan.action === 'none' || plan.targetRef === null || plan.toRef === null || !repairs.actions.includes(plan.action)) throw new Refusal('PERSON_ONLY', 'no executor here does this repair');
     if (plan.expiresAt <= now()) throw new Refusal('STALE', 'the proposal has expired');
+    await this.#fresh();
     this.#notChangedAgain(id);
     const change = await repairs.plan(session, { action: plan.action, targetRef: plan.targetRef, toRef: plan.toRef });
+    await this.#fresh();
     // Planning may have taken so long that there is another proposal by now.
     if (plan.expiresAt <= now()) throw new Refusal('STALE', 'the proposal has expired');
     this.#notChangedAgain(id);
@@ -104,6 +125,7 @@ export class SupervisedRepair {
     const { targetRef, toRef } = plan, was = c.packet.reproduction.changes.findLast((x) => x.resourceRef === targetRef && x.previousRef === toRef)?.beforeDigest;
     if (change.afterDigest !== was) throw new Refusal('INVALID', 'the earlier state is not the one that the evidence saw before the fault');
     c.changes.push(change);
+    await this.#keep(id);
     return { change, request: await this.#o.requestApproval(session, change.ref) };
   }
 
@@ -113,12 +135,14 @@ export class SupervisedRepair {
     const change = this.#change(c);
     if (!change || this.#incident(id).state !== 'published') throw new Refusal('WRONG_STATE', 'nothing is prepared');
     if (c.plan.expiresAt <= this.#o.now()) throw new Refusal('STALE', 'the proposal has expired');
+    await this.#fresh();
     this.#notChangedAgain(id);
     // Asked now, because the engine forgets an approval that has ended. It counts below, if the ledger used this one for this change.
     const people = this.#o.approval(grantRef)?.approvers.map((a) => a.approver) ?? [];
+    c.asked = { grantRef, people };
+    // Nothing is sent before this is stored. After a crash the ledger says whether it ran, and this says who had signed.
+    await this.#keep(id);
     try { return await this.#o.repairs.run(session, change, grantRef, requestId, c.plan.expiresAt, () => this.#o.response.outdated(id) === null); } finally {
-      // The ledger says whether it ran, and not the answer of the executor, also when there was none.
-      if (this.#ran(c)?.facts.approvalRef === grantRef) c.approvers = people;
       await this.#settle(session, id, c, false);
     }
   }
@@ -130,6 +154,7 @@ export class SupervisedRepair {
     if (c.repairedAt !== null && ['executed', 'unresolved'].includes(this.#incident(id).state)) {
       const from = c.repairedAt, got = await this.#o.metrics.after(this.#incident(id), from).catch(() => ({ observations: [], unavailable: ['metrics'] }));
       this.#o.response.verify(id, { ...got, observations: got.observations.filter((o) => o.at > from) });
+      await this.#keep(id);
     }
     return this.record(id);
   }
@@ -149,6 +174,11 @@ export class SupervisedRepair {
     return { ...body, digest: digestJson(body) };
   }
 
+  async #fresh(): Promise<void> { await this.#o.refresh?.(); }
+  async #keep(id: string): Promise<void> {
+    const c = this.#cases.get(id) ?? null;
+    await this.#o.documents?.keep(this.#o.response.save(id), c && { ref: repairRef(id), incidentId: id, plan: c.plan, packet: c.packet, issue: c.issue, changes: c.changes.map((p) => p.ref), asked: c.asked, approvers: c.approvers, repairedAt: c.repairedAt });
+  }
   #case(id: string): Case { const c = this.#cases.get(id); if (!c) throw new Refusal('NOT_FOUND', 'no such incident'); return c; }
   #incident(id: string): Incident { return this.#o.response.incidents.find((i) => i.id === id)!; }
   /** The change that is still open, or else the one that ran, or else the newest. A person may still carry out one that was planned earlier. */
@@ -170,14 +200,18 @@ export class SupervisedRepair {
     const { ledger, repairs, response, now } = this.#o;
     const change = this.#change(c), ran = this.#ran(c);
     if (change === null || ran === null) return 'none';
+    // The ledger says whether it ran, and not the answer of the executor, also when there was none.
+    if (c.asked !== null && ran.facts.approvalRef === c.asked.grantRef) c.approvers = c.asked.people;
     if (ask && this.#standing(c) === 'unknown') await repairs.look(session, change, ran.auditId).catch(() => null);
     const state = this.#standing(c), entry = ledger.entry(ran.auditId);
     if (state !== 'applied' || c.repairedAt !== null || !entry?.startedAt || !c.approvers.length || this.#incident(id).state !== 'published') return state;
+    await this.#fresh();
     // Good values count from the moment at which the change was seen, and the plan's end from when it was sent.
     const receipt: Receipt = { planRef: c.plan.ref, by: c.approvers[0]!, at: Date.parse(entry.startedAt), outcome: 'done', beforeDigest: entry.facts.beforeDigest!, afterDigest: entry.facts.afterDigest! };
     // One that was started too late for its proposal is on record as applied, and the incident goes on with a new proposal.
     try { response.executed(id, receipt); } catch (e) { if (e instanceof Refusal) return state; throw e; }
     c.repairedAt = now();
+    await this.#keep(id);
     return state;
   }
 }
