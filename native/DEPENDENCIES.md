@@ -40,9 +40,30 @@ Each crate that is locked in `Cargo.lock`, with its licence as its own manifest 
 | `hybrid-array` 0.4.16 | MIT OR Apache-2.0 |
 | `libc` 0.2.192 (not used on x86-64) | MIT OR Apache-2.0 |
 | `typenum` 1.20.1 | MIT OR Apache-2.0 |
+| `aho-corasick` 1.1.5 | Unlicense OR MIT |
+| `bitflags` 2.13.2 | MIT OR Apache-2.0 |
+| `cc` 1.16.0 | MIT OR Apache-2.0 |
+| `equivalent` 1.0.3 | Apache-2.0 OR MIT |
+| `find-msvc-tools` 0.1.18 | MIT OR Apache-2.0 |
+| `hashbrown` 0.17.2 | MIT OR Apache-2.0 |
+| `indexmap` 2.15.0 | Apache-2.0 OR MIT |
 | `itoa` 1.0.19 | MIT OR Apache-2.0 |
+| `log` 0.4.35 | MIT OR Apache-2.0 |
 | `memchr` 2.8.4 | Unlicense OR MIT |
+| `proc-macro2` 1.0.112 | MIT OR Apache-2.0 |
+| `quote` 1.0.47 | MIT OR Apache-2.0 |
+| `regex` 1.13.2 | MIT OR Apache-2.0 |
+| `regex-automata` 0.4.19 | MIT OR Apache-2.0 |
+| `regex-syntax` 0.8.12 | MIT OR Apache-2.0 |
 | `serde_core` 1.0.230 | MIT OR Apache-2.0 |
+| `serde_derive` 1.0.230 | MIT OR Apache-2.0 |
+| `shlex` 2.0.1 | MIT OR Apache-2.0 |
+| `streaming-iterator` 0.1.9 | MIT OR Apache-2.0 |
+| `syn` 3.0.10 | MIT OR Apache-2.0 |
+| `tinyvec` 1.13.3 | Zlib OR Apache-2.0 OR MIT |
+| `tinyvec_macros` 0.1.1 | MIT OR Apache-2.0 OR Zlib |
+| `tree-sitter-language` 0.1.9 | MIT |
+| `unicode-ident` 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | `zmij` 1.0.23 | MIT |
 
 Used while building since #231, and in no program: `serde_derive` 1.0.230, `gltf-derive` 1.4.1, `proc-macro2` 1.0.112, `quote` 1.0.47, `syn` 3.0.10 and `syn` 2.0.119 (MIT OR Apache-2.0), `inflections` 1.1.1 (MIT) and `unicode-ident` 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0). They write code from the shape of a type. `gltf-derive` wants the older `syn`.

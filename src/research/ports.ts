@@ -29,7 +29,11 @@ export interface PolicyRequest {
   subject: string;
   now: number;
 }
-export interface PolicyDecision { allow: boolean; reason: string }
+export interface PolicyDecision {
+  allow: boolean; reason: string;
+  /** Whether this same decision still holds. An approval for one use is spent by `decide`, so asking that a second time would refuse. */
+  still?(): boolean;
+}
 export interface PolicyPort { decide(request: PolicyRequest): PolicyDecision }
 
 export interface AdmissionQuery { subjectDigest: string; project: string; purpose: Purpose; now: number }

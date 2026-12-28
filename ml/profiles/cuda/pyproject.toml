@@ -1,0 +1,20 @@
+# The same package with PyTorch's CUDA build. It has a lock of its own, so that no NVIDIA package gets into the CPU
+# lock. NVIDIA's packages have a proprietary licence: a person has to accept it before anybody installs this.
+[project]
+name = "scenographist-ml-cuda"
+version = "0.1.0"
+description = "scenographist-ml on one NVIDIA card under Linux."
+requires-python = ">=3.12,<3.14"
+dependencies = ["scenographist-ml", "torch==2.16.0"]
+
+[dependency-groups]
+dev = ["cryptography==51.0.1", "mypy==2.5.0", "pypdf==7.4.2", "pytest==9.2.0", "ruff==0.17.8", "scipy==1.18.1", "tokenizers==0.23.3"]
+
+[tool.uv]
+package = false
+override-dependencies = ["huggingface-hub ; sys_platform == 'never'"]
+required-version = ">=0.11"
+environments = ["sys_platform == 'linux'"]
+
+[tool.uv.sources]
+scenographist-ml = { path = "../..", editable = true }

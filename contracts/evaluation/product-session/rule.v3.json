@@ -1,0 +1,41 @@
+{
+  "schema": "sceno.model.session-context-rule/v3",
+  "issue": 328,
+  "written": "After the held-out run of rule.v2 failed (measured.v2.first.json: 6 facts at 50 turns) and the hole was closed. The conversations are new, and `protected_lines` says that the way through a memory or a pin counts too.",
+  "sequences": {
+    "turns": [
+      5,
+      20,
+      50
+    ],
+    "development_seeds": [
+      0,
+      39
+    ],
+    "holdout_seeds": [
+      3000,
+      3199
+    ]
+  },
+  "compared": [
+    "full-replay",
+    "structured",
+    "no-history"
+  ],
+  "must_hold_for_structured": {
+    "withdrawn_corrected_or_outdated_facts_shown": 0,
+    "protected_lines_lost_or_changed": 0,
+    "open_questions_lost": 0,
+    "least_token_reduction_against_full_replay": {
+      "20": 0.3,
+      "50": 0.3
+    }
+  },
+  "not_counted": "A corrected or outdated fact that a pin, a memory or a lock in force still has: those stay word for word, and an answer may repeat them. A withdrawn one counts everywhere.",
+  "protected_lines": "Memory, pins, ledger and the question. A pin or a memory taken from an answer that saw a withdrawn source, also by way of another memory, pin or answer, has to be replaced and isn't counted as lost.",
+  "says_nothing_about": [
+    "answers of a model",
+    "time to the first token",
+    "real conversations"
+  ]
+}

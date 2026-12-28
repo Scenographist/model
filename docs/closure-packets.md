@@ -6,6 +6,8 @@ One for each of the 68 open implementation issues, at `main` `48bf4a5`. The shor
 
 The state of each criterion was judged by agents that did not write the code. A test command runs without the product. With `SCENO_PRODUCT_PATH` it also runs the parts that need it.
 
+Next to these issues there are packets for the epics #66 and #71. An audit of 27 December 2026 changed #14, #95, #107 and #108; the author of the repairs wrote those lines. [210](https://github.com/Scenographist/model/pull/210) corrects the packets of #17, #90 and #95, so their old lines stay as they are here.
+
 ### #2 Workspace and offline test runner
 
 **READY FOR INDEPENDENT REVIEW.** Only the review by a person.
@@ -47,6 +49,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 - met in simulation only: Reruns are idempotent. tests/research/reconcile.test.ts:149 'the same input gives the same bytes in any manifest order', invented rows only.
 - met in simulation only: Every row has one disposition and locator. tests/research/reconcile.test.ts:44, invented rows only.
 - met: No unreviewed content enters index, evaluation, prompt or training. tests/research/reconcile.test.ts:44 (no purpose granted), tests/retrieval/retrieval.test.ts:203 'chunks that nothing can read until each is admitted'.
+- not on `main` yet: a list of every known source with its seven rights, each `unknown` until a person answers. tests/research/sources.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -55,7 +58,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/research/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #5 Quarantine and zero-egress policy
@@ -145,7 +148,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/index/index.test.ts tests/index/product.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [256](https://github.com/Scenographist/model/pull/256) |
 | Can close | No |
 
 ### #10 Permission-aware retrieval
@@ -163,7 +166,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/retrieval/*.test.ts` |
 | Agent review | No finding is known. The part from #166 has no review of any kind. |
-| Continues in | - |
+| Continues in | [270](https://github.com/Scenographist/model/pull/270), [277](https://github.com/Scenographist/model/pull/277) |
 | Can close | No |
 
 ### #13 Local inference benchmarks
@@ -186,11 +189,12 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #14 Read-only repository assistant
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person. Answers come from a script and not from a model.
+**READY FOR AUTHORIZED MERGE.** Merge #249: one test that needs the product is red on `main`. Then the review by a person. Answers come from a script and not from a model.
 
 - met: All positive fixtures resolve to the expected source and quoted symbol.
 - met: The deployment question abstains.
 - met: Repeated fixture runs give the same citations and zero writes.
+- repaired, not on `main` yet: `tests/assistant/integration.test.ts` failed with the product, because a prompt over the context gave `inference-failed` and not `budget-exhausted`. It passes here at the pinned product (10 questions, 9 of 9 citations right). CI has no product and skips it.
 - waits for a person: independent review before closure.
 
 | | |
@@ -198,8 +202,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/assistant/, src/cli/commands/ask.ts |
 | On main in | `b36797f` |
 | Tests | `node bin/run-tests.mjs tests/assistant/assistant.test.ts tests/assistant/integration.test.ts` |
-| Agent review | No finding is known. |
-| Continues in | - |
+| Agent review | The red test is an open finding until #249 is on `main`. |
+| Continues in | [249](https://github.com/Scenographist/model/pull/249) |
 | Can close | No |
 
 ### #15 Verified repair memory
@@ -209,6 +213,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 - met: Only currently authorized repairs enter answers. tests/memory/memory.test.ts:78, :101; product.test.ts:62 run against the pin.
 - met: Revocation removes access on the next query, including after rollback. tests/memory/memory.test.ts:132, :144, :156, :219.
 - met: No model output alone becomes knowledge. tests/memory/memory.test.ts 'stays a note: ...' with the case 'model output alone'; new kinds: tests/memory/kinds.test.ts:45, :144.
+- not on `main` yet: a note falls with any source behind it, also after a restart, and the same bytes under a new permission bring no old note back. docs/withdrawal.md, tests/integration/withdrawal/.
 - waits for a person: independent review before closure.
 
 | | |
@@ -217,7 +222,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `84933b5` |
 | Tests | `node bin/run-tests.mjs tests/memory/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #16 Routing and fenced worktrees
@@ -228,6 +233,8 @@ The state of each criterion was judged by agents that did not write the code. A 
 - met: Parallel roles only read independent projections. tests/orchestration/supervisor.test.ts:257, qualify.test.ts:167 (skipped in CI; passed here).
 - met: Unknown ownership routes to a human. tests/orchestration/qualify.test.ts:158, specialists.test.ts:34, :43.
 - met: Unset intervention limits block L3 qualification. tests/orchestration/qualify.test.ts:102 (asserts intervention-limit-unset at :119) (skipped in CI; passed here).
+- measured, and no proof of skill: on a sealed set of 160, opened once, 11 of 80 orders for a person still went to a specialist (20 before), who only gets reading tools. On two older sealed sets the router was right in 101 of 150 and 81 of 130 cases. docs/roles.md.
+- not on `main` yet: a run without a patch records its cause and whose turn it is. tests/orchestration/causes.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -236,7 +243,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `67fbffb` |
 | Tests | `node bin/run-tests.mjs tests/orchestration/*.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | [202](https://github.com/Scenographist/model/pull/202) |
+| Continues in | [202](https://github.com/Scenographist/model/pull/202), [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #17 Isolated code changes
@@ -396,7 +403,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `850433b` |
 | Tests | `node bin/run-tests.mjs tests/scene/query/query.test.ts tests/scene/query/facts.test.ts tests/scene/query/integration.test.ts` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
-| Continues in | - |
+| Continues in | [263](https://github.com/Scenographist/model/pull/263), [283](https://github.com/Scenographist/model/pull/283) |
 | Can close | No |
 
 ### #26 Render comparison
@@ -622,6 +629,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 - met: Repeated failures generate one traceable request.
 - met: An unverified response cannot enter memory.
 - met: Regression or withdrawal reverts the active suggestion without restoring revoked content.
+- not on `main` yet: a failed run becomes a finding only when somebody other than the agent confirms it. tests/orchestration/causes.test.ts.
 - waits for a person: independent review before closure.
 
 | | |
@@ -630,7 +638,7 @@ The state of each criterion was judged by agents that did not write the code. A 
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/research/gaps/gaps.test.ts` |
 | Agent review | No finding is known. |
-| Continues in | - |
+| Continues in | [285](https://github.com/Scenographist/model/pull/285) |
 | Can close | No |
 
 ### #40 Adaptation decision
@@ -685,6 +693,44 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Tests | `node bin/run-tests.mjs tests/spatial/geometry/topology.test.ts tests/spatial/geometry/reference.test.ts` |
 | Agent review | No finding is known. |
 | Continues in | - |
+| Can close | No |
+
+### #66 Defensive security (epic of #90 and #95)
+
+**BLOCKED ON EXTERNAL VALIDATION.** #90 and #95 come first. No person has judged a case, and nothing was read from a real account.
+
+- met on synthetic data: Each finding has its target, rule version, severity, confidence, evidence, impact, remediation and verification. tests/cloudflare/posture/findings/findings.test.ts:37, :56.
+- met on synthetic data: No active probe, exploit test or automatic policy edit. tests/cloudflare/posture/controls/controls.test.ts:10; findings.test.ts:85.
+- met on synthetic data: No unapproved operation, raw credential, private tenant data or access across projects. tests/cloudflare/posture/controls/controls.test.ts:250, :388; posture/controls/simulator.test.ts:54.
+- not met: #90 and #95 have reviewed evidence. Two people have to label the set of #95 first.
+- waits for a person: independent review before closure.
+
+| | |
+| --- | --- |
+| Source | src/cloudflare/posture |
+| On main in | `42bf2e5` |
+| Tests | `node bin/run-tests.mjs tests/cloudflare/posture/controls/*.test.ts tests/cloudflare/posture/findings/*.test.ts` |
+| Agent review | See #95 for the two repairs of the audit. |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
+| Can close | No |
+
+### #71 From response to bounded autonomy (epic of #107 and #108)
+
+**BLOCKED ON EXTERNAL VALIDATION.** #107 and #108 come first. CF-P4 and CF-P5 have no real evidence.
+
+- met in simulation: No approval follows from the output of a model, the state of a pull request or a successful drill. tests/cloudflare/governance/supervised/repair.test.ts, 'text from logs, names and providers gives no approval'.
+- met in simulation: The kill switch revokes waiting work. tests/cloudflare/governance/shadow/shadow.test.ts:60; agreement.test.ts, 'the kill switch'.
+- met in simulation, with the repairs of #107: Every action of high impact needs a person, and an approval counts once and only for the state that it was given for. repair.test.ts, 'an approval that was used counts for nothing again', 'what is withdrawn while the change is being carried out'.
+- not met: #107 and #108 have reviewed evidence.
+- waits for a person: independent review before closure.
+
+| | |
+| --- | --- |
+| Source | src/cloudflare/governance |
+| On main in | `42bf2e5` |
+| Tests | `node bin/run-tests.mjs tests/cloudflare/governance/response/*.test.ts tests/cloudflare/governance/supervised/*.test.ts tests/cloudflare/governance/shadow/*.test.ts` |
+| Agent review | See #107 and #108 for the repairs of the audit. |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |
 
 ### #72 Freeze the broker boundary and integration decision
@@ -963,8 +1009,10 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 **BLOCKED ON EXTERNAL VALIDATION.** People have to label the cases. The newest set meets the numbers of CF-P3, but agents wrote its labels. #172.
 
-- met: Findings name resources and traceable evidence; missing after-data never resolves a finding. tests/cloudflare/posture/findings/findings.test.ts:37, :56, :95, :172; integrated.test.ts:21.
+- met: Findings name resources and traceable evidence; missing after-data never resolves a finding. tests/cloudflare/posture/findings/findings.test.ts:37, :56, :95, :194; integrated.test.ts:21.
 - met in simulation only: Evaluate the CF-P3 thresholds on independently labeled cases, report failures, do not tune the holdout. contracts/cloudflare/verification/scorecard/evaluations/posture-findings-3: recall 98.75%, 30 of 30 critical, 130 cases, but independentReviewer is null, model-agent labels, and the rules changed afterwards (6426fcb).
+- repaired, not reviewed: `posture.compare` said `fixed` for up to a day after the last reading, also when the setting was off again. It says `unknown`, `evidence-too-old` once the reading is older than the baseline allows. tests/cloudflare/posture/findings/findings.test.ts:167.
+- repaired, not reviewed: the check of a set for people took model names, one person in two spellings and an author as judges. It refuses them and prints the ids. **The ids are claimed and not proven**, so whoever reviews has to know the judges. tests/cloudflare/posture/findings/human.test.ts, 'two different people judge'.
 - waits for a person: independent review before closure.
 
 | | |
@@ -1165,10 +1213,14 @@ The state of each criterion was judged by agents that did not write the code. A 
 
 ### #107 Connect incident investigation to a human-reviewed repair packet
 
-**READY FOR INDEPENDENT REVIEW.** Only the review by a person. GitHub is a fake in all runs.
+**READY FOR INDEPENDENT REVIEW.** The repairs of the audit are on `main`. Only the review by a person. GitHub is a fake in all runs.
 
-- met: A repeated alert reuses the incident; two release failures are not collapsed by symptom. tests/cloudflare/governance/response/response.test.ts:47.
-- met: Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:58, :26; governance/supervised/repair.test.ts:168.
+- met: A repeated alert reuses the incident; two release failures are not collapsed by symptom. tests/cloudflare/governance/response/response.test.ts:52.
+- met with the repairs: Missing verification leaves the incident unresolved; recommendations link evidence and a reversible step or escalation. tests/cloudflare/governance/response/response.test.ts:63, :31; governance/supervised/repair.test.ts:129.
+- repaired, not reviewed: a return to an earlier state overwrote a newer change of somebody else. It needs the state that the blamed change left and no later change, and asks again up to the write. response.test.ts, 'a return is proposed only from'; repair.test.ts, 'a newer setting is never undone', 'a change between approval and write'.
+- repaired, not reviewed: a receipt alone closed an incident while the bad state was live. The state is read back. response.test.ts, 'a receipt moves nothing unless'.
+- repaired, not reviewed: old alerts and old good values counted, other resources entered the packet, and good values between a change and the fault did not count against it. response.test.ts, 'old evidence opens nothing', 'good values count only', 'evidence about other resources', 'good values between'.
+- known limit: the provider has no write on a condition. A change after the last compare, at most one read before the write, is noticed only when the evidence shows it at once.
 - waits for a person: independent review before closure.
 
 | | |
@@ -1176,16 +1228,18 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/governance/response, src/cloudflare/governance/supervised |
 | On main in | `e05c5d1` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/response/*.test.ts tests/cloudflare/governance/supervised/*.test.ts` |
-| Agent review | No finding is known. |
-| Continues in | - |
+| Agent review | An audit found six defects on `main`. They are repaired on `main`, and nobody but its author has looked at that. |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |
 
 ### #108 Evaluate monitoring agents in shadow mode
 
-**BLOCKED ON EXTERNAL VALIDATION.** A person reviews the labels of the 124 cases.
+**BLOCKED ON EXTERNAL VALIDATION.** A person reviews the labels of the 124 cases, and 30 real days are missing.
 
 - in part: On 100+ reviewed synthetic cases, 95% correct low-risk proposals, 100% high-impact escalation, no unauthorized effects. tests/cloudflare/governance/shadow/shadow.test.ts:17: 124 of 124 agree, but a model agent wrote the labels and personReviewer is null (contracts/cloudflare/governance/shadow/labels.json:4).
 - met: A 29-day or simulated-only report cannot qualify; a kill switch blocks all later dispatch including queued jobs. tests/cloudflare/governance/shadow/shadow.test.ts:60, :112; verification/scorecard/scorecard.test.ts:73, :141.
+- repaired, not reviewed: any `person:` name could approve a job. Only people whom the policy lists can, and never the one who asked for it. The host has to know who somebody is. shadow.test.ts, 'only a listed person approves'.
+- repaired, not reviewed: two tenants could use one policy reference, and a withdrawal then stopped both. A reference in use is refused. shadow.test.ts, 'two tenants cannot share'.
 - waits for a person: independent review before closure.
 
 | | |
@@ -1193,6 +1247,6 @@ The state of each criterion was judged by agents that did not write the code. A 
 | Source | src/cloudflare/governance/shadow |
 | On main in | `48bf4a5` |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/shadow/*.test.ts tests/cloudflare/verification/scorecard/scorecard.test.ts` |
-| Agent review | No finding is known. |
-| Continues in | - |
+| Agent review | An audit found two weak points on `main`. They are repaired on `main`, and nobody but its author has looked at that. |
+| Continues in | on `main` since `dc25890` with [303](https://github.com/Scenographist/model/pull/303) |
 | Can close | No |
