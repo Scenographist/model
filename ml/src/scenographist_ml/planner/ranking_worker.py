@@ -17,7 +17,7 @@ from ..data.schema import read_sample
 from ..errors import Refusal, need
 from ..protocol import Answer, Failure, Job, Worker, serve
 from .baseline import plan, revision_of
-from .score import explain_wishes, wishes
+from .score import WISHES, explain_wishes, wishes
 
 NAME: Final = "scenographist-planner"
 VERSION: Final = "1"
@@ -33,7 +33,7 @@ def build() -> str:
     return digest.hexdigest()
 
 
-def _buffer(job: Job, name: str) -> bytes | None:
+def buffer_of(job: Job, name: str) -> bytes | None:
     tensor = job.tensors.get(name)
     if tensor is None:
         return None
@@ -42,8 +42,8 @@ def _buffer(job: Job, name: str) -> bytes | None:
     return raw
 
 
-def _context(job: Job) -> Json:
-    raw, about = _buffer(job, "context"), _buffer(job, "context_scope")
+def context_of(job: Job) -> Json:
+    raw, about = buffer_of(job, "context"), buffer_of(job, "context_scope")
     need((raw is None) == (about is None), "INPUT_REFUSED", "a context comes with what it has to belong to")
     if raw is None or about is None:
         return None
@@ -61,13 +61,13 @@ def _context(job: Job) -> Json:
 
 def rank(job: Job) -> Answer:
     try:
-        raw = _buffer(job, "sample")
+        raw = buffer_of(job, "sample")
         need(raw is not None and set(job.tensors) <= {"sample", "context", "context_scope"}, "INPUT_REFUSED", "one sample, and perhaps a context")
         task = read_sample(parse_json(raw or b"")).task
         # A context that is old or foreign ends the request before anything is ranked.
-        context = _context(job)
+        context = context_of(job)
         job.check()
-        response = plan(task, revision_of(task), wishes, "wishes/1", explain=explain_wishes)
+        response = plan(task, revision_of(task), wishes, WISHES, explain=explain_wishes)
         return Answer(canonical({"response": response.to_json(), "context": context}))
     except Refusal as refusal:
         raise Failure(refusal.code, str(refusal)) from None

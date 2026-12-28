@@ -41,12 +41,13 @@ def open_scorer(directory: Path, manifest_sha256: str) -> LearnedScorer:
     return LearnedScorer(model, f"{manifest['recipe']['architecture']}:{manifest['sha256'][:12]}")
 
 
-#: Fixed before any training. The gain is the product's `coverageGain`, applied to NDCG at 3.
+#: Fixed before any training. The gain is in NDCG at 3. The product's `coverageGain` has the same number and measures
+#: something else, so meeting this one says nothing about a release: see `serving.readiness`.
 PROMOTION = {"minimumGain": 0.05, "maximumHardViolations": 0, "minimumFamilies": 30, "maximumWrongAbstentions": 0.1, "maximumP95Ms": 50.0}
 
 
 def promotion(report: Mapping[str, Any], baseline: str, learned: str, p95_ms: float, blind_reviews: int) -> dict[str, Json]:
-    """What stands against a learned ranker. It never promotes one: at best the owner may decide."""
+    """What stands against a learned ranker by its order alone. It is advice for whoever trains, and no release evidence."""
     scorers = report["scorers"]
     own, gain = scorers[learned], scorers[learned]["ndcgMinusReference"]
     against: list[Json] = []
@@ -70,4 +71,4 @@ def promotion(report: Mapping[str, Any], baseline: str, learned: str, p95_ms: fl
         against.append("too slow, or not measured")
     if blind_reviews < 30:
         against.append(f"{blind_reviews} of 30 blind reviews")
-    return {"state": "blocked" if against else "ready-for-owner-decision", "reasons": against}
+    return {"metric": "ndcg@3", "state": "blocked" if against else "advisory-passed", "releaseEvidence": False, "reasons": against}

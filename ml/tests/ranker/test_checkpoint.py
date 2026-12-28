@@ -235,7 +235,7 @@ def test_nothing_is_promoted_today() -> None:
         "reference": "wishes/2",
         "scorers": {"m": best, "wishes/2": {"abstention": {"wrong": 0}}},
     }
-    assert promotion(ideal, "wishes/2", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
+    assert promotion(ideal, "wishes/2", "m", 5.0, 30) == {"metric": "ndcg@3", "state": "advisory-passed", "releaseEvidence": False, "reasons": []}
     picky = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "answeredFamilies": 3, "abstention": {"expected": 20, "wrong": 77}}}}
     reasons = promotion(picky, "wishes/2", "m", 5.0, 30)["reasons"]
     assert reasons == ["3 of 30 unseen families", "no answer in 77 of 80 tasks that have one"]

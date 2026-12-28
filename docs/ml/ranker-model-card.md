@@ -50,7 +50,7 @@ Three things are missing:
 
 ## Promotion
 
-Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/2` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. The code then answers `ready-for-owner-decision` at best. It never promotes a model. Today it answers `blocked`.
+Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/2` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. The code then answers `advisory-passed` at best, and marks the result as no release evidence. The product's 0.05 is a gain in coverage and not in NDCG, so only the product's own rule can say that an owner may decide ([serving.md](serving.md)). Today it answers `blocked`.
 
 When the ranker may answer is decided on the validation split by `sceno-ml calibrate`: only above the margin at which at least 80% of first places were right, at the lower end of the interval. With too little evidence there is no such margin and it never answers. The record names the checkpoint, and `sceno-ml measure` refuses to open the test split without it.
 

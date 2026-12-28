@@ -33,7 +33,7 @@ def code(j: Job) -> str:
 def test_it_ranks_and_calls_it_a_proposal() -> None:
     answer = json.loads(rank(job(sample=sample())).text)
     assert answer["context"] is None and answer["response"]["proposalOnly"] is True
-    assert answer["response"]["scorer"] == {"id": "wishes/1", "learned": False}
+    assert answer["response"]["scorer"] == {"id": "wishes/2", "learned": False}
 
 
 def test_what_does_not_fit_is_refused() -> None:
