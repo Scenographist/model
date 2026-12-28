@@ -21,7 +21,13 @@ export interface ServiceOptions {
   readonly clock: Clock;
   /** Nonces, answers and cancellations that may be remembered. When full, new work is refused, never old memory dropped. */
   readonly memory?: number;
+  /**
+   * Looks at a finished proposal before it is signed. It can stop the proposal
+   * with a code, and cannot change it. Without it nothing is different.
+   */
+  readonly review?: Review;
 }
+export type Review = (proposal: unknown, request: ServiceRequest, signal: AbortSignal) => Promise<{ readonly code: string; readonly message: string } | null>;
 
 export const PATHS = { request: '/v1/requests', cancel: '/v1/cancellations', health: '/v1/health' } as const;
 /** How far the two clocks may differ. */
@@ -52,7 +58,7 @@ function stepSchema(request: ServiceRequest, answer: Schema, toolsLeft: number):
 }
 
 export class ModelService {
-  readonly #o: Required<ServiceOptions>;
+  readonly #o: Omit<Required<ServiceOptions>, 'review'> & Pick<ServiceOptions, 'review'>;
   readonly #nonces = new Map<string, number>();
   readonly #runs = new Map<string, Run>();
   /** Cancellation and account, to when it can be forgotten. A cancellation may arrive before its request. */
@@ -212,9 +218,17 @@ export class ModelService {
       if (r.output.kind !== 'json') throw new Error('unreachable: a JSON request returned something else');
       const value = r.output.value as { tool?: ToolReceipt['tool']; input?: unknown; answer?: unknown };
       if (!wrapped || value.tool === undefined) {
+        const answer = wrapped ? value.answer : value;
+        if (this.#o.review) {
+          const wall = AbortSignal.timeout(Math.max(1, Math.ceil(Math.min(budget.maxWallMs - (clock.now() - started), request.expiresAtMs - clock.now()))));
+          let objection: Awaited<ReturnType<Review>>;
+          try { objection = await this.#o.review(structuredClone(answer), request, AbortSignal.any([signal, wall])); } catch { objection = { code: 'REVIEW_FAILED', message: 'the proposal could not be checked' }; }
+          if (signal.aborted) return stop('cancelled', 'CANCELLED', 'the account cancelled');
+          if (objection) return stop('failed', objection.code, objection.message);
+        }
         const done = usage();
         if (done.inputTokens > budget.maxInputTokens || done.wallMs > budget.maxWallMs) return stop('failed', 'BUDGET_EXCEEDED', 'the answer came over its budget');
-        return this.#reply(request, digest, { status: 'completed', output: canonicalJson(wrapped ? value.answer : value), usage: done, tools: receipts });
+        return this.#reply(request, digest, { status: 'completed', output: canonicalJson(answer), usage: done, tools: receipts });
       }
       scene ??= readScene(request.context.find((c) => c.kind === 'scene')?.text ?? '');
       const input = canonicalJson(value.input), result = callTool(scene, value.tool, value.input);

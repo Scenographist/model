@@ -198,7 +198,6 @@ test('an expired proposal is not prepared, and one that its issue does not show 
   await x.h.wait(plan!.expiresAt - x.w.clock.now());
   await assert.rejects(x.work.prepare(x.s, i.id), refused('STALE'));
   // The incident is reported again. Its issue still shows the first proposal.
-  await x.setState();
   const again = await x.work.report(x.s, x.input());
   assert.notEqual(again.plan!.ref, plan!.ref);
   assert.equal((await x.desk.publish(again.packet!, x.desk.allow(again.packet!, 'person:reviewer', x.w.clock.now()), x.w.clock.now())).upToDate, false);
@@ -237,4 +236,80 @@ test('values from before the change was seen prove nothing about it', async () =
   assert.deepEqual([seen.change, seen.incident], ['applied', 'unresolved']);
   await x.good(1, 1, 1);
   assert.equal((await x.work.verify(x.s, i.id)).incident, 'resolved');
+});
+
+/** Calls back after each read of the provider that was answered from now on, with its number. */
+function afterReads(x: Awaited<ReturnType<typeof incident>>, then: (n: number) => void): { count: number } {
+  const seen = { count: 0 }, wire = x.h.wire, send = wire.send.bind(wire);
+  wire.send = async (q, context) => { const a = await send(q, context); if (q.method === 'GET') then(++seen.count); return a; };
+  return seen;
+}
+
+test('a newer setting is never undone: not when it is there before the report, nor before the signature, nor before the write', async () => {
+  const x = await incident();
+  Object.assign(x.settings(), { delivery_delay: 7 });
+  const r = await x.work.report(x.s, x.input());
+  assert.deepEqual([r.plan!.action, r.plan!.escalation!.to, r.packet!.draftPr], ['none', 'service-owner', null]);
+  await x.publish(r);
+  await assert.rejects(x.work.prepare(x.s, r.incident.id), refused('PERSON_ONLY'));
+  assert.deepEqual([x.settings()['delivery_delay'], x.w.lab.writes], [7, 0]);
+  // The state is the same again, but the list of changes says that somebody worked on it.
+  const y = await incident(), { incident: i } = await y.reported(), grant = await y.signed(i.id);
+  await y.h.wait(MIN);
+  y.later.push(y.change(y.w.clock.now()));
+  await assert.rejects(y.work.prepare(y.s, i.id), refused('STALE'));
+  await assert.rejects(y.work.run(y.s, i.id, grant, requestId(1)), refused('STALE'));
+  assert.equal(y.w.lab.writes, 0);
+});
+
+test('a change between approval and write is seen after whichever read it comes', async () => {
+  const quiet = await incident(), first = await quiet.reported(), g = await quiet.signed(first.incident.id), reads = afterReads(quiet, () => {});
+  assert.equal((await quiet.work.run(quiet.s, first.incident.id, g, requestId(1))).code, 'APPLIED');
+  const all = reads.count;
+  let before = 0;
+  { const x = await incident(), { incident: i } = await x.reported(), grant = await x.signed(i.id); afterReads(x, (n) => { if (x.w.lab.writes === 0) before = n; }); await x.work.run(x.s, i.id, grant, requestId(1)); }
+  // Three of the executor, the compare, and one of the adapter.
+  assert.equal(before, 5); assert.ok(before < all);
+  for (let k = 0; k < before; k++) for (const how of ['state', 'state that no evidence shows', 'list'] as const) {
+    // The last read before the write is the adapter's own, which only asks whose queue it is. The compare is the one before it. A change that
+    // comes between those two is caught by the evidence alone, because the provider has no conditional write. docs/cloudflare/governance/supervised.md says so.
+    if (how === 'state that no evidence shows' && k === before - 1) continue;
+    const x = await incident(), { incident: i } = await x.reported(), grant = await x.signed(i.id);
+    await x.h.wait(MIN);
+    if (how === 'state that no evidence shows') x.freeze();
+    const act = (): void => { if (how !== 'list') Object.assign(x.settings(), { delivery_delay: 7 }); else x.later.push(x.change(x.w.clock.now())); };
+    afterReads(x, (n) => { if (n === k) act(); });
+    if (k === 0) act();
+    const code = await x.work.run(x.s, i.id, grant, requestId(1)).then((r) => r.status, (e: { code?: string }) => e.code!);
+    assert.ok(['denied', 'failed', 'STALE'].includes(code), `${how} after read ${k}: ${code}`);
+    assert.deepEqual([x.settings()['delivery_delay'], x.w.lab.writes, (await x.work.record(i.id)).incident], [how === 'list' ? 40_000 : 7, 0, 'published'], `${how} after read ${k}`);
+  }
+});
+
+test('an approval that was used counts for nothing again, also when the same fault comes back', async () => {
+  const x = await incident(), { incident: i } = await x.reported(), grant = await x.signed(i.id);
+  assert.equal((await x.work.run(x.s, i.id, grant, requestId(1))).code, 'APPLIED');
+  await assert.rejects(x.work.run(x.s, i.id, grant, requestId(2)), refused('WRONG_STATE'));
+  await x.good(1, 1, 1);
+  assert.equal((await x.work.verify(x.s, i.id)).incident, 'resolved');
+  Object.assign(x.settings(), { delivery_delay: 40_000 });
+  x.alerts.set('alert-2', { ...x.alerts.get('alert-1')!, ref: 'alert-2', at: x.w.clock.now() });
+  const again = await x.work.report(x.s, x.input('alert-2'));
+  assert.deepEqual([again.incident.id, again.incident.recurrences, again.plan!.action], [i.id, 1, 'restore-configuration']);
+  await x.publish(again);
+  await x.work.prepare(x.s, i.id);
+  const r = await x.work.run(x.s, i.id, grant, requestId(3));
+  assert.deepEqual([r.status, x.w.lab.writes, x.settings()['delivery_delay']], ['denied', 1, 40_000]);
+});
+
+test('what is withdrawn while the change is being carried out stops it', async () => {
+  for (const [what, withdraw] of [
+    ['session', (x: Awaited<ReturnType<typeof incident>>) => x.h.p.t.authority.revokeSession(x.s)], ['approver', (x) => x.h.p.t.authority.revokeSubject('person:owner')], ['emergency stop', (x) => { x.h.p.stop = true; }],
+  ] as const satisfies readonly (readonly [string, (x: Awaited<ReturnType<typeof incident>>) => void])[]) for (const k of [1, 2, 3]) {
+    const x = await incident(), { incident: i } = await x.reported(), grant = await x.signed(i.id);
+    afterReads(x, (n) => { if (n === k) withdraw(x); });
+    const r = await x.work.run(x.s, i.id, grant, requestId(1)).then((a) => a.status, (e: { code?: string }) => e.code);
+    assert.notEqual(r, 'ok', `${what} ${k}`);
+    assert.deepEqual([x.w.lab.writes, x.settings()['delivery_delay']], [0, 40_000], `${what} withdrawn after read ${k}: ${r}`);
+  }
 });

@@ -52,7 +52,7 @@ function setup(rows: readonly unknown[] = [], more: { limits?: object | null; sc
     return r;
   };
   const look = async (...args: Parameters<typeof ask>): Promise<Data> => { const r = await ask(...args); assert.ok(r.data, `${r.status} ${r.error?.code} ${r.warnings}`); return r.data as unknown as Data; };
-  return { w, state, ref, map, ask, look, clock: w.ports.clock, calls: () => w.attempts.map((a) => a.operation) };
+  return { w, state, ref, map, inventory, ask, look, clock: w.ports.clock, calls: () => w.attempts.map((a) => a.operation) };
 }
 const states = (d: Data): string[] => d.items.map((i) => i.state);
 
@@ -130,7 +130,7 @@ test('a malformed point makes its own step unknown, not zero', async () => {
     assert.deepEqual([states(d), r.warnings, d.total], [['measured', 'unknown', 'measured'], ['malformed-item'], undefined], name);
   }
   // Without a usable time nobody can tell which step it was.
-  for (const dimensions of [{ datetimeHour: 'noon', scriptName: 'app' }, { datetimeHour: '2026-01-01T01:30:00Z', scriptName: 'app' }, { scriptName: 'app' }, { datetimeHour: time(1), scriptName: CANARY }]) {
+  for (const dimensions of [{ datetimeHour: 'noon', scriptName: 'app' }, { datetimeHour: '2026-01-01T01:30:00Z', scriptName: 'app' }, { datetimeHour: '2026-01-01T01:00Z', scriptName: 'app' }, { datetimeHour: '2026-01-01', scriptName: 'app' }, { scriptName: 'app' }, { datetimeHour: time(1), scriptName: CANARY }]) {
     assert.deepEqual(states(await setup([invocations(0, 1, 0), { sum: { requests: 1, errors: 0 }, dimensions }]).look('requests')), ['measured', 'unknown', 'unknown'], JSON.stringify(dimensions));
   }
   const status = await setup([http(0, 200, 5), http(0, 999, 5), http(1, 200, 1)]).ask('http-status', span(0, 2));
@@ -384,4 +384,19 @@ test('a sample interval that is not believed, and one on a step that is not trus
   assert.deepEqual([states(huge), huge.sampling], [['unknown', 'measured'], { method: 'adaptive', state: 'unknown' }]);
   const twice = await setup([http(0, 200, 5, 10), http(0, 200, 5, 10), http(1, 200, 5)]).look('http-status', span(0, 2));
   assert.deepEqual([states(twice), twice.sampling], [['unknown', 'measured'], { method: 'adaptive', state: 'estimated', interval: 10 }]);
+});
+
+test('a zone that another account holds now is not asked about, and neither is its history', async () => {
+  let holder = hex(0xa1);
+  const accounts = [{ ...SCOPE.accounts[0]!, grants: [...SCOPE.accounts[0]!.grants, 'Zone Read'] }], zones = [{ ...SCOPE.zones[0]!, grants: ['Analytics Read', 'Zone Read'] }];
+  const s = setup([], { scope: { ...SCOPE, accounts, zones, allowedOps: [...METRICS_OPS, ...INVENTORY_FRAGMENT.operations.map(operationId)] }, script: ({ operation }) =>
+    operation.includes('read-zone') ? page([{ id: ZONE, name: 'example.com', account: { id: holder } }]) : operation.includes('-limits/') ? page(wrap(operation, (d) => ({ settings: { [d]: LIMITS } }))) : page(wrap(operation, (d) => ({ [d]: [http(0, 200, 5)] }))) });
+  const listed = async () => s.inventory.call('inventory.list', { v: 1, requestId: REQUEST_ID, target: s.inventory.session.projectRef(), kind: 'zone' });
+  assert.equal((await listed()).status, 'ok');
+  assert.equal((await s.ask('http-status')).status, 'ok');
+  holder = hex(0xbad);
+  s.clock.advance(HOUR);
+  await listed();
+  const before = s.calls().length, r = await s.ask('http-status');
+  assert.deepEqual([r.error?.code, r.data, s.calls().length], ['DENIED', undefined, before]);
 });

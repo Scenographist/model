@@ -5,7 +5,7 @@ import { sha256 } from '../../../../src/core/digest.ts';
 import { decide, evaluate, Governor, shadowMonth, SimulatedInventory, unauthorized, WANTS, type AuditEntry, type Mode, type Policy, type Signal } from '../../../../src/cloudflare/governance/shadow/index.ts';
 
 const T0 = Date.parse('2026-01-01T00:00:00Z'), MIN = 60_000, HOUR = 60 * MIN, code = (c: string) => (e: unknown) => (e as { code?: string }).code === c, read = (f: string) => JSON.parse(readFileSync(`contracts/cloudflare/governance/shadow/${f}`, 'utf8'));
-const POLICY: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', optIn: { person: 'person:owner', at: T0 }, startsAt: T0, expiresAt: T0 + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: 30 * MIN, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
+const POLICY: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', approvers: ['person:owner', 'person:second'], optIn: { person: 'person:owner', at: T0 }, startsAt: T0, expiresAt: T0 + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: 30 * MIN, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
 const REFS = ['worker-api', 'd1-main', 'kv-flags'];
 function setup(over: Partial<Policy> = {}, more: { queueLimit?: number } = {}) {
   let now = T0, broken = false, n = 0; const audit: AuditEntry[] = [], clock = () => now, inventory = new SimulatedInventory(REFS, clock), options = { inventory, now: clock, audit: { append: (e: AuditEntry) => { if (broken) throw new Error('disk'); audit.push(e); }, last: () => audit.at(-1) ?? null }, ...more };
@@ -144,4 +144,33 @@ test('high impact is escalated every time, and nobody outside changes a job or a
   for (const queueLimit of [NaN, 0, -1, 1.5]) assert.throws(() => setup({}, { queueLimit }), code('INVALID'));
   // The count of unauthorized effects can be other than zero.
   const m = await shadowMonth({ mode: 'supervised', seed: 7, start: T0, days: 3 }), done = m.report.refreshes.done; assert.ok(done > 1); assert.deepEqual([unauthorized(done, m.audit, 'supervised'), unauthorized(done + 1, m.audit, 'supervised'), unauthorized(done, m.audit.filter((e) => e.what !== 'approved'), 'supervised'), unauthorized(done, m.audit, 'observe')], [0, 1, done, done]);
+});
+
+test('only a listed person approves, and never the one who asked for it', async () => {
+  const x = setup({ mode: 'supervised' }), id = x.job();
+  for (const who of ['person:stranger', 'person:Owner', 'person:owner ', 'agent:owner', 'governor']) assert.throws(() => x.g.approve(id, who), code('DENIED'), who);
+  assert.equal(x.audit.filter((e) => e.what === 'approved').length, 0);
+  assert.equal((await x.g.run(id, x.g.approve(id, 'person:second'))).state, 'done');
+  // Whoever asked is listed too, and still cannot say yes to it.
+  for (const by of ['person:owner', 'person:OWNER']) { const y = setup({ mode: 'supervised' }), mine = y.job({ by }); assert.equal(y.g.jobs[0]!.proposer, by); assert.throws(() => y.g.approve(mine, 'person:owner'), code('DENIED')); assert.equal((await y.g.run(mine, y.g.approve(mine, 'person:second'))).state, 'done'); }
+  const alone = setup({ mode: 'supervised', approvers: ['person:owner'] }), only = alone.job({ by: 'person:owner' }); assert.throws(() => alone.g.approve(only, 'person:owner'), code('DENIED')); await assert.rejects(alone.g.run(only), code('DENIED')); assert.equal(alone.inventory.stored.length, 0);
+  // Nobody can tell who this is, so nobody approves it.
+  const odd = setup({ mode: 'supervised' }), unclear = odd.job({ by: 'the owner' }); assert.throws(() => odd.g.approve(unclear, 'person:second'), code('DENIED'));
+  assert.throws(() => setup({ mode: 'supervised', approvers: [] }), code('INVALID_POLICY')); for (const approvers of [['the-governor'], ['person:a', 'person:A'], undefined as never]) assert.throws(() => setup({ approvers }), code('INVALID_POLICY')); assert.ok(setup({ approvers: [] }).job());
+});
+
+test('two tenants cannot share a policy reference, so withdrawing one leaves the other alone', async () => {
+  const x = setup({ mode: 'supervised' }), other = { ...POLICY, mode: 'supervised' as const, tenant: 'borealis', startsAt: x.now(), optIn: { person: 'person:owner', at: x.now() } };
+  assert.throws(() => x.g.install(other), code('INVALID_POLICY')); assert.throws(() => x.g.install({ ...POLICY, environment: 'preview' }), code('INVALID_POLICY')); assert.equal(x.audit.filter((e) => e.what === 'policy').length, 1);
+  x.g.install({ ...other, ref: 'policy-2' }); const mine = x.job(), theirs = x.job({ tenant: 'borealis', resourceRef: 'd1-main' });
+  // The approval of one tenant opens nothing for the other.
+  await assert.rejects(x.g.run(theirs, x.g.approve(mine, 'person:owner')), code('DENIED'));
+  x.g.withdraw('policy-1'); assert.deepEqual(x.g.jobs.map((j) => [j.tenant, j.state]), [['aurora', 'cancelled'], ['borealis', 'waiting']]);
+  assert.throws(() => x.g.install({ ...other, tenant: 'cirrus' }), code('INVALID_POLICY'), 'a withdrawn reference is not free again');
+  assert.equal((await x.g.run(theirs, x.g.approve(theirs, 'person:owner'))).state, 'done');
+});
+
+test('a policy withdrawn while its approved job reads stores nothing, and the approval is spent', async () => {
+  const x = setup({ mode: 'supervised' }), id = x.job(), a = x.g.approve(id, 'person:owner'); x.inventory.script({ before: () => x.g.withdraw('policy-1') });
+  assert.deepEqual([(await x.g.run(id, a)).state, x.inventory.stored], ['cancelled', []]); await assert.rejects(x.g.run(id, a), code('DENIED')); assert.equal(x.g.tick([x.signal()])[0]!.decision!.reason, 'no-policy');
 });

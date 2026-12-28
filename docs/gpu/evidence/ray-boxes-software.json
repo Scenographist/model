@@ -1,0 +1,221 @@
+{
+  "cpuThreads": 4,
+  "cpuVectors": "baseline",
+  "device": {
+    "class": "software-vulkan",
+    "driver": "llvmpipe",
+    "driverInfo": "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)",
+    "kind": "software",
+    "name": "llvmpipe (LLVM 20.1.2, 256 bits)"
+  },
+  "repeats": 7,
+  "requiredGain": 1.5,
+  "rows": [
+    {
+      "boxes": 200,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 0.184,
+      "cpuAllThreadsSlowestMs": 0.281,
+      "cpuOneThreadMs": 0.156,
+      "deviceMs": 0.395,
+      "deviceSlowestMs": 0.636,
+      "deviceTimesFasterThanCpu": 0.167,
+      "equalToReference": true,
+      "firstRunMs": 4.848,
+      "indexOneThreadMs": 0.066,
+      "rays": 100,
+      "stages": {
+        "checkMs": 0.001,
+        "computeMs": 0.211,
+        "correctMs": 0.0,
+        "dispatchMs": 0.029,
+        "packMs": 0.003,
+        "prepareMs": 0.011,
+        "readbackMs": 0.058,
+        "uploadMs": 0.056,
+        "validateMs": 0.002
+      },
+      "undecided": 0
+    },
+    {
+      "boxes": 200,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 0.529,
+      "cpuAllThreadsSlowestMs": 0.582,
+      "cpuOneThreadMs": 1.094,
+      "deviceMs": 0.849,
+      "deviceSlowestMs": 0.999,
+      "deviceTimesFasterThanCpu": 0.612,
+      "equalToReference": true,
+      "firstRunMs": 1.535,
+      "indexOneThreadMs": 0.519,
+      "rays": 1000,
+      "stages": {
+        "checkMs": 0.003,
+        "computeMs": 0.542,
+        "correctMs": 0.0,
+        "dispatchMs": 0.039,
+        "packMs": 0.012,
+        "prepareMs": 0.019,
+        "readbackMs": 0.064,
+        "uploadMs": 0.081,
+        "validateMs": 0.007
+      },
+      "undecided": 0
+    },
+    {
+      "boxes": 200,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 2.447,
+      "cpuAllThreadsSlowestMs": 2.826,
+      "cpuOneThreadMs": 8.331,
+      "deviceMs": 4.336,
+      "deviceSlowestMs": 6.972,
+      "deviceTimesFasterThanCpu": 0.564,
+      "equalToReference": true,
+      "firstRunMs": 4.771,
+      "indexOneThreadMs": 4.971,
+      "rays": 10000,
+      "stages": {
+        "checkMs": 0.027,
+        "computeMs": 3.386,
+        "correctMs": 0.0,
+        "dispatchMs": 0.064,
+        "packMs": 0.107,
+        "prepareMs": 0.025,
+        "readbackMs": 0.103,
+        "uploadMs": 0.161,
+        "validateMs": 0.137
+      },
+      "undecided": 0
+    },
+    {
+      "boxes": 2000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 2.184,
+      "cpuAllThreadsSlowestMs": 2.34,
+      "cpuOneThreadMs": 7.818,
+      "deviceMs": 3.957,
+      "deviceSlowestMs": 6.614,
+      "deviceTimesFasterThanCpu": 0.381,
+      "equalToReference": true,
+      "firstRunMs": 6.873,
+      "indexOneThreadMs": 1.509,
+      "rays": 1000,
+      "stages": {
+        "checkMs": 0.01,
+        "computeMs": 3.539,
+        "correctMs": 0.0,
+        "dispatchMs": 0.054,
+        "packMs": 0.029,
+        "prepareMs": 0.026,
+        "readbackMs": 0.088,
+        "uploadMs": 0.108,
+        "validateMs": 0.02
+      },
+      "undecided": 0
+    },
+    {
+      "boxes": 2000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 19.752,
+      "cpuAllThreadsSlowestMs": 21.422,
+      "cpuOneThreadMs": 77.376,
+      "deviceMs": 31.496,
+      "deviceSlowestMs": 43.39,
+      "deviceTimesFasterThanCpu": 0.347,
+      "equalToReference": true,
+      "firstRunMs": 31.961,
+      "indexOneThreadMs": 10.927,
+      "rays": 10000,
+      "stages": {
+        "checkMs": 0.046,
+        "computeMs": 30.351,
+        "correctMs": 0.04,
+        "dispatchMs": 0.097,
+        "packMs": 0.14,
+        "prepareMs": 0.055,
+        "readbackMs": 0.174,
+        "uploadMs": 0.298,
+        "validateMs": 0.178
+      },
+      "undecided": 3
+    },
+    {
+      "boxes": 2000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 195.322,
+      "cpuAllThreadsSlowestMs": 201.145,
+      "cpuOneThreadMs": 754.623,
+      "deviceMs": 308.923,
+      "deviceSlowestMs": 310.472,
+      "deviceTimesFasterThanCpu": 0.332,
+      "equalToReference": true,
+      "firstRunMs": 318.268,
+      "indexOneThreadMs": 102.527,
+      "rays": 100000,
+      "stages": {
+        "checkMs": 0.823,
+        "computeMs": 301.444,
+        "correctMs": 0.163,
+        "dispatchMs": 0.426,
+        "packMs": 1.612,
+        "prepareMs": 0.061,
+        "readbackMs": 0.5,
+        "uploadMs": 1.439,
+        "validateMs": 2.432
+      },
+      "undecided": 16
+    },
+    {
+      "boxes": 20000,
+      "choice": {
+        "reason": "llvmpipe (LLVM 20.1.2, 256 bits): it is software-vulkan, not a GPU",
+        "use": "cpu"
+      },
+      "cpuAllThreadsMs": 197.405,
+      "cpuAllThreadsSlowestMs": 343.123,
+      "cpuOneThreadMs": 768.643,
+      "deviceMs": 305.862,
+      "deviceSlowestMs": 329.19,
+      "deviceTimesFasterThanCpu": 0.078,
+      "equalToReference": true,
+      "firstRunMs": 349.158,
+      "indexOneThreadMs": 23.954,
+      "rays": 10000,
+      "stages": {
+        "checkMs": 0.183,
+        "computeMs": 302.753,
+        "correctMs": 0.51,
+        "dispatchMs": 0.607,
+        "packMs": 0.405,
+        "prepareMs": 0.063,
+        "readbackMs": 0.189,
+        "uploadMs": 0.575,
+        "validateMs": 0.491
+      },
+      "undecided": 3
+    }
+  ],
+  "schema": "sceno.model.gpu-benchmark/v2",
+  "statistic": "median",
+  "workload": "nearest box per ray"
+}
