@@ -52,7 +52,8 @@ training would close it.
 ## Splits
 
 Two rooms that use the same things are one kit, and a kit goes to one split as a whole. Each field has 2 kits for
-training, 1 for choosing and 1 held out: 216, 108 and 108 samples. `manifest` stops at a family, kit, sample or near copy
+training, 1 for choosing and 1 held out: 216, 108 and 108 samples. A kit that is added later is for training, so no room
+changes its split when the set grows. `manifest` stops at a family, kit, sample or near copy
 that is in two splits. For held-out rooms it holds a digest of the answer only.
 
 **The held-out split is no sealed holdout.** The generator is public, so anyone can work its answers out. A sealed one
@@ -77,8 +78,9 @@ are. Glass is left out here, because nobody gets any of its 36 samples right.
 
 ## An order for learning
 
-`order` gives the training samples in four stages: possible, impossible and unknown first; then numbers, times and places;
-then relations and viewpoints; then glass. Each run of six samples has every field once. `next_rooms` says how many new
+`order` gives the training samples in three stages: possible, impossible and unknown first; then numbers, times and places;
+then relations and viewpoints. Glass is in none: there the hard rules forbid the
+right edit, so a ranker would never see it and learn an order among the others. Each run of six samples has every field once. `next_rooms` says how many new
 rooms each field should get, by the errors made while choosing. It refuses errors from any other split, and it knows
 counts only, so no answer can be copied.
 
