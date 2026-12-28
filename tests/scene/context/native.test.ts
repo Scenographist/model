@@ -59,7 +59,7 @@ test("what a camera frames and what a line meets are facts in metres, and a shor
   assert.deepEqual(claims.map((x) => [x.value, x.unit]), [[{ box: "partly", depth: 4 }, "m"], [{ boxes: [{ id: "between", crosses: "undecided", metres: 3 }] }, "m"]]);
   assert.deepEqual(c.missing.filter((m) => m.code === "partial-view").map((m) => m.subject), ["spatial.1:on-line"]);
   // Both questions are about two things.
-  assert.equal((await sceneContext(await ports(port), ask({ spatial: [{ ask: "on-line", of: "plinth-a" } as SceneQuestion] }))).status, "refused");
+  await assert.rejects(async () => sceneContext(await ports(port), ask({ spatial: [{ ask: "on-line", of: "plinth-a" } as SceneQuestion] })), /context-request/);
 });
 
 test("a hidden object is one that does not exist, and a list that hides something says so", native, async () => {
