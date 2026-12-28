@@ -62,6 +62,12 @@ test('a tool that the catalogue does not have is named in every reading that nee
   assert.ok(r.measurements.length && r.measurements.every((m) => m.state === 'not-read' && !m.complete));
 });
 
+test('the page names the binding of an unresolved relation, and leaves the place empty where there is none', async () => {
+  const r = await (await open()).run(), one = { kind: 'binds', from: 'ref-a', to: 'ref-b', state: 'absent' };
+  const text = markdown({ ...r, relationships: { ...r.relationships, unresolved: [{ ...one, label: 'DB' }, one] as typeof r.relationships.unresolved } });
+  assert.match(text, /\| binds \| ref-a \| ref-b \| DB \| absent \|\n\| binds \| ref-a \| ref-b \|  \| absent \|/);
+});
+
 test('a session that ends on the way gives no report', async () => {
   let n = 0;
   const w: World = await open({ provider: (q) => { if (q.path.endsWith('/subdomain') && n++ === 0) w.policy.t.authority.revokeProfile(); return null; } });
