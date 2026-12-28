@@ -62,6 +62,7 @@ fn a_higher_epoch_ends_what_was_sent_before_and_a_lower_one_never_comes_back() {
     let theirs = keep(&mut s, &other, "c", 1, 8);
     let higher = Bond { epoch: 6, ..bond() };
     assert_eq!(s.get(&h, "c", &higher, "see"), Err(NotHeld));
+    assert_eq!((s.of(&higher.owner), s.len()), ((0, 0), 1), "it is gone, not only refused");
     assert_eq!(s.get(&h, "c", &bond(), "see"), Err(NotHeld), "the old epoch is over");
     assert_eq!(s.hold(bond(), caps(&["see"]), "c".into(), 1, 9), Ok(Err(NotHeld)));
     assert_eq!(s.get(&theirs, "c", &other, "see").as_deref(), Ok(&8), "another project does not notice");

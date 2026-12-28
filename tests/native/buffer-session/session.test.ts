@@ -104,7 +104,7 @@ test('every use is allowed anew: before it, and again before anybody sees the an
   await assert.rejects(session.ask(buffer, 'mesh.topology'), { code: 'NOT_AUTHORIZED' });
   now.epoch = 2;
   assert.deepEqual(counted(await session.ask(buffer, 'mesh.topology')), right());
-  assert.deepEqual([session.counts.sent, session.counts.sentAgain], [1, 1], 'a new epoch needs a new handle');
+  assert.deepEqual([session.counts.sent, session.counts.sentAgain, session.counts.asked], [1, 1, 2], 'a new epoch needs a new handle, and the old one is not even tried');
   // Allowed at first, and not any more when the answer is there.
   for (const later of [null, 3]) {
     let n = 0;
@@ -121,7 +121,7 @@ test('a withdrawal at the same epoch ends what is held, what runs and what waits
   assert.deepEqual([await things(now.worker!), await things(now.worker!, other)], [1, 1]);
   const running = session.ask(large, 'mesh.solid'), waiting = session.ask(large, 'mesh.topology'), fine = session.ask(theirs, 'mesh.topology');
   await new Promise((r) => setTimeout(r, 5));
-  const both = Promise.all([assert.rejects(running, { code: 'NOT_AUTHORIZED' }), assert.rejects(waiting, { code: 'NOT_AUTHORIZED' })]);
+  const stopped = { code: 'NOT_AUTHORIZED', message: /the right to this answer was withdrawn/ }, both = Promise.all([assert.rejects(running, stopped), assert.rejects(waiting, stopped)]);
   await session.withdraw('ann', 'stage', 1);
   await both;
   assert.deepEqual(counted(await fine), right());
@@ -156,7 +156,7 @@ test('a new process knows no old handle, and gets the geometry once more', nativ
   process.kill(old.pid!, 'SIGKILL');
   while (!old.problem) await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual(counted(await session.ask(buffer, 'mesh.topology')), right());
-  assert.deepEqual([now.starts, session.counts.sentAgain], [2, 1]);
+  assert.deepEqual([now.starts, session.counts.sentAgain, session.counts.asked], [2, 1, 2], 'the old handle is not even tried');
   assert.notEqual(now.worker, old);
 });
 
