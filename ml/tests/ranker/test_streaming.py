@@ -26,6 +26,7 @@ from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.data.files import read_manifest, read_split, write_dataset
 from scenographist_ml.data.generate import generate
 from scenographist_ml.data.labels import label
+from scenographist_ml.data.schema import read_sample, sample_digest
 from scenographist_ml.data.splits import build_manifest
 from scenographist_ml.data.stream import MAX_PREFETCH, prefetched, rows
 from scenographist_ml.errors import Refusal
@@ -232,6 +233,27 @@ def test_damaged_rows(how: str, code: str, data: Path, tmp_path: Path) -> None:
     damage(tmp_path / "set", how)
     with refused(code), training._Data.read(tmp_path / "set", RECIPE):
         raise AssertionError("damaged data was used")
+
+
+def test_a_manifest_that_hides_a_shared_family_is_refused(data: Path, tmp_path: Path) -> None:
+    """Every digest is right, and the manifest gives a validation row another family than the row itself has."""
+    root = tmp_path / "set"
+    shutil.copytree(data, root)
+    manifest: Any = json.loads((root / "manifest.json").read_text())
+    ours = json.loads((root / "samples-train.jsonl").read_text().splitlines()[0])["family"]
+    line, *rest = (root / "samples-validation.jsonl").read_text().splitlines()
+    sample = {**json.loads(line), "family": ours}
+    (root / "samples-validation.jsonl").write_text("".join(row + "\n" for row in (canonical(sample), *rest)))
+    own = [json.loads(row) for row in (root / "labels-validation.jsonl").read_text().splitlines()]
+    entry = next(e for e in manifest["entries"] if e["id"] == sample["id"])
+    changed = next(v for v in own if v["sample"] == sample["id"])
+    changed["sampleSha256"] = entry["sampleSha256"] = sample_digest(read_sample(sample))
+    entry["labelsSha256"] = digest_of(changed)
+    (root / "labels-validation.jsonl").write_text("".join(canonical(v) + "\n" for v in own))
+    body = {k: v for k, v in manifest.items() if k != "sha256"}
+    (root / "manifest.json").write_text(canonical({**body, "sha256": digest_of(body)}))
+    with refused("DATASET_CHANGED"), training._Data.read(root, RECIPE):
+        raise AssertionError("a family was in two splits")
 
 
 def test_batches_scale_scores_and_slopes_are_those_of_before(data: Path) -> None:
@@ -477,5 +499,5 @@ def test_copies_for_the_measurement_are_whole_and_say_what_they_are(tmp_path: Pa
     manifest = read_manifest(tmp_path / "x2")
     assert manifest["sha256"] == digest == digest_of({k: v for k, v in manifest.items() if k != "sha256"}) and manifest["copies"] == 2
     a, b = (bench.once(tmp_path / "x2", RECIPE, mode, steps=3) for mode in ("eager", "streamed"))
-    for key in ("lists", "samplesReadSha256", "lossSum", "validationSum"):
+    for key in ("lists", "batchesReadSha256", "startingStateSha256", "lossSum", "validationSum"):
         assert a[key] == b[key], key
