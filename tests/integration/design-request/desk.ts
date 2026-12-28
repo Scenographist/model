@@ -23,7 +23,7 @@ const CHILD = fileURLToPath(new URL('./host.child.ts', import.meta.url));
 export interface Programs { readonly python: string; readonly program: string }
 export interface Reply { readonly status: number; readonly body: string; readonly signature: string }
 export interface Message { readonly path: string; readonly body: string; readonly headers: Record<string, string> }
-export interface Observed { readonly request: string | null; readonly stage: string; readonly entries?: readonly Entry[]; readonly tripped?: string | null; readonly link?: Link; readonly peakBytes?: Record<string, number | null>; readonly status?: string; readonly reason?: string | null; readonly candidate?: string; readonly order?: readonly string[]; readonly orderedBy?: string; readonly context?: string; readonly ranked?: { readonly decision: string; readonly order: readonly string[]; readonly contextDigest: string | null } | null; readonly times?: Record<string, number> }
+export interface Observed { readonly request: string | null; readonly stage: string; readonly entries?: readonly Entry[]; readonly tripped?: string | null; readonly link?: Link; readonly peakBytes?: Record<string, number | null>; readonly status?: string; readonly reason?: string | null; readonly candidate?: string; readonly order?: readonly string[]; readonly orderedBy?: string; readonly context?: string; readonly ranked?: { readonly decision: string; readonly order: readonly string[]; readonly contextDigest: string | null } | null; readonly times?: Record<string, number>; readonly tools?: number }
 
 /** The service process and its files. A second start on the same files is a restart. */
 export class Host {
@@ -44,9 +44,9 @@ export class Host {
     if (await Promise.race([ready, ended]) !== 'ready') throw new Error(`the service did not start: ${said.slice(-2000)}`);
     return { ended, stop: (signal = 'SIGTERM') => { child.kill(signal); return ended; } };
   }
-  send({ path, headers, body }: Message): Promise<Reply | null> {
+  send({ path, headers, body }: Message, signal?: AbortSignal): Promise<Reply | null> {
     return new Promise((resolve) => {
-      const req = http.request({ socketPath: this.#socket, method: 'POST', path, headers, agent: false }, (res) => {
+      const req = http.request({ socketPath: this.#socket, method: 'POST', path, headers, agent: false, ...(signal && { signal }) }, (res) => {
         let text = '';
         res.setEncoding('utf8').on('data', (c: string) => { text += c; }).on('error', () => resolve(null)).on('close', () => resolve(res.complete ? { status: res.statusCode ?? 0, body: text, signature: String(res.headers[HEADERS.signature] ?? '') } : null));
       });
@@ -58,7 +58,7 @@ export class Host {
   /** How often the planner was asked, for one request or for all. Written before the question leaves. */
   asked(requestId?: string): number { return this.#lines('asked').filter((l) => requestId === undefined || l === requestId).length; }
   observed(requestId: string): readonly Observed[] { return this.#lines('observed.jsonl').map((l) => JSON.parse(l) as Observed).filter((l) => l.request === requestId); }
-  publish(a: Authority): void { writeFileSync(join(this.dir, 'authority.json'), JSON.stringify(a)); }
+  publish(a: Authority, live: GalleryScene): void { writeFileSync(join(this.dir, 'live.json'), JSON.stringify(live)); writeFileSync(join(this.dir, 'authority.json'), JSON.stringify(a)); }
   async remove(): Promise<void> { for (const c of this.#children) c.kill('SIGKILL'); while (this.#children.size) await new Promise((r) => { setTimeout(r, 5); }); rmSync(this.dir, { recursive: true, force: true }); }
 }
 
@@ -91,7 +91,7 @@ export class Desk {
   readonly previews: Shown[] = []; readonly byHand: { readonly asked: Asked; readonly handoff: Handoff }[] = [];
   digest = async (): Promise<string> => { const c = await contract(); return c.digest(accepted(c.readScene(this.scene))); };
   edit(change: (s: GalleryScene) => void): void { this.scene = structuredClone(this.scene); change(this.scene); }
-  async publish(host: Host): Promise<void> { host.publish({ revision: this.scene.revision, documentSha256: await this.digest(), epoch: this.epoch, permission: this.permission, withdrawn: this.withdrawn }); }
+  async publish(host: Host): Promise<void> { host.publish({ revision: this.scene.revision, documentSha256: await this.digest(), epoch: this.epoch, permission: this.permission, withdrawn: this.withdrawn }, this.scene); }
 
   async write(over: Partial<Asked> = {}): Promise<Sent> {
     const asked: Asked = { text: fixture.request.text, project: fixture.scene.project, metres: fixture.request.metres, wish: null, cue: null, documentSha256: await this.digest(), epoch: this.epoch, permission: GRANT, ...over };
@@ -99,7 +99,7 @@ export class Desk {
     const scene = item('scene', this.scene), requestId = randomUUID(), cancellationId = randomUUID();
     const body = request([{ path: '/requestId', value: requestId }, { path: '/cancellationId', value: cancellationId }, { path: '/issuedAtMs', value: NOW }, { path: '/expiresAtMs', value: NOW + 60_000 },
       { path: '/caller', value: { accountId: ACCOUNT, projectId: asked.project, sessionId: null } }, { path: '/task', value: { category: 'scene.command', instructionRef: 'instruction' } }, { path: '/tools', value: [] }, { path: '/budget/maxToolCalls', value: 0 }, { path: '/budget/maxWallMs', value: 30_000 },
-      { path: '/output/schemaText', value: SCHEMA }, { path: '/output/schemaSha256', value: sha256(SCHEMA) }, { path: '/scene', value: { sceneId: this.scene.id, baseRevision: this.scene.revision, snapshotSha256: scene.sha256 } }, { path: '/context', value: [item('instruction', asked), scene] }]);
+      { path: '/output/schemaId', value: 'sceno.model.design-answer.v1' }, { path: '/output/schemaText', value: SCHEMA }, { path: '/output/schemaSha256', value: sha256(SCHEMA) }, { path: '/scene', value: { sceneId: this.scene.id, baseRevision: this.scene.revision, snapshotSha256: scene.sha256 } }, { path: '/context', value: [item('instruction', asked), scene] }]);
     return { requestId, cancellationId, asked, message: message(body) };
   }
   cancellation = ({ cancellationId }: Sent): Message => message(JSON.stringify({ contract: 'scenographist.model-service/v1', kind: 'cancellation', cancellationId, accountId: ACCOUNT }), PATHS.cancel);
@@ -153,7 +153,7 @@ export class Desk {
   }
 
   /** Cancel, apply and undo with the product's functions, on a copy that is thrown away. */
-  async tryOut({ ops, asked }: Shown): Promise<{ before: string; cancelled: string; applied: string; undone: string; revisions: number[]; unassessed: string }> {
+  async tryOut({ ops, asked }: Pick<Shown, 'ops'> & { readonly asked: Pick<Asked, 'metres'> }): Promise<{ before: string; cancelled: string; applied: string; undone: string; revisions: number[]; unassessed: string }> {
     const c = await contract(), rules = await c.modules.load<Rules>('shared/ranker/proposal.ts'), scene = accepted(c.readScene(structuredClone(this.scene))) as unknown as GalleryScene, list = [...ops];
     const left = rules.decide(scene, list, 'cancel'), flags = rules.reviewFlags({ measurements: [], constraints: [{ kind: 'min-clearance', between: ['pillar', 'case'], metres: asked.metres }] }, list);
     // Without a person who looked at it the product applies nothing. This assessment is made up.

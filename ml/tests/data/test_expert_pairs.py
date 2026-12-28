@@ -1,0 +1,421 @@
+"""Expert edits from the intake to lists for a ranker. Every edit, judgment and right here is made up."""
+
+import copy
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+
+from scenographist_ml.canonical import canonical, sha256_hex
+from scenographist_ml.data import expert_fixture, expert_pairs
+from scenographist_ml.data.candidates import make
+from scenographist_ml.data.expert_fixture import CASES, MadeUpRights, write
+from scenographist_ml.data.expert_pairs import (
+    MAX_SOURCES,
+    NEGATIVES,
+    Intake,
+    NoRights,
+    eligible,
+    export,
+    gather,
+    judged,
+    read_edit,
+    read_intake,
+    read_lists,
+    read_manifest,
+    together,
+    withdraw,
+)
+from scenographist_ml.data.scene import Op, read_op, read_scene
+from scenographist_ml.data.schema import judge
+from scenographist_ml.errors import Refusal
+from scenographist_ml.ranker.batch import NOBODY_SAID, by_people
+from scenographist_ml.ranker.checkpoint import state_digest
+from scenographist_ml.ranker.config import Recipe
+from scenographist_ml.ranker.loop import backward
+from scenographist_ml.ranker.model import build
+from scenographist_ml.ranker.spool import Spool
+from scenographist_ml.ranker.train import _loss
+
+CONTRACT = Path(__file__).resolve().parents[3] / "contracts/ml/expert-pairs"
+#: Source to: pairs that somebody decided, generated pairs, edits nobody spoke about, whether the accepted edit was shown.
+#: Worked out by hand from `expert_fixture.CASES`: one accepted over each edit that was rejected by name and is allowed.
+WANT = {
+    "chosen": (1, 4, 8, True), "tie": (2, 8, 7, True), "outside": (1, 4, 7, False), "all-rejected-but-own": (4, 4, 0, False),
+    "compound": (2, 0, 7, False), "cue": (2, 4, 5, True),
+}  # fmt: skip
+REFUSED = {
+    "unknown": "nobody-said", "all-rejected": "all-rejected", "evaluation-only": "no-training-right", "sealed": "sealed",
+    "beside-sealed": "related-to-held-out", "stale": "STALE_REVISION", "more-changed": "REPLAY_UNTOUCHED_CHANGED",
+    "another-result": "REPLAY_MISMATCH", "not-permitted": "not-permitted", "breaks-a-rule": "ACCEPTED_BREAKS_A_RULE",
+}  # fmt: skip
+
+
+def refused(code: str) -> Any:
+    return pytest.raises(Refusal, match=f"^{code}:")
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Intake, MadeUpRights]:
+    folder = tmp_path_factory.mktemp("expert") / "in"
+    return folder, *write(folder)
+
+
+type Made = tuple[Path, Intake, MadeUpRights]
+
+
+def fresh(rights: MadeUpRights) -> MadeUpRights:
+    return MadeUpRights(dict(rights.clear))
+
+
+def record(made: Made, name: str) -> dict[str, Any]:
+    out: dict[str, Any] = json.loads((made[0] / f"{name}.json").read_text())
+    return out
+
+
+def source(made: Made, name: str) -> Any:
+    return next(s for s in made[1].sources if s.id == name)
+
+
+def test_every_case_gives_the_pairs_that_were_worked_out(made: Made) -> None:
+    folder, intake, rights = made
+    found = gather(folder, intake, fresh(rights))
+    assert {one.source.id: (len(one.said), len(one.generated), len(one.unsaid), one.inside) for _, one in found.lists} == WANT
+    assert found.refused == REFUSED and set(WANT) | set(REFUSED) == set(CASES)
+    for _, one in found.lists:
+        ids = {c.id for c in one.task.candidates}
+        better, worse = {a for a, _ in one.said}, {b for _, b in one.said}
+        assert better | worse <= ids and not better & worse
+        # What nobody spoke about is in no pair at all, and what was generated is not among what was said.
+        assert not {*one.unsaid} & (better | worse | {b for _, b in one.generated})
+        assert not worse & {b for _, b in one.generated}
+        assert all(judge(one.task, c).feasible for c in one.task.candidates if c.id in better | worse)
+
+
+def test_a_tie_has_no_order_and_neither_have_two_rejections(made: Made) -> None:
+    _, one = next(x for x in gather(made[0], made[1], fresh(made[2])).lists if x[1].source.id == "tie")
+    chosen = {a for a, _ in one.said}
+    assert len(chosen) == 2 and not any({a, b} == chosen for a, b in (*one.said, *one.generated))
+    everything = judged(read_edit(record(made, "all-rejected"), source(made, "all-rejected")), source(made, "all-rejected"))
+    assert everything.said == everything.generated == ()
+
+
+def test_the_same_bytes_each_time_and_as_committed(made: Made, tmp_path: Path) -> None:
+    folder, intake, rights = made
+    a, b = (export(folder, tmp_path / n, intake, fresh(rights)) for n in ("a", "b"))
+    assert a == b
+    files = sorted(p.relative_to(tmp_path / "a") for p in (tmp_path / "a").rglob("*") if p.is_file())
+    assert files and all((tmp_path / "a" / f).read_bytes() == (tmp_path / "b" / f).read_bytes() for f in files)
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]
+    for name, value in (("intake", json.loads((folder / "intake.json").read_text())), ("manifest", a[0]), ("receipt", a[1])):
+        assert json.loads((CONTRACT / f"{name}.v1.json").read_text()) == value, name
+    # A receipt can be shown to anybody: counts and fixed words, no name.
+    text = canonical(a[1])
+    assert not any(f'"{n}"' in text for n in CASES if n not in REFUSED.values()) and "made-up-studio" not in text
+    with refused("DATASET_EXISTS"):
+        export(folder, tmp_path / "a", intake, fresh(rights))
+
+
+def test_nothing_is_opened_without_a_right(made: Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder, intake, rights = made
+    opened: list[str] = []
+    real = expert_pairs._bytes
+
+    def noted(where: Path, s: Any) -> bytes:
+        opened.append(s.id)
+        return real(where, s)
+
+    monkeypatch.setattr(expert_pairs, "_bytes", noted)
+    with refused("NOTHING_TO_LEARN"):
+        export(folder, tmp_path / "out", intake, NoRights())
+    assert not opened and not (tmp_path / "out").exists()
+    asked = fresh(rights)
+    gather(folder, intake, asked)
+    closed = {"evaluation-only", "sealed", "beside-sealed"}
+    # Those are not even asked for, and the one without a permission is not opened.
+    assert not closed & {*asked.asked} and not (closed | {"not-permitted"}) & {*opened} and len(opened) == 12
+
+
+def test_a_right_that_goes_during_the_work_ends_it(made: Made, tmp_path: Path) -> None:
+    folder, intake, rights = made
+
+    class Going(MadeUpRights):
+        def __init__(self, after: int) -> None:
+            super().__init__(dict(rights.clear))
+            self.after = after
+
+        def reference(self, source: str, sha256: str, purpose: str) -> str | None:
+            if len(self.asked) == self.after:
+                self.withdraw("chosen")
+            return super().reference(source, sha256, purpose)
+
+    # Before its own turn, after it was read, and while the end is being checked.
+    for n, after in enumerate((1, 9, 14)):
+        with refused("RIGHTS_WITHDRAWN"):
+            export(folder, tmp_path / str(n), intake, Going(after))
+    assert not list(tmp_path.iterdir())
+
+
+def change(made: Made, name: str, work: Callable[[dict[str, Any]], Any]) -> str:
+    """The refusal of a source whose record was changed and cleared as it is now."""
+    v = record(made, name)
+    work(v)
+    with pytest.raises(Refusal) as caught:
+        judged(read_edit(v, source(made, name)), source(made, name))
+    return caught.value.code
+
+
+def test_damaged_and_contradicting_records(made: Made) -> None:
+    def swapped(v: dict[str, Any]) -> None:
+        v["accepted"], v["rejected"] = [{k: c[k] for k in ("ops", "cues")} for c in v["shown"] if c["id"] == v["rejected"][0]], []
+
+    def both(v: dict[str, Any]) -> None:
+        accepted = make([read_op(o) for o in v["accepted"][0]["ops"]], v["accepted"][0]["cues"]).id
+        v["rejected"] = [accepted]
+
+    # The labels swapped: the rejected edit does not lead to the approved state.
+    assert change(made, "chosen", swapped) in ("REPLAY_MISMATCH", "REPLAY_UNTOUCHED_CHANGED")
+    assert change(made, "chosen", both) == "EDIT_REFUSED"
+    assert change(made, "chosen", lambda v: v.update(baseRevision=v["baseRevision"] + 1)) == "STALE_REVISION"
+    assert change(made, "chosen", lambda v: v["after"].update(revision=v["before"]["revision"])) == "STALE_REVISION"
+    assert change(made, "chosen", lambda v: v["before"]["objects"][0].update(name="another")) == "STALE_REVISION"
+    assert change(made, "chosen", lambda v: v.update(rejected=["cand-0000000000000000"])) == "EDIT_REFUSED"
+    assert change(made, "chosen", lambda v: v.update(outcome="tie")) == "EDIT_REFUSED"
+    assert change(made, "chosen", lambda v: v.update(outcome="best")) == "EDIT_REFUSED"
+    assert change(made, "all-rejected", lambda v: v["rejected"].pop()) == "EDIT_REFUSED"
+    assert change(made, "tie", lambda v: v.update(accepted=[v["accepted"][0]] * 2)) == "EDIT_REFUSED"
+    assert change(made, "tie", lambda v: v["shown"].append(v["shown"][0])) == "EDIT_REFUSED"
+    assert change(made, "cue", lambda v: v["afterCues"].update({next(iter(v["afterCues"])): 1})) == "REPLAY_MISMATCH"
+    assert change(made, "chosen", lambda v: v.update(note="call me")) == "SAMPLE_REFUSED"
+    assert change(made, "chosen", lambda v: v.update(schema="scenographist-model.review-answer/v1")) == "EDIT_REFUSED"
+
+
+def test_an_answer_of_a_blind_review_is_no_edit(made: Made) -> None:
+    """Consent to a review covers evaluation. Its answers have another shape, so they can't come in by mistake."""
+    answer = {"schema": "scenographist-model.review-answer/v1", "packetSha256": "a" * 64, "item": "x", "reviewer": "reviewer-ab", "outcome": "chosen"}
+    with refused("SAMPLE_REFUSED"):
+        read_edit(answer, source(made, "chosen"))
+
+
+def test_an_edit_written_in_another_way_is_still_the_one_that_was_shown(made: Made) -> None:
+    v = record(made, "chosen")
+    one = v["accepted"][0]
+    first = one["ops"][0]
+    # The same object is moved there twice: another list of operations, one result.
+    by = {o["id"]: o for o in v["before"]["objects"]}
+    note = {"type": "set notes", "id": first["id"], "notes": by[first["id"]]["notes"]}
+    one["ops"] = [*one["ops"], note]
+    found = judged(read_edit(v, source(made, "chosen")), source(made, "chosen"))
+    assert found.inside and len(found.said) == 1
+    nothing = record(made, "outside")
+    nothing["accepted"], nothing["after"] = [{"ops": [], "cues": {}}], {**nothing["before"], "revision": nothing["before"]["revision"] + 1}
+    s = source(made, "outside")
+    after = read_scene(nothing["after"]).digest()
+    with refused("EDIT_EMPTY"):
+        judged(read_edit(nothing, replace(s, after=after)), replace(s, after=after))
+
+
+def test_generated_alternatives_are_controls_and_kept_apart(made: Made, tmp_path: Path) -> None:
+    folder, intake, rights = made
+    _, receipt = export(folder, tmp_path / "with", intake, fresh(rights))
+    manifest, without = export(folder, tmp_path / "without", intake, fresh(rights), negatives=False)
+    assert receipt["totals"]["pairsSaid"] == without["totals"]["pairsSaid"] == 12  # type: ignore[index, call-overload]
+    assert receipt["totals"]["pairsGenerated"] == 24 and without["totals"]["pairsGenerated"] == 0  # type: ignore[index, call-overload]
+    lists = [one for split in ("train", "validation") for one in read_lists(tmp_path / "without", split, str(manifest["sha256"]), fresh(rights))]
+    assert len(lists) == 6 and not any(one.generated for one in lists) and NEGATIVES == 4
+
+
+def intake_of(made: Made, work: Callable[[dict[str, Any]], Any]) -> Intake:
+    v = json.loads((made[0] / "intake.json").read_text())
+    work(v)
+    raw = canonical(v).encode()
+    return read_intake(raw, sha256_hex(raw))
+
+
+def test_an_intake_is_what_the_owner_approved(made: Made) -> None:
+    raw = (made[0] / "intake.json").read_bytes()
+    with refused("INTAKE_REFUSED"):
+        read_intake(raw + b" ", sha256_hex(raw))
+    for work, code in (
+        (lambda v: v["sources"].append(v["sources"][0]), "DUPLICATE_SOURCE"),
+        (lambda v: v["sources"].append({**v["sources"][0], "id": "again"}), "DUPLICATE_SOURCE"),
+        (lambda v: v["sources"][0].update(id="../secret"), "INTAKE_REFUSED"),
+        (lambda v: v["sources"][0].update(holder="Jane Doe, Main Street 1"), "INTAKE_REFUSED"),
+        (lambda v: v["sources"][0].update(purposes=["anything"]), "INTAKE_REFUSED"),
+        (lambda v: v["sources"][0].update(sealed=1), "INTAKE_REFUSED"),
+        (lambda v: v["sources"][0].pop("consentSha256"), "SAMPLE_REFUSED"),
+        (lambda v: v.update(sources=[]), "INTAKE_REFUSED"),
+    ):
+        with refused(code):
+            intake_of(made, work)
+    assert MAX_SOURCES == 5000
+
+
+def test_what_belongs_together_goes_to_one_side(made: Made, tmp_path: Path) -> None:
+    folder, _, rights = made
+
+    def chain(v: dict[str, Any]) -> None:
+        by = {s["id"]: s for s in v["sources"]}
+        by["chosen"]["assets"] = ["a1"]
+        by["cue"]["assets"] = ["a1", "a2"]
+        by["outside"]["assets"] = ["a2"]
+        by["tie"]["world"] = by["outside"]["world"]
+
+    linked = intake_of(made, chain)
+    groups = together(linked.sources)
+    assert {groups[i] for i in ("chosen", "cue", "outside", "tie")} == {"chosen"}
+    assert together(tuple(reversed(linked.sources))) == groups
+    manifest, _ = export(folder, tmp_path / "out", linked, fresh(rights))
+    where: dict[str, set[str]] = {}
+    shards: Any = manifest["shards"]
+    for shard in shards:
+        for own in shard["lists"]:
+            where.setdefault(own["group"], set()).add(shard["split"])
+    assert all(len(splits) == 1 for splits in where.values())
+
+    def sealed(v: dict[str, Any]) -> None:
+        chain(v)
+        next(s for s in v["sources"] if s["id"] == "tie")["sealed"] = True
+
+    # One sealed case at the end of the chain closes all of it.
+    found = gather(folder, intake_of(made, sealed), fresh(rights))
+    assert {i for i, why in found.refused.items() if why == "related-to-held-out"} == {"beside-sealed", "chosen", "cue", "outside"}
+
+
+def test_rooms_that_nobody_called_related_but_are_copies(made: Made, tmp_path: Path) -> None:
+    """The same edit under another name, with every declared link removed and one thing a hand further."""
+    folder = tmp_path / "in"
+    folder.mkdir()
+    v = record(made, "chosen")
+    (folder / "chosen.json").write_bytes((made[0] / "chosen.json").read_bytes())
+    twin = copy.deepcopy(v)
+    twin["source"] = "twin"
+    moved = {op["id"] for op in twin["accepted"][0]["ops"]}
+    for scene in (twin["before"], twin["after"]):
+        scene["id"] = "another-scene"
+        next(o for o in scene["objects"] if o["id"] not in moved)["position"]["x"] += 0.01
+    before, after = (read_scene(twin[k]) for k in ("before", "after"))
+    twin["beforeSha256"] = before.digest()
+    raw = canonical(twin).encode()
+    (folder / "twin.json").write_bytes(raw)
+    s = source(made, "chosen")
+    other = replace(s, id="twin", sha256=sha256_hex(raw), size=len(raw), family="f-x", world="w-x", before=before.digest(), after=after.digest())
+    both = Intake((s, other), made[1].seed, True, "0" * 64)
+    assert len(set(together(both.sources).values())) == 2
+    found = gather(folder, both, MadeUpRights({x.id: x.sha256 for x in both.sources}))
+    assert found.refused == {} and {g for g, _ in found.lists} == {"chosen"}
+
+
+def test_bytes_that_changed_after_they_were_cleared(made: Made, tmp_path: Path) -> None:
+    folder = tmp_path / "in"
+    intake, rights = write(folder, ("chosen", "tie", "cue"))
+    raw = (folder / "tie.json").read_bytes()
+    (folder / "tie.json").write_bytes(raw.replace(b"tie", b"tiE", 1))
+    (folder / "cue.json").unlink()
+    found = gather(folder, intake, rights)
+    assert found.refused == {"tie": "SOURCE_CHANGED", "cue": "SOURCE_MISSING"} and len(found.lists) == 1
+    (folder / "tie.json").unlink()
+    (folder / "tie.json").symlink_to(made[0] / "tie.json")
+    with pytest.raises(OSError, match="symbolic"):
+        gather(folder, intake, rights)
+
+
+def test_a_withdrawal_takes_the_shard_and_all_that_names_the_old_set(made: Made, tmp_path: Path) -> None:
+    folder, intake, given = made
+    rights, root = fresh(given), tmp_path / "out"
+    manifest, _ = export(folder, root, intake, rights)
+    old = str(manifest["sha256"])
+    assert eligible(root, old, rights) == []
+    shards: Any = manifest["shards"]
+    lost = next(s for s in shards if any(o["source"] == "tie" for o in s["lists"]))
+    rights.withdraw("tie")
+    # Already before anybody removes anything the shard is not opened.
+    with refused("RIGHTS_WITHDRAWN"):
+        list(read_lists(root, lost["split"], old, rights))
+    assert eligible(root, old, rights) == ["1 of 6 sources may not be used any more"]
+    done = withdraw(root, ["tie"])
+    assert done["shardsRemoved"] == [lost["sha256"]] and done["listsRemoved"] == len(lost["lists"]) and done["replaces"] == old
+    assert not (root / "shards" / f"{lost['sha256']}.jsonl").exists()
+    after = read_manifest(root)
+    assert "tie" not in canonical(after) and after["replaces"] == old and eligible(root, old, rights) == ["the set was changed by a withdrawal"]
+    assert eligible(root, after["sha256"], rights) == []
+    with refused("DATASET_CHANGED"):
+        next(read_lists(root, "train", old, rights))
+    left = [one for split in ("train", "validation") for one in read_lists(root, split, after["sha256"], rights)]
+    assert len(left) == 6 - len(lost["lists"])
+    # The others come back with a new export.
+    again, _ = export(folder, tmp_path / "again", intake, rights)
+    rest: Any = again["shards"]
+    assert sum(len(s["lists"]) for s in rest) == 5
+    assert eligible(tmp_path / "gone", old, rights) == ["the set is not there any more"]
+
+
+def test_a_changed_shard_or_manifest_is_not_read(made: Made, tmp_path: Path) -> None:
+    folder, intake, rights = made
+    manifest, _ = export(folder, tmp_path / "out", intake, fresh(rights))
+    shards: Any = manifest["shards"]
+    where = tmp_path / "out" / "shards" / f"{shards[0]['sha256']}.jsonl"
+    where.write_bytes(where.read_bytes().replace(b'"said":[[', b'"said":[ [', 1))
+    with refused("DATASET_CHANGED"):
+        list(read_lists(tmp_path / "out", shards[0]["split"], str(manifest["sha256"]), fresh(rights)))
+    changed = json.loads((tmp_path / "out" / "manifest.json").read_text())
+    changed["shards"][0]["split"] = "test"
+    (tmp_path / "out" / "manifest.json").write_text(json.dumps(changed))
+    with refused("MANIFEST_REFUSED"):
+        read_manifest(tmp_path / "out")
+    with refused("PURPOSE_REFUSED"):
+        next(read_lists(tmp_path / "out", "test", "0" * 64, rights))
+
+
+def test_the_lists_go_through_the_ranker_without_changing_a_weight(made: Made, tmp_path: Path) -> None:
+    """Forward, loss and backward on made-up judgments. There is no optimizer, so nothing is learned."""
+    folder, intake, rights = made
+    manifest, _ = export(folder, tmp_path / "out", intake, fresh(rights))
+    lists = [one for split in ("train", "validation") for one in read_lists(tmp_path / "out", split, str(manifest["sha256"]), fresh(rights))]
+    recipe = Recipe("compact-set/1", "pairwise-logistic", 0.01, 0.0, 1.0, 1, 8, 0, 1, 0.0, 10, 60, 7)
+    model = build(recipe.architecture, 7)
+    before = state_digest(model.state_dict())
+    batch = by_people(lists)
+    for row, one in enumerate(lists):
+        want, places = one.grades(), {c.id: i for i, c in enumerate(one.task.candidates)}
+        assert {i for i, p in places.items() if int(batch.grades[row, p]) != NOBODY_SAID and bool(batch.mask[row, p])} == set(want)
+        # A name of a source is nowhere in what a ranker is given.
+        assert not any(name in one.id for name in CASES)
+    loss = _loss(model, batch, recipe)
+    assert 0 < backward(model, loss, recipe.clip) < 1e3
+    # By hand: the mean over the pairs that somebody decided, then over the lists.
+    scores = model(batch)
+    each = [
+        torch.stack([torch.nn.functional.softplus(scores[r, p[b]] - scores[r, p[a]]) for a, b in one.said]).mean()
+        for r, one in enumerate(lists)
+        for p in [{c.id: i for i, c in enumerate(one.task.candidates)}]
+    ]
+    assert float(loss.detach()) == pytest.approx(float(torch.stack(each).mean().detach()), rel=1e-6)
+    # The scores of what nobody judged can be anything.
+    silent = batch.mask & (batch.grades == NOBODY_SAID)
+    assert silent.any()
+    (slope,) = torch.autograd.grad(_loss_of(scores, batch), scores)
+    assert not slope[silent].any()
+    with Spool(lambda: None) as spool:
+        for one in lists:
+            spool.add(by_people([one]))
+        assert torch.equal(spool.read(range(len(lists))).grades, batch.grades)
+    more = by_people(lists, generated=True)
+    assert int((more.grades == 0).sum()) > int((batch.grades == 0).sum())
+    assert state_digest(model.state_dict()) == before
+
+
+def _loss_of(scores: Any, batch: Any) -> Any:
+    from scenographist_ml.ranker.loss import pairwise_logistic  # noqa: PLC0415
+
+    return pairwise_logistic(scores, batch.grades, batch.mask & (batch.grades > NOBODY_SAID))
+
+
+def test_the_fixture_says_that_it_is_made_up(made: Made) -> None:
+    assert made[1].synthetic is True and expert_fixture.SEED == made[1].seed
+    moved = record(made, "outside")["accepted"][0]["ops"][0]
+    assert isinstance(read_op(moved), Op)

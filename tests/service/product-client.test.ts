@@ -2,23 +2,15 @@
 // The pin has no such client yet, so this runs for a candidate: docs/native-migration/product-parity.md says how.
 // The model is a script. Nothing here says that an answer is good.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { registerHooks } from 'node:module';
-import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import { installNetworkGuard } from '../../src/net/guard.ts';
 import { listen } from '../../src/service/server.ts';
-import { productModules } from '../../src/product/index.ts';
 import { needsProduct, product } from '../product/support.ts';
+import { CLIENT, clientModules, installed, NOT_INSTALLED } from './client-modules.ts';
 import { cases, KEY, setup } from './support.ts';
 
 installNetworkGuard('local-only', { relax: true });
-const CLIENT = 'worker/services/modelService.ts';
-const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie'];
-const root = process.env['SCENO_PRODUCT_MODULES'] ?? '', installed = root !== '' && existsSync(join(root, 'node_modules/hono/package.json'));
-if (installed) registerHooks({ resolve: (s, c, next) => next(s, PACKAGES.includes(s) && s !== 'zod' ? { ...c, parentURL: pathToFileURL(join(root, 'x.mjs')).href } : c) });
-const needsClient = 'skip' in needsProduct ? needsProduct : !installed ? { skip: 'blocked: set SCENO_PRODUCT_MODULES to an install of the product with hono' } : product().has(CLIENT) ? {} : { skip: 'the product has no client of the model service at this commit' };
+const needsClient = 'skip' in needsProduct ? needsProduct : !installed ? { skip: `blocked: ${NOT_INSTALLED}` } : product().has(CLIENT) ? {} : { skip: 'the product has no client of the model service at this commit' };
 type Service = { fetch(r: Request): Promise<Response>; keyId: string; key: Uint8Array; model: unknown; accepts: string; budget: object };
 type Ask = (env: unknown, input: object, run: object) => Promise<unknown>;
 interface Client { firstPartyCommandModel(s: Service): Ask; firstPartyBreakdownModel(s: Service): Ask }
@@ -28,7 +20,7 @@ const scene = JSON.parse(base.context[1]!.text) as { sceneId: string; revision: 
 const CALLS = { calls: [{ tool: 'move', input: { id: 'truss', position: { x: 0, y: 3, z: 0 } } }] };
 
 async function connect(t: TestContext, respond: Parameters<typeof setup>[0], over: Partial<Service> & { change?: (r: Response) => Promise<Response> | Response; wallMs?: number } = {}) {
-  const { firstPartyCommandModel, firstPartyBreakdownModel } = await productModules(product(), PACKAGES, undefined, { 'cloudflare:workers': 'export class DurableObject {}' }).load<Client>(CLIENT);
+  const { firstPartyCommandModel, firstPartyBreakdownModel } = await clientModules().load<Client>(CLIENT);
   // The client reads the real time, so the service has to stand there too.
   const s = await setup(respond, { now: Date.now() });
   const server = await listen(s.service, 'http://127.0.0.1:0');

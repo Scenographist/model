@@ -16,10 +16,10 @@ import { box } from '../../scene/support.ts';
 export interface Refused { readonly id: string; readonly what: string; readonly at: string; readonly code: string }
 export interface Interruption { readonly place: string; readonly what: string; readonly asked: number; readonly then: string }
 export interface Fixture {
-  readonly schema: string; readonly product: { readonly pinned: string; readonly adapter: { readonly pullRequest: number; readonly file: string } }; readonly locks: readonly string[];
+  readonly schema: string; readonly product: { readonly pinned: string; readonly adapter: { readonly pullRequest: number; readonly file: string } }; readonly outcome: string; readonly locks: readonly string[];
   readonly scene: { readonly id: string; readonly project: string; readonly revision: number; readonly pillar: { x: number; z: number }; readonly case: { x: number; y: number; z: number } };
   readonly request: { readonly text: string; readonly metres: number }; readonly expected: { readonly object: string; readonly gapM: number; readonly slideM: number; readonly toleranceM: number };
-  readonly cases: readonly Refused[]; readonly again: { readonly asked: number; readonly sameBytes: boolean }; readonly interruptions: readonly Interruption[]; readonly measured: { readonly cold: number; readonly warm: number };
+  readonly cases: readonly Refused[]; readonly rail: { readonly cases: readonly { readonly id: string; readonly what: string; readonly status: number; /** What the service said, or the kind of row. */ readonly code: string | null }[] }; readonly again: { readonly asked: number; readonly sameBytes: boolean }; readonly interruptions: readonly Interruption[]; readonly measured: { readonly cold: number; readonly warm: number };
 }
 export const FIXTURE_FILE = 'contracts/testing/design-request.v1.json';
 export const fixture = JSON.parse(readFileSync(new URL(`../../../${FIXTURE_FILE}`, import.meta.url), 'utf8')) as Fixture;
