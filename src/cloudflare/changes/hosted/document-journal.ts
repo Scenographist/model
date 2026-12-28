@@ -21,6 +21,10 @@ export interface DocumentRules<C extends { readonly kind: string }> {
   problem(change: C, thinned: boolean): string | null;
   /** Takes it in, and gives the ref of its document. */
   apply(change: C): string;
+  /** What has to be known about everything that was ever dropped, as small as it can be. It goes into the line that says so. */
+  carry?(dropped: ReadonlySet<string>): unknown;
+  /** Takes that in again. False when it has another form. */
+  carried?(value: unknown): boolean;
 }
 type Line = { readonly text: string; readonly ref: string | null };
 const RETIRED = 'retired';
@@ -58,7 +62,7 @@ export class DocumentJournal<C extends { readonly kind: string }> {
       if (!isPlainObject(line) || canonicalJson(line) !== text) throw j.#damaged;
       const { digest, ...body } = line, { seq, previous, ...change } = body;
       if (seq !== j.#seq || previous !== j.#last || typeof digest !== 'string' || digestJson(body) !== digest) throw j.#damaged;
-      if (change['kind'] === RETIRED) { if (Object.keys(change).length !== 2 || typeof change['front'] !== 'string') throw j.#damaged; vouched = change['front']; j.#add(null, digest, text); } else {
+      if (change['kind'] === RETIRED) { if (Object.keys(change).length !== (rules.carried ? 3 : 2) || typeof change['front'] !== 'string' || rules.carried?.(change['carry']) === false) throw j.#damaged; vouched = change['front']; j.#add(null, digest, text); } else {
         if (rules.problem(change as unknown as C, i < thinnedTo) !== null) throw j.#damaged;
         j.#add(rules.apply(change as unknown as C), digest, text);
       }
@@ -107,7 +111,7 @@ export class DocumentJournal<C extends { readonly kind: string }> {
       if (dropped.size === 0) return { dropped: 0, heldBy };
       const rest = this.#lines.slice(cut), { digest } = JSON.parse(this.#lines[cut - 1]!.text) as { digest: string }, { start, retired } = this.#header;
       // In the same swap, so that the header and the line that vouches for it cannot part.
-      const header: JournalHeader = { ...this.#header, start: { seq: start.seq + cut, previous: digest }, retired: retired + cut }, made = this.#line({ kind: RETIRED, front: frontOf(header) });
+      const header: JournalHeader = { ...this.#header, start: { seq: start.seq + cut, previous: digest }, retired: retired + cut }, made = this.#line({ kind: RETIRED, front: frontOf(header), ...(this.#rules.carry ? { carry: this.#rules.carry(dropped) } : {}) });
       try { await this.#store.replace(header, [...rest.map((l) => l.text), made.text], this.#last); } catch { this.#halted = true; throw this.#stopped; }
       this.#header = header; this.#lines = rest;
       gone(dropped);

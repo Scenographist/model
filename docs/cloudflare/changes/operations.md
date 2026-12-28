@@ -161,6 +161,7 @@ Shown by: "a stop, a revoked approver and a revoked session during the last chec
 | Cancelling, time limits, limits on calls at once | `tests/cloudflare/mcp/server/gateway.test.ts` |
 | Long jobs and their progress. A client asks `job.get`. The server sends no `notifications/progress` | `tests/cloudflare/mcp/jobs/manager.test.ts` |
 | Approval before a job, and again before it is sent | `tests/cloudflare/mcp/host/host.test.ts` |
+| Releases, edge changes and recoveries as jobs | `tests/cloudflare/changes/hosted/executor-jobs.test.ts` |
 | Audit references | `tests/cloudflare/mcp/host/adapters.test.ts` |
 
 A real Claude Code 2.1.358 was run against the fixture server without a network, with a
@@ -182,9 +183,9 @@ development account (3), production (4). **3 and 4 have not started anywhere.**
 | Edge executor (#98) | yes | yes | all but Access, which runs only alone | no | no |
 | Recovery (#99) | yes | yes | Worker and Pages rollback, Worker promotion. Cases survive a restart | no | no |
 | Reconciliation desk (#99, #100) | yes | yes | yes | no | no |
-| Jobs (#100) | yes | yes | yes, with the changes of queues and consumers (#97). The other executors need a line of wiring and a test of their own | no | no |
+| Jobs (#100) | yes | yes | yes, with the changes of all four executors (#96 to #99) | no | no |
 | Clients (#101) | yes | yes | Claude Code without a model. Codex blocked | no | no |
-| Incident repair (#107) | yes | yes | one queue in development | no | no |
+| Incident repair (#107) | yes | yes | one queue in development, with evidence from the ledger and simulated metrics. Incidents survive a restart | no | no |
 | Controlled autonomy (#108) | yes | yes | no, it only refreshes a simulated inventory | no | no |
 
 Four things are missing before category 3: an independent review by a person, a

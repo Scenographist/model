@@ -1,7 +1,8 @@
 // One process that serves an agent over MCP and carries out its real changes as jobs.
 import assert from 'node:assert/strict';
-import { changeJobs, type Carry, knowsApproval } from '../../../../src/cloudflare/changes/hosted/index.ts';
-import { applyState } from '../../../../src/cloudflare/changes/state-changes/index.ts';
+import { carries, changeJobs, type Carry, knowsApproval, type ReleaseDocuments } from '../../../../src/cloudflare/changes/hosted/index.ts';
+import type { Kind } from '../../../../src/cloudflare/changes/planner/index.ts';
+import type { ManualClock } from '../../../../src/core/clock.ts';
 import { type JournalStore, MemoryJournal } from '../../../../src/cloudflare/identity/audit/index.ts';
 import type { TrustedSession } from '../../../../src/cloudflare/identity/profile/index.ts';
 import { authorityTargets } from '../../../../src/cloudflare/mcp/jobs/host.ts';
@@ -18,12 +19,15 @@ export const MINUTE = 60_000, flush = (): Promise<void> => new Promise((r) => se
 export type Queues = Awaited<ReturnType<typeof openQueues>>;
 let ids = 0;
 /** The server of one process: its gateway, its queue and its worker, on the changes of `h`. */
-export async function serve(q: Queues, h: HostedWorld, store: JournalStore, carried?: Carry) {
-  const { clock } = q.w, { authority } = h.p.t, { engine } = h.p, sessions = new HostSessions(authority, clock), newId = (): string => `job${String(++ids).padStart(29, '0')}`;
+export function serve(q: Queues, h: HostedWorld, store: JournalStore, carried?: Carry) {
+  return serveChanges({ clock: q.w.clock, h, store, carry: carried ? new Map([['queue', carried], ['queue.consumer', carried]]) : carries({ hosted: h.hosted, state: (s) => q.over(h, s) }) });
+}
+/** The same for any executor. `documents` lets an agent name its releases. */
+export async function serveChanges({ clock, h, store, carry, documents }: { readonly clock: ManualClock; readonly h: HostedWorld; readonly store: JournalStore; readonly carry: ReadonlyMap<Kind, Carry>; readonly documents?: ReleaseDocuments }) {
+  const { authority } = h.p.t, { engine } = h.p, sessions = new HostSessions(authority, clock), newId = (): string => `job${String(++ids).padStart(29, '0')}`;
   const queue = await JobJournal.open({ store, clock, project: h.ledger.project, environment: h.ledger.environment }), reader = h.session();
-  const carry: Carry = carried ?? ((s, plan, grantRef, { requestId: id }) => applyState(plan, grantRef, { requestId: id }, q.over(h, s)));
-  const adapter = changeJobs({ hosted: h.hosted, plans: h.plans, authority, engine, clock, ledger: h.ledger, sessions, queue, reader: () => reader, carry: new Map([['queue', carry], ['queue.consumer', carry]]) }), approved = knowsApproval(engine, sessions);
-  const policy = enginePolicy({ engine, authority, catalog, sessions, plan: h.changes.ports.plan, knows: (s, ref) => approved(s, ref) || manager.knows(s, ref) }), audit = ledgerAudit(h.ledger, () => authority.challenge().policyRevision);
+  const adapter = changeJobs({ hosted: h.hosted, plans: h.plans, authority, engine, clock, ledger: h.ledger, sessions, queue, reader: () => reader, carry }), approved = knowsApproval(engine, sessions);
+  const policy = enginePolicy({ engine, authority, catalog, sessions, plan: h.changes.ports.plan, knows: (s, ref) => approved(s, ref) || manager.knows(s, ref) || documents?.knows(s, ref) === true }), audit = ledgerAudit(h.ledger, () => authority.challenge().policyRevision);
   const manager: JobManager = new JobManager({ clock, policy, holds: sessions.holds, audit, ledger: queue, adapter, targets: authorityTargets(authority, sessions), newId });
   const broker: BrokerPort = { call: (e, s) => manager.get(String(e.input['jobRef']), String(e.input['target']), s, String(e.input['requestId']), 'ref_job-get-has-no-own') }, registry = compileRegistry(fromCatalog(catalog, h.ledger.environment));
   const connect = (real: TrustedSession) => {
