@@ -168,6 +168,11 @@ test('a throttled read waits as asked, and never past its deadline', async () =>
   const long = scripted([throttled('60')]);
   const r = await long.run(DNS);
   assert.deepEqual([said(r), r.error!.retryAfterMs, long.sent.length, long.clock.now() - Date.parse('2026-01-01') < 1000], [['unavailable', 'THROTTLED', true, []], 60_000, 1, true]);
+  // A provider that is down may say when to come back, and otherwise nobody guesses.
+  for (const [headers, wait] of [[{ 'retry-after': '60' }, 60_000], [{}, undefined]] as const) {
+    const down = await scripted(Array.from({ length: 3 }, () => ({ status: 503, headers }))).run(DNS);
+    assert.deepEqual([said(down), down.error!.retryAfterMs], [['unavailable', 'UNAVAILABLE', true, []], wait]);
+  }
   // The same credential stays quiet until then, also for another call.
   const again = await long.run(BUCKETS, params(2));
   assert.deepEqual([again.error!.code, long.sent.length], ['THROTTLED', 1]);
