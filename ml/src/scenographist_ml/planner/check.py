@@ -90,6 +90,25 @@ def measure(solver: Solver, name: str = "validation") -> dict[str, Json]:
     }  # fmt: skip
 
 
+def journeys(solver: Solver) -> list[dict[str, Json]]:
+    """The first proposal for each kind of task, as somebody who has to carry it out and take it back needs it."""
+    out: dict[str, dict[str, Json]] = {}
+    for name in ("validation", "challenge"):
+        for s, kind, _ in tasks_of(name)[0]:
+            q = request_of(s)
+            if q is None or kind in out:
+                continue
+            live = Live(revision_of(q.task), DOCUMENT, 1)
+            made = run(q, Outside(lambda live=live: live, lambda *_: "synthetic", solver))  # type: ignore[misc]
+            if made.status == "proposed":
+                body = made.body
+                out[kind] = {
+                    "kind": kind, "scene": q.task.scene.to_json(), "cueTicks": dict(q.task.timing.cues), "candidateId": body["candidateId"],
+                    "edit": body["edit"], "cues": body["cues"], "wishes": body["wishes"],
+                }  # fmt: skip
+    return [out[k] for k in sorted(out)]
+
+
 def _holds(q: Request, chosen: Mapping[str, Any]) -> bool:
     c = read_candidate({k: v for k, v in chosen.items() if k in ("id", "ops", "cues")})
     return judge(q.task, c).feasible and not open_questions(q.task, c)

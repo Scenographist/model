@@ -112,6 +112,8 @@ git worktree add --detach ../cue-data-v1 e8567284 && cd ../cue-data-v1/ml && uv 
 
 The formula uses the same distances that a baseline can compute. **It tests ranking code. A ranker that learns it has learned the formula, not what a designer prefers.** The records for people's choices have a reader, but no permission to read any. A useful training set needs them, with consent, through the research intake.
 
+How an expert's accepted edit becomes such a comparison, and what the owner has to supply for it: [expert pairs](expert-pairs.md).
+
 ## The same rules as the product
 
 `tests/ml/scene-cue-parity.test.ts` runs the product's own code at the pin on the fixture: ids, checks, features and splits agree for the product's own rules. It needs a clone of the product, see [the product tests](../product-tests.md). The lines of sight are checked against 4,000 small steps along each line.

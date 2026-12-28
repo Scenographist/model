@@ -137,6 +137,24 @@ describe('killed and started again', { concurrency: 3 }, () => {
     assert.equal(host.asked, 1);
   });
 
+  // A cancellation of a run that has begun is a line of its own, and the end of the run another one.
+  for (const place of ['cancelled-before', 'cancelled-half', 'cancelled-written', 'cancelled-durable', 'settled-before', 'settled-half', 'settled-written', 'settled-durable']) it(`killed at ${place} while a running request is cancelled: it never runs again`, async (t) => {
+    const host = new Host(t), first = await host.start({ hang: true, die: place }), call = host.send(request());
+    while (host.asked === 0) await new Promise((r) => { setTimeout(r, 10); });
+    const told = await host.send(cancellation(), PATHS.cancel);
+    assert.equal(await first.ended, 'SIGKILL');
+    // Whoever cancelled may read "accepted" only when that was written.
+    if (place.startsWith('cancelled')) assert.equal(told, null);
+    assert.equal(await call, null);
+    for (let starts = 0; starts < 2; starts++) {
+      const next = await host.start(), again = (await host.send(request()))!;
+      // Only a written end tells how it ended. Before that it may have finished, and nobody guesses.
+      assert.deepEqual([again.status, again.code, again.signed], [409, /^settled-(written|durable)/.test(place) ? 'ALREADY_CANCELLED' : 'OUTCOME_UNKNOWN', true]);
+      assert.equal(host.asked, 1);
+      await next.kill();
+    }
+  });
+
   it('two accounts with the same ids stay apart after a restart', async (t) => {
     const host = new Host(t), first = await host.start({ die: 'response' });
     await host.send(request());

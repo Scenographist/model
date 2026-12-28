@@ -224,6 +224,45 @@ def test_a_fault_in_the_geometry_is_found_by_its_own_check(fault: str, width: in
     assert codes <= set(out["codes"]), out["codes"]
 
 
+def rolled(s: dict[str, Any], degrees: float) -> dict[str, Any]:
+    a, m = math.radians(degrees), np.array(s["camera"]["worldFromCamera"])
+    m[:3, :3] = m[:3, :3] @ np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+    return r.changed(s, camera={**s["camera"], "worldFromCamera": m.tolist()})
+
+
+@pytest.mark.parametrize("name", SCENES)
+def test_a_moved_camera_is_told_from_a_changed_scene(name: str) -> None:
+    s, c = scene(name), right(name)
+    aside = r.why_different(CONTRACT, s, shown_as(c, moved_camera(s, 0.2)))
+    assert (aside["cause"], aside["movedMetres"]) == ("camera", pytest.approx(0.2, abs=0.002))
+    assert aside["turnedDegrees"] < 0.1
+    turned = r.why_different(CONTRACT, s, shown_as(c, rolled(s, 5)))
+    assert (turned["cause"], turned["turnedDegrees"]) == ("camera", pytest.approx(5, abs=0.05))
+    assert turned["movedMetres"] < 0.01
+
+
+def test_a_shifted_lens_is_found_and_not_called_a_moved_camera() -> None:
+    s = scene("tilted")
+    middle = r.changed(s, camera={**s["camera"], "cx": 160, "cy": 120})
+    out = r.why_different(CONTRACT, s, shown_as(right("tilted"), middle))
+    assert out["cause"] == "camera and lens"
+    assert out["lensPixels"] == {"fx": pytest.approx(0, abs=0.5), "cx": pytest.approx(11.5, abs=0.5), "cy": pytest.approx(-11.25, abs=0.5)}
+
+
+@pytest.mark.parametrize("fault", [f for f in FAULTS if not f.startswith("camera moved")])
+def test_no_camera_is_blamed_for_another_fault(fault: str) -> None:
+    name, spoil, _ = FAULTS[fault]
+    s = scene(name)
+    assert r.why_different(CONTRACT, s, spoil(s, right(name)))["cause"] == "open"
+
+
+def test_a_moved_object_and_a_moved_camera_together_stay_open() -> None:
+    s, c = scene("stage"), right("stage")
+    both = moved_camera(without(s, "lamp housing"), 0.1)
+    assert r.why_different(CONTRACT, s, shown_as(c, both))["cause"] == "open"
+    assert r.why_different(CONTRACT, s, replace(c, depth=None))["cause"] == "open"
+
+
 def test_the_measures_say_how_far() -> None:
     s, c = scene("tilted"), right("tilted", 320)
     assert judge(s, replace(c, depth=c.depth * np.float32(1000)))["geometry"]["depth"]["scale"] == pytest.approx(1000, rel=1e-4)

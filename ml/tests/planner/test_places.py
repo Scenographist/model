@@ -64,7 +64,27 @@ def test_no_draft_leaves_what_is_allowed() -> None:
         assert isinstance(op.value, tuple) and math.hypot(op.value[0] - 0.5, op.value[2] - 2.5) <= 2.0 + 1e-9
     assert not draft(HIDE, {"cover": Slide(0.4)}, lambda: None).kept
     corner = draft(HIDE, {"cover": Slide(4.0, (0.0, -5.0, 6.0, 5.0))}, lambda: None).kept
-    assert corner and all(isinstance(o.value, tuple) and o.value[0] >= 0 for c in corner for o in c.ops)
+    assert corner and all(isinstance(o.value, tuple) and o.value[0] >= 0.6 - 1e-9 for c in corner for o in c.ops)
+
+
+@pytest.mark.parametrize("turn", [0.0, 90.0, 30.0])
+def test_all_of_a_thing_stays_in_its_area(turn: float) -> None:
+    """Its middle alone is not enough (found by Session 5)."""
+    scene = replace(ROOM, objects=tuple(replace(o, rotation=(0.0, turn, 0.0)) if o.id == "cover" else o for o in ROOM.objects))
+    t = replace(HIDE, scene=scene)
+    free = draft(t, {"cover": Slide(4.0)}, lambda: None).kept
+    at = free[0].ops[0].value
+    assert isinstance(at, tuple)
+    # By hand: a box of 1.2 by 2.2 m, turned.
+    c, s = abs(math.cos(math.radians(turn))), abs(math.sin(math.radians(turn)))
+    wide, deep = (1.2 * c + 2.2 * s) / 2, (1.2 * s + 2.2 * c) / 2
+
+    def kept(more: float) -> set[str]:
+        area = (at[0] - wide - more, at[2] - deep - more, at[0] + wide + more, at[2] + deep + more)
+        return {k.id for k in draft(t, {"cover": Slide(4.0, area)}, lambda: None).kept}
+
+    assert free[0].id in kept(0.001) and free[0].id not in kept(-0.001)
+    assert not draft(t, {"cover": Slide(4.0, (at[0] - 0.1, at[2] - 0.1, at[0] + 0.1, at[2] + 0.1))}, lambda: None).kept
 
 
 def test_drafts_are_few_and_apart_and_never_worse_than_no_change() -> None:
