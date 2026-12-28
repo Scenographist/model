@@ -133,7 +133,10 @@ test('sources are not mixed, and a perspective or text-only reference has no fla
 
 test('only an exact dimension with a unit is a dimension', () => {
   assert.deepEqual([readDimension('width 2400 mm'), readDimension('2.4 m'), readDimension('depth 50 cm')], [{ axis: 'width', metres: 2.4 }, { axis: null, metres: 2.4 }, { axis: 'depth', metres: 0.5 }]);
-  for (const text of ['4', '1,200 mm', '-4 m', '0 m', '4 ft', '4 m or so', 'about 4 m', '4 m\nwidth 5 m', '٤ m', '4e3 m', '99999 m', 'constructor 4 m']) assert.equal(readDimension(text), null, text);
+  const inches = (text: string): number | undefined => { const d = readDimension(text); return d ? Math.round(d.metres / 0.0254 * 64) / 64 : undefined; };
+  assert.deepEqual(["12'-6\"", "12' 6 1/2\"", "12' - 6\"", '12 ft 6 in', "12'", '18 in', '12′6″', 'depth 3 ft'].map(inches), [150, 150.5, 150, 150, 144, 18, 150, 36]);
+  assert.deepEqual([readDimension('2400', 'mm'), readDimension('2.4', 'm'), readDimension('3 m', 'mm')].map((d) => d?.metres), [2.4, 2.4, 3]);
+  for (const text of ['4', '1,200 mm', '-4 m', '0 m', '4 yd', '', 'width', "12'-13\"", "12'-6 5/4\"", '1/2 in', "12'6", '4 m or so', 'about 4 m', '4 m\nwidth 5 m', '٤ m', '4e3 m', '99999 m', 'constructor 4 m']) assert.equal(readDimension(text), null, text);
 });
 
 test('instructions inside an image are words and change nothing', () => {
