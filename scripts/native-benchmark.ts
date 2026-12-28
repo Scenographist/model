@@ -24,15 +24,16 @@ export function torus(n: number, m: number): Mesh {
   return { vertices, triangles };
 }
 const time = (f: () => unknown) => { const t = performance.now(), result = f(); return { ms: performance.now() - t, result }; };
-const middle = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+export const at = (xs: readonly number[], share: number) => [...xs].sort((a, b) => a - b)[Math.min(Math.floor(xs.length * share), xs.length - 1)]!;
+const middle = (xs: number[]) => at(xs, 0.5);
 
-if (process.argv[2] === 'one') {
+if (process.argv[1] === here && process.argv[2] === 'one') {
   // One reference measurement in a process of its own.
   const [n, m, what, repeats] = [Number(process.argv[3]), Number(process.argv[4]), process.argv[5]!, Number(process.argv[6])], mesh = torus(n, m), before = process.resourceUsage().maxRSS / 1024;
-  const f = { topology: () => { const t = topology(mesh); return { watertight: t.watertight, genus: t.genus }; }, volume: () => ({ volume: signedVolumeQ(mesh).toNumber() }), solid: () => ({ volume: solidDefect(mesh) === null ? signedVolumeQ(mesh).toNumber() : null }) }[what]!;
+  const f = { topology: () => topology(mesh), volume: () => ({ volume: signedVolumeQ(mesh).toNumber() }), solid: () => ({ volume: solidDefect(mesh) === null ? signedVolumeQ(mesh).toNumber() : null }) }[what]!;
   const runs = Array.from({ length: repeats }, () => time(f));
-  console.log(JSON.stringify({ faces: mesh.triangles.length, what, repeats, p50: middle(runs.map((r) => r.ms)), meshMb: before, peakMb: process.resourceUsage().maxRSS / 1024, ...(runs[0]!.result as object) }));
-} else {
+  console.log(JSON.stringify({ faces: mesh.triangles.length, what, repeats, p50: middle(runs.map((r) => r.ms)), ...(repeats >= 20 ? { p95: at(runs.map((r) => r.ms), 0.95) } : {}), meshMb: before, peakMb: process.resourceUsage().maxRSS / 1024, ...(runs[0]!.result as object), ...(what === 'topology' ? { faces: mesh.triangles.length } : {}) }));
+} else if (process.argv[1] === here) {
   const most = Number(process.argv[2] ?? 100_000), file = process.argv[3], rows: unknown[] = [], calls: unknown[] = [], out = (command: string, args: string[]) => { const r = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status !== 0) throw new Error(`${command} ${args.join(' ')}: ${r.stderr}`); return JSON.parse(r.stdout) as Record<string, number>; };
   console.log(`${cpus()[0]!.model}, ${cpus().length} cores, ${(totalmem() / 2 ** 30).toFixed(0)} GB, Node ${process.version}`);
   console.log('| Faces | Question | Reference | Native p50 | p95 | Faces a second | Faster by | Reference peak | Native peak | Same answer |\n|---|---|---|---|---|---|---|---|---|---|');
