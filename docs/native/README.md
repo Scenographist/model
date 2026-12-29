@@ -1,6 +1,6 @@
 # Native kernels (#211)
 
-`native/` is a Rust workspace for calculations that were measured to be slow in TypeScript. TypeScript stays the reference and the default. Nothing in the product or in `src/` calls the native code yet.
+`native/` is a Rust workspace for calculations that were measured to be slow in TypeScript. TypeScript stays the reference and the default. The product does not call the native code. In this repository only the model service does, next to the TypeScript answer, which is the one that counts ([stages](../native-migration/cutover.md)).
 
 | Crate | Holds | Issue |
 |---|---|---|

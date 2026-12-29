@@ -14,14 +14,18 @@ const NONE: u32 = u32::MAX;
 fn three(x: &[f64], i: usize) -> P3 {
     [x[i], x[i + 1], x[i + 2]]
 }
-pub fn ask(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+pub(crate) fn index(f: &Frame, limits: &Limits, work: &mut Work) -> Result<BoxIndex> {
     let (numbers, layers) = (f64s(f.section(BOXES)?)?, u32s(f.section(LAYERS)?)?);
     let boxes = rows::<_, 6>(&numbers, BOXES)?.iter().map(|b| Aabb { min: three(b, 0), max: three(b, 3) }).collect();
     // One request is one content, so there is nothing that could be stale.
     let none = Digest([0; 32]);
     let key = SceneKey { project: String::new(), scene: String::new(), revision: 0, digest: none };
-    let index = BoxIndex::build(boxes, layers, Stamp { key, view: none }, limits, work)?;
-
+    BoxIndex::build(boxes, layers, Stamp { key, view: none }, limits, work)
+}
+pub fn ask(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+    answer(&index(f, limits, work)?, f, limits, work)
+}
+pub(crate) fn answer(index: &BoxIndex, f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
     let (kinds, numbers) = (u32s(f.section(KINDS)?)?, f64s(f.section(NUMBERS)?)?);
     let (kinds, numbers) = (rows::<_, 4>(&kinds, KINDS)?, rows::<_, 10>(&numbers, NUMBERS)?);
     if kinds.len() != numbers.len() {

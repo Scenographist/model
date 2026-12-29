@@ -323,13 +323,46 @@ impl Out {
     }
 }
 
+/// A scene that was read once, with the revision and the rights it was asked about with.
+#[derive(Debug)]
+pub(crate) struct Loaded {
+    scene: Scene,
+    key: SceneKey,
+    view: Digest,
+}
+impl Loaded {
+    pub(crate) fn key(&self) -> &SceneKey {
+        self.scene.key()
+    }
+    pub(crate) fn bytes(&self) -> usize {
+        self.scene.bytes()
+    }
+    /// The questions bring the texts that they name.
+    pub(crate) fn ask(&self, f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+        let texts = Texts::read(f, limits)?;
+        answer(&self.scene, &self.key, &self.view, &questions(f, &texts)?, limits, work)
+    }
+}
+pub(crate) fn load(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Loaded> {
+    let (input, key, view) = read(f, &Texts::read(f, limits)?, limits)?;
+    Ok(Loaded { scene: Scene::build(input, limits, work)?, key, view })
+}
 pub fn ask(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
     let texts = Texts::read(f, limits)?;
     let (input, key, view) = read(f, &texts, limits)?;
     let questions = questions(f, &texts)?;
-    let scene = Scene::build(input, limits, work)?;
+    answer(&Scene::build(input, limits, work)?, &key, &view, &questions, limits, work)
+}
+fn answer(
+    scene: &Scene,
+    key: &SceneKey,
+    view: &Digest,
+    questions: &[Query<'_>],
+    limits: &Limits,
+    work: &mut Work,
+) -> Result<Vec<Section>> {
     let mut out = Out::default();
-    for a in scene.ask(&key, &view, &questions, limits, work)? {
+    for a in scene.ask(key, view, questions, limits, work)? {
         out.answer(&a, limits)?;
     }
     Ok(vec![

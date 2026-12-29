@@ -8,10 +8,10 @@ import { MIN_TAIL_SAMPLES } from '../hardware/receipt.ts';
 
 export const MANIFEST_SCHEMA = 'scenographist-model.native-benchmark/v1';
 /** Never put together: a good number in one class says nothing about another one. */
-export const CLASSES = ['channel', 'geometry', 'gpu', 'tensor', 'inference', 'retrieval', 'ranker'] as const;
+export const CLASSES = ['channel', 'geometry', 'spatial', 'solver', 'tensor', 'planner', 'ranker', 'inference', 'retrieval', 'simulation', 'gpu', 'rendering'] as const;
 export type WorkClass = (typeof CLASSES)[number];
 /** What has to be there. Everything but `cpu` is looked for, never assumed. */
-export const NEEDS = ['cpu', 'torch', 'nvidia-gpu', 'apple-gpu', 'approved-weights', 'sealed-holdout'] as const;
+export const NEEDS = ['cpu', 'torch', 'software-gpu', 'nvidia-gpu', 'apple-gpu', 'blender', 'approved-weights', 'sealed-holdout'] as const;
 export type Need = (typeof NEEDS)[number];
 
 export interface Limit { readonly value: number; readonly why: string }
@@ -41,12 +41,14 @@ const text = { type: 'string', minLength: 1, maxLength: 400 }, whole = (minimum:
 const nullable = (s: unknown) => ({ oneOf: [{ type: 'null' }, s] }), limit = closed({ value: { type: 'number', exclusiveMinimum: 0 }, why: text });
 const some = (properties: Record<string, unknown>) => closed(properties, Object.keys(properties));
 const flag = { type: 'boolean' }, count = whole(0, 2 ** 31);
-const ANSWER = { same: flag, code: text, then: text, solid: flag, volume: { type: 'number' }, faces: count, edges: count, vertices: count, components: count, genus: count, watertight: flag };
+const ANSWER = { same: flag, code: text, then: text, solid: flag, volume: { type: 'number' }, faces: count, edges: count, vertices: count, components: count, genus: count, watertight: flag, status: text, hits: count, wrong: count, right: count, first: count, shown: count, within: { type: 'number', exclusiveMinimum: 0, maximum: 1 } };
+/** Numbers that say how large an input is. Each kind of input has its own names. */
+const SIZES = ['numbers', 'side', 'questions', 'pairs', 'budget', 'rows', 'length', 'width', 'declarations', 'withheld', 'lamps', 'triangles', 'rays'];
 const SCHEMA = closed({
   schema: { const: MANIFEST_SCHEMA }, version: text, about: text,
   workloads: { type: 'array', minItems: 1, maxItems: 100, items: closed({
     id: { type: 'string', pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }, class: { enum: [...CLASSES] }, task: nullable(text), question: text, needs: { type: 'array', minItems: 1, items: { enum: [...NEEDS] } },
-    input: nullable(closed({ make: text, size: some({ bytes: whole(0, 2 ** 30), outer: whole(3, 10_000), inner: whole(1, 10_000) }), sha256: { type: 'string', pattern: HEX64.source } })),
+    input: nullable(closed({ make: text, size: some({ bytes: whole(0, 2 ** 30), outer: whole(3, 10_000), inner: whole(1, 10_000), ...Object.fromEntries(SIZES.map((s) => [s, whole(1, 2 ** 24)])) }), sha256: { type: 'string', pattern: HEX64.source } })),
     expected: nullable(some(ANSWER)), baseline: nullable(text), warmup: whole(0, 100), samples: whole(1, 10_000), concurrency: whole(1, 64), timeoutMs: whole(1, 3_600_000),
     limits: closed({ p95Ms: limit, speedup: limit, peakBytes: limit }, ['p95Ms', 'speedup', 'peakBytes']), limitsSet: { enum: ['before any measurement', 'after a first look'] },
   }) },

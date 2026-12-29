@@ -1,0 +1,109 @@
+{
+ "schema": "sceno.model.layout-coverage-corrections/v1",
+ "about": "What was found about each case of cases.v1.json. Entries are only added. An original label is repeated here and never changed: the tasks do have an answer, but it moves something farther than the 3 m that the check allows. `reachNeededMetres` is the largest whole millimetre for which it is proved that no layout is allowed.",
+ "version": 1,
+ "on": "2026-12-28",
+ "cases": "f190fb2be8551022cca6d176f8fbb2b6de7828cb72c1288d4c7b3db3dc781782",
+ "entries": [
+  {
+   "case": "wca37b3b2e4b0.v1",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 3.0,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.0 or more."
+  },
+  {
+   "case": "w7599a08d401f.v0",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 4.02,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.02 or more."
+  },
+  {
+   "case": "w57da82c88b23.v1",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 4.0,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.0 or more."
+  },
+  {
+   "case": "w2e014cead705.v0",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 3.33,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.33 or more."
+  },
+  {
+   "case": "w2e014cead705.v1",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 3.33,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.33 or more."
+  },
+  {
+   "case": "w7f48ae5fe34d.v0",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 4.41,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.41 or more."
+  },
+  {
+   "case": "w7f48ae5fe34d.v1",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 4.41,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 4.41 or more."
+  },
+  {
+   "case": "w653d9d560dd0.v0",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "proved-infeasible",
+   "solverBefore": "search-exhausted",
+   "reachNeededMetres": 3.81,
+   "note": "o3 gets to x = 3.0 at most and has to be right of o2, which is at 3.81 or more."
+  },
+  {
+   "case": "w42190cf66919.v0",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "unsupported",
+   "solverBefore": "unsupported",
+   "reachNeededMetres": 3.17,
+   "note": "nothing that may move gets into the line from o1 to o2. The solver has no word for the rule hidden, so it does not say so itself; this proof is from scripts/layout-coverage.py."
+  },
+  {
+   "case": "w42190cf66919.v1",
+   "originalLabel": "rank",
+   "labelIs": "right",
+   "cause": "no-authorized-edit",
+   "solver": "unsupported",
+   "solverBefore": "unsupported",
+   "reachNeededMetres": 3.17,
+   "note": "nothing that may move gets into the line from o1 to o2. The solver has no word for the rule hidden, so it does not say so itself; this proof is from scripts/layout-coverage.py."
+  }
+ ]
+}

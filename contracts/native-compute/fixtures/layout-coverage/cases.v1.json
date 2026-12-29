@@ -1,0 +1,3879 @@
+{
+ "schema": "sceno.model.layout-coverage-cases/v1",
+ "about": "The ten tasks with an answer for which the planner of pull request 300 gave none, as they were frozen in the synthetic data of this repository. Positions are centres in metres, sizes are width, depth and height. `allowed` is not part of the tasks: `sceno-ml plan-check` sets it (REACH). `label` and `written` are the original ones and are never changed; corrections.v1.json says what was found.",
+ "source": {
+  "pull": 300,
+  "commit": "e2fbad778ba65193fb7dca134cad5bf69d70b0a4",
+  "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c"
+ },
+ "cases": [
+  {
+   "id": "wca37b3b2e4b0.v1",
+   "split": "validation",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    12.0,
+    8.56,
+    4.74
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -4.0,
+      0.55,
+      0.42
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      3.0,
+      0.55,
+      -1.03
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      -0.33
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.21
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-9aeabbeba4dac81b",
+     "moves": {
+      "o3": [
+       4.0,
+       0.55,
+       -0.33
+      ],
+      "o1": [
+       -3.61,
+       0.55,
+       0.42
+      ]
+     }
+    },
+    {
+     "id": "cand-2524a079910837a5",
+     "moves": {
+      "o3": [
+       4.0,
+       0.55,
+       -0.33
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -6,
+        -4.28
+       ],
+       [
+        6,
+        -4.28
+       ],
+       [
+        6,
+        4.28
+       ],
+       [
+        -6,
+        4.28
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -6,
+        -4.28
+       ],
+       [
+        6,
+        -4.28
+       ],
+       [
+        6,
+        4.28
+       ],
+       [
+        -6,
+        4.28
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -6,
+        -4.28
+       ],
+       [
+        3.49999,
+        -4.28
+       ],
+       [
+        3.49999,
+        4.28
+       ],
+       [
+        -6,
+        4.28
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        2.50001,
+        -4.28
+       ],
+       [
+        6,
+        -4.28
+       ],
+       [
+        6,
+        4.28
+       ],
+       [
+        2.50001,
+        4.28
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1.21,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 1,
+    "scene": {
+     "cues": [],
+     "id": "wca37b3b2e4b0",
+     "portals": [],
+     "revision": 1,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -6,
+         -4.28
+        ],
+        [
+         6,
+         -4.28
+        ],
+        [
+         6,
+         4.28
+        ],
+        [
+         -6,
+         4.28
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -4.5,
+         -0.08000000000000002
+        ],
+        [
+         -3.5,
+         -0.08000000000000002
+        ],
+        [
+         -3.5,
+         0.9199999999999999
+        ],
+        [
+         -4.5,
+         0.9199999999999999
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         2.5,
+         -1.53
+        ],
+        [
+         3.5,
+         -1.53
+        ],
+        [
+         3.5,
+         -0.53
+        ],
+        [
+         2.5,
+         -0.53
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         -0.8300000000000001
+        ],
+        [
+         0.5,
+         -0.8300000000000001
+        ],
+        [
+         0.5,
+         0.16999999999999998
+        ],
+        [
+         -0.5,
+         0.16999999999999998
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w7599a08d401f.v0",
+   "split": "validation",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    16.09,
+    7.32,
+    4.88
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -5.36,
+      0.55,
+      1.24
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      4.02,
+      0.55,
+      -0.0
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      -1.12
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.52
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-b020c40b4a2fb27e",
+     "moves": {
+      "o3": [
+       5.36,
+       0.55,
+       -1.12
+      ]
+     }
+    },
+    {
+     "id": "cand-18cc0b5ca6bea1b1",
+     "moves": {
+      "o3": [
+       4.36,
+       0.55,
+       -2.21
+      ]
+     }
+    },
+    {
+     "id": "cand-90d3610d622b3cb4",
+     "moves": {
+      "o3": [
+       5.24,
+       0.55,
+       -0.98
+      ]
+     }
+    },
+    {
+     "id": "cand-8294ec1a6aca8494",
+     "moves": {
+      "o3": [
+       5.36,
+       0.55,
+       -1.12
+      ],
+      "o1": [
+       -4.59,
+       0.55,
+       1.24
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -8.045,
+        -3.66
+       ],
+       [
+        8.045,
+        -3.66
+       ],
+       [
+        8.045,
+        3.66
+       ],
+       [
+        -8.045,
+        3.66
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -8.045,
+        -3.66
+       ],
+       [
+        8.045,
+        -3.66
+       ],
+       [
+        8.045,
+        3.66
+       ],
+       [
+        -8.045,
+        3.66
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -8.045,
+        -3.66
+       ],
+       [
+        4.51999,
+        -3.66
+       ],
+       [
+        4.51999,
+        3.66
+       ],
+       [
+        -8.045,
+        3.66
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        3.520009999999999,
+        -3.66
+       ],
+       [
+        8.045,
+        -3.66
+       ],
+       [
+        8.045,
+        3.66
+       ],
+       [
+        3.520009999999999,
+        3.66
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1.52,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 1,
+    "scene": {
+     "cues": [],
+     "id": "w7599a08d401f",
+     "portals": [],
+     "revision": 1,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -8.045,
+         -3.66
+        ],
+        [
+         8.045,
+         -3.66
+        ],
+        [
+         8.045,
+         3.66
+        ],
+        [
+         -8.045,
+         3.66
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -5.86,
+         0.74
+        ],
+        [
+         -4.86,
+         0.74
+        ],
+        [
+         -4.86,
+         1.74
+        ],
+        [
+         -5.86,
+         1.74
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         3.5199999999999996,
+         -0.5
+        ],
+        [
+         4.52,
+         -0.5
+        ],
+        [
+         4.52,
+         0.5
+        ],
+        [
+         3.5199999999999996,
+         0.5
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         -1.62
+        ],
+        [
+         0.5,
+         -1.62
+        ],
+        [
+         0.5,
+         -0.6200000000000001
+        ],
+        [
+         -0.5,
+         -0.6200000000000001
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w57da82c88b23.v1",
+   "split": "validation",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    15.99,
+    8.3,
+    3.44
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -5.33,
+      0.55,
+      -1.21
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      4.0,
+      0.55,
+      0.43
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      0.38
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.09
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-b24c63998226385a",
+     "moves": {
+      "o3": [
+       5.54,
+       0.55,
+       0.19
+      ]
+     }
+    },
+    {
+     "id": "cand-13b7cc859afe81f5",
+     "moves": {
+      "o3": [
+       5.33,
+       0.55,
+       0.38
+      ],
+      "o1": [
+       -4.89,
+       0.55,
+       -1.21
+      ]
+     }
+    },
+    {
+     "id": "cand-57ada1dea69cd980",
+     "moves": {
+      "o3": [
+       5.33,
+       0.55,
+       0.38
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -7.995,
+        -4.15
+       ],
+       [
+        7.995,
+        -4.15
+       ],
+       [
+        7.995,
+        4.15
+       ],
+       [
+        -7.995,
+        4.15
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -7.995,
+        -4.15
+       ],
+       [
+        7.995,
+        -4.15
+       ],
+       [
+        7.995,
+        4.15
+       ],
+       [
+        -7.995,
+        4.15
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -7.995,
+        -4.15
+       ],
+       [
+        4.49999,
+        -4.15
+       ],
+       [
+        4.49999,
+        4.15
+       ],
+       [
+        -7.995,
+        4.15
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        3.5000099999999996,
+        -4.15
+       ],
+       [
+        7.995,
+        -4.15
+       ],
+       [
+        7.995,
+        4.15
+       ],
+       [
+        3.5000099999999996,
+        4.15
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1.09,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 2,
+    "scene": {
+     "cues": [],
+     "id": "w57da82c88b23",
+     "portals": [],
+     "revision": 2,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -7.995,
+         -4.15
+        ],
+        [
+         7.995,
+         -4.15
+        ],
+        [
+         7.995,
+         4.15
+        ],
+        [
+         -7.995,
+         4.15
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -5.83,
+         -1.71
+        ],
+        [
+         -4.83,
+         -1.71
+        ],
+        [
+         -4.83,
+         -0.71
+        ],
+        [
+         -5.83,
+         -0.71
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         3.5,
+         -0.07
+        ],
+        [
+         4.5,
+         -0.07
+        ],
+        [
+         4.5,
+         0.9299999999999999
+        ],
+        [
+         3.5,
+         0.9299999999999999
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         -0.12
+        ],
+        [
+         0.5,
+         -0.12
+        ],
+        [
+         0.5,
+         0.88
+        ],
+        [
+         -0.5,
+         0.88
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w2e014cead705.v0",
+   "split": "validation",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    13.31,
+    8.74,
+    4.35
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -4.44,
+      0.55,
+      0.89
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      3.33,
+      0.55,
+      -0.39
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      0.48
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.15
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-bcc9cdb74a0e98b7",
+     "moves": {
+      "o3": [
+       4.44,
+       0.55,
+       0.48
+      ]
+     }
+    },
+    {
+     "id": "cand-3c2e3d747066181a",
+     "moves": {
+      "o3": [
+       4.44,
+       0.55,
+       0.48
+      ],
+      "o1": [
+       -4.11,
+       0.55,
+       0.89
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        4.37
+       ],
+       [
+        -6.655,
+        4.37
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        4.37
+       ],
+       [
+        -6.655,
+        4.37
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -6.655,
+        -4.37
+       ],
+       [
+        3.82999,
+        -4.37
+       ],
+       [
+        3.82999,
+        4.37
+       ],
+       [
+        -6.655,
+        4.37
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        2.83001,
+        -4.37
+       ],
+       [
+        6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        4.37
+       ],
+       [
+        2.83001,
+        4.37
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1.15,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 3,
+    "scene": {
+     "cues": [],
+     "id": "w2e014cead705",
+     "portals": [],
+     "revision": 3,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -6.655,
+         -4.37
+        ],
+        [
+         6.655,
+         -4.37
+        ],
+        [
+         6.655,
+         4.37
+        ],
+        [
+         -6.655,
+         4.37
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -4.94,
+         0.39
+        ],
+        [
+         -3.9400000000000004,
+         0.39
+        ],
+        [
+         -3.9400000000000004,
+         1.3900000000000001
+        ],
+        [
+         -4.94,
+         1.3900000000000001
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         2.83,
+         -0.89
+        ],
+        [
+         3.83,
+         -0.89
+        ],
+        [
+         3.83,
+         0.10999999999999999
+        ],
+        [
+         2.83,
+         0.10999999999999999
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         -0.020000000000000018
+        ],
+        [
+         0.5,
+         -0.020000000000000018
+        ],
+        [
+         0.5,
+         0.98
+        ],
+        [
+         -0.5,
+         0.98
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w2e014cead705.v1",
+   "split": "validation",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    13.31,
+    8.74,
+    4.35
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -4.44,
+      0.55,
+      0.89
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      3.33,
+      0.55,
+      -0.39
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      0.48
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.15
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-bcc9cdb74a0e98b7",
+     "moves": {
+      "o3": [
+       4.44,
+       0.55,
+       0.48
+      ]
+     }
+    },
+    {
+     "id": "cand-b9b5bce0c2178ffc",
+     "moves": {
+      "o3": [
+       4.64,
+       0.55,
+       0.33
+      ]
+     }
+    },
+    {
+     "id": "cand-7f8ac3668de1a390",
+     "moves": {
+      "o3": [
+       4.44,
+       0.55,
+       0.48
+      ],
+      "o1": [
+       -4.07,
+       0.55,
+       0.89
+      ]
+     }
+    },
+    {
+     "id": "cand-359f00184ca77818",
+     "moves": {
+      "o3": [
+       4.44,
+       0.55,
+       -0.51
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        4.37
+       ],
+       [
+        -6.655,
+        4.37
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        4.37
+       ],
+       [
+        -6.655,
+        4.37
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -6.655,
+        -4.37
+       ],
+       [
+        3.82999,
+        -4.37
+       ],
+       [
+        3.82999,
+        4.37
+       ],
+       [
+        -6.655,
+        4.37
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        2.83001,
+        -4.37
+       ],
+       [
+        6.655,
+        -4.37
+       ],
+       [
+        6.655,
+        4.37
+       ],
+       [
+        2.83001,
+        4.37
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1.15,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 3,
+    "scene": {
+     "cues": [],
+     "id": "w2e014cead705",
+     "portals": [],
+     "revision": 3,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -6.655,
+         -4.37
+        ],
+        [
+         6.655,
+         -4.37
+        ],
+        [
+         6.655,
+         4.37
+        ],
+        [
+         -6.655,
+         4.37
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -4.94,
+         0.39
+        ],
+        [
+         -3.9400000000000004,
+         0.39
+        ],
+        [
+         -3.9400000000000004,
+         1.3900000000000001
+        ],
+        [
+         -4.94,
+         1.3900000000000001
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         2.83,
+         -0.89
+        ],
+        [
+         3.83,
+         -0.89
+        ],
+        [
+         3.83,
+         0.10999999999999999
+        ],
+        [
+         2.83,
+         0.10999999999999999
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         -0.020000000000000018
+        ],
+        [
+         0.5,
+         -0.020000000000000018
+        ],
+        [
+         0.5,
+         0.98
+        ],
+        [
+         -0.5,
+         0.98
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w7f48ae5fe34d.v0",
+   "split": "test",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    17.65,
+    9.15,
+    4.0
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -5.88,
+      0.55,
+      -0.43
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      4.41,
+      0.55,
+      0.02
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      0.65
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.0
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-d8ec9a390e8da99f",
+     "moves": {
+      "o3": [
+       5.88,
+       0.55,
+       0.65
+      ]
+     }
+    },
+    {
+     "id": "cand-6eb876e69da55078",
+     "moves": {
+      "o3": [
+       6.0,
+       0.55,
+       1.63
+      ]
+     }
+    },
+    {
+     "id": "cand-0eff61137b37b296",
+     "moves": {
+      "o3": [
+       6.0,
+       0.55,
+       0.8
+      ]
+     }
+    },
+    {
+     "id": "cand-ca08249a22b1c90f",
+     "moves": {
+      "o3": [
+       5.88,
+       0.55,
+       0.65
+      ],
+      "o1": [
+       -5.34,
+       0.55,
+       -0.43
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        4.575
+       ],
+       [
+        -8.825,
+        4.575
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        4.575
+       ],
+       [
+        -8.825,
+        4.575
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -8.825,
+        -4.575
+       ],
+       [
+        4.9099900000000005,
+        -4.575
+       ],
+       [
+        4.9099900000000005,
+        4.575
+       ],
+       [
+        -8.825,
+        4.575
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        3.9100099999999998,
+        -4.575
+       ],
+       [
+        8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        4.575
+       ],
+       [
+        3.9100099999999998,
+        4.575
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 5,
+    "scene": {
+     "cues": [],
+     "id": "w7f48ae5fe34d",
+     "portals": [],
+     "revision": 5,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -8.825,
+         -4.575
+        ],
+        [
+         8.825,
+         -4.575
+        ],
+        [
+         8.825,
+         4.575
+        ],
+        [
+         -8.825,
+         4.575
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -6.38,
+         -0.9299999999999999
+        ],
+        [
+         -5.38,
+         -0.9299999999999999
+        ],
+        [
+         -5.38,
+         0.07
+        ],
+        [
+         -6.38,
+         0.07
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         3.91,
+         -0.48
+        ],
+        [
+         4.91,
+         -0.48
+        ],
+        [
+         4.91,
+         0.52
+        ],
+        [
+         3.91,
+         0.52
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         0.15000000000000002
+        ],
+        [
+         0.5,
+         0.15000000000000002
+        ],
+        [
+         0.5,
+         1.15
+        ],
+        [
+         -0.5,
+         1.15
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w7f48ae5fe34d.v1",
+   "split": "test",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    17.65,
+    9.15,
+    4.0
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -5.88,
+      0.55,
+      -0.43
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      4.41,
+      0.55,
+      0.02
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      0.65
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.0
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-9bf6b09fd883e34f",
+     "moves": {
+      "o3": [
+       6.9,
+       0.55,
+       0.32
+      ]
+     }
+    },
+    {
+     "id": "cand-058e6e66280519a1",
+     "moves": {
+      "o3": [
+       6.1,
+       0.55,
+       0.8
+      ]
+     }
+    },
+    {
+     "id": "cand-d8ec9a390e8da99f",
+     "moves": {
+      "o3": [
+       5.88,
+       0.55,
+       0.65
+      ]
+     }
+    },
+    {
+     "id": "cand-e1c08f443650f6d2",
+     "moves": {
+      "o3": [
+       5.88,
+       0.55,
+       0.65
+      ],
+      "o1": [
+       -5.26,
+       0.55,
+       -0.43
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        4.575
+       ],
+       [
+        -8.825,
+        4.575
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        4.575
+       ],
+       [
+        -8.825,
+        4.575
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -8.825,
+        -4.575
+       ],
+       [
+        4.9099900000000005,
+        -4.575
+       ],
+       [
+        4.9099900000000005,
+        4.575
+       ],
+       [
+        -8.825,
+        4.575
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        3.9100099999999998,
+        -4.575
+       ],
+       [
+        8.825,
+        -4.575
+       ],
+       [
+        8.825,
+        4.575
+       ],
+       [
+        3.9100099999999998,
+        4.575
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 5,
+    "scene": {
+     "cues": [],
+     "id": "w7f48ae5fe34d",
+     "portals": [],
+     "revision": 5,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -8.825,
+         -4.575
+        ],
+        [
+         8.825,
+         -4.575
+        ],
+        [
+         8.825,
+         4.575
+        ],
+        [
+         -8.825,
+         4.575
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -6.38,
+         -0.9299999999999999
+        ],
+        [
+         -5.38,
+         -0.9299999999999999
+        ],
+        [
+         -5.38,
+         0.07
+        ],
+        [
+         -6.38,
+         0.07
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         3.91,
+         -0.48
+        ],
+        [
+         4.91,
+         -0.48
+        ],
+        [
+         4.91,
+         0.52
+        ],
+        [
+         3.91,
+         0.52
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         0.15000000000000002
+        ],
+        [
+         0.5,
+         0.15000000000000002
+        ],
+        [
+         0.5,
+         1.15
+        ],
+        [
+         -0.5,
+         1.15
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w653d9d560dd0.v0",
+   "split": "test",
+   "family": "circulation",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o1",
+     "o3"
+    ],
+    "metres": 3
+   },
+   "room": [
+    15.23,
+    7.14,
+    3.18
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "box",
+     "position": [
+      -5.08,
+      0.55,
+      0.4
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o2",
+     "kind": "box",
+     "position": [
+      3.81,
+      0.55,
+      -0.17
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      0.0,
+      0.55,
+      -0.49
+     ],
+     "size": [
+      1.0,
+      1.0,
+      1.1
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    }
+   ],
+   "rules": [
+    {
+     "kind": "route-order",
+     "objects": [
+      "o1",
+      "o2",
+      "o3"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": 1.08
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-42c3bfe2bcf41bb9",
+     "moves": {
+      "o3": [
+       5.08,
+       0.55,
+       -0.49
+      ]
+     }
+    },
+    {
+     "id": "cand-76a984f85ed72c62",
+     "moves": {
+      "o3": [
+       4.85,
+       0.55,
+       0.17
+      ]
+     }
+    },
+    {
+     "id": "cand-191d2e67396f0490",
+     "moves": {
+      "o3": [
+       5.23,
+       0.55,
+       -0.67
+      ]
+     }
+    },
+    {
+     "id": "cand-f0c4a86f643e636b",
+     "moves": {
+      "o3": [
+       5.08,
+       0.55,
+       -0.49
+      ],
+      "o1": [
+       -4.53,
+       0.55,
+       0.4
+      ]
+     }
+    }
+   ],
+   "notSent": [],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o1",
+      "zone": [
+       [
+        -7.615,
+        -3.57
+       ],
+       [
+        7.615,
+        -3.57
+       ],
+       [
+        7.615,
+        3.57
+       ],
+       [
+        -7.615,
+        3.57
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -7.615,
+        -3.57
+       ],
+       [
+        7.615,
+        -3.57
+       ],
+       [
+        7.615,
+        3.57
+       ],
+       [
+        -7.615,
+        3.57
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-0",
+      "kind": "zone",
+      "object": "o1",
+      "zone": [
+       [
+        -7.615,
+        -3.57
+       ],
+       [
+        4.30999,
+        -3.57
+       ],
+       [
+        4.30999,
+        3.57
+       ],
+       [
+        -7.615,
+        3.57
+       ]
+      ]
+     },
+     {
+      "id": "rule-0/1",
+      "kind": "zone",
+      "object": "o3",
+      "zone": [
+       [
+        3.31001,
+        -3.57
+       ],
+       [
+        7.615,
+        -3.57
+       ],
+       [
+        7.615,
+        3.57
+       ],
+       [
+        3.31001,
+        3.57
+       ]
+      ]
+     },
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 1.08,
+      "objects": [
+       "o1",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 4,
+    "scene": {
+     "cues": [],
+     "id": "w653d9d560dd0",
+     "portals": [],
+     "revision": 4,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -7.615,
+         -3.57
+        ],
+        [
+         7.615,
+         -3.57
+        ],
+        [
+         7.615,
+         3.57
+        ],
+        [
+         -7.615,
+         3.57
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o1",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -5.58,
+         -0.09999999999999998
+        ],
+        [
+         -4.58,
+         -0.09999999999999998
+        ],
+        [
+         -4.58,
+         0.9
+        ],
+        [
+         -5.58,
+         0.9
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o2",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         3.31,
+         -0.67
+        ],
+        [
+         4.3100000000000005,
+         -0.67
+        ],
+        [
+         4.3100000000000005,
+         0.32999999999999996
+        ],
+        [
+         3.31,
+         0.32999999999999996
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      },
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.5,
+         -0.99
+        ],
+        [
+         0.5,
+         -0.99
+        ],
+        [
+         0.5,
+         0.010000000000000009
+        ],
+        [
+         -0.5,
+         0.010000000000000009
+        ]
+       ],
+       "role": "object",
+       "top": 1.1
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w42190cf66919.v0",
+   "split": "test",
+   "family": "game",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o3",
+     "o4"
+    ],
+    "metres": 3
+   },
+   "room": [
+    19.36,
+    11.63,
+    7.88
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "figure",
+     "position": [
+      -8.1,
+      0.875,
+      -0.86
+     ],
+     "size": [
+      0.5,
+      0.3,
+      1.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": true
+    },
+    {
+     "id": "o2",
+     "kind": "figure",
+     "position": [
+      8.1,
+      0.875,
+      -0.69
+     ],
+     "size": [
+      0.5,
+      0.3,
+      1.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": true
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      -0.46,
+      1.2,
+      3.6
+     ],
+     "size": [
+      1.08,
+      2.34,
+      2.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o4",
+     "kind": "box",
+     "position": [
+      0,
+      0.75,
+      -3.25
+     ],
+     "size": [
+      0.5,
+      0.5,
+      1.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o5",
+     "kind": "ramp",
+     "position": [
+      -4.84,
+      0.3,
+      -3.5
+     ],
+     "size": [
+      1.5,
+      1.0,
+      0.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": true
+    }
+   ],
+   "rules": [
+    {
+     "kind": "hidden",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o3",
+      "o1"
+     ],
+     "metres": 2.49
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o3",
+      "o2"
+     ],
+     "metres": 2.49
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-fbba51d5c90d1456",
+     "moves": {
+      "o3": [
+       -0.38,
+       1.2,
+       -0.61
+      ]
+     }
+    },
+    {
+     "id": "cand-d0227f1bdfd103e3",
+     "moves": {
+      "o3": [
+       0.68,
+       1.2,
+       -0.69
+      ]
+     }
+    },
+    {
+     "id": "cand-b861c7e7fd3d7e80",
+     "moves": {
+      "o3": [
+       0.55,
+       1.2,
+       -0.77
+      ]
+     }
+    },
+    {
+     "id": "cand-4a5cba77a80b9ff1",
+     "moves": {
+      "o3": [
+       0.55,
+       1.2,
+       -0.77
+      ],
+      "o4": [
+       0.27,
+       0.75,
+       -3.25
+      ]
+     }
+    }
+   ],
+   "notSent": [
+    "hidden"
+   ],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        5.815
+       ],
+       [
+        -9.68,
+        5.815
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o4",
+      "zone": [
+       [
+        -9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        5.815
+       ],
+       [
+        -9.68,
+        5.815
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 2.49,
+      "objects": [
+       "o3",
+       "o1"
+      ]
+     },
+     {
+      "id": "rule-2",
+      "kind": "separation",
+      "minM": 2.49,
+      "objects": [
+       "o3",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 2,
+    "scene": {
+     "cues": [],
+     "id": "w42190cf66919",
+     "portals": [],
+     "revision": 2,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -9.68,
+         -5.815
+        ],
+        [
+         9.68,
+         -5.815
+        ],
+        [
+         9.68,
+         5.815
+        ],
+        [
+         -9.68,
+         5.815
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -1,
+         2.43
+        ],
+        [
+         0.08000000000000002,
+         2.43
+        ],
+        [
+         0.08000000000000002,
+         4.77
+        ],
+        [
+         -1,
+         4.77
+        ]
+       ],
+       "role": "object",
+       "top": 2.4
+      },
+      {
+       "base": 0,
+       "id": "o4",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.25,
+         -3.5
+        ],
+        [
+         0.25,
+         -3.5
+        ],
+        [
+         0.25,
+         -3
+        ],
+        [
+         -0.25,
+         -3
+        ]
+       ],
+       "role": "object",
+       "top": 1.5
+      },
+      {
+       "base": 0,
+       "id": "o5",
+       "locked": true,
+       "opaque": true,
+       "outline": [
+        [
+         -5.59,
+         -4
+        ],
+        [
+         -4.09,
+         -4
+        ],
+        [
+         -4.09,
+         -3
+        ],
+        [
+         -5.59,
+         -3
+        ]
+       ],
+       "role": "object",
+       "top": 0.6
+      },
+      {
+       "base": 8.879999999999999,
+       "id": "o1",
+       "locked": true,
+       "opaque": true,
+       "outline": [
+        [
+         -8.35,
+         -1.01
+        ],
+        [
+         -7.85,
+         -1.01
+        ],
+        [
+         -7.85,
+         -0.71
+        ],
+        [
+         -8.35,
+         -0.71
+        ]
+       ],
+       "role": "object",
+       "top": 9.879999999999999
+      },
+      {
+       "base": 8.879999999999999,
+       "id": "o2",
+       "locked": true,
+       "opaque": true,
+       "outline": [
+        [
+         7.85,
+         -0.84
+        ],
+        [
+         8.35,
+         -0.84
+        ],
+        [
+         8.35,
+         -0.5399999999999999
+        ],
+        [
+         7.85,
+         -0.5399999999999999
+        ]
+       ],
+       "role": "object",
+       "top": 9.879999999999999
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "w42190cf66919.v1",
+   "split": "test",
+   "family": "game",
+   "label": "rank",
+   "allowed": {
+    "objects": [
+     "o3",
+     "o4"
+    ],
+    "metres": 3
+   },
+   "room": [
+    19.36,
+    11.63,
+    7.88
+   ],
+   "objects": [
+    {
+     "id": "o1",
+     "kind": "figure",
+     "position": [
+      -8.1,
+      0.875,
+      -0.86
+     ],
+     "size": [
+      0.5,
+      0.3,
+      1.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": true
+    },
+    {
+     "id": "o2",
+     "kind": "figure",
+     "position": [
+      8.1,
+      0.875,
+      -0.69
+     ],
+     "size": [
+      0.5,
+      0.3,
+      1.75
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": true
+    },
+    {
+     "id": "o3",
+     "kind": "box",
+     "position": [
+      -0.46,
+      1.2,
+      3.6
+     ],
+     "size": [
+      1.08,
+      2.34,
+      2.4
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o4",
+     "kind": "box",
+     "position": [
+      0,
+      0.75,
+      -3.25
+     ],
+     "size": [
+      0.5,
+      0.5,
+      1.5
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": false
+    },
+    {
+     "id": "o5",
+     "kind": "ramp",
+     "position": [
+      -4.84,
+      0.3,
+      -3.5
+     ],
+     "size": [
+      1.5,
+      1.0,
+      0.6
+     ],
+     "rotation": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "locked": true
+    }
+   ],
+   "rules": [
+    {
+     "kind": "hidden",
+     "objects": [
+      "o1",
+      "o2"
+     ],
+     "metres": null
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o3",
+      "o1"
+     ],
+     "metres": 2.49
+    },
+    {
+     "kind": "min-clearance",
+     "objects": [
+      "o3",
+      "o2"
+     ],
+     "metres": 2.49
+    }
+   ],
+   "written": [
+    {
+     "id": "cand-9e923a8765d423e6",
+     "moves": {
+      "o3": [
+       1.33,
+       1.2,
+       -0.03
+      ]
+     }
+    },
+    {
+     "id": "cand-b861c7e7fd3d7e80",
+     "moves": {
+      "o3": [
+       0.55,
+       1.2,
+       -0.77
+      ]
+     }
+    },
+    {
+     "id": "cand-2e16e3b2e58e9fb4",
+     "moves": {
+      "o3": [
+       0.55,
+       1.2,
+       -0.77
+      ],
+      "o4": [
+       0.43,
+       0.75,
+       -3.25
+      ]
+     }
+    },
+    {
+     "id": "cand-a3d188bf9a01dc41",
+     "moves": {
+      "o3": [
+       0.46,
+       1.2,
+       -0.75
+      ]
+     }
+    }
+   ],
+   "notSent": [
+    "hidden"
+   ],
+   "question": {
+    "budget": 2000,
+    "freedoms": [
+     {
+      "maxMoveM": 3,
+      "object": "o3",
+      "zone": [
+       [
+        -9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        5.815
+       ],
+       [
+        -9.68,
+        5.815
+       ]
+      ]
+     },
+     {
+      "maxMoveM": 3,
+      "object": "o4",
+      "zone": [
+       [
+        -9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        -5.815
+       ],
+       [
+        9.68,
+        5.815
+       ],
+       [
+        -9.68,
+        5.815
+       ]
+      ]
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "scale": 1,
+      "weight": 0.1
+     }
+    ],
+    "grid": 15,
+    "keep": 24,
+    "limits": [
+     {
+      "id": "rule-1",
+      "kind": "separation",
+      "minM": 2.49,
+      "objects": [
+       "o3",
+       "o1"
+      ]
+     },
+     {
+      "id": "rule-2",
+      "kind": "separation",
+      "minM": 2.49,
+      "objects": [
+       "o3",
+       "o2"
+      ]
+     }
+    ],
+    "outputs": {},
+    "revision": 2,
+    "scene": {
+     "cues": [],
+     "id": "w42190cf66919",
+     "portals": [],
+     "revision": 2,
+     "rooms": [
+      {
+       "id": "room",
+       "outline": [
+        [
+         -9.68,
+         -5.815
+        ],
+        [
+         9.68,
+         -5.815
+        ],
+        [
+         9.68,
+         5.815
+        ],
+        [
+         -9.68,
+         5.815
+        ]
+       ]
+      }
+     ],
+     "routes": [],
+     "scaleSource": "authored",
+     "schema": "sceno.model.route-scene/v1",
+     "solids": [
+      {
+       "base": 0,
+       "id": "o3",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -1,
+         2.43
+        ],
+        [
+         0.08000000000000002,
+         2.43
+        ],
+        [
+         0.08000000000000002,
+         4.77
+        ],
+        [
+         -1,
+         4.77
+        ]
+       ],
+       "role": "object",
+       "top": 2.4
+      },
+      {
+       "base": 0,
+       "id": "o4",
+       "locked": false,
+       "opaque": true,
+       "outline": [
+        [
+         -0.25,
+         -3.5
+        ],
+        [
+         0.25,
+         -3.5
+        ],
+        [
+         0.25,
+         -3
+        ],
+        [
+         -0.25,
+         -3
+        ]
+       ],
+       "role": "object",
+       "top": 1.5
+      },
+      {
+       "base": 0,
+       "id": "o5",
+       "locked": true,
+       "opaque": true,
+       "outline": [
+        [
+         -5.59,
+         -4
+        ],
+        [
+         -4.09,
+         -4
+        ],
+        [
+         -4.09,
+         -3
+        ],
+        [
+         -5.59,
+         -3
+        ]
+       ],
+       "role": "object",
+       "top": 0.6
+      },
+      {
+       "base": 8.879999999999999,
+       "id": "o1",
+       "locked": true,
+       "opaque": true,
+       "outline": [
+        [
+         -8.35,
+         -1.01
+        ],
+        [
+         -7.85,
+         -1.01
+        ],
+        [
+         -7.85,
+         -0.71
+        ],
+        [
+         -8.35,
+         -0.71
+        ]
+       ],
+       "role": "object",
+       "top": 9.879999999999999
+      },
+      {
+       "base": 8.879999999999999,
+       "id": "o2",
+       "locked": true,
+       "opaque": true,
+       "outline": [
+        [
+         7.85,
+         -0.84
+        ],
+        [
+         8.35,
+         -0.84
+        ],
+        [
+         8.35,
+         -0.5399999999999999
+        ],
+        [
+         7.85,
+         -0.5399999999999999
+        ]
+       ],
+       "role": "object",
+       "top": 9.879999999999999
+      }
+     ],
+     "units": "m"
+    },
+    "seed": 1
+   }
+  }
+ ]
+}

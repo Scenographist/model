@@ -106,7 +106,7 @@ test('the rules of the scene stand as the product says, kept, broken or without 
   const rules = [far('far', 10, 'plinth-a', 'plinth-b'), far('lamp', 5, 'plinth-a', 'lamp-1'), rule('wide', { kind: 'minimum-width', metres: 0.8, object: 'plinth-b' })];
   const live = exhibition(3, (s) => { (s.settings as Record<string, unknown>)['authoring-requirements/v1'] = rules; }), view = await viewOf(records({ live }));
   type Column = Uint32Array | Float64Array;
-  const send = async (v: View, questions: readonly SceneQuestion[], change: (tag: number, data: Column) => Column | null = (_, d) => d) => {
+  const send = async (v: View, questions: readonly SceneQuestion[], change: (tag: number, data: Column) => Column | null = (_, d) => d): Promise<NativeAnswer[] | string> => {
     const sections = nativeScene(v, questions).flatMap((x) => { const data = change(x.tag, x.data as Column); return data ? [{ ...x, data }] : []; });
     const [a] = await callNative(program!, [{ op: 'scene.ask', sections }]);
     return a!.what === 0 ? readAnswers(a!.sections) : a!.sections.get(1)!.bytes.toString();

@@ -61,6 +61,8 @@ test("a rule of the author is a fact with what it needs, and rests on the things
   // Who may not see one of the two learns of no rule, and that something was left out.
   const hiding = without("object:plinth-b"), less = await ready(await ports(await real(source, hiding), hiding, source), ask({ spatial: about }));
   assert.ok(codes(less).includes("native-not-found") && codes(less).includes("partial-view") && !JSON.stringify(less).includes('far out'), JSON.stringify(codes(less)));
+  const bare = await ready(await ports(await said([{ fact: { is: "rules", rules: [{ id: "far out", kept: "unknown", needed: 10, actual: null }] }, witnesses: [], complete: true }]), everything), ask({ spatial: [about[0]!] }));
+  assert.deepEqual([bare.items, codes(bare).includes("witness-missing")], [[], true]);
 });
 
 test("a hidden object is one that does not exist, and a list that hides something says so", native, async () => {

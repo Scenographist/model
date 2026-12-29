@@ -27,3 +27,23 @@ impl<'a> Mesh<'a> {
         self.triangles[f].map(|i| &self.vertices[i as usize])
     }
 }
+
+/// A mesh that owns its numbers and was checked once. Nothing can change it, so nothing has to be checked again.
+#[derive(Clone, Debug)]
+pub struct CheckedMesh {
+    vertices: Vec<P3>,
+    triangles: Vec<Tri>,
+}
+impl CheckedMesh {
+    pub fn new(vertices: Vec<P3>, triangles: Vec<Tri>, limits: &Limits) -> Result<CheckedMesh> {
+        Mesh::new(&vertices, &triangles, limits)?;
+        Ok(CheckedMesh { vertices, triangles })
+    }
+    pub fn view(&self) -> Mesh<'_> {
+        Mesh { vertices: &self.vertices, triangles: &self.triangles }
+    }
+    /// Memory that it keeps.
+    pub fn bytes(&self) -> usize {
+        self.vertices.capacity() * size_of::<P3>() + self.triangles.capacity() * size_of::<Tri>()
+    }
+}
