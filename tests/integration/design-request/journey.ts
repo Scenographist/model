@@ -16,6 +16,8 @@ import { EPOCH, fixture, type GalleryScene, GRANT, NOW } from './gallery.ts';
 
 export interface Step { readonly name: string; readonly status: string; readonly why: string | null }
 export interface Journey { readonly passed: boolean; readonly steps: readonly Step[] }
+export const completeJourney = (code: number | null, steps: readonly Step[]): boolean =>
+  code === 0 && steps.length === 26 && new Set(steps.map((step) => step.name)).size === 26 && steps.every((step) => step.status === 'passed');
 /** The places at which the service process ends itself: before and after it takes the request, with a plan, and with a signed answer. */
 export const DEATHS = ['claimed-before', 'scored', 'completed-before', 'response'];
 /** Longer than the slowest whole run seen, which was about a minute. */
@@ -113,6 +115,6 @@ export async function journey(programs: Programs, modules: string, say: (text: s
     if (!existsSync(report)) throw new Error(`the product's tests gave no report (${code}): ${text.slice(-3000)}`);
     const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as { testResults: { assertionResults: { title: string; status: string; failureMessages?: string[] }[] }[] };
     const steps = testResults.flatMap((f) => f.assertionResults.map((a) => ({ name: a.title, status: a.status, why: a.failureMessages?.[0]?.slice(0, 600) ?? null })));
-    return { passed: code === 0 && steps.length > 0 && steps.every((s) => s.status === 'passed'), steps };
+    return { passed: completeJourney(code, steps), steps };
   } finally { await close(); rmSync(dir, { recursive: true, force: true }); }
 }

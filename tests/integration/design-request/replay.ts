@@ -12,7 +12,7 @@ import { plannerDigest } from '../../../src/native-operations/planner.ts';
 import { content, Desk, Host, message, type Outcome, type Programs, type Shown } from './desk.ts';
 import { fixture, FIXTURE_FILE, gallery, type GalleryScene } from './gallery.ts';
 import { judgeEdit, type Outcome as SceneOutcome, outcomeProblems, sameScene } from './outcome.ts';
-import { hasRail, rail, type Rail } from './rail.ts';
+import { hasRail, rail, refusesImageBeforeDispatch, type Rail } from './rail.ts';
 import { installed, NOT_INSTALLED } from '../../service/client-modules.ts';
 
 export const REPORT = 'sceno.model.design-replay/v1';
@@ -42,7 +42,8 @@ export interface Report {
   readonly model: { readonly commit: string; readonly clean: boolean }; readonly product: { readonly run: 'pinned' | 'candidate'; readonly commit: string };
   readonly inputs: Readonly<Record<string, string>>; readonly machine: { readonly cpu: string; readonly cores: number; readonly node: string; readonly python: string };
   readonly boundaries: readonly Boundary[]; readonly runs: readonly Run[]; readonly interruptions: { readonly seed: string; readonly rounds: readonly Broken[] };
-  readonly measured: { readonly cold: Spread; readonly warm: Spread; readonly bytes: { readonly request: number; readonly reply: number }; readonly plannerQuestions: { readonly asked: number; readonly previews: number }; readonly peakBytes: Readonly<Record<string, number | null>> };
+  readonly imageRefusedBeforeDispatch: boolean | null;
+  readonly measured: { readonly cold: Spread; readonly warm: Spread; readonly bytes: { readonly request: number; readonly reply: number }; readonly plannerQuestions: { readonly asked: number; readonly previews: number }; readonly peakBytes: Readonly<Record<string, number | null>>; readonly memorySamples: Readonly<Record<string, number>> };
 }
 
 /** The digests that a report stands for. Any other byte and it says nothing any more. */
@@ -161,6 +162,7 @@ export async function interrupt(programs: Programs, place: string): Promise<Brok
 
 async function measure(programs: Programs): Promise<Report['measured']> {
   const cold: number[] = [], warm: number[] = [], peakBytes: Record<string, number | null> = {};
+  const memorySamples: Record<string, number> = {};
   let bytes = { request: 0, reply: 0 }, asked = 0, previews = 0;
   for (let i = 0; i < fixture.measured.cold; i++) await withHost(programs, async (host) => {
     const desk = new Desk(), rounds = i === 0 ? fixture.measured.warm : 0, began = performance.now();
@@ -169,12 +171,16 @@ async function measure(programs: Programs): Promise<Report['measured']> {
       const from = k === 0 ? began : performance.now(), { sent, reply, outcome } = await desk.ask(host);
       need('shown' in outcome, `measured without a preview: ${codeOf(outcome)}`);
       (k === 0 ? cold : warm).push(performance.now() - from);
-      if (k === rounds) for (const [name, n] of Object.entries(host.observed(sent.requestId).find((s) => s.stage === 'memory')?.peakBytes ?? {})) peakBytes[name] = n === null ? null : Math.max(peakBytes[name] ?? 0, n);
+      for (const [name, n] of Object.entries(host.observed(sent.requestId).find((s) => s.stage === 'memory')?.peakBytes ?? {})) {
+        if (n === null) continue;
+        peakBytes[name] = Math.max(peakBytes[name] ?? 0, n);
+        memorySamples[name] = (memorySamples[name] ?? 0) + 1;
+      }
       bytes = { request: Buffer.byteLength(sent.message.body), reply: Buffer.byteLength(reply!.body) };
     }
     asked += host.asked(); previews += desk.previews.length;
   });
-  return { cold: spread(cold), warm: spread(warm), bytes, plannerQuestions: { asked, previews }, peakBytes };
+  return { cold: spread(cold), warm: spread(warm), bytes, plannerQuestions: { asked, previews }, peakBytes, memorySamples };
 }
 
 export function boundaries(): Boundary[] {
@@ -203,11 +209,12 @@ export async function replay(programs: Programs, o: { readonly seed: string; rea
   for (const place of placesFor(o.seed, o.rounds ?? 6)) { say(`interrupted: ${place}`); rounds.push(await interrupt(programs, place)); }
   say('measuring');
   const measured = await measure(programs);
+  const imageRefusedBeforeDispatch = hasRail() ? await refusesImageBeforeDispatch() : null;
   need(digestJson(inputs(programs)) === digestJson(began) && digestJson(modelCommit()) === digestJson(model), 'the files changed during the run');
   const python = spawnSync(programs.python, ['-V'], { encoding: 'utf8' }).stdout.trim();
   return {
     schema: REPORT, at: new Date().toISOString(), offline: true, qualifies: false, model, product: { run: o.mode, commit: PRODUCT_SHA }, inputs: began,
-    machine: { cpu: cpus()[0]?.model ?? 'unknown', cores: cpus().length, node: process.version, python }, boundaries: boundaries(), runs, interruptions: { seed: o.seed, rounds }, measured,
+    machine: { cpu: cpus()[0]?.model ?? 'unknown', cores: cpus().length, node: process.version, python }, boundaries: boundaries(), runs, interruptions: { seed: o.seed, rounds }, imageRefusedBeforeDispatch, measured,
   };
 }
 
@@ -222,6 +229,7 @@ export function reportProblems(value: unknown, now: Pick<Report, 'inputs' | 'mod
     for (const f of new Set([...Object.keys(r.inputs), ...Object.keys(now.inputs)])) bad(r.inputs[f] === now.inputs[f], `${f} is another file now`);
     bad(r.product.commit === PRODUCT_SHA && (r.product.run === 'pinned') === (PRODUCT_SHA === fixture.product.pinned), 'another commit of the product');
     bad(r.qualifies === false && r.offline === true, 'it claims more than it may');
+    bad(r.imageRefusedBeforeDispatch === (hasRail() ? true : null), 'unsupported image refusal was not established');
     bad(r.runs.length === 2 && r.runs.every((x, i) => x.run === i + 1), 'there have to be two runs');
     bad(new Set(r.runs.map((x) => digestJson(x.verified))).size === 1, 'the two runs differ');
     for (const x of r.runs) {
@@ -248,11 +256,15 @@ export function reportProblems(value: unknown, now: Pick<Report, 'inputs' | 'mod
       const i = fixture.interruptions.find((y) => y.place === x.place);
       bad(x.asked === i?.asked && x.then === i.then && x.askedAfter <= 1 && x.newRequest === id, `interrupted at ${x.place}: ${JSON.stringify(x)}`);
     }
-    const { cold, warm, plannerQuestions: q, peakBytes, bytes } = r.measured;
+    const { cold, warm, plannerQuestions: q, peakBytes, memorySamples, bytes } = r.measured;
     bad(cold.samples === fixture.measured.cold && warm.samples === fixture.measured.warm, 'not every sample is there');
     bad([cold, warm].every((s) => s.p50Ms > 0 && s.p50Ms <= s.p95Ms && s.p95Ms <= s.mostMs) && bytes.request > 0 && bytes.reply > 0, 'no measurement');
     bad(q.asked === q.previews && q.previews === cold.samples + warm.samples, 'questions and previews do not match');
     bad(['service', 'plan', 'solver', 'rank', 'confirm'].every((p) => (peakBytes[p] ?? 0) > 0), 'a process left no measure of its memory');
+    bad(['service', 'plan', 'solver', 'rank', 'confirm'].every((p) => {
+      const count = memorySamples[p] ?? 0;
+      return Number.isInteger(count) && count > 0 && count <= cold.samples + warm.samples;
+    }), 'a process has an invalid memory observation count');
     bad(digestJson(r.boundaries) === digestJson(now.boundaries), 'the boundaries are not those of this commit');
   } catch { out.push('a part of the report is missing'); }
   return out;

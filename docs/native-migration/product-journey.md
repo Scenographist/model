@@ -25,6 +25,8 @@ It needs `SCENO_ML_PYTHON`, the native program, and an install from the lockfile
 
 After each one the test counts edits, receipts, takes, jobs, credit holds and published packages, and measures the gap in the stored scene itself.
 
+The JSON receipt includes the model commit, product commit and tree, and input digests. The replay fails if its inputs change during the run, or if the Worker report omits, skips or repeats a case.
+
 ## Results, 28 December 2026
 
 | Product | Result |

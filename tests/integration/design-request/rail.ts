@@ -19,7 +19,10 @@ export const hasRail = (): boolean => !('skip' in needsProduct) && product().has
 
 interface Row { kind: string; tool: string; op: MoveOp | null; credits: number; changes: Rail['row']['changes'][number][] }
 interface Service { fetch(r: Request): Promise<Response>; keyId: string; key: Uint8Array; model: unknown; accepts: string; budget: object }
-interface Client { firstPartyCommandModel(s: Service): (env: unknown, input: object, run: object) => Promise<unknown> }
+interface Client {
+  firstPartyCommandModel(s: Service): (env: unknown, input: object, run: object) => Promise<unknown>;
+  firstPartyBreakdownModel(s: Service): (env: unknown, input: object, run: object) => Promise<unknown>;
+}
 interface Commands {
   planCommands(scene: unknown, calls: unknown[], ambiguity: unknown, context: object): { rows: Row[]; discarded: number }; modelTools(): object[];
   modelOutputSchema: { parse(v: unknown): { calls: unknown[]; ambiguity?: unknown } };
@@ -96,6 +99,23 @@ async function refusals(programs: Programs, host: Host): Promise<RailCase[]> {
     out.push({ id, status: r.status, code: r.status === 200 ? r.rows.map((x) => x.kind).join() : r.code, previews: shown, cancelled: r.paths.includes(PATHS.cancel) });
   }
   return out;
+}
+
+/** The v1 client must refuse an image before dispatching any work. The image bytes are a synthetic placeholder. */
+export async function refusesImageBeforeDispatch(): Promise<boolean> {
+  const { firstPartyBreakdownModel } = await load<Client>(CLIENT);
+  let dispatches = 0;
+  const client = firstPartyBreakdownModel({
+    keyId: 'k1', key: KEY, model, accepts: 'fixture', budget: {},
+    fetch: async () => { dispatches++; throw new Error('an unsupported image was dispatched'); },
+  });
+  try {
+    await client({}, { projectId: fixture.scene.project, brief: fixture.request.text, discipline: 'exhibition', fixedDimensions: [] },
+      { accountId: ACCOUNT, images: [{ mediaType: 'image/png', data: '' }] });
+    return false;
+  } catch (error) {
+    return (error as { status?: number }).status === 503 && dispatches === 0;
+  }
 }
 
 /** The request that has to work, then every one that must not, then the first once more. */

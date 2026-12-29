@@ -46,6 +46,8 @@ SCENO_ML_PYTHON=$PWD/ml/.venv/bin/python node scripts/replay-design-request.mjs 
 
 For a product with the client, `SCENO_PRODUCT_MODULES` has to name an install of the product with its packages. With `--product <commit>` it runs in a throwaway copy with that commit of the product. Such a report says `candidate`, names the commit of that copy, and never counts for the pin. `--seed` changes the order of the interruptions. `--verify report.json` checks an old report against the files as they are now.
 
+Use the same explicit product SHA with `--verify` to verify a candidate receipt. The replay rebuilds the candidate lock from the product's Git objects. The source commit and candidate SHA reconstruct the same throwaway model commit on both runs.
+
 It ends with 0 (passed), 1 (failed), 2 (input refused) or 3 (blocked: something is missing). The workflow Product tests runs it, and 3 fails there too.
 
 ## What has to hold
@@ -55,6 +57,7 @@ It ends with 0 (passed), 1 (failed), 2 (input refused) or 3 (blocked: something 
 - The same request under a new signature gets the same bytes, and the planner is not asked again.
 - Killed before the claim, the request runs once afterwards. Killed later, it is never run again. A new request works.
 - The native check answers alone only under decisions that a test signed. After a kill it stays off, the edit is the same, and without those decisions everything is in shadow.
+- When the actual client is available, the v1 breakdown client refuses the synthetic image reference before any dispatch. The pinned run records that this boundary is unavailable.
 
 A missing case, place, sample or process, another commit or another lock file makes the report worthless. `replay.test.ts` tries 36 such changes, and 41 where the product has the client.
 
@@ -71,7 +74,7 @@ Model commit `25a3a96f`, Node 22.24.0, Python 3.13.18, four cores and almost no 
 
 Most memory: service 266 MiB, planner 28, ranker 22, solver 4.5, check in Rust 4.4. The signed request has 9,007 bytes and the reply 1,384.
 
-Cold is from the start of the service to the edit, and contains the start of three processes and the reading of the product from Git. Warm is one more request to the same service. Memory is the most that a process held. The solver lives for a few milliseconds and is looked at every two, so it needed at least that much. One request at a time, so one worker of each kind.
+Cold is from the start of the service to the edit, and contains the start of three processes and the reading of the product from Git. Warm is one more request to the same service. RSS is taken from each process's observed high-water mark. The Linux sampler looks at the children of all planner threads every two milliseconds. When the kernel omits those lists, it looks through visible processes instead. A solver sample must match both the executable and the planner's process ID as the parent. A short solver run may elude sampling. The receipt reports how many of the 25 measured requests contributed a value for each process, and requires at least one observation for each. One request runs at a time.
 
 Earlier commits of the product, on 27 December: `5fd3f6a5`, `f1f05eee` and pull request 1478 at `16464167` gave the same edit and the same twenty refusals.
 

@@ -2,7 +2,7 @@
 // and asks a planner in Python, which asks a solver in Rust. The model is a script that names the plan. What the
 // native parts say in shadow goes into the observer's file and never into an answer.
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileJournal, fileOps, type FileOps } from '../../../src/cloudflare/identity/audit/journal.ts';
@@ -26,6 +26,7 @@ import { fixtureBackend, fixtureGrant, fixtureProfile } from '../../../src/testi
 import { promote } from '../../../src/testing/stage-decisions.ts';
 import { cases, KEY } from '../../service/support.ts';
 import { type Answer, type Asked, type Authority, contextFor, fixture, type GalleryScene, type Link, NOW, opsDigest, placeOf, problemOf } from './gallery.ts';
+import { processPeak as peak, solverPeakOf } from './process-memory.ts';
 
 export interface HostOptions {
   readonly socket: string; /** Requests, trips, the authority and the observer's file. */ readonly dir: string;
@@ -41,14 +42,12 @@ const file = (name: string): string => join(o.dir, name), observe = (line: objec
 const die = (place: string): void => { if (o.die === place) process.kill(process.pid, 'SIGKILL'); };
 const authority = (): Authority => JSON.parse(readFileSync(file('authority.json'), 'utf8')) as Authority;
 const change = (at: string): void => { if (o.change?.at === at) writeFileSync(file('authority.json'), JSON.stringify({ ...authority(), ...o.change.authority })); };
-const peak = (pid: number | undefined): number | null => { try { return Number(/VmHWM:\s+(\d+) kB/.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))![1]) * 1024; } catch { return null; } };
-
 /** The planner starts and stops the solver, so its memory is read while it lives, every two milliseconds: at least this much. */
 // Until it has started, the child is still a copy of Python, so the program is looked at too.
 let solverPeak: number | null = null;
 const solver = realpathSync(o.program);
 function watchSolver(planner: number | undefined): () => void {
-  const look = (): void => { try { for (const pid of readFileSync(`/proc/${planner}/task/${planner}/children`, 'utf8').split(' ').filter(Boolean)) if (readlinkSync(`/proc/${pid}/exe`) === solver) solverPeak = Math.max(solverPeak ?? 0, peak(Number(pid)) ?? 0) || null; } catch { /* It is gone already. */ } };
+  const look = (): void => { solverPeak = Math.max(solverPeak ?? 0, solverPeakOf(planner, solver) ?? 0) || null; };
   const every = setInterval(look, 2);
   return () => { clearInterval(every); };
 }
@@ -172,7 +171,10 @@ const service = new ModelService({
 });
 const handle = async (...[input, signal]: Parameters<ModelService['handle']>): ReturnType<ModelService['handle']> => {
   // One request at a time: the gateway of the fixture has one place.
-  if (input.path === PATHS.request) try { current = { request: readRequest(input.body), frozen: null, refused: null }; } catch { current = null; }
+  if (input.path === PATHS.request) {
+    solverPeak = null;
+    try { current = { request: readRequest(input.body), frozen: null, refused: null }; } catch { current = null; }
+  }
   log.length = 0;
   const out = await service.handle(input, signal);
   if (input.path === PATHS.request) {
