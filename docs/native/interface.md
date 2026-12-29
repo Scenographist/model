@@ -2,7 +2,7 @@
 
 The program answers over the channel of `scenographist.native-compute/v1`: [protocol.md](../native-migration/protocol.md) has its frames, budgets, cancel and errors. It takes no arguments, opens no file and no connection. Its name is `sceno-native`, its evidence `computed`.
 
-Each operation is a capability with version 1. `src/native/program.ts` asks in TypeScript and `scripts/native_planner.py` in Python.
+Each operation below is a capability with version 1. `src/native/program.ts` asks in TypeScript and `scripts/native_planner.py` in Python.
 
 | | |
 |---|---|
@@ -72,6 +72,19 @@ An answer is a row of five u32: kind, 1 if nothing was left out, and where its n
 
 `src/production/receivers/native-glb.ts` has the types and reads this. The contract is `sceno.native.glb/v1`. A range in the JSON is the first point or triangle and their number. The corners of a triangle count from the first point of its own part. See [interop.md](interop.md).
 
+### `buffers.*` and version 2
+
+A mesh, boxes or a scene can stay in the process, so that a question does not bring it again. [buffer-reuse.md](../native-migration/buffer-reuse.md) says what a handle is bound to, and `src/native/buffer-session.ts` is what uses this. These four have version 1. All of them need a project; all but `buffers.held` and `buffers.withdraw` belong to one scene.
+
+| Name | Input text | Sections in | Output text |
+|---|---|---|---|
+| `buffers.hold` | `{"capabilities":[...],"epoch":n,"kind":"mesh","purpose":"...","steps":n}`, capabilities sorted, kind `mesh`, `boxes` or `scene` | those of version 1 without the questions | `handle`, `digest`, `steps`, and `bytes`, which is null if it was there already |
+| `buffers.release` | `{"handle":"..."}` | none | `released`: 0 or 1 |
+| `buffers.withdraw` | `{"epoch":n}` | none | `released`: how many |
+| `buffers.held` | `{}` | none | `things` and `bytes` of this project, `mostBytes` of the process |
+
+`mesh.solid`, `mesh.topology`, `boxes.ask` and `scene.ask` have a version 2. Its input text is `{"digest":"...","epoch":n,"handle":"...","purpose":"...","steps":n}`, its sections are only those of the questions, and its answer is that of version 1. A handle that does not fit in any way is refused with `BUFFER_NOT_HELD`.
+
 ## Refusal
 
 The answer has the status `refused`, one of these codes and a sentence for people. `WORK_BUDGET` and `OUT_OF_MEMORY` have the status `failed`, `CANCELLED` has `cancelled`. The channel adds codes of its own, such as `DEADLINE_EXCEEDED`.
@@ -89,6 +102,7 @@ The answer has the status `refused`, one of these codes and a sentence for peopl
 | `CANCELLED` | the caller cancelled |
 | `OUT_OF_MEMORY` | the system gave no memory |
 | `STALE` | asked about another revision |
+| `BUFFER_NOT_HELD` | a handle that does not fit the one who asks, the scene, the purpose, the content or the epoch, or that ended |
 | `NOT_FOUND` | not there, or not visible to the one who asks; the two are never told apart |
 | `WITHHELD` | the answer depends on something that the one who asks may not see |
 

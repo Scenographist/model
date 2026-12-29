@@ -108,6 +108,10 @@ impl BoxIndex {
     pub fn is_empty(&self) -> bool {
         self.tree.is_empty()
     }
+    /// Memory that it keeps.
+    pub fn bytes(&self) -> usize {
+        self.tree.bytes() + self.layers.capacity() * size_of::<u32>()
+    }
     fn counts(&self, i: u32, f: &Filter) -> bool {
         self.layers[i as usize] & f.layers != 0 && f.except != Some(i)
     }
