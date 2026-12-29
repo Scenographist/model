@@ -2,7 +2,7 @@
 
 An edit can be valid, possible and ranked first, and still not be what somebody asked for. `ml/src/scenographist_ml/evaluation/scene_outcomes.py` judges only that. It applies the answer itself to a copy of the scene and measures the result against conditions that were written with the request.
 
-**No planner has been judged yet.** The answers here are written by hand. All cases are shared, so no result qualifies anything: `qualifies` is always false.
+The planner that exists has now been judged too: see [The planner that exists](#the-planner-that-exists). All cases are shared, so no result qualifies anything: `qualifies` is always false.
 
 ## What it looks at
 
@@ -50,6 +50,37 @@ Each family has its own numbers and there is no total. Every rate comes with its
 
 A missing or late answer counts as none. Two arms are compared only on the same tasks with the same limits for time and tools. A learned arm is refused, because no model is admitted. `evidence/scene-outcomes.json` is an example with two made-up arms; its times and bytes are made up too.
 
+## The planner that exists
+
+`scripts/outcome-arms.ts` runs the deterministic planner and the native solver on the nine requests, and the judge reads the scenes. Each answer comes from a new process that gets one request and never sees a condition. Every arm has the same limits: 5 s and 4 tool calls.
+
+Nothing reads free text yet (#340). An agent that saw only the requests and scenes typed them in the planner's words, in `typed.v1.json`, and wrote down what those words cannot say. So these numbers measure the planner after a good reading, not the reading itself.
+
+| Measured, `evidence/outcome-arms.json` | Asks when something could not be typed | Plans what could be typed |
+| --- | --- | --- |
+| Right, of the tasks that can be done | 1 of 4 | 2 of 4 |
+| Right, of those with a proposal | 1 of 1 | 2 of 3 |
+| Question or refusal that was not needed | 3 of 4 | 1 of 4 |
+| Edit where it should have asked or declined | 0 of 4 | 0 of 4 |
+| The right question | 0 of 2 | 0 of 2 |
+| The right refusal | 0 of 2 | 0 of 2 |
+| Claims without support | 0 of 0 | 0 of 0 |
+| Longest answer, middle of 5 runs | 28 ms | 37 ms |
+| Most memory, planner and solver together | 30 MiB | 31 MiB |
+
+What it shows:
+
+- It gets the passage of the gallery right. The storm cue is right only when it plans although a part could not be typed.
+- `forest-lantern` is wrong although every hard rule holds. The planner may choose the height, and has no word for "at this height". So it leaves a lantern where nobody asked for it.
+- It never edits where it should not. But it never gives the right reason either: it says "not all of the request could be typed", also when the unit is missing or the oak is locked. A person would not know what to answer.
+- A scene context changes no answer. The planner uses it only to check its own facts, and the build takes 5 to 29 ms more. With one request per kind, that says nothing about retrieval in general.
+
+A count of 9 cannot rank the arms. No learned arm runs, because no model is admitted.
+
+```bash
+SCENO_PRODUCT_PATH=<clone> SCENO_ML_PYTHON=<python> node bin/run.mjs scripts/outcome-arms.ts --out <file>
+```
+
 ## Run
 
 ```bash
@@ -76,4 +107,4 @@ Somebody who wrote none of it should:
 - One author wrote cases, judge and first answers. The second author is an agent. Neither is an independent person.
 - 9 cases show that the judge works. They are too few to measure a planner.
 
-**Rollback.** Revert the commit. Nothing uses it.
+**Rollback.** Revert the commits. Nothing uses it.
