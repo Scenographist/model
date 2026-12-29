@@ -12,7 +12,7 @@ from ..errors import Refusal, need
 from ..text import plain, visible
 from .tools import TOOLS
 
-PROMPT_VERSION = "scene-planner/1"
+PROMPT_VERSION = "scene-planner/2"
 MAX_PROMPT_BYTES = 16_384
 MAX_NAME = 80
 RULES = (
@@ -61,13 +61,15 @@ def examples(shown: Shown) -> list[Json]:
 
 def build_prompt(
     task: Task, candidates: Sequence[Candidate], transcript: Sequence[Mapping[str, Json]] = (), *, shown: Shown = NOTHING,
+    context: Json = None,
 ) -> str:  # fmt: skip
-    """`candidates` have passed the gate, so the model never reads about a forbidden edit."""
+    """`candidates` have passed the gate, so the model never reads about a forbidden edit. `context` is material like the rest."""
     tools: dict[str, Json] = {name: sorted(arguments) for name, arguments in TOOLS.items()}
     data: dict[str, Json] = {
         "brief": task.brief, "scene": projection(task), "edits": [c.to_json() for c in candidates], "answers": list(transcript),
         "examples": examples(shown),
         "wishes": [o.to_json() for o in task.objectives], "rules": [c.to_json() for c in task.constraints],
+        "context": context,
     }  # fmt: skip
     # Tool answers and briefs come from outside too, so hidden characters are taken out of the whole text.
     text = plain(canonical({"version": PROMPT_VERSION, "instructions": RULES, "tools": tools, "data": data}))

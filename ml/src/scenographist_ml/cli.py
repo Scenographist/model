@@ -263,6 +263,25 @@ def _after(args: argparse.Namespace) -> dict[str, object]:
     return dict(use(args.checkpoint, args.sha256, args.data))
 
 
+def _plan_check(args: argparse.Namespace) -> dict[str, object]:
+    from .planner.check import measure  # noqa: PLC0415
+    from .planner.solver import NativeSolver  # noqa: PLC0415
+
+    return dict(measure(NativeSolver(args.solver, args.solver_sha256), args.tasks))
+
+
+def _plan_serve(args: argparse.Namespace) -> dict[str, object]:
+    from .planner.proposing import describe, serve  # noqa: PLC0415
+    from .planner.solver import NativeSolver  # noqa: PLC0415
+
+    solver = NativeSolver(args.solver, args.solver_sha256)
+    if args.describe:
+        return describe(solver)
+    # Its output is the channel, so nothing else is printed.
+    serve(solver, args.build)
+    raise SystemExit(0)
+
+
 def _ranker_commands(sub: Any) -> None:
     recipe, data, revision = ("recipe", {"type": Path}), ("--data", {"type": Path, "required": True}), ("--revision", {"required": True})
     resume = ("--resume-sha256", {"help": "digest of the paused run to go on from"})
@@ -317,6 +336,15 @@ def main(argv: list[str] | None = None) -> int:
     scores.add_argument("--check", action="store_true")
     practice = sub.add_parser("rehearse", help="one epoch of forward and backward passes on random weights, without a step")
     practice.add_argument("recipe", type=Path)
+    whole = sub.add_parser("plan-check", help="run the whole planner on synthetic tasks with the native solver")
+    whole.add_argument("--tasks", choices=("validation", "test", "challenge"), default="validation")
+    whole.add_argument("--solver", type=Path, required=True, help="the program sceno-native")
+    whole.add_argument("--solver-sha256", required=True)
+    server = sub.add_parser("plan-serve", help="answer planner questions on the internal channel, or describe what they need")
+    server.add_argument("--solver", type=Path, required=True, help="the program sceno-native")
+    server.add_argument("--solver-sha256", required=True)
+    server.add_argument("--build", default="local", help="name of this build in the evidence")
+    server.add_argument("--describe", action="store_true", help="print the profile and end")
     load = sub.add_parser("bench-data", help="time and memory of reading row by row against reading all at once, on copies of synthetic rows")
     load.add_argument("recipe", type=Path)
     load.add_argument("--scales", type=int, nargs="+", default=[1, 10])
@@ -343,6 +371,10 @@ def main(argv: list[str] | None = None) -> int:
                 out = _times()
             case "evaluate":
                 out = _evaluate(args.root, args.check)
+            case "plan-check":
+                out = _plan_check(args)
+            case "plan-serve":
+                out = _plan_serve(args)
             case "rehearse":
                 out = _rehearse(args.recipe)
             case "bench-data":

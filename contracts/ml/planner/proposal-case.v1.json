@@ -1,0 +1,832 @@
+{
+ "scene": {
+  "bounds": {
+   "depth": 8,
+   "height": 4,
+   "width": 10
+  },
+  "discipline": "stage",
+  "id": "scene-1",
+  "objects": [
+   {
+    "asset": null,
+    "group": "set",
+    "id": "bar",
+    "kind": "box",
+    "locked": true,
+    "material": null,
+    "name": "bar",
+    "notes": null,
+    "params": {},
+    "parentId": null,
+    "position": {
+     "x": -3,
+     "y": 0.5,
+     "z": 0
+    },
+    "role": "",
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "size": {
+     "depth": 1,
+     "height": 1,
+     "width": 1
+    },
+    "status": "blockout",
+    "visible": true
+   },
+   {
+    "asset": null,
+    "group": "set",
+    "id": "case",
+    "kind": "box",
+    "locked": false,
+    "material": null,
+    "name": "case",
+    "notes": null,
+    "params": {},
+    "parentId": null,
+    "position": {
+     "x": -1.5,
+     "y": 0.5,
+     "z": 0
+    },
+    "role": "",
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "size": {
+     "depth": 1,
+     "height": 1,
+     "width": 1
+    },
+    "status": "blockout",
+    "visible": true
+   },
+   {
+    "asset": null,
+    "group": "set",
+    "id": "door",
+    "kind": "opening",
+    "locked": false,
+    "material": null,
+    "name": "door",
+    "notes": null,
+    "params": {},
+    "parentId": null,
+    "position": {
+     "x": 4.5,
+     "y": 0.5,
+     "z": 0
+    },
+    "role": "",
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "size": {
+     "depth": 1,
+     "height": 1,
+     "width": 1
+    },
+    "status": "blockout",
+    "visible": true
+   },
+   {
+    "asset": null,
+    "group": "set",
+    "id": "lamp",
+    "kind": "box",
+    "locked": false,
+    "material": null,
+    "name": "lamp",
+    "notes": null,
+    "params": {},
+    "parentId": null,
+    "position": {
+     "x": 3,
+     "y": 1.5,
+     "z": 3
+    },
+    "role": "",
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "size": {
+     "depth": 0.2,
+     "height": 3,
+     "width": 0.2
+    },
+    "status": "blockout",
+    "visible": true
+   }
+  ],
+  "revision": 3
+ },
+ "proposal": {
+  "candidateId": "cand-f2da1c072dfd7c1d",
+  "cues": [],
+  "edit": {
+   "baseRevision": 3,
+   "body": {
+    "actions": [
+     {
+      "kind": "operation",
+      "op": {
+       "id": "case",
+       "position": {
+        "x": 0.5,
+        "y": 0.5,
+        "z": 0
+       },
+       "type": "move"
+      },
+      "units": {
+       "angle": "deg",
+       "length": "m"
+      }
+     }
+    ],
+    "kind": "edit",
+    "openQuestions": []
+   },
+   "contract": "scenographist-model.edit-request/v1",
+   "intent": "Give the case more room",
+   "mayChange": {
+    "case": [
+     "position"
+    ]
+   },
+   "projectId": "project-1",
+   "sceneDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "sceneId": "scene-1"
+  },
+  "epoch": 4,
+  "evidence": {
+   "candidates": [
+    "cand-f2da1c072dfd7c1d",
+    "cand-05afa0f6f3ae8222",
+    "cand-81c61c4c7465e9fe",
+    "cand-bf1c33b621e1ab3e",
+    "cand-735bbadde860c9f2",
+    "cand-f3fb6637e282572c",
+    "cand-70751c17eb8e61d7",
+    "cand-ad5b6fe6afd54a8f",
+    "cand-c40ab1e041dd49a0",
+    "cand-e8a2e1a4aa26acdf",
+    "cand-2153d7863b949030",
+    "cand-eec9e82202aab198",
+    "cand-2204abd32b8004aa",
+    "cand-87b09d7fa8906a92",
+    "cand-05e386ee5337bb9f",
+    "cand-06aaaddb17b35345",
+    "cand-e80117a65d38f8a5",
+    "cand-74c5e63495759261",
+    "cand-941146820ac3c7da",
+    "cand-cebaf3f07f064b51",
+    "cand-7f1f667e6dcb8466",
+    "cand-d0d31d881013f4f9",
+    "cand-b05569c80d55a20a",
+    "cand-f4a9c5a1ab221cd6"
+   ],
+   "candidatesSha256": "3c79382756d8bc67591b4a6caff3ed6a020293609ff549a25ba277c38e93e478",
+   "contextSha256": null,
+   "cueUnmet": [],
+   "drafts": null,
+   "model": null,
+   "notAllowed": [],
+   "ranking": {
+    "learned": false,
+    "response": {
+     "decision": "rank",
+     "proposalOnly": true,
+     "questions": [],
+     "ranked": [
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 2.000 costs 0.100"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-f2da1c072dfd7c1d",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 2.000 costs 0.100",
+        "distanceMissMetres 0.002 costs 0.002"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-05afa0f6f3ae8222",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4963360000000001,
+          "y": 0.5,
+          "z": -0.117653
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.20167502173862156
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.997 costs 0.100",
+        "distanceMissMetres 0.003 costs 0.003"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-81c61c4c7465e9fe",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4964630000000001,
+          "y": 0.5,
+          "z": 0.056973
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.20293664612487303
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.997 costs 0.100",
+        "distanceMissMetres 0.004 costs 0.004"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-bf1c33b621e1ab3e",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4939990000000001,
+          "y": 0.5,
+          "z": -0.112669
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.20404386489687498
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.995 costs 0.100",
+        "distanceMissMetres 0.005 costs 0.005"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-735bbadde860c9f2",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4939530000000001,
+          "y": 0.5,
+          "z": 0.066549
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.20516644319350552
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.994 costs 0.100",
+        "distanceMissMetres 0.008 costs 0.008"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-f3fb6637e282572c",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4904219999999999,
+          "y": 0.5,
+          "z": -0.116351
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2073302838039812
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.988 costs 0.099",
+        "distanceMissMetres 0.012 costs 0.012"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-70751c17eb8e61d7",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.48746500000000004,
+          "y": 0.5,
+          "z": -0.039956
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.21169944877324479
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.985 costs 0.099",
+        "distanceMissMetres 0.016 costs 0.016"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-ad5b6fe6afd54a8f",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.48183200000000004,
+          "y": 0.5,
+          "z": -0.118341
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2154255901220807
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.977 costs 0.099",
+        "distanceMissMetres 0.023 costs 0.023"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-c40ab1e041dd49a0",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.476766,
+          "y": 0.5,
+          "z": 0.005161
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.22206880630395598
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.972 costs 0.099",
+        "distanceMissMetres 0.035 costs 0.035"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-e8a2e1a4aa26acdf",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.45502,
+          "y": 0.5,
+          "z": 0.260179
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.23381034018178026
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.963 costs 0.098",
+        "distanceMissMetres 0.037 costs 0.037"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-2153d7863b949030",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.46230499999999997,
+          "y": 0.5,
+          "z": 0.044083
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.23555437794662393
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.962 costs 0.098",
+        "distanceMissMetres 0.038 costs 0.038"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-eec9e82202aab198",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.46088700000000005,
+          "y": 0.5,
+          "z": -0.079205
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.23633108514073828
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.958 costs 0.098",
+        "distanceMissMetres 0.043 costs 0.043"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-2204abd32b8004aa",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.45503099999999996,
+          "y": 0.5,
+          "z": -0.106645
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.24122038492979603
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.951 costs 0.098",
+        "distanceMissMetres 0.049 costs 0.049"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-87b09d7fa8906a92",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.45093800000000006,
+          "y": 0.5,
+          "z": 0.04591
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.24633053412460051
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.947 costs 0.097",
+        "distanceMissMetres 0.053 costs 0.053"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-05e386ee5337bb9f",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.44576499999999997,
+          "y": 0.5,
+          "z": 0.078566
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2507069608672132
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.945 costs 0.097",
+        "distanceMissMetres 0.057 costs 0.057"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-06aaaddb17b35345",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.440264,
+          "y": 0.5,
+          "z": -0.13972
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2541643420244738
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.942 costs 0.097",
+        "distanceMissMetres 0.060 costs 0.060"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-e80117a65d38f8a5",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.438134,
+          "y": 0.5,
+          "z": 0.119736
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2568731299184905
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.942 costs 0.097",
+        "distanceMissMetres 0.061 costs 0.061"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-74c5e63495759261",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.43583799999999995,
+          "y": 0.5,
+          "z": -0.149734
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2579818503114848
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.937 costs 0.097",
+        "distanceMissMetres 0.063 costs 0.063"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-941146820ac3c7da",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4369670000000001,
+          "y": 0.5,
+          "z": -0.04477
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.25961564119648484
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.936 costs 0.097",
+        "distanceMissMetres 0.066 costs 0.066"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-cebaf3f07f064b51",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4314450000000001,
+          "y": 0.5,
+          "z": -0.136254
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2626631677364056
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.936 costs 0.097",
+        "distanceMissMetres 0.066 costs 0.066"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-7f1f667e6dcb8466",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.431068,
+          "y": 0.5,
+          "z": -0.137076
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.2629912533999639
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.930 costs 0.097",
+        "distanceMissMetres 0.070 costs 0.070"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-d0d31d881013f4f9",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.430191,
+          "y": 0.5,
+          "z": -0.013592
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.26629401398753894
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.928 costs 0.096",
+        "distanceMissMetres 0.074 costs 0.074"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-b05569c80d55a20a",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.423481,
+          "y": 0.5,
+          "z": -0.128935
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.27048176551254016
+      },
+      {
+       "cues": {},
+       "explanation": [
+        "objectsTouched 1.000 costs 0.100",
+        "moved 1.917 costs 0.096",
+        "distanceMissMetres 0.083 costs 0.083"
+       ],
+       "hardChecks": "passed",
+       "id": "cand-f4a9c5a1ab221cd6",
+       "ops": [
+        {
+         "id": "case",
+         "position": {
+          "x": 0.4173659999999999,
+          "y": 0.5,
+          "z": -0.01385
+         },
+         "type": "move"
+        }
+       ],
+       "score": -0.278476735361881
+      }
+     ],
+     "reason": null,
+     "refused": [],
+     "scene": {
+      "baseRevision": 3,
+      "id": "scene-1",
+      "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+     },
+     "schema": "scenographist-model.rank-response/v1",
+     "scorer": {
+      "id": "wishes/2",
+      "learned": false
+     },
+     "uncertainty": {
+      "margin": 0.0016750217386215516,
+      "tie": false,
+      "unbeaten": [
+       "cand-f2da1c072dfd7c1d"
+      ],
+      "wishesConflict": false
+     }
+    },
+    "scorer": "wishes/2",
+    "weights": null
+   },
+   "solver": {
+    "answerSha256": "2511dc52735e6b70f9a5679ae7ac18b3c8470d99c9f2b3782fd854a4d24b04a2",
+    "asked": {
+     "rule-0": {
+      "between": [
+       "bar",
+       "case"
+      ],
+      "kind": "min-clearance",
+      "metres": 1.2
+     },
+     "rule-1": {
+      "between": [
+       "case",
+       "door"
+      ],
+      "kind": "min-clearance",
+      "metres": 2
+     },
+     "rule-2": {
+      "kind": "route-order",
+      "stops": [
+       "bar",
+       "case"
+      ]
+     }
+    },
+    "confirmationSha256": "859ada2374daa8f1cf9eb4064eec7522ca01de2996b1f0c497bc5014a61cb6a4",
+    "conflicts": [],
+    "leftToHardChecks": [],
+    "program": {
+     "id": "sceno-native",
+     "sha256": "0e6c98985453d832ccebfe3115a968b0449922a655b843ea6999e76f513298e5"
+    },
+    "questionSha256": "66bc4bb5436c17d756d86eae310a26bea0d71a40b0b49cdc14663ace574b5a3a",
+    "status": "alternatives"
+   }
+  },
+  "handoff": null,
+  "permission": "grant-1",
+  "proposalOnly": true,
+  "reason": null,
+  "scene": {
+   "documentSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "projectId": "project-1",
+   "revision": 3,
+   "sceneId": "scene-1",
+   "sha256": "4d292920fa7d42865b293b3482d3cc28251fcbde75170b8874b5c914c3d4df50"
+  },
+  "schema": "sceno.model.layout-proposal/v2",
+  "status": "proposed",
+  "wishes": [
+   {
+    "kind": "distance",
+    "met": true,
+    "missedBy": 2,
+    "missedByAfter": 0,
+    "refs": [
+     "bar",
+     "case"
+    ],
+    "unit": "m",
+    "value": 3.5
+   }
+  ],
+  "sha256": "4a7a9a001a2cf1631dfd2a075a2b1e8da2a0c686f18e48ae95312cc6122509fe"
+ }
+}

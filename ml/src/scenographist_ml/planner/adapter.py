@@ -5,21 +5,25 @@ every hard check. It cannot write an edit, so it cannot invent a dimension or an
 id. A step that is not permitted ends the request; it is not repaired.
 """
 
+from __future__ import annotations
+
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from ..canonical import Json, canonical, digest_of, sha256_hex
 from ..data.schema import Task
 from ..errors import Refusal, need
-from ..models.byte_transformer import ByteTransformer
 from .baseline import Response, Revision, gate, plan
 from .decode import Abstain, Choose, Tree, build_tree, decode, parse_step, permitted_answers
 from .prompt import NOTHING, PROMPT_VERSION, Shown, build_prompt, prompt_digest
 from .score import WISHES, explain_wishes, wishes
 from .tools import TOOLS, Budget, FrozenScene, ToolSession, read_frozen
+
+if TYPE_CHECKING:
+    from ..models.byte_transformer import ByteTransformer
 
 PLAN_SCHEMA = "scenographist-model.plan/v1"
 
@@ -77,10 +81,18 @@ class Plan:
         return digest_of(self.to_json())
 
 
+type Rank = Callable[[Task, Revision], Response]
+
+
+def by_wishes(task: Task, current: Revision) -> Response:
+    return plan(task, current, wishes, WISHES, explain=explain_wishes)
+
+
 def propose(
     task: Task, current: Callable[[], Revision], model: PlannerModel | None, *, budget: Budget = Budget(),  # noqa: B008 - frozen
     tools: Sequence[str] = tuple(TOOLS), declined: frozenset[str] = frozenset(), shown: Shown = NOTHING,
     cancelled: Callable[[], bool] = lambda: False, clock: Callable[[], float] = time.monotonic,
+    rank: Rank = by_wishes, context: Json = None,
 ) -> Plan:  # fmt: skip
     """`declined` are edits that a person said no to. They are not offered a second time.
 
@@ -88,7 +100,7 @@ def propose(
     """
     need(set(tools) <= set(TOOLS), "TOOL_REFUSED", "an unknown tool")
     offered = replace(task, candidates=tuple(c for c in task.candidates if c.id not in declined))
-    response = plan(offered, current(), wishes, WISHES, explain=explain_wishes)
+    response = rank(offered, current())
     allowed = [r.candidate.id for r in response.ranked]
     prompts: list[str] = []
     tokens = 0
@@ -109,7 +121,7 @@ def propose(
     try:
         for _ in range(budget.max_turns):
             session.check()
-            prompt = build_prompt(offered, passed, transcript, shown=shown)
+            prompt = build_prompt(offered, passed, transcript, shown=shown, context=context)
             prompts.append(prompt_digest(prompt))
             # Once the tool budget is spent, only a decision is left to write.
             left = tools if len(session.evidence) < budget.max_tool_calls else ()
