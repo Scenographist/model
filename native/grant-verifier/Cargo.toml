@@ -1,0 +1,24 @@
+[package]
+name = "sceno-grant-verifier"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[dependencies]
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.release]
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
