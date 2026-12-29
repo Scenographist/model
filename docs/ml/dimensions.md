@@ -90,4 +90,6 @@ Measured on a shared machine with 4 cores and Python 3.13, 29 December 2026, fro
 
 Everything here is synthetic. No drawing, camera, room or person was measured, and how good an estimate is, is not judged here.
 
+How a place is carried through turned drawings, surveys and cameras is in [projection.md](projection.md).
+
 To take it back, revert the commit. Nothing is stored in this form and nothing calls it.
