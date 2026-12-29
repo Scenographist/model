@@ -1,11 +1,11 @@
 //! Sections as buffers of `sceno-protocol`. A buffer is called `text_1`, `bytes_1`
 //! or `data_1`: what it holds and the number of its section. It has one dimension.
 
+use crate::buffers::{self, Input};
 use crate::frame::{Frame, Kind, MAX_SECTIONS, REFUSED, Section};
-use crate::ops::{OPERATIONS, answer_until};
-use sceno_protocol::json::{Json, MAX_SAFE_INTEGER, parse};
+use crate::ops::{BUFFER_KEEP, BUFFER_WITHDRAW, DEFAULT_STEPS, OPERATIONS, answer_about};
 use sceno_protocol::{Answer, Dtype, Failure, Job, Tensor, Worker};
-use sceno_types::{Cancel, Code, Limits};
+use sceno_types::{Cancel, Code, Error, Limits, Work};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::Thread;
 use std::time::Duration;
@@ -18,6 +18,10 @@ pub fn worker() -> Worker {
     OPERATIONS.iter().fold(worker, |w, (_, name)| w.with(name, 1, call))
 }
 
+fn failure(e: Error) -> Failure {
+    let failed = matches!(e.code, Code::OutOfMemory | Code::WorkBudget);
+    if failed { Failure::failed(e.code.as_str(), e.detail) } else { Failure::refused(e.code.as_str(), e.detail) }
+}
 fn malformed(why: impl Into<String>) -> Failure {
     Failure::refused(Code::MalformedInput.as_str(), why)
 }
@@ -60,19 +64,6 @@ pub fn tensor(s: Section) -> Tensor {
     Tensor { name: name(s.kind, s.tag), dtype, shape: vec![s.count() as u64], data: s.bytes }
 }
 
-/// `{"steps":n}` with the steps that the call may take. `{}` or 0 stands for the default.
-fn steps(text: &str) -> Result<u64, Failure> {
-    let wrong = || malformed("the input has to be {} or {\"steps\":n} with a whole number");
-    let Json::Object(fields) = parse(text).map_err(|_| wrong())? else { return Err(wrong()) };
-    match fields.as_slice() {
-        [] => Ok(0),
-        [(key, Json::Number(n))] if key == "steps" && *n >= 0.0 && n.fract() == 0.0 && *n <= MAX_SAFE_INTEGER => {
-            Ok(*n as u64)
-        }
-        _ => Err(wrong()),
-    }
-}
-
 fn call(mut job: Job<'_>) -> Result<Answer, Failure> {
     let name = &job.request.capability.name;
     let what = OPERATIONS
@@ -92,8 +83,17 @@ fn call(mut job: Job<'_>) -> Result<Answer, Failure> {
         }
         sections.push(s);
     }
-    let f = Frame { what, id: 0, steps: steps(&job.request.input_text)?, sections };
-    let a = bounded(&job, |cancel| answer_until(&f, &Limits::MAX, cancel))?;
+    let input = Input::read(what, &job.request.input_text).map_err(failure)?;
+    let f = Frame { what, id: 0, steps: input.steps, sections };
+    if (BUFFER_KEEP..=BUFFER_WITHDRAW).contains(&what) {
+        let steps = if f.steps == 0 { DEFAULT_STEPS } else { f.steps };
+        let answer = bounded(&job, |cancel| {
+            buffers::answer(&f, job.request, input, &Limits::MAX, &mut Work::new(steps, cancel))
+        })?;
+        return Ok(Answer { text: answer.map_err(failure)?, tensors: vec![] });
+    }
+    let held = buffers::named(job.request, &input).map_err(failure)?;
+    let a = bounded(&job, |cancel| answer_about(&f, held.as_deref(), &Limits::MAX, cancel))?;
     if a.what == REFUSED {
         let text = |tag| a.section(tag).and_then(|s| s.as_text().map(str::to_owned)).unwrap_or_default();
         let code = text(1);

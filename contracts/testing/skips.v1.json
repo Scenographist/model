@@ -644,6 +644,33 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/buffer-session/session.test.ts",
+   "tests": [
+    "a cancel ends the question or the transfer, and the session goes on",
+    "a name is no right: every other caller, revision, epoch, purpose or content is refused",
+    "a process that does not confirm a withdrawal is ended",
+    "a withdrawal stops the question that is running",
+    "after a crash the geometry goes to the next process",
+    "another revision with the same geometry sends nothing, and each name counts for its own revision only",
+    "geometry that is wrong is refused at the start and never held",
+    "nothing is asked without the right, and no answer is given out when it ended meanwhile",
+    "questions about held boxes find what questions with the boxes find",
+    "the geometry goes over once, and each answer is the one on paper",
+    "what had to make room goes over again, once and without a wrong answer",
+    "withdrawn content stays out for the epoch, also as a new copy and in a new process"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 326,
+   "status": "ran and passed with the program there, 28 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
    "file": "tests/native/corpus.test.ts",
    "tests": [
     "a no beside a door that nobody measured is a no of the exact reference too",

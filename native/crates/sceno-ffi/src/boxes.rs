@@ -1,6 +1,7 @@
 //! Boxes and questions about them as columns. See docs/native/interface.md.
 
 use crate::frame::{Frame, Section, f64s, rows, u32_section, u32s};
+use crate::ops::twice;
 use sceno_geometry::{Aabb, Sweep};
 use sceno_spatial::*;
 use sceno_types::*;
@@ -14,14 +15,26 @@ const NONE: u32 = u32::MAX;
 fn three(x: &[f64], i: usize) -> P3 {
     [x[i], x[i + 1], x[i + 2]]
 }
-pub fn ask(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+/// The index over the boxes in this frame.
+pub fn index(f: &Frame, limits: &Limits, work: &mut Work) -> Result<BoxIndex> {
     let (numbers, layers) = (f64s(f.section(BOXES)?)?, u32s(f.section(LAYERS)?)?);
     let boxes = rows::<_, 6>(&numbers, BOXES)?.iter().map(|b| Aabb { min: three(b, 0), max: three(b, 3) }).collect();
     // One request is one content, so there is nothing that could be stale.
     let none = Digest([0; 32]);
     let key = SceneKey { project: String::new(), scene: String::new(), revision: 0, digest: none };
-    let index = BoxIndex::build(boxes, layers, Stamp { key, view: none }, limits, work)?;
-
+    BoxIndex::build(boxes, layers, Stamp { key, view: none }, limits, work)
+}
+/// The questions in this frame, asked about its own boxes or about an index that is already there.
+pub fn ask(f: &Frame, held: Option<&BoxIndex>, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+    let own;
+    let index = match held {
+        Some(_) if f.find(BOXES).is_some() || f.find(LAYERS).is_some() => return Err(twice()),
+        Some(held) => held,
+        None => {
+            own = index(f, limits, work)?;
+            &own
+        }
+    };
     let (kinds, numbers) = (u32s(f.section(KINDS)?)?, f64s(f.section(NUMBERS)?)?);
     let (kinds, numbers) = (rows::<_, 4>(&kinds, KINDS)?, rows::<_, 10>(&numbers, NUMBERS)?);
     if kinds.len() != numbers.len() {

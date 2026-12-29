@@ -102,6 +102,10 @@ impl BoxIndex {
     pub fn boxes(&self) -> &[Aabb] {
         self.tree.boxes()
     }
+    /// Memory that it holds.
+    pub fn bytes(&self) -> usize {
+        self.tree.bytes() + self.layers.capacity() * size_of::<u32>()
+    }
     pub fn len(&self) -> usize {
         self.tree.len()
     }

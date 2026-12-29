@@ -91,7 +91,7 @@ Three programs have a channel of their own. `tests/native/side-protocols.test.ts
 | Old rights | Each question names project, reader, commit and epoch, and all have to fit | It sees no rights. The agent decides |
 | Canonical form, MAC, sequence | None | Not needed: one input, one answer |
 
-**They stay apart for now.** The one protocol carries a question and forgets it. The index and the search hold a scope between questions, and that is why they are fast. Moving them would mean a new kind of state in the protocol, and it would repair nothing that a test shows broken. The job worker has to fit the product's agent, which starts programs with files.
+**They stay apart for now.** The one protocol carries a question and forgets it. `sceno-native` can keep geometry between questions ([buffer-reuse.md](buffer-reuse.md)), but each question still says whose it is and in which revision. The index and the search hold a scope between questions, and that is why they are fast. Moving them would mean a new kind of state in the protocol, and it would repair nothing that a test shows broken. The job worker has to fit the product's agent, which starts programs with files.
 
 A move becomes worth it when one of these is true: a search has to be stopped without losing its scope, another process than ours writes to the pipe, or a fourth program needs a scope.
 

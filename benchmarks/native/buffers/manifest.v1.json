@@ -1,0 +1,31 @@
+{
+  "schema": "scenographist-model.buffer-reuse/v1",
+  "version": "1.0.0",
+  "issue": 326,
+  "about": "What a question costs when the program already holds the geometry. Written and committed before the first run of this code. Change it only with a new version. benchmarks/native/manifest.v4.json and its limits for a first question stay as they are, and nothing here counts towards them.",
+  "limitsSet": "before any measurement of reuse; the times of a first question were known from docs/native/geometry.md",
+  "rounds": 20,
+  "warmup": 3,
+  "order": "each round asks every way once, in an order drawn from the seed",
+  "seed": 326,
+  "ways": {
+    "typescript": "the present path in this process: fastTopology for topology, a loop over flat numbers for boxes. Its input is already flat",
+    "cold": "one request with the whole geometry, as today",
+    "warm": "one request that names geometry which the program holds"
+  },
+  "topology": [
+    { "id": "topology-10k", "outer": 51, "inner": 11, "faces": 10416 },
+    { "id": "topology-100k", "outer": 161, "inner": 31, "faces": 101376 },
+    { "id": "topology-1m", "outer": 501, "inner": 51, "faces": 998016 }
+  ],
+  "boxes": { "about": "unit cubes on a lattice of side³, each question overlaps 27 of them", "sides": [22, 46, 100], "questions": [1, 10, 100] },
+  "uses": [1, 10, 100],
+  "usesAbout": "one intake and then so many questions, against as many first questions and as many answers of TypeScript",
+  "limits": {
+    "warmSpeedup": { "value": 3, "why": "Asked by #326: p50 of TypeScript divided by p50 of warm, for each row on its own. A row that misses it stays on the present path." },
+    "warmPayloadBytes": { "value": 0, "why": "Geometry that is held is not sent again. Questions about boxes are new and are counted apart." },
+    "warmControlBytes": { "value": 4096, "why": "What names the geometry has to stay small." },
+    "wrongAnswers": { "value": 0, "why": "All three ways have to agree with the formula." },
+    "peakGrowth": { "value": 1.1, "why": "Peak memory after 100 uses divided by the peak after one. Reuse must not pile up memory." }
+  }
+}

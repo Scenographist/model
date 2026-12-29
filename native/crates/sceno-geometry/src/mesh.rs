@@ -27,3 +27,23 @@ impl<'a> Mesh<'a> {
         self.triangles[f].map(|i| &self.vertices[i as usize])
     }
 }
+
+/// A mesh that was checked once and cannot change afterwards, for many questions.
+#[derive(Debug)]
+pub struct FrozenMesh {
+    vertices: Vec<P3>,
+    triangles: Vec<Tri>,
+}
+impl FrozenMesh {
+    pub fn new(vertices: Vec<P3>, triangles: Vec<Tri>, limits: &Limits) -> Result<FrozenMesh> {
+        Mesh::new(&vertices, &triangles, limits)?;
+        Ok(FrozenMesh { vertices, triangles })
+    }
+    pub fn view(&self) -> Mesh<'_> {
+        Mesh { vertices: &self.vertices, triangles: &self.triangles }
+    }
+    /// Memory that it holds.
+    pub fn bytes(&self) -> usize {
+        self.vertices.capacity() * size_of::<P3>() + self.triangles.capacity() * size_of::<Tri>()
+    }
+}

@@ -180,6 +180,12 @@ impl Tree {
     pub fn is_empty(&self) -> bool {
         self.boxes.is_empty()
     }
+    /// Memory that it holds.
+    pub fn bytes(&self) -> usize {
+        self.nodes.capacity() * size_of::<Node>()
+            + self.items.capacity() * size_of::<u32>()
+            + self.boxes.capacity() * size_of::<Aabb>()
+    }
     pub fn boxes(&self) -> &[Aabb] {
         &self.boxes
     }
