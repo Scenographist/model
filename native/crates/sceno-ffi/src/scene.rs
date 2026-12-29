@@ -5,6 +5,7 @@ use sceno_geometry::bounds::Overlap;
 use sceno_geometry::{Affine, Placement};
 use sceno_scene::*;
 use sceno_types::*;
+use serde_json::{Value, json};
 use std::cell::Cell;
 
 /// Section numbers of a request. See docs/native/interface.md.
@@ -338,4 +339,80 @@ pub fn ask(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> 
         Section::f64s(3, &out.numbers),
         u32_section(4, &out.rows),
     ])
+}
+
+/// The sections of the later revision have the numbers of the earlier one and this.
+const LATER: u32 = 100;
+
+fn side(s: &Scene) -> Value {
+    let k = s.key();
+    json!({ "revision": k.revision, "sceneDigest": k.digest.to_string(), "viewDigest": s.view().to_string() })
+}
+/// Two revisions of one scene, and what the later one has different.
+pub fn changes(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+    let part = |from: u32| Frame {
+        sections: f
+            .sections
+            .iter()
+            .filter(|s| (from..from + LATER).contains(&s.tag))
+            .map(|s| Section { tag: s.tag - from, ..s.clone() })
+            .collect(),
+        ..*f
+    };
+    // Both together may be as large as one alone.
+    let count = |f: &Frame| f.find(OBJECT_LINKS).map_or(0, |s| s.count() / 5);
+    let parts = [part(0), part(LATER)];
+    Limits::check("objects", parts.iter().map(count).sum(), limits.objects)?;
+    let [first, second] = parts.each_ref().map(|part| -> Result<(Scene, SceneKey, Digest)> {
+        if part.find(QUESTIONS).is_some() {
+            return Err(Error::malformed("two revisions are compared, and there are questions"));
+        }
+        let texts = Texts::read(part, limits)?;
+        let (input, key, view) = read(part, &texts, limits)?;
+        Ok((Scene::build(input, limits, work)?, key, view))
+    });
+    let ((a, a_key, a_view), (b, b_key, b_view)) = (first?, second?);
+    let found = a.changes(&b, [(&a_key, &a_view), (&b_key, &b_view)], limits, work)?;
+    let boxed = |b: &Option<sceno_geometry::Aabb>| b.map(|b| json!({ "min": b.min, "max": b.max }));
+    let list = found.list.iter().map(|c| {
+        json!({
+            "what": match c.what {
+                What::Object => "object",
+                What::Light => "light",
+                What::Camera => "camera",
+                What::Cue => "cue",
+                What::Rule => "rule",
+            },
+            "id": c.id,
+            "how": match c.how {
+                How::Added => "added",
+                How::Removed => "removed",
+                How::Unseen => "unseen",
+                How::Changed => "changed",
+                How::Unknown => "unknown",
+            },
+            "fields": c.fields,
+            "unknown": c.unknown,
+            "movedM": c.moved,
+            "turnedDeg": c.turned,
+            "before": boxed(&c.boxes[0]),
+            "after": boxed(&c.boxes[1]),
+            "ticks": c.ticks,
+            "children": c.children,
+            "cues": c.cues,
+            "rules": c.rules,
+        })
+    });
+    let said = json!({
+        "schema": "sceno.model.scene-changes/v1",
+        "projectId": a.key().project,
+        "sceneId": a.key().scene,
+        "from": side(&a),
+        "to": side(&b),
+        "complete": found.complete,
+        "changes": list.collect::<Vec<_>>(),
+    });
+    let text = said.to_string();
+    Limits::check("bytes of the answer", text.len(), limits.bytes)?;
+    Ok(vec![Section::text(1, &text)])
 }

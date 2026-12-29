@@ -1,7 +1,7 @@
 //! Damaged columns of a scene get an answer or a refusal, and never stop the program.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use sceno_ffi::frame::{DONE, Frame, Kind, REFUSED, Section};
-use sceno_ffi::ops::{SCENE_ASK, answer};
+use sceno_ffi::ops::{SCENE_ASK, SCENE_CHANGES, answer};
 use sceno_types::Limits;
 
 fn u32s(tag: u32, xs: &[u32]) -> Section {
@@ -55,6 +55,29 @@ fn the_whole_scene_is_answered() {
 }
 #[test]
 fn damaged_columns_never_stop_the_program() {
+    damage(scene, SCENE_ASK, 60_000);
+}
+/// Two revisions of the scene above: without the questions, and with the later sections 100 higher.
+fn two() -> Vec<Section> {
+    let one = |later: bool| {
+        scene().into_iter().filter(|s| s.tag != 23).map(move |mut s| {
+            if later && s.tag == 13 {
+                s = Section::u64s(13, &[4, 4, 0, 0]);
+            }
+            s.tag += if later { 100 } else { 0 };
+            s
+        })
+    };
+    one(false).chain(one(true)).collect()
+}
+#[test]
+fn damaged_revisions_never_stop_the_program() {
+    let a = answer(&Frame { what: SCENE_CHANGES, id: 1, steps: 100_000, sections: two() }, &Limits::MAX);
+    let text = a.section(1).unwrap().as_text().unwrap();
+    assert!(a.what == DONE && text.contains(r#""changes":[]"#), "{text}");
+    damage(two, SCENE_CHANGES, 60_000);
+}
+fn damage(scene: fn() -> Vec<Section>, what: u32, times: usize) {
     let mut x = 224u64;
     let mut next = |n: usize| {
         x ^= x << 13;
@@ -63,7 +86,7 @@ fn damaged_columns_never_stop_the_program() {
         (x % n as u64) as usize
     };
     let (mut done, mut refused) = (0, 0);
-    for _ in 0..60_000 {
+    for _ in 0..times {
         let mut s = scene();
         for _ in 0..=next(3) {
             let k = next(s.len());
@@ -91,7 +114,7 @@ fn damaged_columns_never_stop_the_program() {
                 }
             }
         }
-        match go(s).what {
+        match answer(&Frame { what, id: 1, steps: 100_000, sections: s }, &Limits::MAX).what {
             DONE => done += 1,
             REFUSED => refused += 1,
             n => panic!("{n}"),

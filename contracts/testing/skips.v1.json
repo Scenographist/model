@@ -644,6 +644,27 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/changes.test.ts",
+   "tests": [
+    "every kind of change is named, with metres, degrees and ticks worked out by hand",
+    "other revisions, rights and orders are refused",
+    "the same things change as in the whole-graph comparison, for 60 random edits",
+    "who may not see something does not learn whether it was removed, moved or was never there"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 224,
+   "status": "ran and passed with everything there, at 1a55170, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/corpus.test.ts",
    "tests": [
     "a no beside a door that nobody measured is a no of the exact reference too",
