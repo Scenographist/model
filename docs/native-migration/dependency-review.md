@@ -2,7 +2,7 @@
 
 Issue [386](https://github.com/Scenographist/model/issues/386). `src/native/review.ts` holds the decisions, and `scripts/native-ci.ts supply` applies them.
 
-**The Python check stays red.** The owner declined `cffi` on 28 December 2026, and every branch with the trained part needs it. This page grants nothing.
+**`cffi` is out since 29 December 2026.** The owner had declined it the day before. A small Rust program, `native/grant-verifier`, now checks the signature on a permission to train, and both Python locks lost `cryptography`, `cffi` and `pycparser`. This page grants nothing, and no person has reviewed the new program yet.
 
 ## The rule
 
@@ -46,18 +46,18 @@ The owner gave as reason that the project is under a commercial, proprietary lic
 | Known faults | PyPI lists none for 2.1.1 or 2.0.0 |
 | Stopped jobs | `python`, and with it `native` |
 
-What is left, for the owner to choose from:
+That was the state until 29 December. The replacement comes from [437](https://github.com/Scenographist/model/pull/437), and every open branch that needed `cffi` has it now:
 
-1. **Check the signature with Node.** `src/admission/native-grant.ts` does the same check already, with what Node brings along. Then `cryptography`, `cffi` and `pycparser` all go: 31 locked packages become 28. The training part has to get the answer in a way that nobody can forge, so this needs a design and a security review.
-2. **Check it in the Rust program.** It would need a crate for Ed25519, so another review.
-3. **Accept one of the two versions after all.** An entry in `review.ts` with its files.
-4. **Leave it red.** Nothing else is held up by it, and the training stays switched off anyway.
+- `native/grant-verifier` reads one frame with the key, the signature and the message, and answers only with its exit code. It has no way to sign.
+- Python runs it only from a fixed path with a fixed digest, and refuses if it is missing, changed, late or fails. `REVIEWED_AUTHORITY` stays `None`, so nothing can be trained.
+- It brings 22 Rust packages from crates.io, each locked with a digest. Every licence was read, and all are on the free list: `ed25519-dalek` 3.0.0, `curve25519-dalek` 5.0.0 and `subtle` 2.6.1 are under BSD-3-Clause, the rest can be used under MIT or Apache-2.0, `unicode-ident` with Unicode-3.0 beside it.
+- **Still missing: a security review by a person.** Its [README](../../native/grant-verifier/README.md) asks for one before it is merged. It also says that the folder of the program has to be protected against changes, because the digest is checked just before the start.
 
-Nothing of this was built. To go back from any of them, revert its commit; no stored data depends on it.
+The two decisions about `cffi` stay in `review.ts`, so neither version can come back unnoticed. To go back, revert the commit that brought the program; no stored data depends on it.
 
 ## The branches
 
-All 97 open pull requests on 28 December, 09:29 UTC. [The file](dependency-heads.json) has one line for each head.
+All 97 open pull requests on 28 December, 09:29 UTC, so before the replacement. [The file](dependency-heads.json) has one line for each head.
 
 | | Pull requests |
 | --- | ---: |
@@ -73,7 +73,7 @@ The 28 failing tests of 372 are another matter: its recorded planner answers are
 
 ## The lock for NVIDIA
 
-`ml/profiles/cuda/uv.lock` was never checked. Now its digests, sources and declined versions are. **Its licences are still not read**, because its 50 packages are not installed here. About 15 of them are NVIDIA's own and come under NVIDIA's terms. Somebody has to read those before a machine with a GPU installs them.
+`ml/profiles/cuda/uv.lock` was never checked. Now its digests, sources and declined versions are. **Its licences are still not read**, because its 47 packages are not installed here. About 15 of them are NVIDIA's own and come under NVIDIA's terms. Somebody has to read those before a machine with a GPU installs them.
 
 ## Run it
 
