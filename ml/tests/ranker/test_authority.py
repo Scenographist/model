@@ -2,6 +2,7 @@
 
 import base64
 import json
+import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -43,7 +44,10 @@ def verifier() -> NativeVerifier:
 
 
 def node_fixture(command: str, *args: str, data: bytes = b"") -> bytes:
-    return subprocess.run(["node", str(ISSUER), command, *args], input=data, capture_output=True, check=True, timeout=5).stdout
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required for the independent signature fixture"
+    executable = str(Path(node).resolve(strict=True))
+    return subprocess.run([executable, str(ISSUER), command, *args], input=data, capture_output=True, check=True, timeout=5).stdout
 
 
 def refused(reason: str) -> Any:
