@@ -247,6 +247,49 @@ test('after a restart an old copy of the authority cannot bring a revoked grant 
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the epoch journal keeps the largest value even when an older observation arrived later', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sceno-floor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'epoch');
+  assert.equal(fileFloor(path).read(), 0);
+  writeFileSync(path, '3\n9\n7\n', { mode: 0o600 });
+  assert.equal(fileFloor(path).read(), 9);
+  fileFloor(path).raise(8);
+  assert.equal(fileFloor(path).read(), 9);
+  fileFloor(path).raise(10);
+  assert.equal(readFileSync(path, 'utf8'), '3\n9\n7\n10\n');
+  for (const damaged of ['3\n10', '3\n\n', '9007199254740992\n']) {
+    writeFileSync(path, damaged);
+    assert.throws(() => fileFloor(path).read(), { code: 'ADMISSION_STALE' });
+  }
+  writeFileSync(path, '10\n');
+  chmodSync(path, 0o644);
+  assert.throws(() => fileFloor(path).read(), { code: 'ADMISSION_STALE' });
+});
+
+test('an admission checks the floor again after recording the epoch', () => {
+  let observed = 0;
+  const floor = { read: () => observed, raise(epoch: number) { observed = epoch + 1; } };
+  assert.deepEqual(setup({ options: { floor } }).codes(), ['ADMISSION_STALE']);
+});
+
+test('processes can record epochs in the same journal before reopening it', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sceno-floor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'epoch');
+  fileFloor(path).raise(1);
+  const code = `import { fileFloor } from ${JSON.stringify(new URL('../../src/admission/native-grant.ts', import.meta.url).href)};
+    const floor = fileFloor(process.argv[1]);
+    const start = Number(process.argv[2]);
+    for (let epoch = start; epoch <= 100; epoch += 3) floor.raise(epoch);`;
+  const run = (start: number): Promise<number | null> => new Promise((resolve, reject) => {
+    const worker = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', code, path, String(start)], { stdio: 'inherit' });
+    worker.once('error', reject).once('exit', resolve);
+  });
+  assert.deepEqual(await Promise.all([run(1), run(2), run(3)]), [0, 0, 0]);
+  assert.equal(fileFloor(path).read(), 100);
+});
+
 test('the record of decisions holds digests and codes only', () => {
   const s = setup({ options: { scope: { tenant: 'secret-tenant', project: 'p' } } });
   s.gateway.info();
@@ -274,11 +317,13 @@ describe('real models', () => {
   const codes = (d: readonly { code: string }[]): string[] => d.map((x) => x.code);
   /** Counts here and says that it survives a restart, which is what a real one has to say. */
   const ledger = { ...processLedger, durable: true };
+  /** Stand-in stores for the activation check. The file stores are exercised separately. */
+  const stores = () => ({ ledger, floor: { ...memoryFloor(), durable: true } });
   /** A grant that names the product's document, which the owner has approved as well. */
   const papers = (authority: SyntheticAuthority, over: Partial<NativeGrant> = {}, files = [file], change: Partial<ProductAdmission> = {}) => {
     const document = productAdmission(profile, nativeGrant(profile, over, files), change), named = digestJson(document);
     authority.approve(named);
-    return setup({ profile, files, authority, grant: { productAdmissionDigest: named, ...over }, options: { productAdmission: document, ledger } });
+    return setup({ profile, files, authority, grant: { productAdmissionDigest: named, ...over }, options: { productAdmission: document, ...stores() } });
   };
 
   const here = () => ({ fingerprint: MACHINE.fingerprint, productFingerprint: PRODUCT_MACHINE });
@@ -317,7 +362,9 @@ describe('real models', () => {
     assert.deepEqual(g({ lineage: { ...lineage, reviewedBy: 'reviewer' } }), []);
     assert.deepEqual(g({ lineage: { ...lineage, reviewedBy: 'agent' } }), ['SELF_APPROVAL']);
     const forgetful = new NativeAdmission({ signed: authority.issue(s.grant), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: s.clock, productAdmission: s.admission.productAdmission });
-    assert.deepEqual(ask(reviewed, forgetful), ['BUDGET_NOT_DURABLE']);
+    assert.deepEqual(ask(reviewed, forgetful), ['BUDGET_NOT_DURABLE', 'EPOCH_NOT_DURABLE']);
+    const budgetOnly = new NativeAdmission({ signed: authority.issue(s.grant), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: s.clock, productAdmission: s.admission.productAdmission, ledger });
+    assert.deepEqual(ask(reviewed, budgetOnly), ['EPOCH_NOT_DURABLE']);
 
     // Weights that we trained name their data, their recipe and the training, and the owner stands behind both.
     const [data, training] = [sha256('data'), sha256('training grant')], ours = { kind: 'trained', baseDigest: null, datasetDigest: data, recipeDigest: sha256('recipe'), trainingGrantDigest: training, checkpointDigest: file.sha256, conversion: null, reviewedBy: 'reviewer' } as const;
@@ -353,7 +400,7 @@ describe('real models', () => {
       ['another purpose', { purpose: 'serving' }, 'ADMISSION_INVALID'], ['another host', { runtime: { ...own.runtime, endpoint: 'http://10.0.0.1:80' } }, 'ADMISSION_INVALID'], ['too long', { expiresAt: iso(FIXTURE_EPOCH + 91 * day) }, 'ADMISSION_INVALID'], ['one more field', { note: 'x' } as never, 'ADMISSION_INVALID'],
     ] as const) assert.ok(ask(papers(authority, {}, [file], change)).includes(code), what);
 
-    const named = digestJson(own), given = (productAdmissionDocument: unknown) => setup({ profile, files: [file], authority, grant: { productAdmissionDigest: named }, options: { productAdmission: productAdmissionDocument, ledger } });
+    const named = digestJson(own), given = (productAdmissionDocument: unknown) => setup({ profile, files: [file], authority, grant: { productAdmissionDigest: named }, options: { productAdmission: productAdmissionDocument, ...stores() } });
     assert.deepEqual(ask(given(undefined)), ['ADMISSION_MISSING']);
     assert.deepEqual(ask(given(() => own)), ['ADMISSION_INVALID']);
     // Any other document than the named one, also when the owner approved it for something else.
@@ -370,7 +417,7 @@ describe('real models', () => {
   it('the product cannot speak of serving, of Metal or of a runtime with a folder', () => {
     const authority = syntheticAuthority({ registered: false }), reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification', serving: 'serving' } };
     const license = { ...nativeGrant(profile).license, permits: ['serving'] } as const, serving = papers(authority, { purpose: 'serving', license });
-    const admission = new NativeAdmission({ signed: authority.issue(serving.grant), authority, scope: SCOPE, purpose: 'serving', machine: MACHINE, clock: serving.clock, ledger, productAdmission: serving.admission.productAdmission });
+    const admission = new NativeAdmission({ signed: authority.issue(serving.grant), authority, scope: SCOPE, purpose: 'serving', machine: MACHINE, clock: serving.clock, ...stores(), productAdmission: serving.admission.productAdmission });
     assert.deepEqual(codes(nativeDenials(input(admission), admission, reviewed, here)), ['PURPOSE_MISMATCH']);
     assert.deepEqual([productDevice('metal'), productDevice('cuda:3'), productDevice('cpu'), productEndpoint('owned:llama'), productEndpoint('http://127.0.0.1:1')], [null, 'gpu:3', 'cpu', 'unix:/owned/llama', null]);
   });

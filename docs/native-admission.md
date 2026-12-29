@@ -73,7 +73,8 @@ Step 5 needs an independent review. An agent can prepare it and cannot approve i
 
 ## Limits
 
-- With `fileLedger` the request budget survives a restart and is shared by all processes that use the folder. Without it a fixture counts in the memory of one process, and a real model is refused with `BUDGET_NOT_DURABLE`. Whoever can delete the file can start the count again. The epoch does not go back, when `fileFloor` is used.
+- With `fileLedger` the request budget survives a restart and is shared by all processes that use the folder. Without it a fixture counts in the memory of one process, and a real model is refused with `BUDGET_NOT_DURABLE`. A real model also requires a durable revocation floor. `fileFloor` appends observations and retains the highest epoch even if another local process records an earlier observation later. The previous single-line record is accepted. A damaged journal or a failed write refuses admission. The journal has a 64 KiB storage limit.
+- Protect the epoch and budget files from deletion or replacement. The epoch journal does not detect restoration of an older copy of the whole file. Stop earlier writers before switching to the append-only journal. If rolling back the reader, keep admission disabled and retain the journal for a reviewed migration.
 - Weights that we trained need the owner's word on the data and on the training grant, by digest, at every check. This repository cannot see whether the data behind a digest was withdrawn elsewhere.
 - "Not the same person" compares names. It cannot show who is behind a name.
 - The synthetic authority signs with a key that is new in every process. It can start a fixture and nothing else.

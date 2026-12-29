@@ -7,7 +7,7 @@
 // read and compared as well (./product-admission.ts), and binds the rest. This repository can check a grant. It can never issue a real one:
 // see REVIEWED_AUTHORITY in ../runtime/activation.ts.
 import { createHash, type KeyObject, verify } from 'node:crypto';
-import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Clock } from '../core/clock.ts';
 import { isoTime } from '../core/clock.ts';
@@ -129,28 +129,54 @@ export function registerSyntheticAuthority<T extends GrantAuthority>(authority: 
 export const isSyntheticAuthority = (authority: GrantAuthority): boolean => synthetic.has(authority);
 
 /** The highest epoch ever seen, so that a restart next to an old copy of the authority cannot bring a revoked grant back. */
-export interface EpochFloor { read(): number; raise(epoch: number): void }
+export interface EpochFloor { readonly durable?: boolean; read(): number; raise(epoch: number): void }
 
 export function memoryFloor(): EpochFloor {
   let floor = 0;
   return { read: () => floor, raise: (n) => { floor = Math.max(floor, n); } };
 }
 
-/** Kept in a private local file. A damaged file throws, which refuses. Only a missing one means zero. */
+const MAX_EPOCH_BYTES = 64 * 1024;
+
+/** Each writer appends one epoch. An older observation can arrive later without lowering the floor. */
 export function fileFloor(path: string): EpochFloor {
+  const damaged = (): Refusal => new Refusal('ADMISSION_STALE', 'the epoch record is damaged');
+  const open = (flags: number): number => openSync(path, flags | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+  const sizeOf = (fd: number): number => {
+    const s = fstatSync(fd);
+    if (!s.isFile() || (s.mode & 0o077) || s.size > MAX_EPOCH_BYTES) throw damaged();
+    return s.size;
+  };
   const read = (): number => {
-    let text: string;
-    try { text = readFileSync(path, 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0; throw error; }
-    if (!/^[1-9]\d{0,15}\n$/.test(text)) throw new Refusal('ADMISSION_STALE', 'the epoch record is damaged');
-    return Number(text);
+    let fd: number;
+    try { fd = open(constants.O_RDONLY); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0; throw error; }
+    try {
+      const size = sizeOf(fd), bytes = Buffer.alloc(size);
+      if (readSync(fd, bytes) !== size) throw damaged();
+      const text = bytes.toString('utf8');
+      if (!/^(?:[1-9]\d{0,15}\n)+$/.test(text)) throw damaged();
+      let highest = 0;
+      for (const value of text.slice(0, -1).split('\n')) {
+        const epoch = Number(value);
+        if (!Number.isSafeInteger(epoch)) throw damaged();
+        highest = Math.max(highest, epoch);
+      }
+      return highest;
+    } finally { closeSync(fd); }
   };
   return {
+    durable: true,
     read,
     raise(epoch) {
+      if (!Number.isSafeInteger(epoch) || epoch < 1) throw damaged();
       if (epoch <= read()) return;
-      const next = `${path}.${process.pid}`, fd = openSync(next, 'w', 0o600);
-      try { writeSync(fd, `${epoch}\n`); fsyncSync(fd); } finally { closeSync(fd); }
-      renameSync(next, path);
+      const line = `${epoch}\n`, fd = open(constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT);
+      try {
+        if (sizeOf(fd) + line.length > MAX_EPOCH_BYTES || writeSync(fd, line) !== line.length) throw damaged();
+        fsyncSync(fd);
+        const dir = openSync(dirname(path), constants.O_RDONLY | constants.O_DIRECTORY);
+        try { fsyncSync(dir); } finally { closeSync(dir); }
+      } finally { closeSync(fd); }
     },
   };
 }
@@ -247,8 +273,9 @@ function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: {
   try {
     const epoch = authority.epoch(), floor = epochFloor.read();
     if (!Number.isSafeInteger(epoch) || epoch < 1) throw new Error('unusable epoch');
-    if (epoch < floor) deny('ADMISSION_STALE', `the authority went back from epoch ${floor} to ${epoch}`);
-    else if (epoch > floor) epochFloor.raise(epoch);
+    if (epoch > floor) epochFloor.raise(epoch);
+    const highest = epoch > floor ? epochFloor.read() : floor;
+    if (epoch < highest) deny('ADMISSION_STALE', `the authority went back from epoch ${highest} to ${epoch}`);
     if (g.epoch !== epoch) deny('ADMISSION_REVOKED', `the grant is from epoch ${g.epoch}; the current epoch is ${epoch}`);
   } catch { deny('ADMISSION_REVOKED', 'the revocation epoch cannot be read'); }
   return out;
@@ -290,6 +317,7 @@ export class NativeAdmission {
   /** By everybody who holds this grant and counts in the same place. */
   get spent(): number { return this.#ledger.spent(this.#account); }
   get budgetSurvivesRestart(): boolean { return this.#ledger.durable; }
+  get epochSurvivesRestart(): boolean { return this.#floor.durable === true; }
   get audit(): readonly AdmissionEvent[] { return this.#events; }
 
   /** Names everything a cached result or a warm model may be shared within. Another project always gets another key. */
