@@ -53,6 +53,10 @@ jobs:
             echo "== $folder"
             pushd "$folder"
             rustup toolchain install
+            if [[ "$folder" == native/grant-verifier ]]; then
+              cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-rust-metadata.json"
+              python3 check_licences.py < "$RUNNER_TEMP/grant-rust-metadata.json"
+            fi
             cargo fmt --check
             cargo clippy --locked --all-targets -- -D warnings
             cargo test --locked
@@ -87,6 +91,13 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/uv"
           "$RUNNER_TEMP/uv/bin/pip" install --no-deps --only-binary :all: --require-hashes -r .github/native/uv.txt
           echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - if: needs.plan.outputs.python == 'true'
+        working-directory: native/grant-verifier
+        run: |
+          rustup toolchain install
+          cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-python-metadata.json"
+          python3 check_licences.py < "$RUNNER_TEMP/grant-python-metadata.json"
+          cargo build --release --locked
       - if: needs.plan.outputs.python == 'true'
         working-directory: ml
         run: |
