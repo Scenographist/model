@@ -57,7 +57,8 @@ export type NativeResult = Head & (
      */
     readonly open: 'unmeasured' | 'grid-tried' | 'budget' | null;
     readonly failing: Readonly<Record<string, number>>;
-    readonly effort: Readonly<Record<'baseline' | 'search', NativeEffort>>;
+    /** `edges` are places where something just fits. They are tried only if the other two found nothing, and an older program does not have the field. */
+    readonly effort: Readonly<Record<'baseline' | 'search', NativeEffort>> & { readonly edges?: NativeEffort | null };
   });
 export type NativeConfirmed = Head & { readonly order: readonly NativeChecked[] };
 

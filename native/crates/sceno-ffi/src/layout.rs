@@ -459,11 +459,15 @@ pub fn solve(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>
         .map(|x| json!({ "limit": say.of(&x.of), "why": x.why.as_str(), "ids": x.names.iter().map(|n| say.name(n)).collect::<Vec<_>>(), "bestAndNeed": x.best_and_need, "witnesses": say.witnesses(&x.witnesses) }))
         .collect();
     let failing: Map<String, Value> = out.failing.iter().map(|(of, n)| (say.of(of), json!(n))).collect();
-    let answer = json!({
+    let mut answer = json!({
         "contract": ANSWER, "status": out.status.as_str(), "problem": digest.to_string(), "unchanged": say.checked(&out.unchanged),
         "alternatives": out.alternatives.iter().map(|a| say.alternative(a)).collect::<Vec<_>>(), "leftOut": out.left_out,
         "conflicts": conflicts, "open": out.open.map(c::Open::as_str), "failing": failing, "effort": { "baseline": say.effort(&out.baseline), "search": say.effort(&out.search) }, "notice": NOTICE,
     });
+    // Only said when they were tried, so that every other answer stays the same to the byte.
+    if let Some(e) = &out.edges {
+        answer["effort"]["edges"] = say.effort(e);
+    }
     Ok(vec![Section::text(1, &answer.to_string())])
 }
 

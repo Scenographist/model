@@ -23,9 +23,11 @@ An answer without a layout says which of these it is:
 |---|---|---|
 | `infeasible` | – | **proved**, and the conflict names the limit and the objects |
 | `exhausted` | `unmeasured` | one layout surely breaks nothing, but something in it is not known. To measure it can decide |
-| `exhausted` | `grid-tried` | every place of the grid surely breaks a limit. Between them nothing is proved. More tries change nothing; a finer grid can |
+| `exhausted` | `grid-tried` | every place of the grid surely breaks a limit. Between them nothing is proved. More tries seldom change it; a finer grid can |
 | `exhausted` | `budget` | the tries ran out before the grid did |
 | `cannot-measure`, `stale` | – | the drawing has no scale, or another revision |
+
+That is five outcomes, and only the first two say something about the scene: proved feasible (`alternatives`), proved infeasible (`infeasible`), search exhausted, missing information (`unmeasured`, `cannot-measure`, `stale`) and unsupported (the question was refused, or it had to leave out a rule that the solver has no word for). `open` came with a later build of the same contract: an answer `exhausted` without it does not say why, and must not be read as `grid-tried`. How many tries failed is never a proof, also not 20,000 of them.
 
 ### Unknown, claim by claim (#24)
 
@@ -83,9 +85,62 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 - **A move that is too short:** in 200 random questions, 79 proofs that a limit cannot be met. At 60 places each (12 for a way), in all directions up to the longest move, the exact check of the reference finds the limit broken as well.
 - **Damaged questions:** each value of a question that uses every kind of limit and goal is replaced by odd ones. There is always an answer or a refusal.
 - **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first four were also in the TypeScript reference, and are repaired there too. The reference still accepts a route outside every room. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer. A second automated review found the first two again, and three more: a field that is there twice silently replaced the first one, layouts kept all their witnesses and took 5 GB, and four broken versions of the code that no test noticed. All are repaired.
-- 40 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
+- 40 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger. Of the parts that came with #341, 27 more, all noticed.
 
 These cases were written by the developer of the solver. They are not an independent qualification.
+
+## Does it find what there is? (#341)
+
+`python3 scripts/layout-coverage.py --offline` answers this in about 20 seconds, with the standard library. `native/crates/sceno-constraints/tests/coverage.rs` asks the same in Rust. The references work in whole numbers and share no code with the solver. All scenes are drawn or written by the developer, so this is no independent qualification.
+
+**The ten tasks without an answer.** In [pull request 300](https://github.com/Scenographist/model/pull/300) the planner gave a layout for 71 of 76 and for 77 of 82 tasks that have one. For none of the other ten was there anything to find: `sceno-ml plan-check` lets things move 3 m at most, and each of the ten needs more. The original labels are right and stay as they are. The [cases](../../contracts/native-compute/fixtures/layout-coverage/cases.v1.json) are frozen, and the [log](../../contracts/native-compute/fixtures/layout-coverage/corrections.v1.json) says for each one why, with the reach that it needs.
+
+| Cases | Why nothing is allowed | Before | Now |
+|---|---|---|---|
+| 8, routes in order | the third stop has to get to the right of the second one, and that is 3.00 to 4.41 m away | `exhausted` | `infeasible`, proved |
+| 2, something hidden | nothing that may move gets into the line of sight; at least 3.17 m | unsupported | unsupported; the script proves it with fractions |
+
+With 7 m of reach all ten get a layout. The two counts do not change: 71 of 76 and 77 of 82 within 3 m is all that there is.
+
+**A zone that is out of reach is now proved.** An object that has to get into a zone, and also has to be in its own, needs at least the way to the box around both, and to each side of a convex one.
+
+**Places where something just fits.** The grid and the search look at places without a reason for them. If both find nothing, the solver now tries the places where an object is flush with a zone or another object, or at the distance that a limit asks for, and where a cue starts right after another one. For one object among things that are square to the axes, the nearest permitted place is one of these. The answer counts them apart, as `effort.edges`, with a budget of their own. The field is left out when they were not tried, so every answer that had a layout before is the same to the byte.
+
+| Reference | Has a layout | Found before | Found now | Wrongly proved |
+|---|---|---|---|---|
+| One box, complete, 1,500 scenes in Rust | 856 | 777 | 856 | 0 |
+| One box, complete, 600 scenes in Python | 383 | – | 383 | 0 |
+| Two boxes, every place on half metres, 150 scenes | 98 | – | 94; 98 with 20,000 tries | 0 |
+
+The four that are missed say `budget`, which is true. Of 644 scenes in Rust where nothing is permitted, 586 are proved, and the other 58 say that the search ran out. The best layout is 0.05 m farther than the nearest one for 95 of 100 scenes, and up to 4.3 m for a few: `alternatives` means permitted, and not the best there is.
+
+**What is lost on the way to a ranker.** 30 scenes with two wishes that pull apart. On half metres there are 631 places that no other one beats in both. A place counts as kept if the list has one that is no more than 0.1 m worse in either wish.
+
+| Stage | Kept of 631 |
+|---|---|
+| all layouts of the solver, up to 424 | 624 |
+| the first 64 by loss, as version 1 sends them | 454 |
+| 64 spread evenly from the least movement to the most | 593 |
+| the first 24 by loss | 282 |
+| 24 spread evenly | 432 |
+
+**Lists that are longer than 64.** `scripts/wide_scorer.py` gives the compact ranker's score for a list of any length, in two passes over parts of it. The first adds up the mean of the whole list in whole numbers, so parts and order change no bit. The second scores with that mean. A digest over ids, permissions and numbers has to be the same in both. The scores agree with the model itself to 4e-16. The weights are random numbers: this shows that the arithmetic is right, and nothing about how good a choice is.
+
+Measured on 28 December 2026 on 4 shared cores, in plain Python ([all numbers](evidence/layout-coverage-2026-12-28.json)).
+
+| Candidates | Lists | p50 | p95 | Most memory | Numbers read in each pass | Same top five if parts are ranked one by one | Of the top five within the first 64 |
+|---|---|---|---|---|---|---|---|
+| 1 | 20 | 0.2 ms | 0.2 ms | 9 kB | 0.2 kB | 20 of 20 | all |
+| 16 | 20 | 2.1 ms | 2.3 ms | 11 kB | 3.6 kB | 20 of 20 | all |
+| 63 | 20 | 7.9 ms | 8.4 ms | 15 kB | 14 kB | 20 of 20 | all |
+| 64 | 20 | 8.1 ms | 8.5 ms | 15 kB | 14 kB | 20 of 20 | all |
+| 65 | 20 | 8.2 ms | 8.5 ms | 15 kB | 15 kB | 8 of 20 | 98% |
+| 128 | 20 | 16 ms | 17 ms | 25 kB | 29 kB | 4 of 20 | 47% |
+| 4,096 | 3 | 511 ms | too few | 342 kB | 918 kB | 0 of 3 | none |
+
+**Decision: version 1 keeps its limit of 64, and no successor is proposed.** The loss is in which 64 are sent, and most of it goes away with a better choice of the same number. That choice is a change to the planner and to what a ranker was trained on, so it needs a measurement with the trained ranker first.
+
+**For whoever runs it.** An answer that was `exhausted` can now be `infeasible` or `alternatives`, so recorded answers of an older build are not comparable. To go back, use the program of the commit before; nothing is stored. `effort.edges` is a new field: a reader that refuses unknown fields has to learn it.
 
 ## Speed
 
