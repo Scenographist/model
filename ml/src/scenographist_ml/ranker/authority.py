@@ -9,10 +9,12 @@ authority counts is a reviewed change to `REVIEWED_AUTHORITY`, and no option or 
 import base64
 import os
 import platform
+import subprocess
 import time
 import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from ..canonical import Json, canonical, digest_of, sha256_hex
@@ -23,6 +25,36 @@ from .grant import Grant, Request, Verifier
 GRANT_SCHEMA = "sceno.model.training-grant/v1"
 SIGNED_SCHEMA = "sceno.model.signed-training-grant/v1"
 MAX_GRANT_MS = 90 * 86_400_000
+
+
+@dataclass(frozen=True, slots=True)
+class NativeVerifier:
+    """An explicitly reviewed immutable executable, not an option or an environment variable."""
+
+    executable: Path
+    sha256: str
+
+    def verify(self, der: bytes, signature: bytes, message: bytes) -> bool:
+        # The deployment directory must be protected against untrusted writes, including during execution.
+        if len(der) != 44 or len(signature) != 64 or len(message) > 2 * 1024 * 1024:
+            return False
+        frame = b"SCNGRNT1" + der + signature + len(message).to_bytes(4, "big") + message
+        try:
+            if not self.executable.is_absolute() or self.executable.resolve(strict=True) != self.executable:
+                return False
+            if not self.executable.is_file():
+                return False
+            with self.executable.open("rb") as binary:
+                content = binary.read(32 * 1024 * 1024 + 1)
+            if len(content) > 32 * 1024 * 1024 or sha256_hex(content) != self.sha256:
+                return False
+            result = subprocess.run(  # noqa: S603 - a reviewed, digest-pinned executable, never supplied by a caller
+                [str(self.executable)], input=frame, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                env={}, timeout=5, check=False,
+            )  # fmt: skip
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            return False
+        return result.returncode == 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +69,8 @@ class Authority:
     approved: Callable[[str], bool]
     #: The kill switch. Anything but `False` stops everything.
     stopped: Callable[[], bool]
+    #: Reviewed native verifier; no fallback is allowed.
+    native_verifier: NativeVerifier | None = None
 
 
 #: Nobody has reviewed an authority for training. Changing this line needs the owner and an independent review.
@@ -97,21 +131,18 @@ def key_id(spki_der: bytes) -> str:
 
 
 def _genuine(authority: Authority, key: object, grant: Mapping[str, Any], signature: object) -> bool:
-    from cryptography.exceptions import InvalidSignature  # noqa: PLC0415 - only a permission needs it
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey  # noqa: PLC0415
-    from cryptography.hazmat.primitives.serialization import load_der_public_key  # noqa: PLC0415
-
     der = authority.keys.get(key) if isinstance(key, str) else None
-    if der is None or key_id(der) != key or not isinstance(signature, str):
-        return False
-    public = load_der_public_key(der)
-    if not isinstance(public, Ed25519PublicKey):
+    verifier = authority.native_verifier
+    if verifier is None or der is None or key_id(der) != key or not isinstance(signature, str) or len(signature) != 88:
         return False
     try:
-        public.verify(base64.b64decode(signature, validate=True), grant_message(grant))
-    except (InvalidSignature, ValueError):
+        decoded = base64.b64decode(signature, validate=True)
+        if len(decoded) != 64 or base64.b64encode(decoded).decode("ascii") != signature:
+            return False
+        message = grant_message(grant)
+    except (ValueError, TypeError, UnicodeError):
         return False
-    return True
+    return verifier.verify(der, decoded, message)
 
 
 def signed(
