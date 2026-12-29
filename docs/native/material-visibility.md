@@ -69,3 +69,34 @@ Xeon 2.10 GHz, one thread, release build, 28 December 2026.
 | 100,000 | not measured | not measured | 167 ms | 229 ms |
 
 The first two columns are 5,000 random lines through rows of panes, 9.7 and 17.2 boxes named per line, each asked alone. They come from a small program with a counting allocator that is not in the repository, because `unsafe` is forbidden here. The last two come from `cargo run --release --example measure_scene -- <objects>`, with one statement per object.
+
+## The curriculum
+
+The rooms of `contracts/evaluation/domain-curriculum` (#331) say "clear glass" and mean it, and say of everything else that it hides. `curriculum/glass.py` turns that into statements and asks again about every line of sight of every edit. Its generator is the author there. **In a product scene the same words would prove nothing.**
+
+Of 5,922 edits:
+
+| Hard rules | Label | Rules with the native answer | Edits |
+|---|---|---|---|
+| refused | refused | refused | 4,220 |
+| allowed | allowed | allowed | 1,627 |
+| refused | allowed | **allowed** | **68** |
+| allowed | allowed | unknown | 4 |
+| refused | refused | unknown | 3 |
+
+- All 68 differences have one reason: fractions show nothing but clear things on the line. The hard rules were wrong, the labels right.
+- In all 48 glass twins the right edit was refused and is allowed now.
+- The 4: the line runs exactly along a side. The 3: the far end is inside something solid. Unknown is not allowed.
+- Nothing is allowed that the labels forbid.
+- Without statements, all 2,334 lines with something on them are unknown, and none is certified.
+- Each of the 168 clear things on a line stops a body of 10 cm that is sent the same way.
+
+The planner's hard rules in `data/scene.py` are not changed here, and neither are the labels. To let the planner use this answer is a decision of its own: a scene has to say what is clear first.
+
+```sh
+cd ml
+SCENO_NATIVE=../native/target/release/sceno-native uv run --locked pytest tests/curriculum
+uv run --locked sceno-ml glass-ledger --root .. --solver ../native/target/release/sceno-native --solver-sha256 <digest of it> --check
+```
+
+The second takes 35 s with four processes. The tests that need the program are skipped without `SCENO_NATIVE`.
