@@ -194,7 +194,7 @@
    "solver": {
     "program": {
      "id": "sceno-native",
-     "sha256": "3e9e778b50e1395e9bb8a9d6a72d1b9957556e871d6a82527b76453b61ecb4e7"
+     "sha256": "b4064039c60e50319b20a2738fb4a19e32b09630a4cc1530b474f6cab93155a8"
     },
     "questionSha256": "242217287fc41c7b28837bd394f4932f49320f2dbbecf9730caaef2775878ecc",
     "answerSha256": "bcc5b80e5be8b0ed8b872cb93d8aea9f709932014e089af7687cb161c0f30776",
@@ -270,6 +270,6 @@
    "contextSha256": null,
    "model": null
   },
-  "sha256": "d054cd2eb5496fb5680725bd810d2a8f47cad633bde752a1cbbe0a33f9a8a4da"
+  "sha256": "4e7a2608a6f4dee0a35fb5501f2ffe9303616af8dcb4f6553a380594f1f54ef7"
  }
 }

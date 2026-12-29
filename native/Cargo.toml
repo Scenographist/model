@@ -17,18 +17,22 @@ publish = false
 # crates of open pull requests, so that their branches have nothing to add here and do not collide. An entry that no
 # crate uses is not fetched and not locked. DEPENDENCIES.md gives the reason and the licence of those that are used.
 [workspace.dependencies]
+sceno-compute = { path = "crates/sceno-compute" }
 sceno-constraints = { path = "crates/sceno-constraints" }
 sceno-ffi = { path = "crates/sceno-ffi" }
 sceno-geometry = { path = "crates/sceno-geometry" }
 sceno-index = { path = "crates/sceno-index" }
 sceno-interop = { path = "crates/sceno-interop" }
+sceno-protocol = { path = "crates/sceno-protocol" }
+sceno-retrieval = { path = "crates/sceno-retrieval" }
 sceno-scene = { path = "crates/sceno-scene" }
 sceno-spatial = { path = "crates/sceno-spatial" }
 sceno-types = { path = "crates/sceno-types" }
+
 gltf-json = { version = "=1.4.1", default-features = false, features = ["names", "extras", "KHR_lights_punctual"] }
-sceno-protocol = { path = "crates/sceno-protocol" }
 libm = { version = "=0.2.16", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
+# Without float_roundtrip some numbers are read one unit in the last place off.
 serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 sha1 = { version = "=0.11.0", default-features = false }
 sha2 = { version = "=0.11.3", default-features = false }
@@ -37,12 +41,6 @@ unicode-normalization = { version = "=0.1.26" }
 bumpalo = { version = "=3.20.3" }
 fallible-iterator = { version = "=0.3.0" }
 sqlite3-parser = { version = "=0.17.0" }
-sceno-compute = { path = "crates/sceno-compute" }
-sceno-retrieval = { path = "crates/sceno-retrieval" }
-
-# Without float_roundtrip some numbers are read one unit in the last place off.
-# sceno-index. Another grammar can give other symbols, so a new version is a decision.
-# sceno-index. Another grammar can give other symbols, so a new version is a decision.
 tree-sitter = { version = "=0.27.3" }
 tree-sitter-cpp = { version = "=0.23.4" }
 tree-sitter-glsl = { version = "=0.2.0" }
