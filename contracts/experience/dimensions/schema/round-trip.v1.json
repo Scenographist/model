@@ -1,0 +1,56 @@
+{
+ "schema": "scenographist-model.dimensions-round-trip/v1",
+ "evidence": "synthetic numbers and one synthetic gallery; no drawing, camera or room was measured",
+ "contracts": {
+  "cases.v1.json": "c8fb9a4894a7a1c66ce092e245e7c97b3417a7bfb03c0f1dae43ee617f27117f",
+  "dimensions.v1.schema.json": "45539149aca6e999d221902da68d4c64becc91c2c1f4ef7a594a8e36c417f077",
+  "gallery.v1.json": "78848aecb86efaa95eb8d81afc401b04fce665896eea458794a4d69b33d5e625",
+  "prompts.v1.json": "d687354984af9c6f286c829b947ab3c9f4a19f1ef748d94b58cc0a57879de4a3"
+ },
+ "units": {
+  "exact": 529,
+  "rounded": 7,
+  "different": 0,
+  "largestDifference": "1.83e-11"
+ },
+ "handWorkedCases": 16,
+ "gallery": {
+  "digest": "9c9f03972120e8e7b46ccd5be03f6e2dd15d7dfa20c7f763a5f4d367ab70bfd3",
+  "claims": 22,
+  "readsBackTheSame": true
+ },
+ "pixelToRoom": {
+  "from": {
+   "frame": "scan-1",
+   "u": "1200",
+   "v": "400"
+  },
+  "places": [
+   {
+    "to": "sheet-1",
+    "place": {
+     "down": "127/3750",
+     "right": "127/1250"
+    },
+    "comesBack": true
+   },
+   {
+    "to": "scene-floor",
+    "place": {
+     "x": "2/25",
+     "z": "-98/75"
+    },
+    "comesBack": true
+   },
+   {
+    "to": "scene-world",
+    "place": {
+     "x": "2/25",
+     "y": "0",
+     "z": "-98/75"
+    },
+    "comesBack": true
+   }
+  ]
+ }
+}

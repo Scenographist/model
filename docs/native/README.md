@@ -4,7 +4,7 @@
 
 | Crate | Holds | Issue |
 |---|---|---|
-| `sceno-types` | errors, limits, units, axis frames, typed buffers, digests, identity of a scene | #217 |
+| `sceno-types` | errors, limits, units, exact amounts, axis frames, typed buffers, digests, identity of a scene | #217 |
 | [`sceno-geometry`](geometry.md) | exact predicates, topology, solid check, volume, transforms, boxes | #221 |
 | [`sceno-scene`](scene.md) | one revision as one reader sees it, and batches of questions | #224 |
 | [`sceno-spatial`](spatial.md) | trees over boxes and faces: overlap, nearest, rays, moving boxes | #223 |
