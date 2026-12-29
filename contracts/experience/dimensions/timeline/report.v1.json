@@ -1,0 +1,62 @@
+{
+ "schema": "scenographist.timeline.report/v1",
+ "evidence": "synthetic",
+ "minutes": 30,
+ "score": "442832f8ba2975f8db5b23db5207e809fb743da14ca9041f20bd14f0d172c927",
+ "cues": 960,
+ "events": 127,
+ "sent": 1351,
+ "sentDigest": "23e61e253ff0ea9ab4d139348ecea73c9a38551a29b9c26cdb9f146139862817",
+ "rates": {
+  "25": {
+   "lastFrame": 45000,
+   "dropped": 0,
+   "sentTwice": 0,
+   "secondReplayDiffers": false,
+   "farthestFrameFromATick": {
+    "version1": "0",
+    "version2": "0"
+   }
+  },
+  "24000/1001": {
+   "lastFrame": 43156,
+   "dropped": 0,
+   "sentTwice": 0,
+   "secondReplayDiffers": false,
+   "farthestFrameFromATick": {
+    "version1": "0",
+    "version2": "0"
+   }
+  },
+  "30000/1001": {
+   "lastFrame": 53946,
+   "dropped": 0,
+   "sentTwice": 0,
+   "secondReplayDiffers": false,
+   "farthestFrameFromATick": {
+    "version1": "0",
+    "version2": "0.4"
+   }
+  },
+  "60": {
+   "lastFrame": 108000,
+   "dropped": 0,
+   "sentTwice": 0,
+   "secondReplayDiffers": false,
+   "farthestFrameFromATick": {
+    "version1": "0",
+    "version2": "0"
+   }
+  },
+  "blocks of 1024 at 48000": {
+   "lastFrame": 84375,
+   "dropped": 0,
+   "sentTwice": 0,
+   "secondReplayDiffers": false,
+   "farthestFrameFromATick": {
+    "version1": "0",
+    "version2": "0"
+   }
+  }
+ }
+}
