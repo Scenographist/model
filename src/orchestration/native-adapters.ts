@@ -82,7 +82,7 @@ export function pythonAdapter(interpreter: string, checker: string, reader: GitO
   };
 }
 
-/** One request to `sceno-native`. The frames are provisional until #222 replaces them, so the caller brings them. */
+/** One request to `sceno-native`, by the number of its operation in `src/native/program.ts`. The caller owns the process. */
 export type Kernel = (operation: number, sections: readonly NativeSection[], signal: AbortSignal) => Promise<ReadonlyMap<number, { readonly bytes: Buffer }>>;
 interface Program { readonly build: string; readonly version: string; readonly call: Kernel }
 

@@ -1,10 +1,9 @@
 // The native scene as a source of facts for a context (#242, #224), through the real program and with answers that lie.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { frame, readFrames } from "../../../scripts/native-client.ts";
+import { callNative } from "../../../src/native/program.ts";
 import { sha256 } from "../../../src/research/canonical.ts";
 import { sceneContext, type ContextAsk, type ContextPorts, type SceneContext } from "../../../src/scene/context/index.ts";
 import type { NativePort } from "../../../src/scene/context/native.ts";
@@ -22,8 +21,8 @@ const native = program ? needsProduct : { skip: 'native/target has no sceno-nati
 async function real(source: SourceRecords, authority: ReadAuthority): Promise<NativePort> {
   const view = openView(await project(source), "reader-1", authority);
   return { build: sha256(readFileSync(program!).toString("latin1")), ask: async (questions) => {
-    const r = spawnSync(program!, [], { input: frame({ what: 5, id: 1, sections: nativeScene(view, questions) }), maxBuffer: 1 << 28 }), [a] = readFrames(r.stdout);
-    if (r.status !== 0 || a!.what !== 0) throw new Error("the program refused");
+    const [a] = await callNative(program!, [{ op: "scene.ask", sections: nativeScene(view, questions) }]);
+    if (a!.what !== 0) throw new Error("the program refused");
     return { held: askedOf(view), answers: readAnswers(a!.sections) };
   } };
 }

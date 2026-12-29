@@ -1,9 +1,9 @@
 // Truth by construction: sets of tetrahedra of a grid. The winding of each tetrahedron is known, so a mesh is a solid exactly if every winding is 0 or 1 and no triangle is used twice.
 // Neither program under test takes part in the answer. The kind 'crossing' looks for shells that overlap, most of the others are easy.
 //   node bin/run.mjs scripts/mesh-oracle.ts <seed> <meshes> <all|crossing> [native/target/release/sceno-native]
-import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { solidDefect, topology, type Mesh } from '../src/spatial/geometry/mesh.ts';
-import { frame, readFrames } from './native-client.ts';
+import { callNative } from '../src/native/program.ts';
 let s = Number(process.argv[2] ?? 1) >>> 0; const target = Number(process.argv[3] ?? 2000);
 const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 const int = (n: number) => Math.floor(rnd() * n), G = 2, id = (p: number[]) => p[0]! * 9 + p[1]! * 3 + p[2]!;
@@ -62,8 +62,7 @@ while (done < target && tries++ < 400 * target) {
   cases.push({ m, solid }); done++;
 }
 for (let at = 0; at < cases.length; at += 500) {
-  const part = cases.slice(at, at + 500), r = spawnSync(program, [], { maxBuffer: 1 << 28, input: Buffer.concat(part.map((c, i) => frame({ what: 4, id: i + 1, sections: [{ tag: 1, kind: 'f64', data: Float64Array.from(c.m.vertices.flat()) }, { tag: 2, kind: 'u32', data: Uint32Array.from(c.m.triangles.flat()) }] }))) });
-  const answers = readFrames(r.stdout); if (answers.length !== part.length) throw new Error(`${answers.length} answers: ${r.stderr}`);
+  const part = cases.slice(at, at + 500), answers = await callNative(resolve(program), part.map(({ m }) => ({ op: 'mesh.solid', sections: [{ tag: 1, kind: 'f64', data: Float64Array.from(m.vertices.flat()) }, { tag: 2, kind: 'u32', data: Uint32Array.from(m.triangles.flat()) }] })));
   part.forEach((c, i) => {
     const ts = solidDefect(c.m), says = answers[i]!.sections, rust = says.get(3)?.bytes.toString('utf8') ?? 'null';
     const k = `${c.solid ? 'solid' : 'not solid'} | ts ${ts} | rust ${rust}`; tally[k] = (tally[k] ?? 0) + 1;

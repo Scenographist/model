@@ -5,7 +5,7 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readGlb } from '../src/production/receivers/read-glb.ts';
-import { frame, readFrames } from './native-client.ts';
+import { callNative, type Call } from '../src/native/program.ts';
 
 /** `nodes` places of one closed box whose sides are grids of `side` × `side` squares, each side with vertices of its own. */
 function file(side: number, nodes: number): Uint8Array {
@@ -41,8 +41,8 @@ if (process.argv[3] === '--write') {
     const f = file(side, nodes);
     console.log(`${name}, ${(f.length / 1e6).toFixed(1)} MB`);
     for (const [look, what] of ['data only', 'with topology', 'with solid and volume'].entries()) {
-      const input = frame({ what: 9, id: 1, sections: [{ tag: 1, kind: 'bytes', data: f }, { tag: 2, kind: 'u32', data: Uint32Array.of(look) }] }), ms: number[] = [];
-      for (let i = 0; i < 5; i++) { const t = performance.now(), r = spawnSync(program, [], { input, maxBuffer: 2 ** 30 }); ms.push(performance.now() - t); if (i === 0) { const a = readFrames(r.stdout)[0]!; if (a.what) throw new Error(a.sections.get(2)!.bytes.toString()); if (look === 2) { const s = JSON.parse(a.sections.get(1)!.bytes.toString()).meshes[0].surface; if (Math.abs(s.volumeM3?.[0] - 1) > 1e-6) throw new Error(`a unit box has ${JSON.stringify(s)}`); } } }
+      const call: Call = { op: 'glb.read', sections: [{ tag: 1, kind: 'bytes', data: f }, { tag: 2, kind: 'u32', data: Uint32Array.of(look) }] }, ms: number[] = [];
+      for (let i = 0; i < 5; i++) { const t = performance.now(), [a] = await callNative(program, [call]); ms.push(performance.now() - t); if (i === 0) { if (!a || a.what) throw new Error(a?.sections.get(2)!.bytes.toString()); if (look === 2) { const s = JSON.parse(a.sections.get(1)!.bytes.toString()).meshes[0].surface; if (Math.abs(s.volumeM3?.[0] - 1) > 1e-6) throw new Error(`a unit box has ${JSON.stringify(s)}`); } } }
       console.log(`  native, ${what}: p50 ${at(ms, 0.5)} ms, p95 ${at(ms, 0.95)} ms`);
     }
     const r = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/run.mjs', import.meta.url)), fileURLToPath(import.meta.url), program, '--reference', name], { encoding: 'utf8' });

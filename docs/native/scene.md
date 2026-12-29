@@ -104,4 +104,3 @@ The reference is slow for another reason: `openSceneQuery` checks the whole grap
 - Boxes only. Meshes inside them are the subject of #221 and #223.
 - Zones, routes and stops are not in it. #230 reads them from the route plan.
 - Light has no strength, and nothing in its way is looked for.
-- Until #222 is merged, it speaks the provisional frames of [interface.md](interface.md).

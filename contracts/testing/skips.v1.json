@@ -727,10 +727,10 @@
    ],
    "groups": [],
    "reasons": [
-    "the Rust program is not built: cargo build --release -p sceno-compute in native/"
+    "the Rust program is not built: cargo build --release -p sceno-ffi in native/"
    ],
    "needs": [
-    "native/target/release/sceno-compute, or its path in SCENO_COMPUTE"
+    "native/target/release/sceno-native"
    ],
    "issue": 248,
    "status": "ran and passed with the program built, at e8ae0e3, 27 December 2026",

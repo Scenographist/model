@@ -1,14 +1,16 @@
 //! What one question about a mesh costs inside the process, stage by stage. The bytes of the request come from a file.
 //! `cargo run --release --locked -p sceno-ffi --example stages -- <file> [repeats]`, or `scripts/native-stages.ts`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
+use sceno_ffi::channel::{section, tensor};
 use sceno_ffi::frame::Frame;
-use sceno_ffi::ops::{POSITIONS, TRIANGLES, answer};
+use sceno_ffi::ops::{MESH_TOPOLOGY, POSITIONS, TRIANGLES, answer};
 use sceno_geometry::{Mesh, Solid, topology};
+use sceno_protocol::{FrameReader, KEY_BYTES, MAX_PAYLOAD_BYTES, describe};
 use sceno_types::{IndexType, Layout, Limits, ScalarType, Work, read_indices, read_positions};
 use std::hint::black_box;
 use std::time::Instant;
 
-const STAGES: [&str; 7] = ["readAndHash", "copyOut", "validate", "topology", "solidExtra", "write", "wholeAnswer"];
+const STAGES: [&str; 7] = ["readAndHash", "copyOut", "validate", "topology", "solidExtra", "describe", "wholeAnswer"];
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -25,7 +27,10 @@ fn main() {
             took.push(at.elapsed().as_secs_f64() * 1e3);
             *at = Instant::now();
         };
-        let f = Frame::read(&mut black_box(bytes.as_slice()), limits).unwrap().unwrap();
+        let got =
+            FrameReader::new(black_box(bytes.as_slice()), [7; KEY_BYTES], MAX_PAYLOAD_BYTES).read().unwrap().unwrap();
+        let sections = got.tensors.into_iter().map(|t| section(t).ok().unwrap()).collect();
+        let f = Frame { what: MESH_TOPOLOGY, id: 1, steps: 0, sections };
         lap(&mut at);
         let (p, t) = (f.section(POSITIONS).unwrap(), f.section(TRIANGLES).unwrap());
         let points = read_positions(&p.bytes, ScalarType::F64, Layout::packed(p.count() / 3), limits).unwrap().points;
@@ -43,8 +48,7 @@ fn main() {
         let out = answer(&f, limits);
         let whole = at.elapsed().as_secs_f64() * 1e3;
         at = Instant::now();
-        let mut sink = Vec::new();
-        out.write(&mut sink).unwrap();
+        black_box(describe(&out.sections.into_iter().map(tensor).collect::<Vec<_>>()).unwrap());
         took.push(at.elapsed().as_secs_f64() * 1e3);
         took.push(whole);
         if round >= 3 {
