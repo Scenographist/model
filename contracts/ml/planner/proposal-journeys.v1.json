@@ -2,6 +2,7 @@
  "synthetic": true,
  "cases": [
   {
+   "byHand": false,
    "candidateId": "cand-db62deaaefc5f2fc",
    "cueTicks": {},
    "cues": [],
@@ -129,6 +130,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-ddc97cfa85010c33",
    "cueTicks": {},
    "cues": [],
@@ -335,6 +337,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-994242c99e549143",
    "cueTicks": {},
    "cues": [],
@@ -511,6 +514,7 @@
    ]
   },
   {
+   "byHand": true,
    "candidateId": "cue-6e4f1a58ab8dfed4",
    "cueTicks": {
     "light-1": 6350400000,
@@ -596,6 +600,7 @@
    ]
   },
   {
+   "byHand": true,
    "candidateId": "cue-62d3ce137d23fdc4",
    "cueTicks": {
     "house": 1411200000,
@@ -685,6 +690,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-58ab8dd55e80b45d",
    "cueTicks": {},
    "cues": [],
@@ -903,6 +909,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-9758add9e5df08a9",
    "cueTicks": {},
    "cues": [],
@@ -1102,6 +1109,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-fb3c9482267bdb3b",
    "cueTicks": {},
    "cues": [],
@@ -1308,6 +1316,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-b4ab8a819f32f2e7",
    "cueTicks": {},
    "cues": [],
@@ -1525,6 +1534,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-f6feb0bab06c59b7",
    "cueTicks": {},
    "cues": [],
@@ -1723,6 +1733,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-99cc0d5523127709",
    "cueTicks": {},
    "cues": [],
@@ -1888,6 +1899,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-2a95e059db5dc022",
    "cueTicks": {},
    "cues": [],
@@ -2107,6 +2119,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-b9992b5f129d2400",
    "cueTicks": {},
    "cues": [],
@@ -2303,6 +2316,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-bbfbee2271bf5d90",
    "cueTicks": {},
    "cues": [],
@@ -2528,6 +2542,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-6f8a09064b0a1014",
    "cueTicks": {},
    "cues": [],
@@ -2734,6 +2749,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-129eefa3fba20d88",
    "cueTicks": {},
    "cues": [],
@@ -2921,6 +2937,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-6f1236489596ff22",
    "cueTicks": {},
    "cues": [],
@@ -3138,6 +3155,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-cfbadbdbe57c35a1",
    "cueTicks": {},
    "cues": [],
@@ -3352,6 +3370,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-08e769dc5b747319",
    "cueTicks": {},
    "cues": [],
@@ -3572,6 +3591,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-b260c49d4a1628bc",
    "cueTicks": {},
    "cues": [],
@@ -3767,6 +3787,7 @@
    ]
   },
   {
+   "byHand": false,
    "candidateId": "cand-308a926364478253",
    "cueTicks": {},
    "cues": [],

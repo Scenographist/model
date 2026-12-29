@@ -4,10 +4,10 @@ from fractions import Fraction
 
 import pytest
 
-from scenographist_ml.brief.evaluate import scenes
-from scenographist_ml.brief.ground import ground
-from scenographist_ml.brief.intent import Previous, Viewer
-from scenographist_ml.brief.quantity import read_quantities
+from scenographist_ml.brief_comparison.evaluate import scenes
+from scenographist_ml.brief_comparison.ground import ground
+from scenographist_ml.brief_comparison.intent import Previous, Viewer
+from scenographist_ml.brief_comparison.quantity import read_quantities
 
 from .helpers import brief, one, said, thing, verdict, way
 

@@ -1,7 +1,7 @@
 <!-- Written by scripts/issue-record.ts from contracts/program/issues.v1.json. Change that file. -->
 # Closure packets
 
-One for each implementation issue, at `main` `ec6d097e`. The short form is [completion-matrix.md](completion-matrix.md).
+One for each implementation issue, at `main` `5ee46a15`. The short form is [completion-matrix.md](completion-matrix.md).
 
 Every issue also asks for an independent review by a person. The reviewer checks the criteria, runs the tests, and writes in the issue: the commit, the result and any limit. The state of each criterion was judged by agents.
 
@@ -43,7 +43,7 @@ State: **Completed and independently verified.** Closed by the owner. [Review](h
 
 ### [4](https://github.com/Scenographist/model/issues/4) Research reconciliation
 
-State: **Blocked by rights.** The owner has to allow reading the real Drive exports and name who checks counts and rights. Then the real import runs.
+State: **Blocked by rights.** The owner has to allow reading the real Drive exports and name who checks counts and rights. Then the real import runs. A list of every known source with its seven rights is on main, each unknown until a person answers (tests/research/sources.test.ts).
 
 - **Blocked by rights**, met in part: In simulation only: Reruns are idempotent. tests/research/reconcile.test.ts:149 'the same input gives the same bytes in any manifest order', invented rows only.
 - **Blocked by rights**, met in part: In simulation only: Every row has one disposition and locator. tests/research/reconcile.test.ts:44, invented rows only.
@@ -142,10 +142,10 @@ State: **Implemented but unreviewed.** L1 stays blocked at the pin: Python 77.1%
 | | |
 | --- | --- |
 | Source | src/index/, scripts/measure-index.ts, docs/symbol-index.md |
-| On main in | `48bf4a5` |
-| Pull requests | [256](https://github.com/Scenographist/model/pull/256) |
+| On main in | `48bf4a5, f0bdbc14, 58e934cf` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/index/index.test.ts tests/index/product.test.ts` |
-| Tested with all branches | [256](https://github.com/Scenographist/model/pull/256) at `aa40ba48` |
+| Tested with all branches | - |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -160,10 +160,10 @@ State: **Implemented but unreviewed.** The review by a person.
 | | |
 | --- | --- |
 | Source | src/retrieval |
-| On main in | `48bf4a5` |
-| Pull requests | [270](https://github.com/Scenographist/model/pull/270) |
+| On main in | `48bf4a5, adb117c0, 58e934cf` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/retrieval/*.test.ts` |
-| Tested with all branches | [270](https://github.com/Scenographist/model/pull/270) at `71217105` |
+| Tested with all branches | - |
 | Agent review | No finding is known. The part from #166 has no review of any kind. |
 | Review by a person | none on record |
 
@@ -187,7 +187,7 @@ State: **Blocked by owner decision.** The owner sets the limits and approves a m
 
 ### [14](https://github.com/Scenographist/model/issues/14) Read-only repository assistant
 
-State: **Implemented but unreviewed.** The repair of #249 is on `main`. Answers come from a script and not from a model.
+State: **Implemented but unreviewed.** The repair of #249 is on `main`. Answers come from a script and not from a model. A prompt over the context gives budget-exhausted since pull request 285. At the pinned product 9 of 9 citations are right in 10 questions.
 
 - **Implemented but unreviewed**: All positive fixtures resolve to the expected source and quoted symbol.
 - **Implemented but unreviewed**: The deployment question abstains.
@@ -205,7 +205,7 @@ State: **Implemented but unreviewed.** The repair of #249 is on `main`. Answers 
 
 ### [15](https://github.com/Scenographist/model/issues/15) Verified repair memory
 
-State: **Implemented but unreviewed.** The review by a person.
+State: **Implemented but unreviewed.** A note falls with any source behind it, also after a restart, and the same bytes under a new permission bring no old note back (docs/withdrawal.md).
 
 - **Implemented but unreviewed**: Only currently authorized repairs enter answers. tests/memory/memory.test.ts:78, :101; product.test.ts:62 run against the pin.
 - **Implemented but unreviewed**: Revocation removes access on the next query, including after rollback. tests/memory/memory.test.ts:132, :144, :156, :219.
@@ -223,7 +223,7 @@ State: **Implemented but unreviewed.** The review by a person.
 
 ### [16](https://github.com/Scenographist/model/issues/16) Routing and fenced worktrees
 
-State: **Implemented but unreviewed.** The owner has not set the intervention limit, so L3 stays blocked, as the issue asks.
+State: **Implemented but unreviewed.** The owner has not set the intervention limit, so L3 stays blocked, as the issue asks. Measured, and no proof of skill: on a sealed set of 160, opened once, 11 of 80 orders for a person still went to a specialist (20 before), who only gets reading tools. On two older sealed sets the router was right in 101 of 150 and 81 of 130 cases (docs/roles.md). A run without a patch records its cause and whose turn it is.
 
 - **Implemented but unreviewed**: One writer per worktree. tests/orchestration/supervisor.test.ts:33, :45, :289 (skipped in CI; passed here with the pinned product).
 - **Implemented but unreviewed**: Parallel roles only read independent projections. tests/orchestration/supervisor.test.ts:257, qualify.test.ts:167 (skipped in CI; passed here).
@@ -233,7 +233,7 @@ State: **Implemented but unreviewed.** The owner has not set the intervention li
 | | |
 | --- | --- |
 | Source | src/orchestration, docs/roles.md |
-| On main in | `67fbffb` |
+| On main in | `67fbffb, 5f743ec9` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/orchestration/*.test.ts` |
 | Tested with all branches | - |
@@ -376,9 +376,9 @@ State: **Implemented but unreviewed.** The pull request repairs an unknown answe
 | --- | --- |
 | Source | src/spatial/routes/ |
 | On main in | `48bf4a5` |
-| Pull requests | [309](https://github.com/Scenographist/model/pull/309) |
+| Pull requests | [286](https://github.com/Scenographist/model/pull/286) |
 | Tests | `node bin/run-tests.mjs tests/spatial/routes/clearance.test.ts tests/spatial/routes/independence.test.ts tests/spatial/routes/sight.test.ts` |
-| Tested with all branches | [309](https://github.com/Scenographist/model/pull/309) at `88962e6b` |
+| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
 | Review by a person | none on record |
 
@@ -394,15 +394,15 @@ State: **Implemented but unreviewed.** The review by a person.
 | --- | --- |
 | Source | src/scene/query/, docs/scene-query.md |
 | On main in | `850433b` |
-| Pull requests | [263](https://github.com/Scenographist/model/pull/263), [283](https://github.com/Scenographist/model/pull/283) |
+| Pull requests | [263](https://github.com/Scenographist/model/pull/263) |
 | Tests | `node bin/run-tests.mjs tests/scene/query/query.test.ts tests/scene/query/facts.test.ts tests/scene/query/integration.test.ts` |
-| Tested with all branches | [263](https://github.com/Scenographist/model/pull/263) at `dd844f64`, [283](https://github.com/Scenographist/model/pull/283) at `1432914d` |
+| Tested with all branches | [263](https://github.com/Scenographist/model/pull/263) at `dd844f64` |
 | Agent review | The defects that agent reviews found are repaired in #203, which is on `main`. |
 | Review by a person | none on record |
 
 ### [26](https://github.com/Scenographist/model/issues/26) Render comparison
 
-State: **Implemented but unreviewed.** The pull request draws both revisions offline, twice with the same values. No physical GPU was used.
+State: **Implemented but unreviewed.** Pull request 267 draws both revisions offline, twice with the same values. No physical GPU was used.
 
 - **Implemented but unreviewed**: Repeated same-profile fixtures meet pinned tolerances.
 - **Implemented but unreviewed**: Deliberate missing objects, camera drift and color changes fail even if a global similarity score is high.
@@ -414,7 +414,7 @@ State: **Implemented but unreviewed.** The pull request draws both revisions off
 | On main in | `48bf4a5` |
 | Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/render/product-parity.test.ts tests/production/render/receipts.test.ts tests/production/render/regressions.test.ts tests/production/render/render.test.ts tests/production/render/viewport.test.ts tests/scene/look/drawn.test.ts tests/scene/look/look.test.ts` |
-| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `8394739a` |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `b26d2db4` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -428,7 +428,7 @@ State: **Implemented but unreviewed.** The review by a person.
 | | |
 | --- | --- |
 | Source | src/production/cad/ |
-| On main in | `f4e4cbe` |
+| On main in | `f4e4cbe, 0905d8f2` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/production/cad/cad.test.ts tests/production/cad/product.test.ts` |
 | Tested with all branches | - |
@@ -447,15 +447,15 @@ State: **Implemented but unreviewed.** The review by a person.
 | --- | --- |
 | Source | src/production/receivers/ |
 | On main in | `48bf4a5` |
-| Pull requests | - |
+| Pull requests | [286](https://github.com/Scenographist/model/pull/286) |
 | Tests | `node bin/run-tests.mjs tests/production/receivers/receivers.test.ts tests/production/receivers/product.test.ts` |
-| Tested with all branches | - |
+| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
 ### [30](https://github.com/Scenographist/model/issues/30) Cue and sensor replay
 
-State: **Implemented but unreviewed.** In the pull requests the cues of the second revision survive a stop on every cue.
+State: **Implemented but unreviewed.** The cues of the second revision survive a stop on every cue. Pull request 267 has the drawing.
 
 - **Implemented but unreviewed**: Repeated traces yield identical ordered digests.
 - **Implemented but unreviewed**: At 24 fps a frame is 2,000 v2 ticks.
@@ -466,9 +466,9 @@ State: **Implemented but unreviewed.** In the pull requests the cues of the seco
 | --- | --- |
 | Source | src/production/rehearsal/ |
 | On main in | `058935a` |
-| Pull requests | [267](https://github.com/Scenographist/model/pull/267), [266](https://github.com/Scenographist/model/pull/266) |
+| Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/rehearsal/cues.test.ts tests/production/rehearsal/product-parity.test.ts tests/production/rehearsal/regressions.test.ts tests/production/rehearsal/rehearsal.test.ts` |
-| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `8394739a`, [266](https://github.com/Scenographist/model/pull/266) at `2febbf1e` |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `b26d2db4` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -484,9 +484,9 @@ State: **Implemented but unreviewed.** In the pull request the light in the draw
 | --- | --- |
 | Source | src/production/simulation/ |
 | On main in | `f4e4cbe` |
-| Pull requests | [267](https://github.com/Scenographist/model/pull/267), [257](https://github.com/Scenographist/model/pull/257) |
+| Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/simulation/simulation.test.ts tests/production/simulation/product.test.ts` |
-| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `8394739a`, [257](https://github.com/Scenographist/model/pull/257) at `6cbaf800` |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `b26d2db4` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -522,7 +522,7 @@ State: **Implemented but unreviewed.** No professional took part. The pull reque
 | On main in | `fc35010` |
 | Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/journey/journey.test.ts tests/production/journey/product.test.ts` |
-| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `8394739a` |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `b26d2db4` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -576,7 +576,7 @@ State: **Implemented but unreviewed.** The draw, the checks and the run sheet ar
 | On main in | `48bf4a5` |
 | Pull requests | [210](https://github.com/Scenographist/model/pull/210) |
 | Tests | `node bin/run-tests.mjs tests/evaluation/readiness/readiness.test.ts` |
-| Tested with all branches | [210](https://github.com/Scenographist/model/pull/210) at `f02836c8` |
+| Tested with all branches | [210](https://github.com/Scenographist/model/pull/210) at `01dc1b67` |
 | Agent review | No finding is known. The part from #169 has no review of any kind. |
 | Review by a person | none on record |
 
@@ -618,7 +618,7 @@ State: **Implemented but unreviewed.** The review by a person.
 
 ### [39](https://github.com/Scenographist/model/issues/39) Research gap queue
 
-State: **Implemented but unreviewed.** The review by a person.
+State: **Implemented but unreviewed.** A failed run becomes a finding only when somebody other than the agent confirms it (tests/orchestration/causes.test.ts).
 
 - **Implemented but unreviewed**: Repeated failures generate one traceable request.
 - **Implemented but unreviewed**: An unverified response cannot enter memory.
@@ -682,9 +682,9 @@ State: **Blocked by owner decision.** The product refuses the doubled triangle s
 | --- | --- |
 | Source | src/spatial/geometry/mesh.ts, src/spatial/geometry/topology-cases.ts, src/spatial/geometry/product.ts |
 | On main in | `48bf4a5` |
-| Pull requests | [298](https://github.com/Scenographist/model/pull/298), [259](https://github.com/Scenographist/model/pull/259), [309](https://github.com/Scenographist/model/pull/309), [310](https://github.com/Scenographist/model/pull/310), [316](https://github.com/Scenographist/model/pull/316) |
+| Pull requests | [286](https://github.com/Scenographist/model/pull/286) |
 | Tests | `node bin/run-tests.mjs tests/spatial/geometry/topology.test.ts tests/spatial/geometry/reference.test.ts` |
-| Tested with all branches | [298](https://github.com/Scenographist/model/pull/298) at `7346f4f3`, [259](https://github.com/Scenographist/model/pull/259) at `c0cd1f12`, [309](https://github.com/Scenographist/model/pull/309) at `88962e6b`, [310](https://github.com/Scenographist/model/pull/310) at `cb51e470`, [316](https://github.com/Scenographist/model/pull/316) at `5e4bf29b` |
+| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -733,10 +733,10 @@ State: **Implemented and tested.** The last operation, identity.inspect, is in t
 | | |
 | --- | --- |
 | Source | src/cloudflare/identity/profile |
-| On main in | `48bf4a5` |
-| Pull requests | [212](https://github.com/Scenographist/model/pull/212) |
+| On main in | `48bf4a5, a1ab3708, 9383d083` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/identity/profile/*.test.ts` |
-| Tested with all branches | [212](https://github.com/Scenographist/model/pull/212) at `e317118a` |
+| Tested with all branches | - |
 | Agent review | No finding is known. The part from #175 has no review of any kind. |
 | Review by a person | [on record](https://github.com/Scenographist/model/issues/75) |
 
@@ -937,10 +937,10 @@ State: **Implemented but unreviewed.** The pull request adds what one operation 
 | | |
 | --- | --- |
 | Source | src/cloudflare/signals/usage |
-| On main in | `2690969` |
-| Pull requests | [306](https://github.com/Scenographist/model/pull/306) |
+| On main in | `2690969, 988f0941` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/signals/usage/inspect.test.ts tests/cloudflare/signals/usage/usage.test.ts` |
-| Tested with all branches | [306](https://github.com/Scenographist/model/pull/306) at `8562c376` |
+| Tested with all branches | - |
 | Agent review | No finding is known. |
 | Review by a person | none on record |
 
@@ -989,11 +989,11 @@ State: **Implemented but unreviewed.** A real release also needs to know what th
 | | |
 | --- | --- |
 | Source | src/cloudflare/changes/dev-release, src/cloudflare/changes/hosted |
-| On main in | `e05c5d1` |
+| On main in | `e05c5d1, c729c93e` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/changes/dev-release/*.test.ts tests/cloudflare/changes/hosted/release.test.ts` |
 | Tested with all branches | - |
-| Agent review | No finding is known. |
+| Agent review | An agent of another session read pull requests 407 and 409 on 28 December. In 407 it found that clearing out old records can remove the last known good release that an incident repair still needs, and three smaller gaps. None writes twice or reaches another project. The author repaired all four the same morning. |
 | Review by a person | none on record |
 
 ### [97](https://github.com/Scenographist/model/issues/97) Plan D1, R2, KV and queue lifecycle changes
@@ -1040,11 +1040,11 @@ State: **Implemented but unreviewed.** The review by a person.
 | | |
 | --- | --- |
 | Source | src/cloudflare/changes/recovery, src/cloudflare/changes/hosted |
-| On main in | `e05c5d1` |
+| On main in | `e05c5d1, c729c93e` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/changes/recovery/*.test.ts tests/cloudflare/changes/hosted/recovery.test.ts` |
 | Tested with all branches | - |
-| Agent review | No finding is known. |
+| Agent review | An agent of another session read pull requests 407 and 409 on 28 December. In 407 it found that clearing out old records can remove the last known good release that an incident repair still needs, and three smaller gaps. None writes twice or reaches another project. The author repaired all four the same morning. |
 | Review by a person | none on record |
 
 ### [100](https://github.com/Scenographist/model/issues/100) Cancellable MCP jobs, scoped sessions and optional HTTP
@@ -1057,11 +1057,11 @@ State: **Implemented but unreviewed.** The HTTP contract is off.
 | | |
 | --- | --- |
 | Source | src/cloudflare/mcp/jobs, src/cloudflare/changes/hosted/jobs.ts |
-| On main in | `48bf4a5` |
+| On main in | `48bf4a5, b65d340e` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/mcp/jobs/*.test.ts tests/cloudflare/mcp/host/*.test.ts tests/cloudflare/changes/hosted/jobs.test.ts` |
 | Tested with all branches | - |
-| Agent review | No finding is known. |
+| Agent review | An agent of another session read pull request 409 on 28 December and found nothing. It ran 27 tests and a crash at each of 9 lines. |
 | Review by a person | none on record |
 
 ### [101](https://github.com/Scenographist/model/issues/101) Validate Claude Code, Codex and MLX client compatibility
@@ -1176,7 +1176,7 @@ State: **Implemented but unreviewed.** GitHub is a stand-in in all runs. The pro
 | | |
 | --- | --- |
 | Source | src/cloudflare/governance/response, src/cloudflare/governance/supervised |
-| On main in | `dc25890d` |
+| On main in | `dc25890d, 500cc2d1` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/cloudflare/governance/response/*.test.ts tests/cloudflare/governance/supervised/*.test.ts` |
 | Tested with all branches | - |
@@ -1220,20 +1220,20 @@ State: **Implemented but unreviewed.** Closed, by the merge of pull request 253 
 
 ### [214](https://github.com/Scenographist/model/issues/214) Product pin and native contracts
 
-State: **Blocked by owner decision.** At product main 5fd3f6a5, 21 of the known tests fail, all for causes that are written down, and none shows a new one. A person decides about `calculate`, simulation payloads, the admission checkpoint and four kinds of equipment. The product's client for the model service is only in its pull request 1478.
+State: **Blocked by owner decision.** At product main of 28 December, 25 tests of 4,317 fail, all for causes that are written down. None is a fault of the model or the product. A person decides about `calculate`, simulation payloads, the admission checkpoint, four kinds of equipment and how sound from the side is spread. The client of the model service is on the main of the product and not at the pin. Closed by accident on 28 December for an hour, by a sentence in pull request 259, and open again.
 
-- **Awaiting integration**: Every changed or skipped case has a cause and a command that shows it.
-- **Awaiting integration**: The old pin stays until a candidate passes every gate, and no wrong geometry is accepted.
-- **Awaiting integration**: The client of product pull request 1478 and the service here understand each other over a real connection.
+- **Implemented but unreviewed**: Every changed or skipped case has a cause and a command that shows it.
+- **Implemented but unreviewed**: The old pin stays until a candidate passes every gate, and no wrong geometry is accepted.
+- **Awaiting integration**: The client on the main of the product and the service here understand each other over a real connection, and read 1,278 altered messages alike.
 - **Blocked by owner decision**: Both repositories agree on the contract digests, and the pin moves in a pull request of its own.
 
 | | |
 | --- | --- |
 | Source | src/product/loader.ts, src/runtime/gateway.ts |
-| On main in | - |
-| Pull requests | [259](https://github.com/Scenographist/model/pull/259), [301](https://github.com/Scenographist/model/pull/301) |
+| On main in | `5ee46a15` |
+| Pull requests | [301](https://github.com/Scenographist/model/pull/301) |
 | Tests | `node bin/run-tests.mjs tests/ci/bundle.test.ts tests/multimodal/route.test.ts tests/runtime/gateway.test.ts` |
-| Tested with all branches | [259](https://github.com/Scenographist/model/pull/259) at `c0cd1f12`, [301](https://github.com/Scenographist/model/pull/301) at `b9326b63` |
+| Tested with all branches | - |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
@@ -1247,10 +1247,10 @@ State: **Awaiting integration.** The CUDA profile was never installed. Its licen
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/evaluation/scene-outcomes/answers.second.v1.json/, contracts/evaluation/scene-outcomes/answers.v1.json/, contracts/evaluation/scene-outcomes/cases.v1.json/, contracts/evaluation/scene-outcomes/frozen.v1.json/, contracts/ml/expert-pairs/README.md/ and more |
 | On main in | - |
 | Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
-| Tests | - |
+| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/curriculum/test_curriculum.py tests/data/test_challenge.py tests/data/test_expert_pairs.py tests/data/test_invariance.py tests/evaluation/test_challenge.py tests/evaluation/test_metrics.py tests/evaluation/test_preferences.py tests/evaluation/test_product_report.py tests/evaluation/test_scene_outcomes.py tests/foundation/test_cli.py tests/optimization/test_optimization.py tests/planner/test_baseline.py tests/ranker/test_authority.py` |
 | Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
@@ -1282,11 +1282,11 @@ State: **Implemented but unreviewed.** Closed, by the merge of pull request 254 
 
 | | |
 | --- | --- |
-| Source | contracts/native-compute/fixtures/triangle.sha256/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, native/crates/sceno-ffi/, native/crates/sceno-protocol/, native/crates/sceno-types/ |
+| Source | contracts/native-compute/fixtures/triangle.sha256/, contracts/native-compute/protocol.v1.json, contracts/native-compute/vectors.v1.json, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-protocol/, native/crates/sceno-spatial/, native/crates/sceno-types/ |
 | On main in | `ec6d097e` |
-| Pull requests | [310](https://github.com/Scenographist/model/pull/310), [323](https://github.com/Scenographist/model/pull/323) |
-| Tests | `node bin/run-tests.mjs tests/native/interface.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-protocol && cargo test --locked`<br>`cd native/crates/sceno-types && cargo test --locked` |
-| Tested with all branches | [310](https://github.com/Scenographist/model/pull/310) at `cb51e470`, [323](https://github.com/Scenographist/model/pull/323) at `f15995fd` |
+| Pull requests | [286](https://github.com/Scenographist/model/pull/286) |
+| Tests | `node bin/run-tests.mjs tests/native/interface.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-protocol && cargo test --locked`<br>`cd native/crates/sceno-types && cargo test --locked` |
+| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | By an agent, but none on record for #310. |
 | Review by a person | none on record |
 
@@ -1301,7 +1301,7 @@ State: **Blocked by rights.** Needs the export from the Drive folder that `resea
 | | |
 | --- | --- |
 | Source | contracts/research/export-request.v1.json, src/cli/commands/, src/research/export-request.ts, src/research/manifest.ts, src/research/permissions.ts, src/research/run.ts |
-| On main in | `dc25890d` |
+| On main in | `dc25890d, 1b36fd42` |
 | Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/research/permissions.test.ts` |
 | Tested with all branches | - |
@@ -1310,19 +1310,19 @@ State: **Blocked by rights.** Needs the export from the Drive folder that `resea
 
 ### [219](https://github.com/Scenographist/model/issues/219) Signed admission of models and runtimes
 
-State: **Awaiting integration.** No real model can be admitted at the product pin.
+State: **Implemented but unreviewed.** No real model can be admitted at the product pin.
 
-- **Awaiting integration**: A missing, wrong, old, withdrawn or foreign grant is refused before a file is opened.
-- **Awaiting integration**: Rights are checked again at the start and before a cached model is used.
-- **Awaiting integration**: A real model stays refused while the owner has not decided.
+- **Implemented but unreviewed**: A missing, wrong, old, withdrawn or foreign grant is refused before a file is opened.
+- **Implemented but unreviewed**: Rights are checked again at the start and before a cached model is used.
+- **Implemented but unreviewed**: A real model stays refused while the owner has not decided.
 
 | | |
 | --- | --- |
-| Source | src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/runtime/activation.ts, src/runtime/backend.ts, src/runtime/gateway.ts, src/runtime/record.ts and more |
-| On main in | - |
-| Pull requests | [250](https://github.com/Scenographist/model/pull/250) |
-| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/service/tools.test.ts` |
-| Tested with all branches | [250](https://github.com/Scenographist/model/pull/250) at `fa4f9da5` |
+| Source | src/admission/native-grant.ts, src/runtime/gateway.ts, src/service/service.ts, src/testing/synthetic-authority.ts |
+| On main in | `9bfd2751` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/admission/native-grant.test.ts tests/service/tools.test.ts` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1337,29 +1337,29 @@ State: **Blocked by people or a service.** GitHub starts about one job at a time
 
 | | |
 | --- | --- |
-| Source | .github/native/uv.txt, .github/workflows/native-hardware.yml, .github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/planner/ and more |
+| Source | .github/native/uv.txt, .github/workflows/check.yml, .github/workflows/native-hardware.yml, .github/workflows/native.yml, .github/workflows/product-tests.yml, contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, contracts/testing/skips.v1.json and more |
 | On main in | - |
-| Pull requests | [260](https://github.com/Scenographist/model/pull/260), [297](https://github.com/Scenographist/model/pull/297) |
-| Tests | `node bin/run-tests.mjs tests/native/boxes.test.ts tests/native/corpus.test.ts tests/native/glb.test.ts tests/native/kernel.test.ts tests/native/layouts.test.ts tests/native/route.test.ts tests/native/scene.test.ts tests/native/supply.test.ts tests/orchestration/native-tools.test.ts tests/scene/context/native.test.ts tests/service/native.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_pipeline.py`<br>`cd native/crates/sceno-ffi && cargo test --locked` |
-| Tested with all branches | [260](https://github.com/Scenographist/model/pull/260) at `a11365fc`, [297](https://github.com/Scenographist/model/pull/297) at `8c9c32c5` |
+| Pull requests | [260](https://github.com/Scenographist/model/pull/260), [297](https://github.com/Scenographist/model/pull/297), [406](https://github.com/Scenographist/model/pull/406) |
+| Tests | `node bin/run-tests.mjs tests/native/boxes.test.ts tests/native/corpus.test.ts tests/native/glb.test.ts tests/native/kernel.test.ts tests/native/layouts.test.ts tests/native/route.test.ts tests/native/scene.test.ts tests/native/stack/rehearse.test.ts tests/native/supply.test.ts tests/orchestration/native-tools.test.ts tests/scene/context/native.test.ts tests/scripts/skips.test.ts tests/service/native.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_pipeline.py` |
+| Tested with all branches | [260](https://github.com/Scenographist/model/pull/260) at `1753221e` |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
 ### [221](https://github.com/Scenographist/model/issues/221) Exact predicates and mesh topology in Rust
 
-State: **Awaiting integration.** 1.99 times as fast as TypeScript at 100,000 faces with the way there and back. The limit of the benchmark is 3, so TypeScript stays in use.
+State: **CI failing.** Closed, by accident on 28 December: pull request 255 says that it does not close #221, and GitHub acts on the words. No review by a person is on record. 1.99 times as fast as TypeScript at 100,000 faces with the way there and back. The limit of the benchmark is 3, so TypeScript stays in use.
 
-- **Awaiting integration**: All normal, boundary and counterexamples agree with answers worked out by hand.
-- **Awaiting integration**: A doubled face is refused; box, prism and torus pass.
-- **Awaiting integration**: Time and memory for 10,000 to 1,000,000 faces are measured.
+- **Implemented but unreviewed**: All normal, boundary and counterexamples agree with answers worked out by hand.
+- **Implemented but unreviewed**: A doubled face is refused; box, prism and torus pass.
+- **Implemented but unreviewed**: Time and memory for 10,000 to 1,000,000 faces are measured.
 
 | | |
 | --- | --- |
 | Source | contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/layout-corpus.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/mesh-truth.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/topology-cases.v1.json/, contracts/testing/skips.v1.json, native/crates/sceno-constraints/ and more |
-| On main in | - |
-| Pull requests | [255](https://github.com/Scenographist/model/pull/255), [298](https://github.com/Scenographist/model/pull/298), [309](https://github.com/Scenographist/model/pull/309), [316](https://github.com/Scenographist/model/pull/316), [320](https://github.com/Scenographist/model/pull/320) |
+| On main in | `13d930d9` |
+| Pull requests | [286](https://github.com/Scenographist/model/pull/286), [320](https://github.com/Scenographist/model/pull/320) |
 | Tests | `node bin/run-tests.mjs tests/native/corpus.test.ts tests/native/kernel.test.ts tests/runtime/gateway.test.ts tests/scripts/product-tests.test.ts tests/spatial/geometry/reference.test.ts tests/spatial/geometry/truth.test.ts`<br>`cd native/crates/sceno-constraints && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked` |
-| Tested with all branches | [255](https://github.com/Scenographist/model/pull/255) at `9e60c8b2`, [298](https://github.com/Scenographist/model/pull/298) at `7346f4f3`, [309](https://github.com/Scenographist/model/pull/309) at `88962e6b`, [316](https://github.com/Scenographist/model/pull/316) at `5e4bf29b` |
+| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | By an agent for the older pull requests, but none on record for the newest. |
 | Review by a person | none on record |
 
@@ -1377,13 +1377,13 @@ State: **Implemented but unreviewed.** Closed, by the merge of pull request 261 
 | On main in | `ec6d097e` |
 | Pull requests | [297](https://github.com/Scenographist/model/pull/297) |
 | Tests | `node bin/run-tests.mjs tests/bench/native/bench.test.ts tests/native/boxes.test.ts tests/native/corpus.test.ts tests/native/glb.test.ts tests/native/kernel.test.ts tests/native/layouts.test.ts tests/native/protocol.test.ts tests/native/route.test.ts tests/native/scene.test.ts tests/native/worker.test.ts tests/orchestration/native-tools.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_pipeline.py tests/protocol/test_serve.py tests/protocol/test_vectors.py` |
-| Tested with all branches | [297](https://github.com/Scenographist/model/pull/297) at `8c9c32c5` |
+| Tested with all branches | - |
 | Agent review | By an agent, but none on record for #297. |
 | Review by a person | none on record |
 
 ### [223](https://github.com/Scenographist/model/issues/223) Trees over boxes and faces
 
-State: **Awaiting integration.** The review by a person.
+State: **CI failing.** The review by a person.
 
 - **Awaiting integration**: No contact is missed against a loop over all pairs, touching and equal distances included.
 - **Awaiting integration**: An old, foreign or withdrawn index is refused.
@@ -1391,17 +1391,17 @@ State: **Awaiting integration.** The review by a person.
 
 | | |
 | --- | --- |
-| Source | contracts/native-compute/fixtures/sweeps.v1.json/, contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-scene/, native/crates/sceno-spatial/, native/crates/sceno-types/, scripts/native-boxes-benchmark.ts and more |
+| Source | contracts/testing/skips.v1.json, native/crates/sceno-constraints/, native/crates/sceno-ffi/, native/crates/sceno-geometry/, scripts/native-layouts-benchmark.ts, scripts/native-mutants.py, scripts/native_planner.py, scripts/product-tests.ts and more |
 | On main in | - |
-| Pull requests | [278](https://github.com/Scenographist/model/pull/278), [316](https://github.com/Scenographist/model/pull/316) |
-| Tests | `node bin/run-tests.mjs tests/native/boxes.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-scene && cargo test --locked`<br>`cd native/crates/sceno-spatial && cargo test --locked`<br>`cd native/crates/sceno-types && cargo test --locked` |
-| Tested with all branches | [278](https://github.com/Scenographist/model/pull/278) at `911392c3`, [316](https://github.com/Scenographist/model/pull/316) at `5e4bf29b` |
+| Pull requests | [278](https://github.com/Scenographist/model/pull/278), [286](https://github.com/Scenographist/model/pull/286), [380](https://github.com/Scenographist/model/pull/380), [381](https://github.com/Scenographist/model/pull/381) |
+| Tests | `node bin/run-tests.mjs tests/native/layouts.test.ts tests/spatial/alternatives/alternatives.test.ts tests/spatial/routes/clearance.test.ts tests/spatial/routes/sight.test.ts`<br>`cd native/crates/sceno-constraints && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked` |
+| Tested with all branches | [278](https://github.com/Scenographist/model/pull/278) at `911392c3`, [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | By an agent for the older pull requests, but none on record for the newest. |
 | Review by a person | none on record |
 
 ### [224](https://github.com/Scenographist/model/issues/224) Native view of a scene
 
-State: **Awaiting integration.** The review by a person.
+State: **CI failing.** The review by a person.
 
 - **Awaiting integration**: Every fact agrees with the product or a second calculation.
 - **Awaiting integration**: Old revisions and things that a reader may not see give no answer and no hint.
@@ -1409,29 +1409,29 @@ State: **Awaiting integration.** The review by a person.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-scene/, native/crates/sceno-types/, scripts/native-mutants.py, scripts/native-scene-benchmark.ts, scripts/product-tests.ts and more |
+| Source | contracts/native-compute/fixtures/layout-corpus.v1.json/, contracts/testing/skips.v1.json, native/crates/sceno-constraints/, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-scene/, scripts/cad-library-files.ts, scripts/cad-library-trial.py and more |
 | On main in | - |
-| Pull requests | [263](https://github.com/Scenographist/model/pull/263), [299](https://github.com/Scenographist/model/pull/299), [317](https://github.com/Scenographist/model/pull/317) |
-| Tests | `node bin/run-tests.mjs tests/native/scene.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-scene && cargo test --locked`<br>`cd native/crates/sceno-types && cargo test --locked` |
-| Tested with all branches | [263](https://github.com/Scenographist/model/pull/263) at `dd844f64`, [299](https://github.com/Scenographist/model/pull/299) at `893d48c6`, [317](https://github.com/Scenographist/model/pull/317) at `94fb2099` |
+| Pull requests | [263](https://github.com/Scenographist/model/pull/263), [286](https://github.com/Scenographist/model/pull/286), [379](https://github.com/Scenographist/model/pull/379), [382](https://github.com/Scenographist/model/pull/382) |
+| Tests | `node bin/run-tests.mjs tests/native/corpus.test.ts tests/native/scene.test.ts tests/spatial/geometry/truth.test.ts`<br>`cd native/crates/sceno-constraints && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-scene && cargo test --locked` |
+| Tested with all branches | [263](https://github.com/Scenographist/model/pull/263) at `dd844f64`, [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | By an agent for the older pull requests, but none on record for the newest. |
 | Review by a person | none on record |
 
 ### [225](https://github.com/Scenographist/model/issues/225) Supervisor of local model processes
 
-State: **Awaiting integration.** The review by a person.
+State: **Implemented but unreviewed.** The review by a person.
 
-- **Awaiting integration**: A real process starts, answers, is cancelled and ends, with a stand-in for the model.
-- **Awaiting integration**: A wrong identity, address or purpose is refused before a prompt is sent.
-- **Awaiting integration**: No network, and never another model in its place.
+- **Implemented but unreviewed**: A real process starts, answers, is cancelled and ends, with a stand-in for the model.
+- **Implemented but unreviewed**: A wrong identity, address or purpose is refused before a prompt is sent.
+- **Implemented but unreviewed**: No network, and never another model in its place.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/cli/commands/, src/evaluation/commissioning/, src/runtime/activation.ts and more |
-| On main in | - |
-| Pull requests | [258](https://github.com/Scenographist/model/pull/258) |
-| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/runtime/supervisor/capability.test.ts tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts tests/service/tools.test.ts` |
-| Tested with all branches | [258](https://github.com/Scenographist/model/pull/258) at `7515b717` |
+| Source | src/evaluation/commissioning/, src/runtime/backend.ts, src/runtime/supervisor/ |
+| On main in | `99e6066e` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1445,17 +1445,17 @@ State: **Awaiting integration.** The labels come from a formula and not from peo
 
 | | |
 | --- | --- |
-| Source | contracts/ml/scene-cue/challenge.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/ |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, contracts/ml/optimization/gate.v1.json/ and more |
 | On main in | - |
-| Pull requests | [272](https://github.com/Scenographist/model/pull/272) |
-| Tests | `node bin/run-tests.mjs tests/ml/scene-cue-parity.test.ts`<br>`cd ml && uv run --locked pytest tests/data/test_challenge.py tests/data/test_dataset.py tests/data/test_invariance.py tests/data/test_preference.py tests/data/test_scene.py tests/foundation/test_cli.py` |
-| Tested with all branches | [272](https://github.com/Scenographist/model/pull/272) at `37382ad5` |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/curriculum/test_curriculum.py tests/data/test_challenge.py tests/data/test_dataset.py tests/data/test_expert_pairs.py tests/data/test_invariance.py tests/data/test_preference.py tests/data/test_scene.py tests/evaluation/test_challenge.py tests/evaluation/test_metrics.py tests/evaluation/test_preferences.py tests/evaluation/test_product_report.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
 ### [227](https://github.com/Scenographist/model/issues/227) Benchmark of native code
 
-State: **Awaiting integration.** A second run on the combined tree gave the same verdicts. Somebody else than the author has to repeat it. GPU, inference, embedding, the learned ranker and Blender are blocked.
+State: **CI failing.** A second run on the combined tree gave the same verdicts. Somebody else than the author has to repeat it. GPU, inference, embedding, the learned ranker and Blender are blocked.
 
 - **Awaiting integration**: A run on a CPU gives real times for each kind of work, and no total over kinds.
 - **Awaiting integration**: Missing hardware, data or numbers are blocked and never zero.
@@ -1467,7 +1467,7 @@ State: **Awaiting integration.** A second run on the combined tree gave the same
 | On main in | - |
 | Pull requests | [308](https://github.com/Scenographist/model/pull/308), [320](https://github.com/Scenographist/model/pull/320) |
 | Tests | `node bin/run-tests.mjs tests/bench/native/bench.test.ts tests/native/route.test.ts` |
-| Tested with all branches | [308](https://github.com/Scenographist/model/pull/308) at `e9f10e0b` |
+| Tested with all branches | - |
 | Agent review | By an agent for the older pull requests, but none on record for the newest. |
 | Review by a person | none on record |
 
@@ -1475,17 +1475,17 @@ State: **Awaiting integration.** A second run on the combined tree gave the same
 
 State: **Blocked by people or a service.** Lists for Python and SQL came from agents. There is none for Rust, shaders, C++ and configuration.
 
-- **Awaiting integration**: Places are exact, and no refused path or old quotation appears.
-- **Awaiting integration**: Time and memory are measured against TypeScript, for each language.
+- **Implemented but unreviewed**: Places are exact, and no refused path or old quotation appears.
+- **Implemented but unreviewed**: Time and memory are measured against TypeScript, for each language.
 - **Blocked by people or a service**, met in part: Coverage is measured against a list that somebody independent wrote.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, native/crates/sceno-index/, scripts/measure-native-index.ts, scripts/product-tests.ts, src/index/native.ts, src/index/script-texts.ts |
-| On main in | - |
-| Pull requests | [256](https://github.com/Scenographist/model/pull/256) |
-| Tests | `node bin/run-tests.mjs tests/index/native.test.ts tests/scripts/product-tests.test.ts`<br>`cd native/crates/sceno-index && cargo test --locked` |
-| Tested with all branches | [256](https://github.com/Scenographist/model/pull/256) at `aa40ba48` |
+| Source | benchmarks/native/receipts/2026-12-27-geometry-after-review.json/, benchmarks/native/receipts/2026-12-27-geometry-solid-repaired.json/, benchmarks/native/receipts/2026-12-27-geometry.json/, contracts/evaluation/cue-proposals/capability.v1.json/, contracts/evaluation/cue-proposals/cases.v1.json/, contracts/evaluation/cue-proposals/planner.v1.json/, contracts/evaluation/cue-proposals/scene.v1.json/, contracts/evaluation/cue-proposals/vectors.v1.json/ and more |
+| On main in | `f0bdbc14` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/assistant/documents.test.ts tests/cloudflare/architecture/broker-release/guards.test.ts tests/cloudflare/architecture/broker-release/policed.test.ts tests/cloudflare/architecture/transport/guards.test.ts tests/cloudflare/architecture/transport/transport.test.ts tests/cloudflare/changes/hosted/documents.test.ts tests/cloudflare/changes/hosted/recovery.test.ts tests/cloudflare/changes/hosted/release.test.ts tests/cloudflare/identity/audit/guards.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_cue_proposals.py tests/scientific/test_audio.py tests/vision/correspondence/test_correspondence.py tests/vision/test_drawn.py tests/vision/test_registered_scene.py` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1509,7 +1509,7 @@ State: **Blocked by rights.** An encoder with its licence has to be approved.
 
 ### [230](https://github.com/Scenographist/model/issues/230) Native layout solver
 
-State: **Awaiting integration.** With 400 tries its best layout moves things 42% further than needed.
+State: **CI failing.** With 400 tries its best layout moves things 42% further than needed.
 
 - **Awaiting integration**: No layout breaks a hard limit in any example, and what cannot be done is refused.
 - **Awaiting integration**: The same seed gives the same layouts, and time, quality and stops are measured.
@@ -1519,9 +1519,9 @@ State: **Awaiting integration.** With 400 tries its best layout moves things 42%
 | --- | --- |
 | Source | contracts/native-compute/fixtures/layout-corpus.v1.json/, contracts/testing/skips.v1.json, native/crates/sceno-constraints/, native/crates/sceno-ffi/, native/crates/sceno-geometry/, scripts/native-benchmark.ts, scripts/native-layouts-benchmark.ts, scripts/native-mutants.py and more |
 | On main in | - |
-| Pull requests | [284](https://github.com/Scenographist/model/pull/284), [302](https://github.com/Scenographist/model/pull/302), [309](https://github.com/Scenographist/model/pull/309), [312](https://github.com/Scenographist/model/pull/312), [321](https://github.com/Scenographist/model/pull/321) |
+| Pull requests | [278](https://github.com/Scenographist/model/pull/278), [286](https://github.com/Scenographist/model/pull/286), [312](https://github.com/Scenographist/model/pull/312), [321](https://github.com/Scenographist/model/pull/321) |
 | Tests | `node bin/run-tests.mjs tests/native/corpus.test.ts tests/native/layouts.test.ts tests/spatial/alternatives/alternatives.test.ts tests/spatial/geometry/truth.test.ts tests/spatial/routes/clearance.test.ts tests/spatial/routes/sight.test.ts`<br>`cd native/crates/sceno-constraints && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked` |
-| Tested with all branches | [284](https://github.com/Scenographist/model/pull/284) at `08576758`, [302](https://github.com/Scenographist/model/pull/302) at `49832f27`, [309](https://github.com/Scenographist/model/pull/309) at `88962e6b` |
+| Tested with all branches | [278](https://github.com/Scenographist/model/pull/278) at `911392c3`, [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | By an agent for the older pull requests, but none on record for the newest. |
 | Review by a person | none on record |
 
@@ -1535,29 +1535,29 @@ State: **Awaiting integration.** The review by a person.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-interop/, scripts/cad-library-files.ts, scripts/cad-library-trial.py, scripts/native-glb-benchmark.ts, scripts/native-mutants.py, scripts/product-tests.ts and more |
+| Source | contracts/native-compute/fixtures/layout-corpus.v1.json/, contracts/native-compute/fixtures/mesh-truth.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/context/, native/crates/sceno-constraints/, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-interop/ and more |
 | On main in | - |
-| Pull requests | [286](https://github.com/Scenographist/model/pull/286), [304](https://github.com/Scenographist/model/pull/304) |
-| Tests | `node bin/run-tests.mjs tests/native/glb.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-interop && cargo test --locked` |
-| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12`, [304](https://github.com/Scenographist/model/pull/304) at `d062f791` |
+| Pull requests | [286](https://github.com/Scenographist/model/pull/286) |
+| Tests | `node bin/run-tests.mjs tests/native/corpus.test.ts tests/native/glb.test.ts tests/native/layouts.test.ts tests/native/scene.test.ts tests/scene/context/native.test.ts tests/spatial/alternatives/alternatives.test.ts tests/spatial/geometry/truth.test.ts tests/spatial/routes/clearance.test.ts tests/spatial/routes/sight.test.ts`<br>`cd native/crates/sceno-constraints && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-interop && cargo test --locked`<br>`cd native/crates/sceno-scene && cargo test --locked` |
+| Tested with all branches | [286](https://github.com/Scenographist/model/pull/286) at `4f0b6b12` |
 | Agent review | By an agent, but none on record for #304. |
 | Review by a person | none on record |
 
 ### [232](https://github.com/Scenographist/model/issues/232) llama.cpp
 
-State: **Awaiting integration.** No model was run.
+State: **Implemented but unreviewed.** No model was run.
 
-- **Awaiting integration**: A stand-in and a real profile are never mixed up, and every refusal sends no prompt.
-- **Awaiting integration**: The real program starts confined and is checked without a model.
-- **Awaiting integration**: A real run needs the exact file, program and device, and is blocked until then.
+- **Implemented but unreviewed**: A stand-in and a real profile are never mixed up, and every refusal sends no prompt.
+- **Implemented but unreviewed**: The real program starts confined and is checked without a model.
+- **Implemented but unreviewed**: A real run needs the exact file, program and device, and is blocked until then.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, scripts/llama-random-run.ts, src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/cli/commands/, src/evaluation/commissioning/ and more |
-| On main in | - |
-| Pull requests | [264](https://github.com/Scenographist/model/pull/264) |
-| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/runtime/backends/llama-cpp/backend.test.ts tests/runtime/backends/llama-cpp/gguf.test.ts tests/runtime/backends/llama-cpp/native.test.ts tests/runtime/backends/llama-cpp/random-gguf.test.ts tests/runtime/supervisor/capability.test.ts tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts tests/service/tools.test.ts` |
-| Tested with all branches | [264](https://github.com/Scenographist/model/pull/264) at `99e6066e` |
+| Source | src/evaluation/commissioning/, src/runtime/backend.ts, src/runtime/supervisor/ |
+| On main in | `7c2cddec` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1570,11 +1570,11 @@ State: **Awaiting integration.** The review by a person.
 
 | | |
 | --- | --- |
-| Source | contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/challenge-results.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/planner/ |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, contracts/ml/optimization/gate.v1.json/ and more |
 | On main in | - |
-| Pull requests | [273](https://github.com/Scenographist/model/pull/273) |
-| Tests | `cd ml && uv run --locked pytest tests/evaluation/test_challenge.py tests/evaluation/test_metrics.py tests/planner/test_baseline.py` |
-| Tested with all branches | [273](https://github.com/Scenographist/model/pull/273) at `9a5c5c73` |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/curriculum/test_curriculum.py tests/data/test_expert_pairs.py tests/evaluation/test_challenge.py tests/evaluation/test_metrics.py tests/evaluation/test_preferences.py tests/evaluation/test_product_report.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py tests/optimization/test_optimization.py tests/planner/test_baseline.py tests/planner/test_propose.py tests/planner/test_tools.py tests/ranker/test_authority.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1582,17 +1582,17 @@ State: **Awaiting integration.** The review by a person.
 
 State: **Blocked by hardware or artifacts.** No Mac with Apple silicon.
 
-- **Awaiting integration**: The import is safe elsewhere, and another machine is refused.
-- **Awaiting integration**: The worker keeps the protocol with a stand-in.
+- **Implemented but unreviewed**: The import is safe elsewhere, and another machine is refused.
+- **Implemented but unreviewed**: The worker keeps the protocol with a stand-in.
 - **Blocked by hardware or artifacts**: The capabilities are read on a real Mac, and times only after a grant.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, ml/src/scenographist_ml/runtime/, scripts/llama-random-run.ts, src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/cli/commands/ and more |
-| On main in | - |
-| Pull requests | [268](https://github.com/Scenographist/model/pull/268) |
-| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/runtime/backends/llama-cpp/backend.test.ts tests/runtime/backends/llama-cpp/gguf.test.ts tests/runtime/backends/llama-cpp/native.test.ts tests/runtime/backends/llama-cpp/random-gguf.test.ts tests/runtime/backends/mlx/mlx.test.ts tests/runtime/supervisor/capability.test.ts tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts tests/service/tools.test.ts` |
-| Tested with all branches | [268](https://github.com/Scenographist/model/pull/268) at `7c2cddec` |
+| Source | src/evaluation/commissioning/, src/runtime/backend.ts, src/runtime/supervisor/ |
+| On main in | `23988ea2` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1600,17 +1600,17 @@ State: **Blocked by hardware or artifacts.** No Mac with Apple silicon.
 
 State: **Blocked by hardware or artifacts.** No NVIDIA card. vLLM itself was never installed.
 
-- **Awaiting integration**: The rules hold with a stand-in, and a wrong driver, card or version is refused.
-- **Awaiting integration**: Queue and memory have limits, and nothing passes between projects.
+- **Implemented but unreviewed**: The rules hold with a stand-in, and a wrong driver, card or version is refused.
+- **Implemented but unreviewed**: Queue and memory have limits, and nothing passes between projects.
 - **Blocked by hardware or artifacts**: A run on an approved card with admitted weights, with receipts.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, ml/src/scenographist_ml/runtime/, scripts/llama-random-run.ts, src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/cli/commands/ and more |
-| On main in | - |
-| Pull requests | [280](https://github.com/Scenographist/model/pull/280) |
-| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/runtime/backends/llama-cpp/backend.test.ts tests/runtime/backends/llama-cpp/gguf.test.ts tests/runtime/backends/llama-cpp/native.test.ts tests/runtime/backends/llama-cpp/random-gguf.test.ts tests/runtime/backends/mlx/mlx.test.ts tests/runtime/backends/vllm/vllm.test.ts tests/runtime/supervisor/capability.test.ts tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts tests/service/tools.test.ts` |
-| Tested with all branches | [280](https://github.com/Scenographist/model/pull/280) at `23988ea2` |
+| Source | src/evaluation/commissioning/, src/runtime/backend.ts, src/runtime/supervisor/ |
+| On main in | `333c9095` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/runtime/supervisor/process.test.ts tests/runtime/supervisor/rules.test.ts` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1626,9 +1626,9 @@ State: **Awaiting integration.** The review by a person.
 | --- | --- |
 | Source | contracts/ml/vision/align-cases.v1.json/, contracts/ml/vision/measure-cases.v1.json/, contracts/ml/vision/reading.v1.json/, ml/src/scenographist_ml/vision/, src/multimodal/measure.ts |
 | On main in | - |
-| Pull requests | [276](https://github.com/Scenographist/model/pull/276) |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
 | Tests | `node bin/run-tests.mjs tests/ml/align-cases.test.ts tests/ml/measure-cases.test.ts tests/ml/reading.test.ts tests/multimodal/multimodal.test.ts`<br>`cd ml && uv run --locked pytest tests/vision/test_align.py tests/vision/test_bind.py tests/vision/test_measure.py tests/vision/test_reading.py` |
-| Tested with all branches | [276](https://github.com/Scenographist/model/pull/276) at `4eeecae6` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1636,35 +1636,35 @@ State: **Awaiting integration.** The review by a person.
 
 State: **Blocked by hardware or artifacts.** No GPU. A software driver gave right answers, and its times say nothing.
 
-- **Awaiting integration**: The reference on the CPU and the shader checks run without a GPU.
-- **Awaiting integration**: Results agree within the tolerance, and doubtful cases go to the CPU.
+- **Implemented but unreviewed**: The reference on the CPU and the shader checks run without a GPU.
+- **Implemented but unreviewed**: Results agree within the tolerance, and doubtful cases go to the CPU.
 - **Blocked by hardware or artifacts**: Copying, running and reading back are measured on a GPU for several sizes.
 
 | | |
 | --- | --- |
 | Source | native/crates/sceno-gpu/ |
-| On main in | - |
-| Pull requests | [252](https://github.com/Scenographist/model/pull/252) |
-| Tests | - |
-| Tested with all branches | [252](https://github.com/Scenographist/model/pull/252) at `c54e12ea` |
+| On main in | `2bc84f9f` |
+| Pull requests | - |
+| Tests | `cd native/crates/sceno-gpu && cargo test --locked` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
 ### [238](https://github.com/Scenographist/model/issues/238) Light, sound and motion
 
-State: **Awaiting integration.** The review by a person.
+State: **Implemented but unreviewed.** The review by a person.
 
-- **Awaiting integration**: Results agree with formulas and a second program, and get better with finer steps.
-- **Awaiting integration**: Materials, physics and weather that it cannot do are named.
-- **Awaiting integration**: Exactness and professional approval are kept apart.
+- **Implemented but unreviewed**: Results agree with formulas and a second program, and get better with finer steps.
+- **Implemented but unreviewed**: Materials, physics and weather that it cannot do are named.
+- **Implemented but unreviewed**: Exactness and professional approval are kept apart.
 
 | | |
 | --- | --- |
-| Source | native/crates/sceno-simulation/ |
-| On main in | - |
-| Pull requests | [257](https://github.com/Scenographist/model/pull/257) |
+| Source | ml/src/scenographist_ml/scientific/, native/crates/sceno-simulation/ |
+| On main in | `75c92a82` |
+| Pull requests | - |
 | Tests | `cd ml && uv run --locked pytest tests/scientific/test_simulation.py`<br>`cd native/crates/sceno-simulation && cargo test --locked` |
-| Tested with all branches | [257](https://github.com/Scenographist/model/pull/257) at `6cbaf800` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1678,11 +1678,11 @@ State: **Awaiting integration.** The review by a person.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, scripts/product-tests.ts, scripts/skips.ts, src/production/journey/, src/production/render/ |
+| Source | contracts/research/source-inventory.v1.json, contracts/testing/skips.v1.json, scripts/product-tests.ts, scripts/skips.ts, src/production/journey/, src/production/render/ |
 | On main in | - |
 | Pull requests | [267](https://github.com/Scenographist/model/pull/267) |
 | Tests | `node bin/run-tests.mjs tests/production/journey/product.test.ts tests/production/journey/rehearse.test.ts tests/production/render/offline-drawn.test.ts tests/production/render/offline-golden.test.ts tests/production/render/offline-sandbox.test.ts tests/production/render/offline.test.ts tests/production/render/regressions.test.ts tests/scripts/product-tests.test.ts tests/scripts/skips.test.ts` |
-| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `8394739a` |
+| Tested with all branches | [267](https://github.com/Scenographist/model/pull/267) at `b26d2db4` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1690,52 +1690,52 @@ State: **Awaiting integration.** The review by a person.
 
 State: **Implementation incomplete.** The present version does not reach that and is switched off, as the issue asks. New questions also need labels from people.
 
-- **Awaiting integration**: No result, count or score of a refused source leaks.
-- **Awaiting integration**: Quality, refusals, time and memory are measured per kind of question.
+- **Implemented but unreviewed**: No result, count or score of a refused source leaks.
+- **Implemented but unreviewed**: Quality, refusals, time and memory are measured per kind of question.
 - **Implementation incomplete**: A version that refuses unanswerable questions as well as the present search, on new questions.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, native/crates/sceno-index/, native/crates/sceno-retrieval/, scripts/measure-native-index.ts, scripts/measure-native-retrieval.ts, scripts/product-tests.ts, scripts/profile-native-retrieval.ts, scripts/retrieval-corpus.ts and more |
-| On main in | - |
-| Pull requests | [270](https://github.com/Scenographist/model/pull/270) |
-| Tests | `node bin/run-tests.mjs tests/assistant/question.test.ts tests/index/native.test.ts tests/retrieval/native.test.ts tests/scripts/product-tests.test.ts`<br>`cd native/crates/sceno-index && cargo test --locked`<br>`cd native/crates/sceno-retrieval && cargo test --locked` |
-| Tested with all branches | [270](https://github.com/Scenographist/model/pull/270) at `71217105` |
+| Source | benchmarks/native/receipts/2026-12-27-geometry-after-review.json/, benchmarks/native/receipts/2026-12-27-geometry-solid-repaired.json/, benchmarks/native/receipts/2026-12-27-geometry.json/, contracts/evaluation/cue-proposals/capability.v1.json/, contracts/evaluation/cue-proposals/cases.v1.json/, contracts/evaluation/cue-proposals/planner.v1.json/, contracts/evaluation/cue-proposals/scene.v1.json/, contracts/evaluation/cue-proposals/vectors.v1.json/ and more |
+| On main in | `adb117c0` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/assistant/question.test.ts tests/cloudflare/changes/hosted/documents.test.ts tests/cloudflare/changes/hosted/recovery.test.ts tests/cloudflare/changes/hosted/release.test.ts tests/evaluation/cue-proposals/product-parity.test.ts tests/index/native.test.ts tests/native/kernel.test.ts tests/native/route.test.ts tests/production/receivers/rules.test.ts tests/research/project-knowledge.test.ts tests/retrieval/native.test.ts tests/scripts/product-tests.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_cue_proposals.py tests/scientific/test_audio.py` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
 ### [241](https://github.com/Scenographist/model/issues/241) Cues, clocks and signals
 
-State: **Awaiting integration.** The review by a person.
+State: **Implemented but unreviewed.** The review by a person.
 
-- **Awaiting integration**: Order, times, samples and frames agree with the product.
-- **Awaiting integration**: Error limits, overlaps and late events are written down.
+- **Implemented but unreviewed**: Order, times, samples and frames agree with the product.
+- **Implemented but unreviewed**: Error limits, overlaps and late events are written down.
 
 | | |
 | --- | --- |
-| Source | ml/src/scenographist_ml/scientific/, native/crates/sceno-temporal/ |
-| On main in | - |
-| Pull requests | [266](https://github.com/Scenographist/model/pull/266) |
-| Tests | `cd ml && uv run --locked pytest tests/scientific/test_audio.py`<br>`cd native/crates/sceno-temporal && cargo test --locked` |
-| Tested with all branches | [266](https://github.com/Scenographist/model/pull/266) at `2febbf1e` |
+| Source | - |
+| On main in | `ab5786f4` |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
 ### [242](https://github.com/Scenographist/model/issues/242) Context for a question about a scene
 
-State: **Awaiting integration.** With the newest questions about a scene it needs one repair, which is on the integration branch (296).
+State: **Implemented but unreviewed.** With the newest questions about a scene it needs one repair, which is on the integration branch (296).
 
-- **Awaiting integration**: Questions about scenes and code come back with exact witnesses and places.
-- **Awaiting integration**: A wrong revision, no scale or no permission gives no answer and no counts.
-- **Awaiting integration**: The planner gets only the permitted context, and its cost is measured.
+- **Implemented but unreviewed**: Questions about scenes and code come back with exact witnesses and places.
+- **Implemented but unreviewed**: A wrong revision, no scale or no permission gives no answer and no counts.
+- **Implemented but unreviewed**: The planner gets only the permitted context, and its cost is measured.
 
 | | |
 | --- | --- |
-| Source | contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/ and more |
-| On main in | - |
-| Pull requests | [283](https://github.com/Scenographist/model/pull/283) |
-| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/context/test_bundle.py tests/context/test_planner.py tests/data/test_dataset.py tests/data/test_preference.py tests/data/test_scene.py tests/evaluation/test_metrics.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py tests/planner/test_baseline.py tests/planner/test_propose.py tests/planner/test_tools.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py` |
-| Tested with all branches | [283](https://github.com/Scenographist/model/pull/283) at `1432914d` |
+| Source | contracts/evaluation/session-context/dev.json/, contracts/evaluation/session-context/heldout-result.json/, contracts/evaluation/session-context/heldout.json/, contracts/evaluation/session-context/targets.json/, ml/src/scenographist_ml/context/ |
+| On main in | `3a49154d` |
+| Pull requests | - |
+| Tests | `cd ml && uv run --locked pytest tests/context/session/test_compaction.py tests/context/session/test_evaluate.py tests/context/session/test_reference.py` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1749,11 +1749,11 @@ State: **Blocked by rights.** Training needs a signature for the data, an approv
 
 | | |
 | --- | --- |
-| Source | contracts/ml/training/grant-case.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/ranker/ |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, contracts/ml/optimization/gate.v1.json/ and more |
 | On main in | - |
-| Pull requests | [274](https://github.com/Scenographist/model/pull/274) |
-| Tests | `node bin/run-tests.mjs tests/ml/training-grant.test.ts`<br>`cd ml && uv run --locked pytest tests/foundation/test_cli.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py tests/ranker/test_lifecycle.py tests/ranker/test_loop.py tests/ranker/test_model.py tests/ranker/test_report.py` |
-| Tested with all branches | [274](https://github.com/Scenographist/model/pull/274) at `da2a4521` |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/curriculum/test_curriculum.py tests/data/test_expert_pairs.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py tests/optimization/test_optimization.py tests/planner/test_propose.py tests/planner/test_tools.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py tests/ranker/test_lifecycle.py tests/ranker/test_loop.py tests/ranker/test_model.py tests/ranker/test_report.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | An agent read the life cycle at pull request 274 on 27 December: three smaller faults, repaired since. |
 | Review by a person | none on record |
 
@@ -1768,7 +1768,7 @@ State: **Implemented but unreviewed.** The review by a person.
 | | |
 | --- | --- |
 | Source | ml/src/scenographist_ml/scientific/, native/crates/sceno-gpu/, native/crates/sceno-job/, native/crates/sceno-simulation/ |
-| On main in | `ec6d097e` |
+| On main in | `ec6d097e, b9429d48` |
 | Pull requests | - |
 | Tests | `cd ml && uv run --locked pytest tests/scientific/test_simulation.py`<br>`cd native/crates/sceno-gpu && cargo test --locked`<br>`cd native/crates/sceno-job && cargo test --locked`<br>`cd native/crates/sceno-simulation && cargo test --locked` |
 | Tested with all branches | - |
@@ -1777,19 +1777,19 @@ State: **Implemented but unreviewed.** The review by a person.
 
 ### [245](https://github.com/Scenographist/model/issues/245) Agents that ask native programs
 
-State: **Awaiting integration.** The review by a person.
+State: **Implemented but unreviewed.** The review by a person.
 
-- **Awaiting integration**: From an issue to a checked patch and a receipt, without writing by itself.
-- **Awaiting integration**: A result or note that was withdrawn is not used.
-- **Awaiting integration**: The same task can be compared with TypeScript.
+- **Implemented but unreviewed**: From an issue to a checked patch and a receipt, without writing by itself.
+- **Implemented but unreviewed**: A result or note that was withdrawn is not used.
+- **Implemented but unreviewed**: The same task can be compared with TypeScript.
 
 | | |
 | --- | --- |
-| Source | contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/ and more |
-| On main in | - |
-| Pull requests | [285](https://github.com/Scenographist/model/pull/285) |
+| Source | contracts/evaluation/retrieval-calibration/sealed-240-rows.v1.json/, contracts/evaluation/retrieval-calibration/used-rows.v1.json/, contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/, contracts/research/source-inventory.v1.json and more |
+| On main in | `fbe8cfcb` |
+| Pull requests | - |
 | Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/context/test_bundle.py tests/context/test_planner.py tests/data/test_dataset.py tests/data/test_preference.py tests/data/test_scene.py tests/engineering/test_source_check.py tests/evaluation/test_metrics.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py tests/planner/test_baseline.py tests/planner/test_propose.py tests/planner/test_tools.py tests/ranker/test_authority.py` |
-| Tested with all branches | [285](https://github.com/Scenographist/model/pull/285) at `4dbe5bd4` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
@@ -1803,34 +1803,34 @@ State: **Awaiting integration.** The review by a person.
 
 | | |
 | --- | --- |
-| Source | contracts/ml/planner/proposal-case.v1.json/, contracts/ml/planner/solver-answers.v1.json/, ml/src/scenographist_ml/adaptation/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/models/, ml/src/scenographist_ml/planner/ |
+| Source | contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/dev.expected.v1.json/, contracts/evaluation/brief-grounding/dev.v1.json/, contracts/evaluation/brief-grounding/heldout-run.v1.json/, contracts/evaluation/brief-grounding/heldout.expected.v1.json/ and more |
 | On main in | - |
-| Pull requests | [275](https://github.com/Scenographist/model/pull/275), [300](https://github.com/Scenographist/model/pull/300) |
-| Tests | `node bin/run-tests.mjs tests/ml/planner-proposal.test.ts`<br>`cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/models/test_byte_transformer.py tests/planner/test_pipeline.py tests/planner/test_places.py tests/planner/test_propose.py tests/planner/test_proposing.py tests/planner/test_tools.py` |
-| Tested with all branches | [275](https://github.com/Scenographist/model/pull/275) at `19b4da7a`, [300](https://github.com/Scenographist/model/pull/300) at `a04a6a5a` |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271), [300](https://github.com/Scenographist/model/pull/300) |
+| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/brief/test_brief.py tests/brief_comparison/test_acceptance.py tests/brief_comparison/test_afterthoughts.py tests/brief_comparison/test_evaluate.py tests/brief_comparison/test_handoff.py tests/brief_comparison/test_properties.py tests/brief_comparison/test_words.py tests/models/test_byte_transformer.py tests/planner/search/test_bench.py tests/planner/search/test_replan.py tests/planner/search/test_search.py tests/planner/test_pipeline.py tests/planner/test_places.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa`, [300](https://github.com/Scenographist/model/pull/300) at `539cc192` |
 | Agent review | By an agent, but none on record for #300. |
 | Review by a person | none on record |
 
 ### [247](https://github.com/Scenographist/model/issues/247) Choosing and keeping runtimes
 
-State: **Awaiting integration.** No real model was measured.
+State: **Implemented but unreviewed.** No real model was measured.
 
-- **Awaiting integration**: Every combination is measured, synthetic, unsupported or blocked.
-- **Awaiting integration**: The choice is the same each time or is declined, and no other runtime takes over after a failure.
+- **Implemented but unreviewed**: Every combination is measured, synthetic, unsupported or blocked.
+- **Implemented but unreviewed**: The choice is the same each time or is declined, and no other runtime takes over after a failure.
 
 | | |
 | --- | --- |
-| Source | contracts/testing/skips.v1.json, ml/src/scenographist_ml/runtime/, scripts/llama-random-run.ts, src/admission/artifacts.ts, src/admission/index.ts, src/admission/native-grant.ts, src/admission/product-admission.ts, src/bench/hardware/ and more |
-| On main in | - |
-| Pull requests | [281](https://github.com/Scenographist/model/pull/281), [305](https://github.com/Scenographist/model/pull/305) |
-| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/bench/hardware/serving.test.ts tests/evaluation/commissioning/commissioning.test.ts tests/evaluation/commissioning/first-run.test.ts tests/runtime/backends/llama-cpp/backend.test.ts tests/runtime/backends/llama-cpp/gguf.test.ts tests/runtime/backends/llama-cpp/native.test.ts tests/runtime/backends/llama-cpp/random-gguf.test.ts tests/runtime/backends/mlx/mlx.test.ts tests/runtime/backends/vllm/vllm.test.ts tests/runtime/gateway.test.ts tests/runtime/scheduler/pool.test.ts tests/runtime/scheduler/select.test.ts` |
-| Tested with all branches | [281](https://github.com/Scenographist/model/pull/281) at `333c9095`, [305](https://github.com/Scenographist/model/pull/305) at `b843e49e` |
+| Source | benchmarks/capacity/large-model.receipt.v1.json, benchmarks/capacity/large-model.v1.json, benchmarks/capacity/small-model.receipt.v1.json, benchmarks/capacity/small-model.v1.json, contracts/testing/skips.v1.json, ml/src/scenographist_ml/runtime/, scripts/capacity.ts, scripts/llama-random-run.ts and more |
+| On main in | `1628b9fc, c71f1d31` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/admission/artifacts.test.ts tests/admission/native-grant.test.ts tests/bench/hardware/serving.test.ts tests/evaluation/commissioning/commissioning.test.ts tests/evaluation/commissioning/first-run.test.ts tests/runtime/backends/llama-cpp/backend.test.ts tests/runtime/backends/llama-cpp/gguf.test.ts tests/runtime/backends/llama-cpp/native.test.ts tests/runtime/backends/llama-cpp/random-gguf.test.ts tests/runtime/backends/mlx/mlx.test.ts tests/runtime/backends/vllm/vllm.test.ts tests/runtime/capacity/gate.test.ts tests/runtime/capacity/load.test.ts tests/runtime/capacity/serve.test.ts` |
+| Tested with all branches | - |
 | Agent review | By an agent, but none on record for #305. |
 | Review by a person | none on record |
 
 ### [248](https://github.com/Scenographist/model/issues/248) Model service with native parts
 
-State: **Blocked by owner decision.** Product issues 1183 and 1184 decide the model and its place. Every native part stays at `off` or `shadow`. The first two checks were merged into a branch that had already gone to main. Pull request 346 brings them there.
+State: **CI failing.** Product issues 1183 and 1184 decide the model and its place. Every native part stays at `off` or `shadow`. The first two checks were merged into a branch that had already gone to main. Pull request 346 brought them there on 28 December.
 
 - **Awaiting integration**: Both repositories give the same digest for the same samples.
 - **Awaiting integration**: No broken limit, leak or old write, and a rollback with a lost answer gives one debit and one commit.
@@ -1842,25 +1842,25 @@ State: **Blocked by owner decision.** Product issues 1183 and 1184 decide the mo
 | --- | --- |
 | Source | .github/workflows/native.yml, benchmarks/native/receipts/2026-12-27-geometry-after-review.json/, benchmarks/native/receipts/2026-12-27-geometry-solid-repaired.json/, benchmarks/native/receipts/2026-12-27-geometry.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/topology-cases.v1.json/ and more |
 | On main in | - |
-| Pull requests | [301](https://github.com/Scenographist/model/pull/301), [314](https://github.com/Scenographist/model/pull/314), [319](https://github.com/Scenographist/model/pull/319), [346](https://github.com/Scenographist/model/pull/346) |
-| Tests | `node bin/run-tests.mjs tests/integration/edit-chain.test.ts tests/native/interface.test.ts tests/native/kernel.test.ts tests/native/operations.test.ts tests/native/route.test.ts tests/native/side-protocols.test.ts tests/runtime/gateway.test.ts tests/service/native-chain.test.ts tests/service/native.test.ts tests/service/product-client.test.ts tests/spatial/geometry/reference.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_ranking_worker.py`<br>`cd native/crates/sceno-compute && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked` |
-| Tested with all branches | [301](https://github.com/Scenographist/model/pull/301) at `b9326b63`, [314](https://github.com/Scenographist/model/pull/314) at `9b39e3f6`, [346](https://github.com/Scenographist/model/pull/346) at `f75cbc7c` |
+| Pull requests | [301](https://github.com/Scenographist/model/pull/301), [319](https://github.com/Scenographist/model/pull/319) |
+| Tests | `node bin/run-tests.mjs tests/integration/edit-chain.test.ts tests/native/interface.test.ts tests/native/kernel.test.ts tests/native/operations.test.ts tests/native/route.test.ts tests/native/side-protocols.test.ts tests/runtime/gateway.test.ts tests/service/native-chain.test.ts tests/service/native.test.ts tests/service/product-client.test.ts tests/service/product-contract.test.ts tests/spatial/geometry/reference.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_ranking_worker.py`<br>`cd native/crates/sceno-compute && cargo test --locked` |
+| Tested with all branches | - |
 | Agent review | By an agent for the older pull requests, but none on record for the newest. |
 | Review by a person | none on record |
 
 ### [287](https://github.com/Scenographist/model/issues/287) Rehearsal of all branches together
 
-State: **Awaiting integration.** The review by a person.
+State: **Implemented but unreviewed.** The review by a person.
 
-- **Awaiting integration**: One command puts all branches together from exact commits, in a throwaway repository, and leaves the original as it was.
-- **Awaiting integration**: A conflict names the file, the branches and one command that shows it, and the rest goes on.
-- **Awaiting integration**: A receipt with another commit, an old lock, a missing package or a left out test does not count.
+- **Implemented but unreviewed**: One command puts all branches together from exact commits, in a throwaway repository, and leaves the original as it was.
+- **Implemented but unreviewed**: A conflict names the file, the branches and one command that shows it, and the rest goes on.
+- **Implemented but unreviewed**: A receipt with another commit, an old lock, a missing package or a left out test does not count.
 
 | | |
 | --- | --- |
 | Source | contracts/testing/native-stack.v1.json, scripts/rehearse-stack.mjs |
-| On main in | - |
-| Pull requests | [311](https://github.com/Scenographist/model/pull/311) |
+| On main in | `1718fa66` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/native/stack/rehearse.test.ts` |
 | Tested with all branches | - |
 | Agent review | None on record. |
@@ -1875,35 +1875,35 @@ State: **Awaiting integration.** Real training stays with #243.
 
 | | |
 | --- | --- |
-| Source | contracts/ml/training/grant-case.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/ranker/ |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, contracts/ml/optimization/gate.v1.json/ and more |
 | On main in | - |
-| Pull requests | [274](https://github.com/Scenographist/model/pull/274) |
-| Tests | `node bin/run-tests.mjs tests/ml/training-grant.test.ts`<br>`cd ml && uv run --locked pytest tests/foundation/test_cli.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py tests/ranker/test_lifecycle.py tests/ranker/test_loop.py tests/ranker/test_model.py tests/ranker/test_report.py` |
-| Tested with all branches | [274](https://github.com/Scenographist/model/pull/274) at `da2a4521` |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/curriculum/test_curriculum.py tests/data/test_expert_pairs.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py tests/optimization/test_optimization.py tests/planner/test_propose.py tests/planner/test_tools.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py tests/ranker/test_lifecycle.py tests/ranker/test_loop.py tests/ranker/test_model.py tests/ranker/test_report.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
 ### [289](https://github.com/Scenographist/model/issues/289) Requests across a restart of the service
 
-State: **Awaiting integration.** One machine and one process. Two machines need a shared store, which nobody has decided on.
+State: **Implemented but unreviewed.** One machine and one process. Two machines need a shared store, which nobody has decided on.
 
-- **Awaiting integration**: A service that is killed at claim, start, end or answer runs no request twice. It was really killed, at 11 places.
-- **Awaiting integration**: Repeated and cancelled requests, two accounts, a full disk, a wrong clock and two services on one file end in a refusal.
-- **Awaiting integration**: The signed samples are unchanged, and time, file and recovery are measured.
+- **Implemented but unreviewed**: A service that is killed at claim, start, end or answer runs no request twice. It was really killed, at 11 places.
+- **Implemented but unreviewed**: Repeated and cancelled requests, two accounts, a full disk, a wrong clock and two services on one file end in a refusal.
+- **Implemented but unreviewed**: The signed samples are unchanged, and time, file and recovery are measured.
 
 | | |
 | --- | --- |
 | Source | scripts/service-replay-bench.ts, src/cli/commands/, src/service/replay/, src/service/service.ts, src/storage/chained-log.ts |
-| On main in | - |
-| Pull requests | [314](https://github.com/Scenographist/model/pull/314) |
+| On main in | `114c56c6` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/service/replay/replay.test.ts tests/service/restart.test.ts` |
-| Tested with all branches | [314](https://github.com/Scenographist/model/pull/314) at `9b39e3f6` |
+| Tested with all branches | - |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
 ### [290](https://github.com/Scenographist/model/issues/290) From the solver through the ranking to a preview
 
-State: **Awaiting integration.** With the functions of the product, and not with its server or screen.
+State: **CI failing.** With the functions of the product, and not with its server or screen.
 
 - **Awaiting integration**: A layout becomes a move of the product, and preview, cancel, apply and undo work on a copy.
 - **Awaiting integration**: 24 changed inputs give no preview, and each has its own code.
@@ -1914,8 +1914,8 @@ State: **Awaiting integration.** With the functions of the product, and not with
 | Source | .github/workflows/native.yml, contracts/native-compute/layout-cases.v1.json, contracts/native-compute/stages.v1.json, contracts/testing/skips.v1.json, ml/src/scenographist_ml/planner/, scripts/native-layout-replay.ts, scripts/native-layout-roundtrip.py, scripts/product-tests.ts and more |
 | On main in | - |
 | Pull requests | [301](https://github.com/Scenographist/model/pull/301), [312](https://github.com/Scenographist/model/pull/312) |
-| Tests | `node bin/run-tests.mjs tests/integration/edit-chain.test.ts tests/native/layout-roundtrip.test.ts tests/native/operations.test.ts tests/native/route.test.ts tests/native/side-protocols.test.ts tests/service/native-chain.test.ts tests/service/product-client.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_ranking_worker.py` |
-| Tested with all branches | [301](https://github.com/Scenographist/model/pull/301) at `b9326b63` |
+| Tests | `node bin/run-tests.mjs tests/integration/edit-chain.test.ts tests/native/layout-roundtrip.test.ts tests/native/operations.test.ts tests/native/route.test.ts tests/native/side-protocols.test.ts tests/service/native-chain.test.ts tests/service/product-client.test.ts tests/service/product-contract.test.ts`<br>`cd ml && uv run --locked pytest tests/planner/test_ranking_worker.py` |
+| Tested with all branches | - |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
@@ -1930,53 +1930,53 @@ State: **Blocked by people or a service.** Professionals who review, and decisio
 
 | | |
 | --- | --- |
-| Source | contracts/ml/review/plan.v1.json/, contracts/ml/review/product-scores.v1.json/, contracts/ml/review/release-cases.v1.json/, contracts/ml/review/sample-reports.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/evaluation/ |
+| Source | contracts/ml/review/plan.v1.json/, contracts/ml/review/product-scores.v1.json/, contracts/ml/review/release-cases.v1.json/, contracts/ml/review/sample-reports.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/evaluation/ |
 | On main in | - |
-| Pull requests | [318](https://github.com/Scenographist/model/pull/318) |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
 | Tests | `node bin/run-tests.mjs tests/ml/product-report.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_preferences.py tests/evaluation/test_product_report.py` |
-| Tested with all branches | [318](https://github.com/Scenographist/model/pull/318) at `dfe8befb` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | An agent read pull request 318 on 27 December and found two serious gaps. Session 01 repaired them the same evening. |
 | Review by a person | none on record |
 
 ### [292](https://github.com/Scenographist/model/issues/292) Images with depth, normals and ids
 
-State: **Awaiting integration.** Drawn by Blender on the CPU. The drawing by the product comes from its pull request 1490, which is not merged.
+State: **Implemented but unreviewed.** Drawn by Blender on the CPU. The drawing by the product comes from its pull request 1490, which is not merged.
 
-- **Awaiting integration**: Four scenes with exact depth, normals, ids and camera. 11 geometry faults each fail their own check.
-- **Awaiting integration**: A new colour leaves the verdict on the shape as it was, and a missing channel has no score.
-- **Awaiting integration**: Wrong sizes, other revisions and unknown rights are refused.
+- **Implemented but unreviewed**: Four scenes with exact depth, normals, ids and camera. 11 geometry faults each fail their own check.
+- **Implemented but unreviewed**: A new colour leaves the verdict on the shape as it was, and a missing channel has no score.
+- **Implemented but unreviewed**: Wrong sizes, other revisions and unknown rights are refused.
 
 | | |
 | --- | --- |
-| Source | contracts/vision/registered-scene.v1.json, ml/src/scenographist_ml/evaluation/ |
-| On main in | - |
-| Pull requests | [313](https://github.com/Scenographist/model/pull/313) |
-| Tests | `cd ml && uv run --locked pytest tests/vision/test_drawn.py tests/vision/test_registered_scene.py` |
-| Tested with all branches | [313](https://github.com/Scenographist/model/pull/313) at `2c025bd4` |
+| Source | ml/src/scenographist_ml/evaluation/ |
+| On main in | `6c27beee` |
+| Pull requests | - |
+| Tests | `cd ml && uv run --locked pytest tests/vision/test_registered_scene.py` |
+| Tested with all branches | - |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
 ### [293](https://github.com/Scenographist/model/issues/293) Withdrawal through search, planner and memory
 
-State: **Awaiting integration.** The review by a person.
+State: **Implemented but unreviewed.** The review by a person.
 
-- **Awaiting integration**: A withdrawn file ends its embedding, search result, context, plan and note.
-- **Awaiting integration**: The same after a restart, for lost and repeated messages, and with 1,000 records.
-- **Awaiting integration**: The same bytes, allowed again, bring no old approval back.
+- **Implemented but unreviewed**: A withdrawn file ends its embedding, search result, context, plan and note.
+- **Implemented but unreviewed**: The same after a restart, for lost and repeated messages, and with 1,000 records.
+- **Implemented but unreviewed**: The same bytes, allowed again, bring no old approval back.
 
 | | |
 | --- | --- |
-| Source | contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/exact.v1.json/, contracts/native-compute/fixtures/mesh-reference.v1.json/, contracts/native-compute/fixtures/rotations.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/ and more |
-| On main in | - |
-| Pull requests | [285](https://github.com/Scenographist/model/pull/285) |
+| Source | contracts/evaluation/retrieval-calibration/sealed-240-rows.v1.json/, contracts/evaluation/retrieval-calibration/used-rows.v1.json/, contracts/ml/scene-cue/baseline-results.v1.json/, contracts/ml/scene-cue/fixture.v2.json/, contracts/ml/scene-cue/manifest.v2.json/, contracts/ml/training/grant-case.v1.json/, contracts/native-compute/fixtures/sweeps.v1.json/, contracts/research/source-inventory.v1.json and more |
+| On main in | `fbe8cfcb` |
+| Pull requests | - |
 | Tests | `cd ml && uv run --locked pytest tests/adaptation/test_lora.py tests/context/test_bundle.py tests/context/test_planner.py tests/data/test_dataset.py tests/data/test_preference.py tests/data/test_scene.py tests/engineering/test_source_check.py tests/evaluation/test_metrics.py tests/foundation/test_cli.py tests/models/test_byte_transformer.py tests/planner/test_baseline.py tests/planner/test_propose.py tests/planner/test_tools.py tests/ranker/test_authority.py` |
-| Tested with all branches | [285](https://github.com/Scenographist/model/pull/285) at `4dbe5bd4` |
+| Tested with all branches | - |
 | Agent review | By an agent. Findings are repaired in the pull requests. |
 | Review by a person | none on record |
 
 ### [294](https://github.com/Scenographist/model/issues/294) Evidence for switching on, and trips that last
 
-State: **Awaiting integration.** Who may sign is a decision of the owner.
+State: **CI failing.** Who may sign is a decision of the owner.
 
 - **Awaiting integration**: Only a signed decision for this program, receipt and machine lifts a part out of shadow. No key is set, so nothing can leave it.
 - **Awaiting integration**: The verdict is worked out again from the single runs. Made-up, short and foreign receipts are refused.
@@ -1996,320 +1996,871 @@ State: **Awaiting integration.** Who may sign is a decision of the owner.
 
 State: **Blocked by people or a service.** The plan format is only in product pull request 1480, which is open. And somebody independent has to write cases. Rules and answers are by one author. No model was asked.
 
-- **Awaiting integration**: 58 requests with several steps get proceed, ask or refuse, and none starts wrongly.
-- **Awaiting integration**: Changing one step makes only what follows from it invalid.
+- **Implemented but unreviewed**: 58 requests with several steps get proceed, ask or refuse, and none starts wrongly.
+- **Implemented but unreviewed**: Changing one step makes only what follows from it invalid.
 - **Blocked by people or a service**: The same scene and plan in the product, and an evaluation by somebody independent.
 
 | | |
 | --- | --- |
 | Source | contracts/evaluation/request-planner/cases.second-60.json/, contracts/evaluation/request-planner/cases.v1.json/, contracts/evaluation/request-planner/expected.v1.json/, contracts/evaluation/request-planner/forest-blocked.scene.json/, contracts/evaluation/request-planner/forest.scene.json/, contracts/evaluation/request-planner/labels.second-60.json/, contracts/evaluation/request-planner/scenes.v1.json/, contracts/testing/skips.v1.json and more |
-| On main in | - |
-| Pull requests | [315](https://github.com/Scenographist/model/pull/315) |
+| On main in | `062e3ade` |
+| Pull requests | - |
 | Tests | `node bin/run-tests.mjs tests/evaluation/request-plan.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_request_plan.py` |
-| Tested with all branches | [315](https://github.com/Scenographist/model/pull/315) at `f95cecde` |
+| Tested with all branches | - |
 | Agent review | None on record. |
 | Review by a person | none on record |
 
 ### [325](https://github.com/Scenographist/model/issues/325) Text and rights in the embedding worker
 
-State: **Implementation incomplete.** Opened on 27 December. A finding on `main`: the worker answers although the right ended while it worked. Nothing uses it in production.
+State: **Implemented but unreviewed.** Opened on 27 December. It was a finding on `main`, and the repair is there now. Nothing uses it in production.
 
-- **Implementation incomplete**: A projection that expired or was dropped while a question runs gives no answer, and no text of a question or record outlives its request.
+- **Implemented but unreviewed**: A right that ends while a question is worked out gives no answer, also at the exact moment.
+- **Implemented but unreviewed**: No text of a question or record outlives its request, and the time for that is measured.
 
 | | |
 | --- | --- |
-| Source | - |
-| On main in | - |
-| Pull requests | [335](https://github.com/Scenographist/model/pull/335) |
-| Tests | - |
-| Tested with all branches | [335](https://github.com/Scenographist/model/pull/335) at `37b1d696` |
-| Agent review | None yet. |
+| Source | ml/src/scenographist_ml/ingest/, ml/src/scenographist_ml/retrieval/ |
+| On main in | `6e9a26e5` |
+| Pull requests | - |
+| Tests | `cd ml && uv run --locked pytest tests/retrieval/test_release.py` |
+| Tested with all branches | - |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [326](https://github.com/Scenographist/model/issues/326) Scene buffers that are used again
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder.
+State: **CI failing.** Opened on 27 December. **Two pull requests do the same. Only one may be merged.** 356 also keeps scenes, and compares boxes with a fair index of TypeScript.
 
-- **Implementation incomplete**: A second question about the same scene is at least 3 times as fast as TypeScript, or the result is a documented no.
+- **Awaiting integration**: Large meshes that are kept are asked about at least 3 times as fast as in TypeScript, and small ones are a documented no.
+- **Awaiting integration**: A foreign, old or withdrawn name gives no answer, and memory has a limit.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | benchmarks/native/buffer-reuse.v1.json, benchmarks/native/buffer-reuse/2026-12-28.json/, benchmarks/native/buffers/manifest.v1.json/, benchmarks/native/buffers/receipts/, contracts/testing/skips.v1.json, native/crates/sceno-ffi/, native/crates/sceno-geometry/, native/crates/sceno-scene/ and more |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
+| Pull requests | [353](https://github.com/Scenographist/model/pull/353), [356](https://github.com/Scenographist/model/pull/356), [413](https://github.com/Scenographist/model/pull/413) |
+| Tests | `node bin/run-tests.mjs tests/bench/native/buffer-reuse.test.ts tests/native/buffer-session/session.test.ts tests/service/native.test.ts`<br>`cd native/crates/sceno-ffi && cargo test --locked`<br>`cd native/crates/sceno-geometry && cargo test --locked`<br>`cd native/crates/sceno-scene && cargo test --locked`<br>`cd native/crates/sceno-spatial && cargo test --locked` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [327](https://github.com/Scenographist/model/issues/327) Search that knows when it has no answer
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder. Continues #240.
+State: **Blocked by rights.** An encoder with its licence has to be approved (#229). Without one no version passes. Opened on 27 December. The best version refuses 32 of 100 wrongly and 42 of 60 rightly, so the search stays off. A trained encoder is missing.
 
-- **Implementation incomplete**: At most 20% refused wrongly and at least 80% refused rightly, with the frozen limits of #240.
+- **Implemented but unreviewed**: Each lost question has its cause, and four ways out were tried without touching the sealed questions.
+- **Blocked by rights**, met in part: At most 20% refused wrongly and at least 80% refused rightly.
 
 | | |
 | --- | --- |
-| Source | - |
-| On main in | - |
+| Source | contracts/evaluation/retrieval-calibration/sealed-240-rows.v1.json/, contracts/evaluation/retrieval-calibration/used-rows.v1.json/, ml/src/scenographist_ml/retrieval/, scripts/calibration-rows.ts, src/retrieval/chain.ts, src/retrieval/native.ts |
+| On main in | `a968a989` |
 | Pull requests | - |
-| Tests | - |
+| Tests | `node bin/run-tests.mjs tests/retrieval/chain.test.ts tests/retrieval/native.test.ts`<br>`cd ml && uv run --locked pytest tests/retrieval/calibration/test_calibration.py` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [328](https://github.com/Scenographist/model/issues/328) Context over several turns
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder.
+State: **Implemented but unreviewed.** Opened on 27 December. The owner chose 364 on 28 December. 358 is on main next to it, through 283. The first run on unseen conversations showed 6 forbidden facts, and that was repaired. Where the service would use it is open.
 
-- **Implementation incomplete**: A long conversation keeps every fixed rule and open question, and uses nothing old, foreign or withdrawn.
+- **Implemented but unreviewed**: Made-up conversations keep every protected line, and show nothing old, foreign or withdrawn: 200 for each limit, on the documents of the product.
+- **Implemented but unreviewed**: At least 30% fewer tokens: 67% at 20 turns and 85% at 50.
 
 | | |
 | --- | --- |
-| Source | - |
-| On main in | - |
+| Source | contracts/evaluation/product-session/measured.v2.first.json/, contracts/evaluation/product-session/measured.v3.json/, contracts/evaluation/product-session/product-example.v1.json/, contracts/evaluation/product-session/rule.v2.json/, contracts/evaluation/product-session/rule.v3.json/, ml/src/scenographist_ml/context/ |
+| On main in | `a5601937, b182d4c5` |
 | Pull requests | - |
-| Tests | - |
+| Tests | `cd ml && uv run --locked pytest tests/context/product_session/test_disputes.py tests/context/product_session/test_product_session.py` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [329](https://github.com/Scenographist/model/issues/329) Planning over several steps
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder.
+State: **Awaiting integration.** Opened on 27 December. It is off. Going back a step does it: a simpler search solves the same tasks for less.
 
-- **Implementation incomplete**: Better than the greedy planner with the same budget, without one broken hard limit, or it stays off.
+- **Awaiting integration**: No plan with a broken rule was accepted, and circles or missing steps stop before the search.
+- **Awaiting integration**: Better than the greedy planner with the same budget, by a target set before.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/evaluation/planner-search/dev.v1.json/, contracts/evaluation/planner-search/heldout.v1.json/, contracts/evaluation/planner-search/target.v1.json/, contracts/evaluation/request-planner/cases.second-60.json/, contracts/evaluation/request-planner/cases.v1.json/, contracts/evaluation/request-planner/expected.v1.json/, contracts/evaluation/request-planner/forest-blocked.scene.json/, contracts/evaluation/request-planner/forest.scene.json/ and more |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [300](https://github.com/Scenographist/model/pull/300) |
+| Tests | `node bin/run-tests.mjs tests/evaluation/request-plan.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_request_plan.py tests/planner/search/test_bench.py tests/planner/search/test_replan.py tests/planner/search/test_search.py` |
+| Tested with all branches | [300](https://github.com/Scenographist/model/pull/300) at `539cc192` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [330](https://github.com/Scenographist/model/issues/330) Ranking with relations
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder. Training needs a grant.
+State: **Awaiting integration.** Opened on 27 December. Trained comparisons need a grant.
 
-- **Implementation incomplete**: Better than the compact ranker with limits set before, or the compact one stays.
+- **Awaiting integration**: A prototype with the same input and checks, and limits that were set before.
+- **Awaiting integration**: The compact one stays: the prototype is 1.6 times as slow in small rooms where 1.25 is allowed, and no need for it was shown.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/ml/relational/gate.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/relational/ |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/foundation/test_cli.py tests/relational/test_relational.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [331](https://github.com/Scenographist/model/issues/331) Samples from more fields
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder. Real samples need rights and people.
+State: **Blocked by people or a service.** Professionals with permission, and an independent author for the sealed part. Opened on 27 December. It found a gap: the hard rules take clear glass for a wall.
 
-- **Implementation incomplete**: Five fields with possible, impossible, unclear and changing cases, and no family in two splits.
+- **Awaiting integration**: Six fields with possible, impossible, unclear and changing cases, and no family in two splits.
+- **Blocked by people or a service**: Real work of professionals, and a sealed part by somebody else.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/optimization/gate.v1.json/, contracts/ml/relational/gate.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/curriculum/, ml/src/scenographist_ml/data/ and more |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/curriculum/test_curriculum.py tests/data/test_expert_pairs.py tests/foundation/test_cli.py tests/optimization/test_optimization.py tests/ranker/test_streaming.py tests/relational/test_relational.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [332](https://github.com/Scenographist/model/issues/332) Capacity with mixed work
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder. Real numbers need hardware.
+State: **Implemented but unreviewed.** Opened on 27 December. Real numbers need an admitted model and a machine.
 
-- **Implementation incomplete**: No request runs twice, crosses a tenant or waits for ever, and the limit where it is full is known.
+- **Implemented but unreviewed**: Nothing runs twice, goes over a limit or waits for ever, in 40 random runs.
+- **Implemented but unreviewed**: The load at which it is full is known for two plans, in a simulation.
 
 | | |
 | --- | --- |
-| Source | - |
-| On main in | - |
+| Source | benchmarks/capacity/large-model.receipt.v1.json, benchmarks/capacity/large-model.v1.json, benchmarks/capacity/small-model.receipt.v1.json, benchmarks/capacity/small-model.v1.json, scripts/capacity.ts, src/runtime/capacity/, src/runtime/scheduler/ |
+| On main in | `cf2aea4a` |
 | Pull requests | - |
-| Tests | - |
+| Tests | `node bin/run-tests.mjs tests/runtime/capacity/gate.test.ts tests/runtime/capacity/load.test.ts tests/runtime/capacity/serve.test.ts tests/runtime/scheduler/pool.test.ts` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [333](https://github.com/Scenographist/model/issues/333) A smaller and faster ranker
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder. Starts from the gradient time that is over its limit in #227.
+State: **Awaiting integration.** Opened on 27 December. The gradient in #227 still misses its limit. The time goes into 34 MB sent to another process.
 
-- **Implementation incomplete**: At least 20% less time or memory without a worse result, or a documented no.
+- **Awaiting integration**: At least 20% less time without a worse result: ten times as fast in large rooms, with the same bits.
+- **Awaiting integration**: Fewer bits are a documented no.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/ml/optimization/gate.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/, ml/src/scenographist_ml/optimization/, ml/src/scenographist_ml/planner/, ml/src/scenographist_ml/ranker/ |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/foundation/test_cli.py tests/optimization/test_optimization.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [334](https://github.com/Scenographist/model/issues/334) The same place in several views
 
-State: **Implementation incomplete.** Opened on 27 December, not assigned yet. The session is the one that has the folder.
+State: **Implemented but unreviewed.** Opened on 27 December. Drawn scenes only. 2,981 of 2.9 million answers are wrong, nearly all beside an edge.
 
-- **Implementation incomplete**: Places found in two views agree with answers worked out by hand, and without a scale there is no length.
+- **Implemented but unreviewed**: 287 of 288 places agree with answers worked out by a separate program, and one gets no answer.
+- **Implemented but unreviewed**: Without a scale there is no length, and mirrors, glass and old pictures get no answer.
 
 | | |
 | --- | --- |
-| Source | - |
-| On main in | - |
+| Source | contracts/vision/correspondence.v1.json, contracts/vision/registered-scene.v1.json, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/vision/ |
+| On main in | `97d552a0` |
 | Pull requests | - |
-| Tests | - |
+| Tests | `cd ml && uv run --locked pytest tests/vision/correspondence/test_correspondence.py tests/vision/test_drawn.py tests/vision/test_registered_scene.py` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [336](https://github.com/Scenographist/model/issues/336) Embedding as a real process
 
-State: **Implementation incomplete.** Opened on 27 December.
+State: **Implemented but unreviewed.** Opened on 27 December. No encoder is approved.
 
-- **Implementation incomplete**: A real process answers the TypeScript reader with exact bytes, and a wrong profile or a cancelled job gives no vectors.
+- **Implemented but unreviewed**: A real process answers the TypeScript reader with exact bytes, and a wrong profile or a cancelled job gives no vectors.
+- **Implemented but unreviewed**: Start, payloads and memory are measured.
 
 | | |
 | --- | --- |
-| Source | - |
-| On main in | - |
-| Pull requests | [343](https://github.com/Scenographist/model/pull/343) |
-| Tests | - |
-| Tested with all branches | [343](https://github.com/Scenographist/model/pull/343) at `29edd348` |
-| Agent review | None yet. |
+| Source | ml/src/scenographist_ml/protocol/, ml/src/scenographist_ml/retrieval/, src/retrieval/embed-worker.ts, src/retrieval/embedding.ts |
+| On main in | `525c19b8` |
+| Pull requests | - |
+| Tests | `node bin/run-tests.mjs tests/retrieval/embed-worker.test.ts`<br>`cd ml && uv run --locked pytest tests/retrieval/test_worker.py` |
+| Tested with all branches | - |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [337](https://github.com/Scenographist/model/issues/337) Samples from permitted edits
 
-State: **Implementation incomplete.** Opened on 27 December. Real edits need rights.
+State: **Awaiting integration.** Opened on 27 December. Only made-up edits. Real ones need rights.
 
-- **Implementation incomplete**: One permitted edit becomes a training sample with its rights and origin, and evaluation answers stay out.
+- **Awaiting integration**: Ties, unknown and rejected edits give exactly the pairs worked out before.
+- **Awaiting integration**: Swapped labels, missing rights, evaluation answers and withdrawal are caught.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, ml/src/scenographist_ml/cli.py/, ml/src/scenographist_ml/data/, ml/src/scenographist_ml/ranker/ |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/data/test_expert_pairs.py tests/foundation/test_cli.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [338](https://github.com/Scenographist/model/issues/338) Reading samples in portions
 
-State: **Implementation incomplete.** Opened on 27 December.
+State: **Awaiting integration.** Opened on 27 December. A second pull request for the same, 355, was closed on 28 December. 360 and 361 stand on 359.
 
-- **Implementation incomplete**: The same scores and gradients with a fixed limit of memory, however many rows there are.
+- **Awaiting integration**: Scores, gradients and scales are the same as before.
+- **Awaiting integration**: Memory stays under a fixed limit with ten times the rows.
+- **Awaiting integration**: A cancelled or withdrawn run stops reading and publishes nothing.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/evaluation/domain-curriculum/README.md/, contracts/evaluation/domain-curriculum/manifest.v1.json/, contracts/evaluation/domain-curriculum/report.v1.json/, contracts/ml/expert-pairs/README.md/, contracts/ml/expert-pairs/intake.v1.json/, contracts/ml/expert-pairs/manifest.v1.json/, contracts/ml/expert-pairs/receipt.v1.json/, contracts/ml/optimization/gate.v1.json/ and more |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271) |
+| Tests | `cd ml && uv run --locked pytest tests/curriculum/test_curriculum.py tests/data/test_expert_pairs.py tests/foundation/test_cli.py tests/optimization/test_optimization.py tests/ranker/test_checkpoint.py tests/ranker/test_streaming.py tests/relational/test_relational.py` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [339](https://github.com/Scenographist/model/issues/339) A learned scorer in shadow
 
-State: **Implementation incomplete.** Opened on 27 December. A trained model is missing.
+State: **CI failing.** Opened on 27 December. No model was trained and no grant exists, so every request is refused today.
 
-- **Implementation incomplete**: A wrong, withdrawn or incomplete scorer gives no learned answer, and switching it off changes nothing.
+- **Awaiting integration**: A better order that picks no better edit stays blocked, and so does a missing baseline.
+- **Awaiting integration**: A wrong, withdrawn or incomplete scorer gives no learned answer.
+- **Awaiting integration**: Time and memory are measured with made-up weights, and switching it off changes nothing.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/ml/review/release-cases.v1.json/, contracts/testing/skips.v1.json, ml/src/scenographist_ml/evaluation/, ml/src/scenographist_ml/planner/, ml/src/scenographist_ml/ranker/, src/native-operations/learned-shadow.ts, src/native-operations/planner.ts, src/native-operations/rank-receipt.ts and more |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
+| Pull requests | [363](https://github.com/Scenographist/model/pull/363) |
+| Tests | `node bin/run-tests.mjs tests/native/learned-shadow.test.ts`<br>`cd ml && uv run --locked pytest tests/optimization/test_optimization.py tests/planner/test_ranking_worker.py tests/ranker/test_authority.py tests/ranker/test_checkpoint.py tests/ranker/test_report.py tests/ranker/test_serving.py` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [340](https://github.com/Scenographist/model/issues/340) From a written brief to objects, sizes and times
 
-State: **Implementation incomplete.** Opened on 27 December. Judging language needs people.
+State: **Blocked by people or a service.** A person who writes and judges sentences without knowing the rules. Opened on 27 December. The owner chose 365 on 28 December. 365 and 394 are in 349 now. 369 went into 300 and stays there only for comparison. It asks back often: 93 and 68 of 100 are right in everything, after 66 and 46 on first sight.
 
-- **Implementation incomplete**: No request that is unclear, old or foreign goes ahead, and other words for the same wish give the same result.
+- **Awaiting integration**: A short brief becomes a checked request, one question or a refusal. None of 262 went ahead wrongly.
+- **Blocked by people or a service**: Sentences and labels by somebody who did not write the rules.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/worlds.v1.json/, ml/src/scenographist_ml/brief/, ml/src/scenographist_ml/planner/ |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [300](https://github.com/Scenographist/model/pull/300) |
+| Tests | `cd ml && uv run --locked pytest tests/brief/test_brief.py` |
+| Tested with all branches | [300](https://github.com/Scenographist/model/pull/300) at `539cc192` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [341](https://github.com/Scenographist/model/issues/341) Layouts that the solver misses
 
-State: **Implementation incomplete.** Opened on 27 December.
+State: **CI failing.** Opened on 27 December. **Two pull requests do the same. Only one may be merged.** 375 was held against a complete reference of 1,650 scenes, 372 against 120.
 
-- **Implementation incomplete**: How many possible layouts are found and what they cost is measured from 1 to 128, and no preview is wrong.
+- **Awaiting integration**: The ten missed cases are proved to have no layout within 3 m. None was missed.
+- **Awaiting integration**: Narrow places are found now, and no proof denies a place that exists.
+- **Awaiting integration**: Lists from 1 to 4,096 are measured. The limit of 64 stays.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/native-compute/fixtures/layout-coverage/, contracts/testing/skips.v1.json, native/crates/sceno-constraints/, native/crates/sceno-ffi/, scripts/layout-coverage.py, scripts/native-mutants.py, scripts/wide_scorer.py, src/spatial/alternatives/ |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
+| Pull requests | [372](https://github.com/Scenographist/model/pull/372), [375](https://github.com/Scenographist/model/pull/375) |
+| Tests | `node bin/run-tests.mjs tests/native/layout-coverage.test.ts tests/native/layouts.test.ts tests/spatial/alternatives/alternatives.test.ts`<br>`cd native/crates/sceno-constraints && cargo test --locked`<br>`cd native/crates/sceno-ffi && cargo test --locked` |
 | Tested with all branches | - |
-| Agent review | None yet. |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [342](https://github.com/Scenographist/model/issues/342) Cue changes checked on the timeline
 
-State: **Implementation incomplete.** Opened on 27 December.
+State: **CI failing.** Opened on 27 December. The product has no operation for a cue. 349 is in 300 now. 350 goes into 348.
 
-- **Implementation incomplete**: An error of one tick is found, an unknown time base is asked about, and nothing is sent to a device.
+- **Awaiting integration**: An error of one tick and minutes taken for seconds are found, and an unknown clock is a question.
+- **Awaiting integration**: A plan with a cue goes to a person as a whole, and the room does not change alone.
+- **Awaiting integration**: Small and dense tracks are measured.
 
 | | |
 | --- | --- |
-| Source | - |
+| Source | contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/replay.v1.json/, contracts/evaluation/brief-grounding/worlds.v1.json/, contracts/evaluation/cue-proposals/capability.v1.json/, contracts/evaluation/cue-proposals/cases.v1.json/ and more |
 | On main in | - |
-| Pull requests | - |
-| Tests | - |
-| Tested with all branches | - |
-| Agent review | None yet. |
+| Pull requests | [300](https://github.com/Scenographist/model/pull/300), [350](https://github.com/Scenographist/model/pull/350) |
+| Tests | `node bin/run-tests.mjs tests/evaluation/cue-proposals/product-parity.test.ts tests/integration/edit-chain.test.ts`<br>`cd ml && uv run --locked pytest tests/brief/test_brief.py tests/evaluation/test_cue_proposals.py tests/planner/test_pipeline.py tests/scientific/test_audio.py`<br>`cd native/crates/sceno-temporal && cargo test --locked` |
+| Tested with all branches | [300](https://github.com/Scenographist/model/pull/300) at `539cc192` |
+| Agent review | By an agent of the session that wrote it. Nobody else has looked at it. |
 | Review by a person | none on record |
 
 ### [344](https://github.com/Scenographist/model/issues/344) Judging the result and not the candidate
 
-State: **Awaiting integration.** Opened on 27 December. Nine shared cases show that the judge works. They are too few to measure a planner, and no planner was judged. The page names four cases that a person should decide.
+State: **Awaiting integration.** Opened on 27 December. Four requests that can be met are too few to rank planners. The page names four cases that a person should decide.
 
 - **Awaiting integration**: Two different right answers pass, and every wrong one fails in the layer where it is wrong.
+- **Awaiting integration**: The planner that exists was judged by it, with and without a context, in the same time and with the same tools.
 
 | | |
 | --- | --- |
 | Source | - |
 | On main in | - |
-| Pull requests | [347](https://github.com/Scenographist/model/pull/347) |
+| Pull requests | [271](https://github.com/Scenographist/model/pull/271), [352](https://github.com/Scenographist/model/pull/352) |
 | Tests | - |
-| Tested with all branches | [347](https://github.com/Scenographist/model/pull/347) at `b4a2afba` |
+| Tested with all branches | [271](https://github.com/Scenographist/model/pull/271) at `1d55adaa` |
 | Agent review | An agent that saw only requests and scenes wrote 50 answers with verdicts. The judge agrees with all of them. |
 | Review by a person | none on record |
 
 ### [345](https://github.com/Scenographist/model/issues/345) One signed request through the real programs
 
-State: **Implementation incomplete.** Opened on 27 December. The model is a script. The client of product pull request 1478 is not at the pin, and nothing here says anything about billing.
+State: **Implementation incomplete.** Opened on 27 December. The model is a script, and no payment took part. The main of the product fails one of the 26 cases: an undo that is interrupted right after its claim is lost. Its pull request 1636 repairs that, and all 26 pass there. The learned order is in 363 and has no grant.
 
-- **Awaiting integration**: The same request gives the same edit and restored content each time, no wrong preview appears, and a missing part is blocked.
-- **Implementation incomplete**: The client of the product, a learned order and a request in free text take part.
+- **Awaiting integration**: One request gives the same edit in two runs and with two seeds, at the pin and at a product that has the client. An independent judge accepts the edit and refuses the wrong ones.
+- **Awaiting integration**: The client of the product and its plan of commands take part, and 14 bad cases show nothing.
+- **Awaiting integration**: The accounts, database and credits of the product take part, in 26 cases with repeats and interruptions.
+- **Implementation incomplete**: A learned order and a request in free text take part.
+
+| | |
+| --- | --- |
+| Source | .github/workflows/check.yml, .github/workflows/product-tests.yml, contracts/cloudflare/architecture/boundary/, contracts/evaluation/brief-grounding/README.md/, contracts/evaluation/brief-grounding/cases.first.v1.json/, contracts/evaluation/brief-grounding/cases.second.v1.json/, contracts/evaluation/brief-grounding/cases.third.v1.json/, contracts/evaluation/brief-grounding/worlds.v1.json/ and more |
+| On main in | - |
+| Pull requests | [348](https://github.com/Scenographist/model/pull/348), [350](https://github.com/Scenographist/model/pull/350), [383](https://github.com/Scenographist/model/pull/383) |
+| Tests | `node bin/run-tests.mjs tests/assistant/documents.test.ts tests/cloudflare/architecture/broker-release/guards.test.ts tests/cloudflare/architecture/broker-release/policed.test.ts tests/cloudflare/architecture/transport/guards.test.ts tests/cloudflare/architecture/transport/transport.test.ts tests/cloudflare/changes/hosted/documents.test.ts tests/cloudflare/changes/hosted/executor-jobs.test.ts tests/cloudflare/changes/hosted/recovery.test.ts tests/cloudflare/changes/hosted/release.test.ts tests/cloudflare/governance/response/response.test.ts`<br>`cd ml && uv run --locked pytest tests/brief/test_brief.py tests/context/product_session/test_disputes.py tests/context/product_session/test_product_session.py tests/planner/test_pipeline.py` |
+| Tested with all branches | - |
+| Agent review | None on record. |
+| Review by a person | none on record |
+
+### [386](https://github.com/Scenographist/model/issues/386) A decision about a licence holds for one version
+
+State: **Blocked by owner decision.** The owner declined cffi 2.1.1 and 2.0.0. What checks the signature on a permission to train instead is open. The pull request names four ways. Opened on 28 December. 41 of 97 branches need cffi. The licences of the 50 packages for NVIDIA cards were never read.
+
+- **Awaiting integration**: A decision holds for one version, its source and its files, and what the owner declined stays out. Missing data, no licence, two copies and a missing package are told apart.
+- **Awaiting integration**: The wrong finding of 105 Rust packages in 353 and 372 is explained, and their step is repaired by 260.
+- **Blocked by owner decision**, met in part: The Python check passes again.
+
+| | |
+| --- | --- |
+| Source | scripts/native-ci.ts, src/native/review.ts, src/native/supply.ts |
+| On main in | - |
+| Pull requests | [406](https://github.com/Scenographist/model/pull/406) |
+| Tests | `node bin/run-tests.mjs tests/native/supply-review.test.ts tests/native/supply.test.ts` |
+| Tested with all branches | - |
+| Agent review | None on record. |
+| Review by a person | none on record |
+
+### [387](https://github.com/Scenographist/model/issues/387) Exact wishes from the brief to the last scene
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: Every exact wish keeps its number, unit, object and relation up to the scene, and a loss is named. No wrong proposal goes ahead, on the nine cases and at least 24 new ones.
+- **Implementation incomplete**: Each changed axis, amount, parent, target, unit, cue or revision is found.
 
 | | |
 | --- | --- |
 | Source | - |
 | On main in | - |
-| Pull requests | [348](https://github.com/Scenographist/model/pull/348) |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [388](https://github.com/Scenographist/model/issues/388) Seeing through and walking through
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: Glass lets light through and still stops a body. All 68 cases that differed are explained by an independent proof.
+- **Implementation incomplete**: An unknown material never proves that something is visible.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [389](https://github.com/Scenographist/model/issues/389) Wrong places at edges between two pictures
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: At least half of the wrong answers beside edges are gone, with at most one point less that is answered.
+- **Implementation incomplete**: Shifted, swapped and old views give no witness.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [390](https://github.com/Scenographist/model/issues/390) Do relations change the right order?
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: At least 12 kinds of scenes with one case where the order turns and one where it does not. That there is no difference is a valid result.
+- **Implementation incomplete**: No name of an object or copy of a scene gives the answer away.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [391](https://github.com/Scenographist/model/issues/391) When a mesh is worth keeping
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: Single questions are at most 5% slower, repeated ones on large meshes are faster, and no answer is old.
+- **Implementation incomplete**: 1, 10 and 100 questions at 10,000 to 1,000,000 faces are measured on unseen inputs.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [392](https://github.com/Scenographist/model/issues/392) Admission while the load jumps
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: Bursts, reloads and changing speeds are measured for several contexts and numbers of requests, with every failure kept.
+- **Implementation incomplete**: Nothing passes between projects, and a dead worker that may still run is still counted.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [393](https://github.com/Scenographist/model/issues/393) Lost answers and interrupted writes
+
+State: **Implementation incomplete.** Opened on 28 December. It continues the undo that can get lost, which 383 found.
+
+- **Implementation incomplete**: One operation gives at most one run, one edit, one receipt and one debit, also under another request number.
+- **Implementation incomplete**: The pin, the product of today and its repair 1636 are reported apart.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [396](https://github.com/Scenographist/model/issues/396) Checking only the cues that a change reaches
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: The same verdicts, rests and conflicts as a full check, over at least 100 random series of changes.
+- **Implementation incomplete**: It is only suggested if 2,000 cues with few links are at least twice as fast.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [397](https://github.com/Scenographist/model/issues/397) Corrections and follow-ups over several turns
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: A correction or an "it" means the right thing, and nothing old, foreign or withdrawn goes ahead.
+- **Implementation incomplete**: The full, the shortened and the last turn alone are compared.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [398](https://github.com/Scenographist/model/issues/398) Is the evidence for each claim complete?
+
+State: **Implementation incomplete.** Opened on 28 December.
+
+- **Implementation incomplete**: When a source that a claim needs is taken away, the claim is not made. At least 40 kinds of questions.
+- **Implementation incomplete**: The limits of #240 stay as they are.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [399](https://github.com/Scenographist/model/issues/399) The same written request in the product and here
+
+State: **Blocked by owner decision.** The pinned product has no such router. The pin has to move first (#214). Opened on 28 December. 47 of 54 are read differently. Right: the product 21, the reader here 17. The product went ahead wrongly 3 times, the reader never. The page has nine differences, and what would settle each.
+
+- **Awaiting integration**: 54 requests with answers from before, over six outcomes, and every answer of both readers in a report.
+- **Awaiting integration**: Nothing goes on by itself that either side asks about or refuses, and 69 of 69 later changes are noticed.
+- **Blocked by owner decision**: The supported product takes part.
+
+| | |
+| --- | --- |
+| Source | contracts/evaluation/request-routing/README.md/, contracts/evaluation/request-routing/cases.v1.json/, contracts/evaluation/request-routing/plain.v1.json/, contracts/evaluation/request-routing/report.f8e349a0.json/, contracts/evaluation/request-routing/worlds.v1.json/, ml/src/scenographist_ml/evaluation/, scripts/compare-request-routing.mjs |
+| On main in | - |
+| Pull requests | [408](https://github.com/Scenographist/model/pull/408) |
+| Tests | `node bin/run-tests.mjs tests/integration/request-routing/parity.test.ts`<br>`cd ml && uv run --locked pytest tests/evaluation/test_request_routing.py` |
+| Tested with all branches | - |
+| Agent review | None on record. |
+| Review by a person | none on record |
+
+### [400](https://github.com/Scenographist/model/issues/400) What an interrupted training has already used
+
+State: **Implementation incomplete.** Opened on 28 December. No session is named. The one here has the folder.
+
+- **Implementation incomplete**: Over three interrupted runs, the work never goes over the grant, and there is never a second owner.
+- **Implementation incomplete**: A clock that goes back, a double entry and a broken record are found.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [401](https://github.com/Scenographist/model/issues/401) The whole prompt against the limit of the runtime
+
+State: **Implementation incomplete.** Opened on 28 December. No session is named. The one here has the folder.
+
+- **Implementation incomplete**: One below, at and one above the limit are right in the first and every later round. Nothing protected is lost without a word.
+- **Implementation incomplete**: An unknown counter never passes as measured.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [402](https://github.com/Scenographist/model/issues/402) The shared limit in the real service and its workers
+
+State: **Implementation incomplete.** Opened on 28 December. No session is named. The one here has the folder.
+
+- **Implementation incomplete**: Two jobs that do not fit together never start together, with real processes.
+- **Implementation incomplete**: Each resource is reserved and released once, and no process is left over.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [403](https://github.com/Scenographist/model/issues/403) A second ranking in the native worker
+
+State: **Implementation incomplete.** Opened on 28 December. No session is named. The one here has the folder.
+
+- **Implementation incomplete**: The worker and Python alone agree, and no refused row appears.
+- **Implementation incomplete**: It stays off unless the limits of #240 are met.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [404](https://github.com/Scenographist/model/issues/404) Sizes in dispute, from the knowledge of the product
+
+State: **Implementation incomplete.** Opened on 28 December. No session is named. The one here has the folder.
+
+- **Implementation incomplete**: A size in dispute or only suggested never becomes a fixed limit, whichever way it is read.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [405](https://github.com/Scenographist/model/issues/405) New plans against the steps that the product keeps
+
+State: **Implementation incomplete.** Opened on 28 December. No session is named. The one here has the folder.
+
+- **Implementation incomplete**: No old result is used, nothing runs twice, and no step is ready while one before it is open.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [420](https://github.com/Scenographist/model/issues/420) A checkout that broke off can be taken up again
+
+State: **Implementation incomplete.** Opened on 28 December for the launch. The repair itself belongs to the repository of the product.
+
+- **Implementation incomplete**: It is right at 0 to 86,401 seconds, in two tabs, after a lost answer and a late message from the provider.
+- **Implementation incomplete**: What was surely not bought is free again. There is at most one subscription for one purchase.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [421](https://github.com/Scenographist/model/issues/421) The price shown is the price accepted
+
+State: **Implementation incomplete.** Opened on 28 December for the launch. The repair itself belongs to the repository of the product.
+
+- **Implementation incomplete**: In every order of the catalogue, the shown and the accepted offer are the same. An unclear price starts no checkout.
+- **Implementation incomplete**: It holds for 0 to 101 rows, expired prices, a missing catalogue and two tabs.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [422](https://github.com/Scenographist/model/issues/422) From the signed answer to the statement of the customer
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: One receipt gives exactly one debit, also when it comes twice, the price changes or the permission ends.
+- **Implementation incomplete**: What is only made up, or has no receipt, never costs a customer anything.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [423](https://github.com/Scenographist/model/issues/423) Queued work, refunds and access to results
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: In at least 100 random series of events nothing is paid, given back or shown twice.
+- **Implementation incomplete**: What was delivered stays open, and an unknown result stays held with a reference for support.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [424](https://github.com/Scenographist/model/issues/424) A whole project with the AI switched off
+
+State: **Implementation incomplete.** Opened on 28 December for the launch. The repair itself belongs to the repository of the product.
+
+- **Implementation incomplete**: Two whole projects survive a reload, with no call to a provider, no debit and no hold.
+- **Implementation incomplete**: Steps, times and losses are measured. A browser test does not stand in for real users.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [425](https://github.com/Scenographist/model/issues/425) A paid result stays usable and lawful
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: Each part is in the package or left out with permission. Without its rights nothing is handed over.
+- **Implementation incomplete**: A real program opens each advertised format again.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [426](https://github.com/Scenographist/model/issues/426) A lost permission takes effect everywhere
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: After the loss nothing new starts or is shown, and another valid account notices nothing.
+- **Implementation incomplete**: The time to the refusal, every hold and the way back in are measured.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [427](https://github.com/Scenographist/model/issues/427) A restored backup brings nothing deleted back
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: Nothing withdrawn appears again, and no debit happens twice.
+- **Implementation incomplete**: Loss and time are measured per store and compared only with approved targets.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [428](https://github.com/Scenographist/model/issues/428) Does the offer promise what the product can do?
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: A removed model, a changed price or an ended consent is found, and work by hand goes on.
+- **Implementation incomplete**: Keyboard and screen readers reach price, action and way out. People review wording and law.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [429](https://github.com/Scenographist/model/issues/429) Following the case of a customer without private data
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: Six permitted questions find the right operation and nothing from other projects.
+- **Implementation incomplete**: Times, false links and leaks are measured.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [430](https://github.com/Scenographist/model/issues/430) Cost of one usable result
+
+State: **Implementation incomplete.** Opened on 28 December for the launch.
+
+- **Implementation incomplete**: Cost and time, share of finished work, idle time and open holds are reported by profile. Without a success there is no unit price, and not zero.
+- **Implementation incomplete**: Small examples worked out elsewhere agree, and a missing rate never gives a positive advice.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [431](https://github.com/Scenographist/model/issues/431) Report on the readiness for launch, for three profiles
+
+State: **Implementation incomplete.** Opened on 28 December for the launch. The decision itself belongs to the product.
+
+- **Implementation incomplete**: Old commits, skipped jobs, old approvals and answers from a script are found, and work by hand never unlocks the AI.
+- **Implementation incomplete**: It lists what is missing for each profile, in order and with who has to do it. It changes nothing.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
+| Tests | - |
+| Tested with all branches | - |
+| Agent review | None yet. |
+| Review by a person | none on record |
+
+### [432](https://github.com/Scenographist/model/issues/432) The page with the plans when the catalogue is down
+
+State: **Implementation incomplete.** Opened on 28 December for the launch. The repair itself belongs to the repository of the product. The live page answered 503 on 28 December, says the issue.
+
+- **Implementation incomplete**: Whatever the catalogue answers, the text is true and no unconfirmed checkout starts.
+- **Implementation incomplete**: A real release shows either a clear closed state or the approved catalogue.
+
+| | |
+| --- | --- |
+| Source | - |
+| On main in | - |
+| Pull requests | - |
 | Tests | - |
 | Tested with all branches | - |
 | Agent review | None yet. |

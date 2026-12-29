@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from scenographist_ml.brief.evaluate import scenes
-from scenographist_ml.brief.ground import ground
+from scenographist_ml.brief_comparison.evaluate import scenes
+from scenographist_ml.brief_comparison.ground import ground
 
 HEADS = (
     "Move the bench 0.5 m along +x", "Move the case 0.5 m away from the pillar", "Move the case 0.5 m away from the pillar so the gap is 1 m",

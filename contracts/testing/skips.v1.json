@@ -204,6 +204,22 @@
    "remedy": "none: scripts/product-tests.ts sets it"
   },
   {
+   "file": "tests/commercial/handoff.test.ts",
+   "tests": [
+    "the supported product commit has packages but no receipts"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 425,
+   "status": "ran and passed with everything there, at 525c19b and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/adaptation/decision.test.ts",
    "tests": [
     "the pinned product still denies training as a constant"
@@ -678,7 +694,7 @@
     "native/target/release/sceno-native, or the one in native/target/debug"
    ],
    "issue": 230,
-   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "status": "ran and passed with the program built, 28 December 2026",
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
@@ -969,6 +985,25 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/orchestration/workflow-documents.test.ts",
+   "tests": [
+    "a plan that rests on documents alone is declined",
+    "a planner sees what a document says as a document, behind everything else",
+    "documents never crowd out code, and what does not fit or is broken is counted"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 7ff0be33 and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/orchestration/workflow-refusals.test.ts",
    "tests": [
     "a patch that works but changes a file the issue does not name is not accepted",
@@ -1194,6 +1229,23 @@
    ],
    "issue": 29,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/receivers/three.test.ts",
+   "tests": [
+    "800 random node trees: every node and vertex is where three.js puts it"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 29,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
@@ -1569,12 +1621,13 @@
    "tests": [
     "a cruel name in the native facts stays a name",
     "a hidden object is one that does not exist, and a list that hides something says so",
-    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "a rule of the author is a fact with what it needs, and rests on the things it is about",
+    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "everything the scene knows about an object comes as background, and what it does not know is named",
     "facts about another state of the scene void the context",
     "the native scene settles what the scene query cannot, with its witnesses",
     "two programs that disagree about a distance leave none of it",
+    "what a camera frames and what a line meets are facts in metres, and a short line says so",
     "without a witness, a program or a finite number there is no fact"
    ],
    "groups": [],
@@ -1822,6 +1875,23 @@
    ],
    "issue": 25,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/query/three.test.ts",
+   "tests": [
+    "positions, distances, frames and beams in random scenes agree with three.js"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {

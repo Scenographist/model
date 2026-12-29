@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from scenographist_ml.brief import evaluate
-from scenographist_ml.brief.evaluate import CONTRACTS, MANDATORY, Answer, cases, main, measure, right
-from scenographist_ml.brief.intent import Brief
+from scenographist_ml.brief_comparison import evaluate
+from scenographist_ml.brief_comparison.evaluate import CONTRACTS, MANDATORY, Answer, cases, main, measure, right
+from scenographist_ml.brief_comparison.intent import Brief
 
 
 def test_the_sets_are_apart_and_large_enough() -> None:

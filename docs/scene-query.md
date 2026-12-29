@@ -122,6 +122,10 @@ current and the reader can see the whole scene. The draft is returned, never run
 The facts added later are tested against values worked out by hand in
 `tests/scene/query/facts.test.ts`. An independent review then found faults in the first version; each has a test.
 
+`tests/scene/query/three.test.ts` asks about 300 random scenes, with objects and cameras turned about all three axes,
+and compares with three.js, which nothing in `src/` uses: places on another object's axes, distances, clear gaps, throw, beams and what is in frame.
+All agree. A run with 1,500 scenes agreed too.
+
 Scored apart, and all 13 record locators resolve. The questions, the expected answers and the
 grammar have the same author, so this shows that the code does what was intended. It is not
 accuracy on people's questions.
@@ -148,6 +152,7 @@ accuracy on people's questions.
 ```bash
 SCENO_PRODUCT_PATH=../scenographist npm test -- tests/scene/query/query.test.ts tests/scene/query/integration.test.ts \
   tests/scene/query/facts.test.ts tests/scene/assist/assist.test.ts
+SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=../scenographist npm test -- tests/scene/query/three.test.ts
 ```
 
 Revert the commit to roll back. The graph loses its `camera` entity again; nothing

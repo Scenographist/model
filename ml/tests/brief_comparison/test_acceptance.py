@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from scenographist_ml.brief.ground import OTHER, answer, ground
-from scenographist_ml.brief.intent import Question, revision
+from scenographist_ml.brief_comparison.ground import OTHER, answer, ground
+from scenographist_ml.brief_comparison.intent import Question, revision
 from scenographist_ml.canonical import canonical
 
 from .helpers import ASKED, after, brief, close, counted_gap, one, only, place, said, thing, verdict

@@ -7,9 +7,9 @@ from typing import Any
 
 import numpy as np
 
-from scenographist_ml.brief.evaluate import scenes
-from scenographist_ml.brief.ground import ground
-from scenographist_ml.brief.intent import Brief, Grounded, Intent, revision
+from scenographist_ml.brief_comparison.evaluate import scenes
+from scenographist_ml.brief_comparison.ground import ground
+from scenographist_ml.brief_comparison.intent import Brief, Grounded, Intent, revision
 from scenographist_ml.data.scene import SceneObject, apply_ops
 
 ASKED = "Move the case 0.5 m away from the locked pillar so the gap is 1 m."
