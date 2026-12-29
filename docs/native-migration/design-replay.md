@@ -74,7 +74,7 @@ Model commit `25a3a96f`, Node 22.24.0, Python 3.13.18, four cores and almost no 
 
 Most memory: service 266 MiB, planner 28, ranker 22, solver 4.5, check in Rust 4.4. The signed request has 9,007 bytes and the reply 1,384.
 
-Cold is from the start of the service to the edit, and contains the start of three processes and the reading of the product from Git. Warm is one more request to the same service. RSS is taken from each process's observed high-water mark. The Linux sampler looks at the children of all planner threads every two milliseconds. When the kernel omits those lists, it looks through visible processes instead. A solver sample must match both the executable and the planner's process ID as the parent. A short solver run may elude sampling. The receipt reports how many of the 25 measured requests contributed a value for each process, and requires at least one observation for each. One request runs at a time.
+Cold is from the start of the service to the edit, and contains the start of three processes and the reading of the product from Git. Warm is one more request to the same service. RSS is taken from each process's high-water mark. The fixture planner records Linux's `wait4` result for the exact solver it starts and reaps, so even a short solver run can be measured. Other processes are read through `/proc`. The receipt hashes the observer, reports how many of the 25 measured requests contributed a value for each process, and requires at least one observation for each. One request runs at a time.
 
 Earlier commits of the product, on 27 December: `5fd3f6a5`, `f1f05eee` and pull request 1478 at `16464167` gave the same edit and the same twenty refusals.
 

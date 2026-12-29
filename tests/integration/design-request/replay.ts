@@ -12,6 +12,7 @@ import { plannerDigest } from '../../../src/native-operations/planner.ts';
 import { content, Desk, Host, message, type Outcome, type Programs, type Shown } from './desk.ts';
 import { fixture, FIXTURE_FILE, gallery, type GalleryScene } from './gallery.ts';
 import { judgeEdit, type Outcome as SceneOutcome, outcomeProblems, sameScene } from './outcome.ts';
+import { SOLVER_OBSERVER } from './process-memory.ts';
 import { hasRail, rail, refusesImageBeforeDispatch, type Rail } from './rail.ts';
 import { installed, NOT_INSTALLED } from '../../service/client-modules.ts';
 
@@ -48,7 +49,7 @@ export interface Report {
 
 /** The digests that a report stands for. Any other byte and it says nothing any more. */
 export function inputs(programs: Programs): Record<string, string> {
-  return { ...Object.fromEntries([FIXTURE_FILE, ...fixture.locks].map((f) => [f, hash(`${root}${f}`)])), 'sceno-native': hash(programs.program), 'planner in Python': plannerDigest(programs.python, root) };
+  return { ...Object.fromEntries([FIXTURE_FILE, ...fixture.locks].map((f) => [f, hash(`${root}${f}`)])), 'sceno-native': hash(programs.program), 'planner in Python': plannerDigest(programs.python, root), 'solver RSS observer': hash(SOLVER_OBSERVER) };
 }
 const gitSays = (...args: string[]): string => { const r = git(root, args); need(r.status === 0, `git ${args[0]}`); return r.stdout.toString('utf8').trim(); };
 export const modelCommit = (): Report['model'] => ({ commit: gitSays('rev-parse', 'HEAD'), clean: gitSays('status', '--porcelain') === '' });
