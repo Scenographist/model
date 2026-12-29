@@ -121,6 +121,8 @@ The baseline answers fewer questions than the Rust kernel: it does not count ver
 
 ## Going back
 
+A reset for a capability can be recorded by only one caller at a time. A concurrent reset is refused while the trip stays in place. If the journal write fails, the trip stays off. After a successful write, restart reads the reset and any other capabilities' trips from the same journal.
+
 1. Set the capability to `off` in the stages file and start the service again. `NativeRoute.switchOff` does the same at once inside a running service, and is remembered.
 2. Requests without a stored answer are sent again under their old id. The product keeps the request, debits once for each id and commits once for each id.
 3. If the fault is in the service itself, start the last approved version. The contract has not changed, so the product needs no change.
