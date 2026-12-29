@@ -16,8 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from scenographist_ml.canonical import digest_of, parse_json
 from scenographist_ml.data.features import CANDIDATE_FEATURES
@@ -35,6 +33,8 @@ from scenographist_ml.ranker.report import CALIBRATION_SCHEMA, peak_bytes
 from scenographist_ml.ranker.serving import GRANT_SCHEMA, SIGNED_SCHEMA, Scope, ShadowAuthority, ShadowRanker, draft, worker
 from scenographist_ml.runtime.artifacts import pretty, write_new
 from scenographist_ml.runtime.tensors import environment
+
+from .test_authority import node_fixture, verifier
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
 REVISION, SCOPE = "c" * 40, Scope("a", "project-1")
@@ -59,18 +59,20 @@ class Issuer:
     """Whatever it signs is worth nothing outside of the process that made it."""
 
     def __init__(self, stopped: Callable[[], bool] = lambda: False, revoked: Callable[[], bool] = lambda: False) -> None:
-        self.key = Ed25519PrivateKey.generate()
-        self.der = self.key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+        keys = json.loads(node_fixture("generate"))
+        self.key: str = keys["privateKey"]
+        self.der = base64.b64decode(keys["publicKey"], validate=True)
         self.now, self.approvals = 1, set[str]()
         self.stop = stopped
         # Asked for each time, because a test changes them on the way.
         now, approved, stop = lambda: self.now + revoked(), lambda d: d in self.approvals, lambda: self.stop()  # noqa: PLW0108
-        self.authority = Authority({key_id(self.der): self.der}, now, approved, stop)
+        self.authority = Authority({key_id(self.der): self.der}, now, approved, stop, verifier())
 
     def sign(self, grant: Mapping[str, Any], *, schema: str = GRANT_SCHEMA, approve: bool = True) -> dict[str, Any]:
         if approve:
             self.approvals.add(digest_of(dict(grant)))
-        signature = base64.b64encode(self.key.sign(grant_message(grant, schema))).decode()
+        payload = {"key": self.key, "message": base64.b64encode(grant_message(grant, schema)).decode()}
+        signature = node_fixture("sign", data=json.dumps(payload).encode()).decode()
         return {"schema": SIGNED_SCHEMA, "keyId": key_id(self.der), "grant": dict(grant), "signature": signature}
 
     def permit(self, where: Path, sha256: str, whose: Scope = SCOPE, *, approve: bool = True, **changes: Any) -> dict[str, Any]:
