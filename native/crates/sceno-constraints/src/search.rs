@@ -1,6 +1,6 @@
 use crate::check::{Checked, Checker, Failure, Of, TOLERANCE_M, Why};
 use crate::plan::Name;
-use crate::problem::{Freedom, Goal, GoalKind, Move, Problem, id_of, round, tidy};
+use crate::problem::{Freedom, Goal, GoalKind, LimitKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
 use sceno_geometry::polygon::distance;
 use sceno_types::{Code, Digest, Error, Limits, P2, Result, Work};
@@ -125,14 +125,23 @@ enum Range {
     Shift { cue: u32, start: u64, lo: u64, hi: u64 },
 }
 impl Range {
-    fn of(problem: &Problem, f: &Freedom) -> Option<Range> {
+    fn of(problem: &Problem, f: &Freedom, clip_limits: bool) -> Option<Range> {
         match f {
             Freedom::Slide { object, zone, max_move } => {
                 let o = &problem.plan.bodies[*object as usize].outline;
                 let c = o.centre();
                 let half = [0, 1].map(|k| o.points().iter().fold(0.0f64, |m, p| m.max((p[k] - c[k]).abs())));
-                let lo = [0, 1].map(|k| (zone.min[k] + half[k]).max(c[k] - max_move));
-                let hi = [0, 1].map(|k| (zone.max[k] - half[k]).min(c[k] + max_move));
+                let mut lo = [0, 1].map(|k| (zone.min[k] + half[k]).max(c[k] - max_move));
+                let mut hi = [0, 1].map(|k| (zone.max[k] - half[k]).min(c[k] + max_move));
+                // A place outside the box around a zone that is asked for is never permitted, so no try is spent there.
+                for l in &problem.limits {
+                    let LimitKind::Zone { object: o2, zone } = &l.kind else { continue };
+                    let [a, b] = [0, 1].map(|k| (zone.min[k] - (o.min[k] - c[k]), zone.max[k] - (o.max[k] - c[k])));
+                    let (l2, h2) = ([lo[0].max(a.0), lo[1].max(b.0)], [hi[0].min(a.1), hi[1].min(b.1)]);
+                    if clip_limits && o2 == object && l2[0] <= h2[0] && l2[1] <= h2[1] {
+                        (lo, hi) = (l2, h2);
+                    }
+                }
                 Some(Range::Slide { object: *object, lo, hi, reach: *max_move, from: c })
             }
             Freedom::Shift { cue, earliest, latest } => {
@@ -299,7 +308,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
     if !out.conflicts.is_empty() {
         return Ok(out);
     }
-    let ranges: Vec<Range> = problem.freedoms.iter().filter_map(|f| Range::of(problem, f)).collect();
+    let ranges: Vec<Range> = problem.freedoms.iter().filter_map(|f| Range::of(problem, f, false)).collect();
     let mut tried = Tried { layouts: vec![], ids: BTreeMap::new(), failing: BTreeMap::new(), unmeasured: false };
     tried.add(out.unchanged.clone())?;
     let budget = problem.search.budget;
@@ -353,12 +362,19 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         let lists: Vec<Vec<Move>> = ranges.iter().map(|r| r.grid(problem.search.grid)).collect();
         let mut grid = Grid { at: vec![0; lists.len()], lists, sum: 0 };
         out.baseline = run(&mut |_, _| grid.next())?;
+        // Keep the original lattice and the original search when it already found a permitted layout.
+        // If neither the unchanged layout nor the lattice works, focus the same random-search budget on the requested zones.
+        let search_ranges: Vec<Range> = if out.baseline.permitted == 0 && !out.unchanged.permitted() {
+            problem.freedoms.iter().filter_map(|f| Range::of(problem, f, true)).collect()
+        } else {
+            ranges
+        };
         let mut next = Stream(problem.search.seed);
         out.search = run(&mut |tried, best| {
             // Half looks anywhere. Half looks near the best so far, closer and closer.
             let spread = 0.5 * libm::pow(0.05, f64::from(tried) / f64::from(budget));
             let near = (tried % 2 == 1).then_some((best.moves.as_slice(), spread));
-            Some(ranges.iter().map(|r| r.pick(near, &mut next)).collect())
+            Some(search_ranges.iter().map(|r| r.pick(near, &mut next)).collect())
         })?;
     }
     if tried.layouts.is_empty() {

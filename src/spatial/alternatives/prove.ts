@@ -9,6 +9,7 @@
  *   Separation: an object stays inside its zone, and distance to a convex
  *   obstacle is largest at a corner of the zone. It also grows by no more than
  *   the way moved, less the way out if the two overlap.
+ *   Zones: the way into a zone is at least the way into the box around it.
  */
 import { containment, isConvex, polygonDefect, signedArea } from '../geometry/polygon.ts';
 import { routeClearance, wayClearance } from '../routes/clearance.ts';
@@ -43,6 +44,11 @@ export function depth(a: Freedom['zone'], b: Freedom['zone']): number {
   };
   return Math.max(0, Math.min(across(a, b), across(b, a)));
 }
+/** No shorter move brings the outline into the box around the zone, and so none brings it into the zone. */
+const wayInto = (p: Freedom['zone'], zone: Freedom['zone']): number => {
+  const [x, z] = ([0, 1] as const).map((k) => { const a = p.map((v) => v[k]), b = zone.map((v) => v[k]); return Math.max(0, Math.min(...b) - Math.min(...a), Math.max(...a) - Math.max(...b)); }) as [number, number];
+  return Math.hypot(x, z);
+};
 export function conflicts(problem: Problem, scene: RouteScene): Conflict[] {
   const out: Conflict[] = [], solids = new Map(scene.solids.map((s) => [s.id, s])), free = new Map(problem.freedoms.filter((f) => !solids.get(f.object)!.locked && !stuck(solids.get(f.object)!.outline, f)).map((f) => [f.object, f]));
   const say = (limit: string, ids: readonly string[], proof: string) => out.push({ limit, ids: [...new Set(ids)].sort(), proof });
@@ -59,6 +65,7 @@ export function conflicts(problem: Problem, scene: RouteScene): Conflict[] {
       const s = solids.get(l.object)!;
       if (!free.has(l.object) && !within(containment(s.outline, l.zone))) say(l.id, [l.object], `${l.object} cannot move and is not inside the zone`);
       else if ([0, 1].some((k) => size(s.outline, k as 0 | 1) > size(l.zone, k as 0 | 1) + 1e-9)) say(l.id, [l.object], `${l.object} is larger than the zone`);
+      else if (free.has(l.object) && wayInto(s.outline, l.zone) > far(l.object) + ROUNDING_M) say(l.id, [l.object], `${l.object} may move by ${far(l.object)} m, and the zone is at least ${wayInto(s.outline, l.zone)} m away`);
     } else if (l.kind === 'separation') {
       const [a, b] = l.objects.map((id) => solids.get(id)!) as [typeof scene.solids[number], typeof scene.solids[number]], moving = [a, b].filter((s) => free.has(s.id));
       if (!moving.length) { const g = polygonGap(a.outline, b.outline); if (g < l.minM - 1e-9) say(l.id, l.objects, `neither can move and they are ${g} m apart, ${l.minM} m needed`); }

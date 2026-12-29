@@ -5,7 +5,7 @@ import type { P2 } from '../geometry/exact.ts';
 import { requireSimple } from '../geometry/polygon.ts';
 import { checkFootprint, findRouteById, measured, type RouteScene } from '../routes/contract.ts';
 import { centre, check, idOf, tidy } from './check.ts';
-import type { Alternative, Checked, Effort, Freedom, Move, Problem, Result } from './contract.ts';
+import type { Alternative, Checked, Effort, Freedom, Limit, Move, Problem, Result } from './contract.ts';
 import { conflicts } from './prove.ts';
 import { better, loss, rank } from './rank.ts';
 export type * from './contract.ts';
@@ -44,10 +44,14 @@ function validate(p: Problem, scene: RouteScene) {
 /** SplitMix32. */
 const stream = (seed: number) => { let s = seed >>> 0; return () => { s = (s + 0x9e3779b9) >>> 0; let z = s; z = Math.imul(z ^ (z >>> 16), 0x21f0aaad); z = Math.imul(z ^ (z >>> 15), 0x735a2d97); return ((z ^ (z >>> 15)) >>> 0) / 4294967296; }; };
 interface Range { object: string; from: P2; lo: P2; hi: P2; max: number }
-/** Where the centre of an object may go, by the bounds of its zone. The exact zone is checked later. */
-function range(scene: RouteScene, f: Freedom): Range {
+/** Where the centre of an object may go, by the bounds of its zone and of the zones that are asked for. The exact zones are checked later. */
+function range(scene: RouteScene, f: Freedom, limits: readonly Limit[]): Range {
   const o = scene.solids.find((s) => s.id === f.object)!.outline, c = centre(o), half = [0, 1].map((k) => Math.max(...o.map((v) => Math.abs(v[k]! - c[k]!)))), z = [0, 1].map((k) => f.zone.map((v) => v[k]!));
-  const lo = [0, 1].map((k) => Math.max(Math.min(...z[k]!) + half[k]!, c[k]! - f.maxMoveM)), hi = [0, 1].map((k) => Math.min(Math.max(...z[k]!) - half[k]!, c[k]! + f.maxMoveM));
+  let lo = [0, 1].map((k) => Math.max(Math.min(...z[k]!) + half[k]!, c[k]! - f.maxMoveM)), hi = [0, 1].map((k) => Math.min(Math.max(...z[k]!) - half[k]!, c[k]! + f.maxMoveM));
+  for (const l of limits) if (l.kind === 'zone' && l.object === f.object) {
+    const a = [0, 1].map((k) => Math.max(lo[k]!, Math.min(...l.zone.map((v) => v[k]!)) - (Math.min(...o.map((v) => v[k]!)) - c[k]!))), b = [0, 1].map((k) => Math.min(hi[k]!, Math.max(...l.zone.map((v) => v[k]!)) - (Math.max(...o.map((v) => v[k]!)) - c[k]!)));
+    if (a[0]! <= b[0]! && a[1]! <= b[1]!) [lo, hi] = [a, b];
+  }
   return { object: f.object, from: c, lo: lo as unknown as P2, hi: hi as unknown as P2, max: f.maxMoveM };
 }
 /** The baseline: a 7 × 7 grid for each object, smallest moves first. */
@@ -69,7 +73,7 @@ export function findAlternatives(problem: Problem): Result {
   const found = conflicts(problem, scene), unchanged = check(problem, scene, []);
   if (found.length) return { ...empty, status: 'infeasible', unchanged, conflicts: found };
 
-  const ranges = problem.freedoms.map((f) => range(scene, f)), tried = new Map<string, Checked>([[unchanged.id, unchanged]]), failing: Record<string, number> = {}, ok = (c: Checked) => !c.failures.length;
+  const ranges = problem.freedoms.map((f) => range(scene, f, [])), tried = new Map<string, Checked>([[unchanged.id, unchanged]]), failing: Record<string, number> = {}, ok = (c: Checked) => !c.failures.length;
   const effort = (cs: readonly Checked[]): Effort => { const f = cs.filter(ok); return { tried: cs.length, feasible: f.length, rate: cs.length ? f.length / cs.length : null, bestLoss: f.length ? Math.min(...f.map((c) => loss(problem.goals, c))) : null }; };
   // Each method pays for its own checks, though a layout both propose is computed once.
   const run = (propose: (own: readonly Checked[]) => Move[] | null) => {
@@ -86,12 +90,14 @@ export function findAlternatives(problem: Problem): Result {
     return own;
   };
   const steps = grid(ranges), baseline = run(() => { const n = steps.next(); return n.done ? null : n.value; });
+  // Do not move the original grid, or replace a search that already has a feasible baseline.
+  const searchRanges = ok(unchanged) || baseline.some(ok) ? ranges : problem.freedoms.map((f) => range(scene, f, problem.limits));
   const next = stream(problem.seed), order = (a: Checked, b: Checked) => a.failures.length - b.failures.length || (ok(a) && ok(b) ? loss(problem.goals, a) - loss(problem.goals, b) : 0) || (a.id < b.id ? -1 : 1);
   const search = run((own) => {
     if (!ranges.length) return null;
     // Half looks anywhere. Half looks near the best so far, closer and closer.
     const best = [unchanged, ...own].sort(order)[0]!, near = own.length % 2 === 1, spread = 0.5 * 0.05 ** (own.length / problem.budget);
-    return ranges.map((r): Move => {
+    return searchRanges.map((r): Move => {
       const now = best.moves.find((m) => m.object === r.object)?.by ?? [0, 0];
       return { object: r.object, by: [0, 1].map((k) => { const lo = r.lo[k]! - r.from[k]!, hi = r.hi[k]! - r.from[k]!, u = next(); return near ? Math.min(hi, Math.max(lo, now[k]! + (u * 2 - 1) * spread * (hi - lo))) : lo + u * (hi - lo); }) as unknown as P2 };
     });

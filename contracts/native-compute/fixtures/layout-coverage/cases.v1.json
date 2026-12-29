@@ -1,0 +1,147 @@
+{
+ "schema": "sceno.model.layout-coverage-cases/v1",
+ "about": "The ten cases of #300 where an answer is expected and the planner has none, with the question that the solver got. Synthetic. Written by scripts/layout-coverage.py --write-cases.",
+ "dataSetSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+ "cases": [
+  {
+   "id": "w2e014cead705.v0",
+   "split": "validation",
+   "sampleSha256": "32515d13c25eaa9dfc05583749f302f513fc76a255e9911bfd9e1b3b2bdbe9a7",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.44,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-6.655,-4.37],[6.655,-4.37],[6.655,4.37],[-6.655,4.37]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-6.655,-4.37],[6.655,-4.37],[6.655,4.37],[-6.655,4.37]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-6.655,-4.37],[3.82999,-4.37],[3.82999,4.37],[-6.655,4.37]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[2.83001,-4.37],[6.655,-4.37],[6.655,4.37],[2.83001,4.37]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1.15,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":3,\"scene\":{\"cues\":[],\"id\":\"w2e014cead705\",\"portals\":[],\"revision\":3,\"rooms\":[{\"id\":\"room\",\"outline\":[[-6.655,-4.37],[6.655,-4.37],[6.655,4.37],[-6.655,4.37]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-4.94,0.39],[-3.9400000000000004,0.39],[-3.9400000000000004,1.3900000000000001],[-4.94,1.3900000000000001]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[2.83,-0.89],[3.83,-0.89],[3.83,0.10999999999999999],[2.83,0.10999999999999999]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,-0.020000000000000018],[0.5,-0.020000000000000018],[0.5,0.98],[-0.5,0.98]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w2e014cead705.v1",
+   "split": "validation",
+   "sampleSha256": "ac5142ba81971f46146ce54e96dbf1d23a298019f458ffa750579ae906a2dd27",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.44,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-6.655,-4.37],[6.655,-4.37],[6.655,4.37],[-6.655,4.37]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-6.655,-4.37],[6.655,-4.37],[6.655,4.37],[-6.655,4.37]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-6.655,-4.37],[3.82999,-4.37],[3.82999,4.37],[-6.655,4.37]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[2.83001,-4.37],[6.655,-4.37],[6.655,4.37],[2.83001,4.37]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1.15,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":3,\"scene\":{\"cues\":[],\"id\":\"w2e014cead705\",\"portals\":[],\"revision\":3,\"rooms\":[{\"id\":\"room\",\"outline\":[[-6.655,-4.37],[6.655,-4.37],[6.655,4.37],[-6.655,4.37]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-4.94,0.39],[-3.9400000000000004,0.39],[-3.9400000000000004,1.3900000000000001],[-4.94,1.3900000000000001]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[2.83,-0.89],[3.83,-0.89],[3.83,0.10999999999999999],[2.83,0.10999999999999999]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,-0.020000000000000018],[0.5,-0.020000000000000018],[0.5,0.98],[-0.5,0.98]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w57da82c88b23.v1",
+   "split": "validation",
+   "sampleSha256": "1a664df5e9e15c3fd5dc92a80101d5b5e7fd5e672768be2fa3c92896a412aef4",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 5.33,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-7.995,-4.15],[7.995,-4.15],[7.995,4.15],[-7.995,4.15]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-7.995,-4.15],[7.995,-4.15],[7.995,4.15],[-7.995,4.15]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-7.995,-4.15],[4.49999,-4.15],[4.49999,4.15],[-7.995,4.15]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[3.5000099999999996,-4.15],[7.995,-4.15],[7.995,4.15],[3.5000099999999996,4.15]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1.09,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":2,\"scene\":{\"cues\":[],\"id\":\"w57da82c88b23\",\"portals\":[],\"revision\":2,\"rooms\":[{\"id\":\"room\",\"outline\":[[-7.995,-4.15],[7.995,-4.15],[7.995,4.15],[-7.995,4.15]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-5.83,-1.71],[-4.83,-1.71],[-4.83,-0.71],[-5.83,-0.71]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[3.5,-0.07],[4.5,-0.07],[4.5,0.9299999999999999],[3.5,0.9299999999999999]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,-0.12],[0.5,-0.12],[0.5,0.88],[-0.5,0.88]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w7599a08d401f.v0",
+   "split": "validation",
+   "sampleSha256": "2d08b0795d3649249fb027429ace8850ebe48db80860a896b1cd72ffe4e0bccc",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.494185132,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-8.045,-3.66],[8.045,-3.66],[8.045,3.66],[-8.045,3.66]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-8.045,-3.66],[8.045,-3.66],[8.045,3.66],[-8.045,3.66]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-8.045,-3.66],[4.51999,-3.66],[4.51999,3.66],[-8.045,3.66]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[3.520009999999999,-3.66],[8.045,-3.66],[8.045,3.66],[3.520009999999999,3.66]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1.52,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":1,\"scene\":{\"cues\":[],\"id\":\"w7599a08d401f\",\"portals\":[],\"revision\":1,\"rooms\":[{\"id\":\"room\",\"outline\":[[-8.045,-3.66],[8.045,-3.66],[8.045,3.66],[-8.045,3.66]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-5.86,0.74],[-4.86,0.74],[-4.86,1.74],[-5.86,1.74]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[3.5199999999999996,-0.5],[4.52,-0.5],[4.52,0.5],[3.5199999999999996,0.5]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,-1.62],[0.5,-1.62],[0.5,-0.6200000000000001],[-0.5,-0.6200000000000001]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "wca37b3b2e4b0.v1",
+   "split": "validation",
+   "sampleSha256": "630878ead14eeb3172f789f3db93ad576b65edfc8fcc7355867a83bed7493a4c",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.0,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-6,-4.28],[6,-4.28],[6,4.28],[-6,4.28]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-6,-4.28],[6,-4.28],[6,4.28],[-6,4.28]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-6,-4.28],[3.49999,-4.28],[3.49999,4.28],[-6,4.28]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[2.50001,-4.28],[6,-4.28],[6,4.28],[2.50001,4.28]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1.21,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":1,\"scene\":{\"cues\":[],\"id\":\"wca37b3b2e4b0\",\"portals\":[],\"revision\":1,\"rooms\":[{\"id\":\"room\",\"outline\":[[-6,-4.28],[6,-4.28],[6,4.28],[-6,4.28]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-4.5,-0.08000000000000002],[-3.5,-0.08000000000000002],[-3.5,0.9199999999999999],[-4.5,0.9199999999999999]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[2.5,-1.53],[3.5,-1.53],[3.5,-0.53],[2.5,-0.53]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,-0.8300000000000001],[0.5,-0.8300000000000001],[0.5,0.16999999999999998],[-0.5,0.16999999999999998]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w42190cf66919.v0",
+   "split": "test",
+   "sampleSha256": "224078978af304a8066c2181930314bb85ea08084dbb6c03be70394e45129e9b",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o3",
+    "o4"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.210760026,
+   "solverSaidAt6e838a77": "alternatives",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-9.68,-5.815],[9.68,-5.815],[9.68,5.815],[-9.68,5.815]]},{\"maxMoveM\":3,\"object\":\"o4\",\"zone\":[[-9.68,-5.815],[9.68,-5.815],[9.68,5.815],[-9.68,5.815]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":2.49,\"objects\":[\"o3\",\"o1\"]},{\"id\":\"rule-2\",\"kind\":\"separation\",\"minM\":2.49,\"objects\":[\"o3\",\"o2\"]}],\"outputs\":{},\"revision\":2,\"scene\":{\"cues\":[],\"id\":\"w42190cf66919\",\"portals\":[],\"revision\":2,\"rooms\":[{\"id\":\"room\",\"outline\":[[-9.68,-5.815],[9.68,-5.815],[9.68,5.815],[-9.68,5.815]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-1,2.43],[0.08000000000000002,2.43],[0.08000000000000002,4.77],[-1,4.77]],\"role\":\"object\",\"top\":2.4},{\"base\":0,\"id\":\"o4\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.25,-3.5],[0.25,-3.5],[0.25,-3],[-0.25,-3]],\"role\":\"object\",\"top\":1.5},{\"base\":0,\"id\":\"o5\",\"locked\":true,\"opaque\":true,\"outline\":[[-5.59,-4],[-4.09,-4],[-4.09,-3],[-5.59,-3]],\"role\":\"object\",\"top\":0.6},{\"base\":8.879999999999999,\"id\":\"o1\",\"locked\":true,\"opaque\":true,\"outline\":[[-8.35,-1.01],[-7.85,-1.01],[-7.85,-0.71],[-8.35,-0.71]],\"role\":\"object\",\"top\":9.879999999999999},{\"base\":8.879999999999999,\"id\":\"o2\",\"locked\":true,\"opaque\":true,\"outline\":[[7.85,-0.84],[8.35,-0.84],[8.35,-0.5399999999999999],[7.85,-0.5399999999999999]],\"role\":\"object\",\"top\":9.879999999999999}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w42190cf66919.v1",
+   "split": "test",
+   "sampleSha256": "a35c40bf223a596e3172af6116ae6684fedc1d74b49ca32da0dff39b118e6199",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o3",
+    "o4"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.047344809,
+   "solverSaidAt6e838a77": "alternatives",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-9.68,-5.815],[9.68,-5.815],[9.68,5.815],[-9.68,5.815]]},{\"maxMoveM\":3,\"object\":\"o4\",\"zone\":[[-9.68,-5.815],[9.68,-5.815],[9.68,5.815],[-9.68,5.815]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":2.49,\"objects\":[\"o3\",\"o1\"]},{\"id\":\"rule-2\",\"kind\":\"separation\",\"minM\":2.49,\"objects\":[\"o3\",\"o2\"]}],\"outputs\":{},\"revision\":2,\"scene\":{\"cues\":[],\"id\":\"w42190cf66919\",\"portals\":[],\"revision\":2,\"rooms\":[{\"id\":\"room\",\"outline\":[[-9.68,-5.815],[9.68,-5.815],[9.68,5.815],[-9.68,5.815]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-1,2.43],[0.08000000000000002,2.43],[0.08000000000000002,4.77],[-1,4.77]],\"role\":\"object\",\"top\":2.4},{\"base\":0,\"id\":\"o4\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.25,-3.5],[0.25,-3.5],[0.25,-3],[-0.25,-3]],\"role\":\"object\",\"top\":1.5},{\"base\":0,\"id\":\"o5\",\"locked\":true,\"opaque\":true,\"outline\":[[-5.59,-4],[-4.09,-4],[-4.09,-3],[-5.59,-3]],\"role\":\"object\",\"top\":0.6},{\"base\":8.879999999999999,\"id\":\"o1\",\"locked\":true,\"opaque\":true,\"outline\":[[-8.35,-1.01],[-7.85,-1.01],[-7.85,-0.71],[-8.35,-0.71]],\"role\":\"object\",\"top\":9.879999999999999},{\"base\":8.879999999999999,\"id\":\"o2\",\"locked\":true,\"opaque\":true,\"outline\":[[7.85,-0.84],[8.35,-0.84],[8.35,-0.5399999999999999],[7.85,-0.5399999999999999]],\"role\":\"object\",\"top\":9.879999999999999}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w653d9d560dd0.v0",
+   "split": "test",
+   "sampleSha256": "f2f7740cacfcbe380e10ebf37112916c5f2d4c21a97f0f48a372994f76e9b2bd",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 4.894701217,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-7.615,-3.57],[7.615,-3.57],[7.615,3.57],[-7.615,3.57]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-7.615,-3.57],[7.615,-3.57],[7.615,3.57],[-7.615,3.57]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-7.615,-3.57],[4.30999,-3.57],[4.30999,3.57],[-7.615,3.57]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[3.31001,-3.57],[7.615,-3.57],[7.615,3.57],[3.31001,3.57]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1.08,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":4,\"scene\":{\"cues\":[],\"id\":\"w653d9d560dd0\",\"portals\":[],\"revision\":4,\"rooms\":[{\"id\":\"room\",\"outline\":[[-7.615,-3.57],[7.615,-3.57],[7.615,3.57],[-7.615,3.57]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-5.58,-0.09999999999999998],[-4.58,-0.09999999999999998],[-4.58,0.9],[-5.58,0.9]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[3.31,-0.67],[4.3100000000000005,-0.67],[4.3100000000000005,0.32999999999999996],[3.31,0.32999999999999996]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,-0.99],[0.5,-0.99],[0.5,0.010000000000000009],[-0.5,0.010000000000000009]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w7f48ae5fe34d.v0",
+   "split": "test",
+   "sampleSha256": "911401a4c80d7c567b888e214bed739e2d634f8fd526c4f2771952870218e144",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 5.88,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-8.825,-4.575],[8.825,-4.575],[8.825,4.575],[-8.825,4.575]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-8.825,-4.575],[8.825,-4.575],[8.825,4.575],[-8.825,4.575]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-8.825,-4.575],[4.9099900000000005,-4.575],[4.9099900000000005,4.575],[-8.825,4.575]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[3.9100099999999998,-4.575],[8.825,-4.575],[8.825,4.575],[3.9100099999999998,4.575]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":5,\"scene\":{\"cues\":[],\"id\":\"w7f48ae5fe34d\",\"portals\":[],\"revision\":5,\"rooms\":[{\"id\":\"room\",\"outline\":[[-8.825,-4.575],[8.825,-4.575],[8.825,4.575],[-8.825,4.575]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-6.38,-0.9299999999999999],[-5.38,-0.9299999999999999],[-5.38,0.07],[-6.38,0.07]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[3.91,-0.48],[4.91,-0.48],[4.91,0.52],[3.91,0.52]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,0.15000000000000002],[0.5,0.15000000000000002],[0.5,1.15],[-0.5,1.15]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  },
+  {
+   "id": "w7f48ae5fe34d.v1",
+   "split": "test",
+   "sampleSha256": "9c6ee6c0864bda9c8416a6d9e69cb141f49a7b6dcbbf555da51213c60288bbe4",
+   "expected": "rank",
+   "reachM": 3.0,
+   "mayMove": [
+    "o1",
+    "o3"
+   ],
+   "leastMoveOfAnAllowedWrittenEditM": 5.88,
+   "solverSaidAt6e838a77": "exhausted",
+   "question": "{\"budget\":2000,\"freedoms\":[{\"maxMoveM\":3,\"object\":\"o1\",\"zone\":[[-8.825,-4.575],[8.825,-4.575],[8.825,4.575],[-8.825,4.575]]},{\"maxMoveM\":3,\"object\":\"o3\",\"zone\":[[-8.825,-4.575],[8.825,-4.575],[8.825,4.575],[-8.825,4.575]]}],\"goals\":[{\"id\":\"still\",\"kind\":\"movement\",\"scale\":1,\"weight\":0.1}],\"grid\":15,\"keep\":24,\"limits\":[{\"id\":\"rule-0\",\"kind\":\"zone\",\"object\":\"o1\",\"zone\":[[-8.825,-4.575],[4.9099900000000005,-4.575],[4.9099900000000005,4.575],[-8.825,4.575]]},{\"id\":\"rule-0/1\",\"kind\":\"zone\",\"object\":\"o3\",\"zone\":[[3.9100099999999998,-4.575],[8.825,-4.575],[8.825,4.575],[3.9100099999999998,4.575]]},{\"id\":\"rule-1\",\"kind\":\"separation\",\"minM\":1,\"objects\":[\"o1\",\"o2\"]}],\"outputs\":{},\"revision\":5,\"scene\":{\"cues\":[],\"id\":\"w7f48ae5fe34d\",\"portals\":[],\"revision\":5,\"rooms\":[{\"id\":\"room\",\"outline\":[[-8.825,-4.575],[8.825,-4.575],[8.825,4.575],[-8.825,4.575]]}],\"routes\":[],\"scaleSource\":\"authored\",\"schema\":\"sceno.model.route-scene/v1\",\"solids\":[{\"base\":0,\"id\":\"o1\",\"locked\":false,\"opaque\":true,\"outline\":[[-6.38,-0.9299999999999999],[-5.38,-0.9299999999999999],[-5.38,0.07],[-6.38,0.07]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o2\",\"locked\":false,\"opaque\":true,\"outline\":[[3.91,-0.48],[4.91,-0.48],[4.91,0.52],[3.91,0.52]],\"role\":\"object\",\"top\":1.1},{\"base\":0,\"id\":\"o3\",\"locked\":false,\"opaque\":true,\"outline\":[[-0.5,0.15000000000000002],[0.5,0.15000000000000002],[0.5,1.15],[-0.5,1.15]],\"role\":\"object\",\"top\":1.1}],\"units\":\"m\"},\"seed\":1}"
+  }
+ ]
+}

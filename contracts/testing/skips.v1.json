@@ -747,6 +747,22 @@
    "remedy": "build native/ in the job that runs the tests with the product (#220)"
   },
   {
+   "file": "tests/native/layout-coverage.test.ts",
+   "tests": [
+    "no layout breaks a rule, no proof denies a place, and two passes give the scores of one"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 341,
+   "status": "ran and passed with everything there, on the branch of #341, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/layouts.test.ts",
    "tests": [
     "a planner in Python finds the same optimum by hand, and orders the layouts",

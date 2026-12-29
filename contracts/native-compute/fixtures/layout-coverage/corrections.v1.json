@@ -1,0 +1,284 @@
+{
+ "schema": "sceno.model.label-corrections/v1",
+ "version": 1,
+ "date": "2026-12-28",
+ "about": "The labels in the data set are not changed. They say whether one of the written edits is allowed, and that is right. The request that the planner got lets each object move by 3 m, and the written edits move further. So the label is wrong only as the expected answer to that request.",
+ "dataSetSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+ "reachM": 3.0,
+ "corrections": [
+  {
+   "id": "w2e014cead705.v0",
+   "sampleSha256": "32515d13c25eaa9dfc05583749f302f513fc76a255e9911bfd9e1b3b2bdbe9a7",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 4.44 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-33/100"
+   }
+  },
+  {
+   "id": "w2e014cead705.v1",
+   "sampleSha256": "ac5142ba81971f46146ce54e96dbf1d23a298019f458ffa750579ae906a2dd27",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 4.44 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-33/100"
+   }
+  },
+  {
+   "id": "w57da82c88b23.v1",
+   "sampleSha256": "1a664df5e9e15c3fd5dc92a80101d5b5e7fd5e672768be2fa3c92896a412aef4",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 5.33 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-1"
+   }
+  },
+  {
+   "id": "w7599a08d401f.v0",
+   "sampleSha256": "2d08b0795d3649249fb027429ace8850ebe48db80860a896b1cd72ffe4e0bccc",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 4.494185132 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-51/50"
+   }
+  },
+  {
+   "id": "wca37b3b2e4b0.v1",
+   "sampleSha256": "630878ead14eeb3172f789f3db93ad576b65edfc8fcc7355867a83bed7493a4c",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 4.0 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "0"
+   }
+  },
+  {
+   "id": "w42190cf66919.v0",
+   "sampleSha256": "224078978af304a8066c2181930314bb85ea08084dbb6c03be70394e45129e9b",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility",
+    "unsupported-operation"
+   ],
+   "because": "The cover may move by 3 m. Neither it nor the flag can get to the line between the two starts. The solver has no word for \"hidden\", so it can never prove this itself. The nearest written edit moves it by 4.210760026 m.",
+   "proof": {
+    "rule": "hidden",
+    "objects": [
+     "o1",
+     "o2"
+    ],
+    "solidsThatCannotGetThere": [
+     {
+      "object": "o3",
+      "axis": "z",
+      "reachesM": [
+       "-57/100",
+       "777/100"
+      ],
+      "lineM": [
+       "-43/50",
+       "-69/100"
+      ]
+     },
+     {
+      "object": "o4",
+      "axis": "height",
+      "reachesM": [
+       "0",
+       "3/2"
+      ],
+      "lineM": [
+       "33/20",
+       "33/20"
+      ]
+     },
+     {
+      "object": "o5",
+      "axis": "height",
+      "reachesM": [
+       "0",
+       "3/5"
+      ],
+      "lineM": [
+       "33/20",
+       "33/20"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "w42190cf66919.v1",
+   "sampleSha256": "a35c40bf223a596e3172af6116ae6684fedc1d74b49ca32da0dff39b118e6199",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility",
+    "unsupported-operation"
+   ],
+   "because": "The cover may move by 3 m. Neither it nor the flag can get to the line between the two starts. The solver has no word for \"hidden\", so it can never prove this itself. The nearest written edit moves it by 4.047344809 m.",
+   "proof": {
+    "rule": "hidden",
+    "objects": [
+     "o1",
+     "o2"
+    ],
+    "solidsThatCannotGetThere": [
+     {
+      "object": "o3",
+      "axis": "z",
+      "reachesM": [
+       "-57/100",
+       "777/100"
+      ],
+      "lineM": [
+       "-43/50",
+       "-69/100"
+      ]
+     },
+     {
+      "object": "o4",
+      "axis": "height",
+      "reachesM": [
+       "0",
+       "3/2"
+      ],
+      "lineM": [
+       "33/20",
+       "33/20"
+      ]
+     },
+     {
+      "object": "o5",
+      "axis": "height",
+      "reachesM": [
+       "0",
+       "3/5"
+      ],
+      "lineM": [
+       "33/20",
+       "33/20"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "w653d9d560dd0.v0",
+   "sampleSha256": "f2f7740cacfcbe380e10ebf37112916c5f2d4c21a97f0f48a372994f76e9b2bd",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 4.894701217 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-81/100"
+   }
+  },
+  {
+   "id": "w7f48ae5fe34d.v0",
+   "sampleSha256": "911401a4c80d7c567b888e214bed739e2d634f8fd526c4f2771952870218e144",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 5.88 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-141/100"
+   }
+  },
+  {
+   "id": "w7f48ae5fe34d.v1",
+   "sampleSha256": "9c6ee6c0864bda9c8416a6d9e69cb141f49a7b6dcbbf555da51213c60288bbe4",
+   "labelStays": "rank",
+   "answerForThisRequest": "none",
+   "class": "incorrect-expected-label",
+   "causes": [
+    "proven-infeasibility"
+   ],
+   "because": "The third stop has to stand right of the second. It may move by 3 m, and the second may not move. The nearest written edit moves it by 5.88 m.",
+   "proof": {
+    "rule": "route-order",
+    "objects": [
+     "o2",
+     "o3"
+    ],
+    "neededMoreThanM": "0",
+    "bestM": "-141/100"
+   }
+  }
+ ]
+}
