@@ -66,6 +66,25 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 
 `scripts/native_planner.py` does this from Python with the standard library only. `src/spatial/alternatives/native.ts` has the types.
 
+## Facts about a plan
+
+`plan.facts` answers with what one revision of a route plan says, in metres (#224). It looks for nothing and proposes nothing.
+
+| About | Facts |
+|---|---|
+| Room | bounds, area, the doors that open to it |
+| Door | centre, clear width. The width is null if nobody measured the door |
+| Solid | bounds, the rooms whose inside it shares, whether it lies wholly in one. To touch a room is not to be in it |
+| Drawn route | length, the rooms at each point, whether doors join its two ends |
+| Drawn route and a stated body | yes, no or unknown, with the tight place or what is in the way, and a reason for each unknown |
+
+- The verdict about a body comes from the code that judges the `route` limit of a layout.
+- The answer has the digest of the question, the scene and its revision. An older revision gives `stale`, a plan without a scale `cannot-measure`, and then no figure at all.
+- `joined` says only that doors are there. It is null if an end of the route is in no room; the TypeScript judge refuses such a route.
+- **Tests:** in 150 random plans the rooms, containment and areas are those of the exact polygons in `src/spatial/geometry/polygon.ts`, and in 150 others no yes or no about a route contradicts `assess`. Centimetres, millimetres, inches, feet, and a quarter turn with a move change no fact but the coordinates.
+- **Time** for 20 rooms, 500 solids and 20 routes, with a new process each (20 runs, Xeon 2.10 GHz, 28 December): 11.4 ms p50, 12.7 ms p95; 77 kB in, 52 kB out. The exact reference takes 1.1 s for the rooms and 0.9 s for the routes.
+- Not in it: any way between two points and lines of sight, which are limits of `layout.solve`; zones; and who may see the plan. The caller sends only what the reader may see.
+
 ## Where it differs from the reference
 
 - Plain `f64` with bounds for its error in place of fractions. Overlap and containment are exact. A line of sight within 1e-9 m of an edge is `GRAZING_RAY`, where the reference may still decide.

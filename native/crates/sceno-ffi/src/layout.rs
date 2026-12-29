@@ -18,7 +18,7 @@ const MAX_JSON: usize = 16 << 20;
 const SCENE_SCHEMA: &str = "sceno.model.route-scene/v1";
 const KEEP: u64 = 100;
 
-fn parse(s: &Section) -> Result<Value> {
+pub(crate) fn parse(s: &Section) -> Result<Value> {
     Limits::check("bytes of JSON", s.bytes.len(), MAX_JSON)?;
     let text = s.as_text()?;
     let bad = |e| Error::malformed(format!("section {} is no JSON: {e}", s.tag));
@@ -61,27 +61,27 @@ fn twice(json: &str) -> serde_json::Result<Option<String>> {
 
 /// A value and where it stands, for the sentence of a refusal.
 #[derive(Clone, Copy)]
-struct At<'a> {
-    v: &'a Value,
-    what: &'a str,
+pub(crate) struct At<'a> {
+    pub(crate) v: &'a Value,
+    pub(crate) what: &'a str,
 }
 impl<'a> At<'a> {
-    fn bad(&self, why: &str) -> Error {
+    pub(crate) fn bad(&self, why: &str) -> Error {
         Error::malformed(format!("{} {why}", self.what))
     }
     /// An object with no other fields than these.
-    fn object(&self, known: &[&str]) -> Result<Fields<'a>> {
+    pub(crate) fn object(&self, known: &[&str]) -> Result<Fields<'a>> {
         let map = self.v.as_object().ok_or_else(|| self.bad("is no object"))?;
         if let Some(k) = map.keys().find(|k| !known.contains(&k.as_str())) {
             return Err(self.bad(&format!("has a field {k:?} that is not known here")));
         }
         Ok(Fields { map, what: self.what })
     }
-    fn list(&self) -> Result<impl Iterator<Item = At<'a>> + use<'a>> {
+    pub(crate) fn list(&self) -> Result<impl Iterator<Item = At<'a>> + use<'a>> {
         let (list, what) = (self.v.as_array().ok_or_else(|| self.bad("is no list"))?, self.what);
         Ok(list.iter().map(move |v| At { v, what }))
     }
-    fn text(&self) -> Result<&'a str> {
+    pub(crate) fn text(&self) -> Result<&'a str> {
         self.v.as_str().ok_or_else(|| self.bad("is no text"))
     }
     fn number(&self) -> Result<f64> {
@@ -96,7 +96,7 @@ impl<'a> At<'a> {
     fn or_null<T>(&self, read: impl Fn(&Self) -> Result<T>) -> Result<Option<T>> {
         if self.v.is_null() { Ok(None) } else { read(self).map(Some) }
     }
-    fn numbers<const N: usize>(&self) -> Result<[f64; N]> {
+    pub(crate) fn numbers<const N: usize>(&self) -> Result<[f64; N]> {
         let mut out = [0.0; N];
         let list = self
             .v
@@ -112,12 +112,12 @@ impl<'a> At<'a> {
         self.list()?.map(|p| p.numbers()).collect()
     }
 }
-struct Fields<'a> {
+pub(crate) struct Fields<'a> {
     map: &'a Map<String, Value>,
     what: &'a str,
 }
 impl<'a> Fields<'a> {
-    fn at(&self, key: &'a str) -> Result<At<'a>> {
+    pub(crate) fn at(&self, key: &'a str) -> Result<At<'a>> {
         self.find(key).ok_or_else(|| Error::malformed(format!("{} has no {key}", self.what)))
     }
     fn find(&self, key: &'a str) -> Option<At<'a>> {
@@ -148,12 +148,17 @@ enum Question {
     /// Drawn without a scale.
     NoScale,
 }
-fn question(s: &Section, limits: &Limits) -> Result<(Digest, Question)> {
-    let digest = Digest::of(&s.bytes);
-    let v = parse(s)?;
-    let top = At { v: &v, what: "the question" }
-        .object(&["scene", "revision", "freedoms", "limits", "goals", "outputs", "seed", "budget", "grid", "keep"])?;
-    let scene = top.at("scene")?.object(&[
+fn ids(at: At) -> Result<String> {
+    at.text().map(str::to_owned)
+}
+enum Read {
+    Plan(Box<Plan>),
+    Stale,
+    NoScale,
+}
+/// The scene of a question. `asked` is the revision that the asker is looking at, `digest` names the question.
+fn plan_of(at: At, asked: u64, digest: Digest, limits: &Limits) -> Result<Read> {
+    let scene = at.object(&[
         "schema",
         "id",
         "revision",
@@ -169,15 +174,14 @@ fn question(s: &Section, limits: &Limits) -> Result<(Digest, Question)> {
         return Err(Error::new(Code::UnsupportedVersion, format!("this reads scenes of {SCENE_SCHEMA}")));
     }
     let revision = scene.at("revision")?.whole()?;
-    if top.at("revision")?.whole()? != revision {
-        return Ok((digest, Question::Stale));
+    if asked != revision {
+        return Ok(Read::Stale);
     }
     let source = scene.at("scaleSource")?;
     let scaled = provenance(source)?;
     let unit = scene.at("units")?.or_null(|u| {
         LengthUnit::parse(u.text()?).ok_or_else(|| Error::new(Code::UnitMismatch, "a unit is m, cm, mm, in or ft"))
     })?;
-    let ids = |at: At| at.text().map(str::to_owned);
     let rooms = scene.at("rooms")?.list()?.map(|r| {
         let f = r.object(&["id", "outline"])?;
         Ok(c::Room { id: ids(f.at("id")?)?, outline: f.at("outline")?.points()? })
@@ -235,7 +239,18 @@ fn question(s: &Section, limits: &Limits) -> Result<(Digest, Question)> {
         routes: routes.collect::<Result<_>>()?,
         cues: cues.collect::<Result<_>>()?,
     };
-    let Some(plan) = Plan::build(input, limits)? else { return Ok((digest, Question::NoScale)) };
+    Ok(Plan::build(input, limits)?.map_or(Read::NoScale, |p| Read::Plan(Box::new(p))))
+}
+fn question(s: &Section, limits: &Limits) -> Result<(Digest, Question)> {
+    let digest = Digest::of(&s.bytes);
+    let v = parse(s)?;
+    let top = At { v: &v, what: "the question" }
+        .object(&["scene", "revision", "freedoms", "limits", "goals", "outputs", "seed", "budget", "grid", "keep"])?;
+    let plan = match plan_of(top.at("scene")?, top.at("revision")?.whole()?, digest, limits)? {
+        Read::Plan(plan) => *plan,
+        Read::Stale => return Ok((digest, Question::Stale)),
+        Read::NoScale => return Ok((digest, Question::NoScale)),
+    };
 
     let solid = |a: At| plan.solid(a.text()?).ok_or_else(|| a.bad(&format!("{} is not there", a.v)));
     let cue = |a: At| plan.cue(a.text()?).ok_or_else(|| a.bad(&format!("{} is not there", a.v)));
@@ -389,6 +404,13 @@ fn provenance(at: At) -> Result<bool> {
     }
 }
 
+fn witnesses(plan: &Plan, ws: &[c::Witness]) -> Value {
+    let one = |w: &c::Witness| json!({ "kind": w.kind.as_str(), "ids": w.names.iter().map(|n| plan.name(*n)).collect::<Vec<_>>(), "at": if w.at.is_empty() { Value::Null } else { json!(w.at) }, "clearanceM": w.spare });
+    ws.iter().map(one).collect()
+}
+fn unknowns(plan: &Plan, us: &[c::Unknown]) -> Value {
+    us.iter().map(|u| json!({ "code": u.code.as_str(), "subject": u.about.map(|n| plan.name(n)) })).collect()
+}
 struct Say<'a>(&'a c::Problem);
 impl Say<'_> {
     fn name(&self, n: &Name) -> Value {
@@ -398,8 +420,7 @@ impl Say<'_> {
         self.0.rule(of)
     }
     fn witnesses(&self, ws: &[c::Witness]) -> Value {
-        let one = |w: &c::Witness| json!({ "kind": w.kind.as_str(), "ids": w.names.iter().map(|n| self.name(n)).collect::<Vec<_>>(), "at": if w.at.is_empty() { Value::Null } else { json!(w.at) }, "clearanceM": w.spare });
-        ws.iter().map(one).collect()
+        witnesses(&self.0.plan, ws)
     }
     fn moves(&self, ms: &[Move]) -> Value {
         ms.iter()
@@ -417,7 +438,7 @@ impl Say<'_> {
     fn checked(&self, c: &c::Checked) -> Value {
         let failures: Vec<Value> = (c.failures.iter())
             .map(|f| {
-                let unknowns: Vec<Value> = f.unknowns.iter().map(|u| json!({ "code": u.code.as_str(), "subject": u.about.map(|n| self.name(&n)) })).collect();
+                let unknowns = unknowns(&self.0.plan, &f.unknowns);
                 json!({ "limit": self.of(&f.of), "answer": f.answer().as_str(), "why": f.why.as_str(), "gotAndNeed": f.got_and_need, "witnesses": self.witnesses(&f.witnesses), "unknowns": unknowns })
             })
             .collect();
@@ -507,4 +528,47 @@ pub fn confirm(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Sectio
         &json!({ "contract": ANSWER, "problem": problem.digest.to_string(), "order": order, "notice": NOTICE })
             .to_string(),
     )])
+}
+
+const FACTS: &str = "sceno.native.plan-facts/v1";
+/// The question is `{ scene, revision, body }`. `body` is null if only the plan itself is wanted.
+pub fn facts(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
+    let s = f.section(QUESTION)?;
+    let digest = Digest::of(&s.bytes);
+    let v = parse(s)?;
+    let top = At { v: &v, what: "the question" }.object(&["scene", "revision", "body"])?;
+    let body = top.at("body")?.or_null(|b| body(*b))?;
+    let asked = top.at("revision")?.whole()?;
+    let plan = match plan_of(top.at("scene")?, asked, digest, limits)? {
+        Read::Plan(plan) => plan,
+        other => {
+            let status = if matches!(other, Read::Stale) { "stale" } else { "cannot-measure" };
+            let answer =
+                json!({ "contract": FACTS, "status": status, "question": digest.to_string(), "notice": NOTICE });
+            return Ok(vec![Section::text(1, &answer.to_string())]);
+        }
+    };
+    let found = c::facts(&plan, body.as_ref(), work)?;
+    let room = |r: &u32| plan.name(Name::Room(*r));
+    let numbered = |n: usize| 0..n as u32;
+    let rooms: Vec<Value> = (numbered(found.rooms.len()).zip(&found.rooms))
+        .map(|(i, r)| json!({ "id": room(&i), "min": r.min, "max": r.max, "areaM2": r.area, "portals": r.doors.iter().map(|d| plan.name(Name::Portal(*d))).collect::<Vec<_>>() }))
+        .collect();
+    let portals: Vec<Value> = (numbered(found.doors.len()).zip(&found.doors))
+        .map(|(i, d)| json!({ "id": plan.name(Name::Portal(i)), "centre": d.centre, "widthM": d.width }))
+        .collect();
+    let solids: Vec<Value> = (numbered(found.solids.len()).zip(&found.solids))
+        .map(|(i, s)| json!({ "id": plan.name(Name::Solid(i)), "min": s.min, "max": s.max, "rooms": s.rooms.iter().map(room).collect::<Vec<_>>(), "inside": s.inside }))
+        .collect();
+    let routes: Vec<Value> = (numbered(found.routes.len()).zip(&found.routes))
+        .map(|(i, r)| {
+            let clearance = r.clearance.as_ref().map(|c| json!({ "answer": c.answer.as_str(), "witnesses": witnesses(&plan, &c.witnesses), "unknowns": unknowns(&plan, &c.unknowns) }));
+            json!({ "id": plan.name(Name::Route(i)), "lengthM": r.length, "rooms": r.rooms.iter().map(|x| x.iter().map(room).collect::<Vec<_>>()).collect::<Vec<_>>(), "joined": r.joined, "clearance": clearance })
+        })
+        .collect();
+    let answer = json!({
+        "contract": FACTS, "status": "facts", "question": digest.to_string(), "scene": plan.key().scene, "revision": plan.key().revision, "units": "m",
+        "rooms": rooms, "portals": portals, "solids": solids, "routes": routes, "notice": NOTICE,
+    });
+    Ok(vec![Section::text(1, &answer.to_string())])
 }

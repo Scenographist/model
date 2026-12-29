@@ -37,6 +37,8 @@ Until 27 December 2026 the program had frames of its own, which began with `SCEN
 | 8 | `layout.confirm` | 1 the same question; 2 `{problem, order: [{id, moves}]}`, JSON text | 1 the checked layouts in that order, JSON text |
 | 9 | `glb.read` | 1 the file, bytes; 2 one u32: 0 data only, 1 with topology (if left out), 2 with solid and volume | 1 the answer, JSON text; 2 positions, f64 in threes; 3 triangles, u32 in threes |
 | 13 | `scene.changes` | 10 to 22, 24 and 25 for the earlier revision, and the same numbers and 100 for the later one | 1 the answer, JSON text |
+| 14 | `plan.facts` | 1 `{scene, revision, body}`, JSON text | 1 the answer, JSON text |
+| 15 | `scene.sight` | 10 to 22, 24 and 25 as in `scene.ask`; 26 `{statements, lines}`, JSON text | 1 the answer, JSON text |
 
 10 to 12 are not used here; #326 has asked for them.
 
@@ -67,9 +69,17 @@ An answer is a row of five u32: kind, 1 if nothing was left out, and where its n
 
 `src/scene/query/changes.ts` writes and reads this. The contract is `sceno.model.scene-changes/v1`. The sections of each revision are those of `scene.ask` without questions. Both revisions together may have as many objects as one alone. The answer names both revisions, the digests of both documents and of both views, and says `complete`. See [scene.md](scene.md#what-changed).
 
+### `scene.sight`
+
+`src/scene/query/sight.ts` writes and reads this. The contract is `sceno.model.scene-sight/v1`. The answer names the revision, the digests of the document and of the view, and the SHA-256 of section 26. See [material-visibility.md](material-visibility.md).
+
 ### `boxes.ask`
 
 `src/spatial/geometry/native-boxes.ts` writes and reads this. A question is its kind (1 overlap, 2 nearest, 3 first), its layers, a box to leave out or `0xffffffff`, and how many it wants. Its numbers are a box, a motion, and how far: metres for nearest, lengths of the motion for first. If one question is refused, all are.
+
+### `plan.facts`
+
+`src/spatial/routes/native.ts` writes and reads this. The contract is `sceno.native.plan-facts/v1`. `scene` is the scene of `layout.solve`, `revision` the one that the asker is looking at, and `body` a footprint or null. See [constraints.md](constraints.md#facts-about-a-plan).
 
 ### `layout.solve` and `layout.confirm`
 

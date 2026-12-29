@@ -40,7 +40,7 @@ Metres, degrees, Y up, right-handed. In a product scene every position is a worl
 
 Every answer names its witnesses: the objects whose records it rests on. Objects are sorted by id, compared byte by byte, so the same scene gives the same bytes in any order of input.
 
-**`on-line` is evidence about sight and not a verdict.** A box that is not listed is surely not on that line. A listed box can be larger than the thing in it, and one line says nothing about the rest of an object. So "nothing on the line" is not "wholly seen", and a listed box is not "hidden". A box that is only drawn, or passed within 10 nm, is `undecided`. Hidden objects are left out, because nobody draws them. Whether visitors see something is asked with points and room outlines in #24 and #230.
+**`on-line` is evidence about sight and not a verdict.** A box that is not listed is surely not on that line. A listed box can be larger than the thing in it, and one line says nothing about the rest of an object. So "nothing on the line" is not "wholly seen", and a listed box is not "hidden". A box that is only drawn, or passed within 10 nm, is `undecided`. Hidden objects are left out, because nobody draws them. Whether visitors see something is asked with points and room outlines in #24 and #230, and whether light goes through a box in [material-visibility.md](material-visibility.md).
 
 `clear-gap` also works for turned boxes, which the TypeScript query refuses. It measures boxes and not the shapes in them.
 
@@ -133,6 +133,6 @@ The reference is slow for another reason: `openSceneQuery` checks the whole grap
 - **Units.** The columns are metres and degrees by contract and carry no unit. The product stores nothing else: `units` in its settings says only how lengths are shown. Files with other units are turned into metres before, in #231, and a file whose unit is not known is refused there.
 - A camera whose shape cannot be read has no frame, and `in-frame` refuses. A thing without a size has no box, and `bounds` refuses. Nothing is filled in.
 - Boxes only. Meshes inside them are the subject of #221 and #223.
-- Zones, routes and stops are not in it. #230 reads them from the route plan.
+- Zones, routes and stops are not in it. They are in the route plan: `plan.facts` says what is known about rooms, doors and drawn routes ([constraints.md](constraints.md#facts-about-a-plan)).
 - `scene.changes` sees only what is in the native scene. Changed names, zones, routes, tracks and references are found by `compareGraphs`.
 - Light has no strength, and nothing in its way is looked for.
