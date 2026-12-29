@@ -1,0 +1,269 @@
+{
+ "about": "sceno-ml plan-check --tasks for each set. The solver was built from commit 5f0390068 of pull request 284 with cargo build --release --locked. 'before' is the pipeline without drafted places, with the same tasks and the same solver.",
+ "before": {
+  "commit": "d16f02d9",
+  "validation": {
+   "answerable proposed": 44,
+   "answerable abstained": 32,
+   "unanswerable proposed": 0,
+   "unanswerable abstained": 34
+  },
+  "test": {
+   "answerable proposed": 55,
+   "answerable abstained": 27,
+   "unanswerable proposed": 0,
+   "unanswerable abstained": 44
+  },
+  "challenge": {
+   "answerable proposed": 73,
+   "answerable abstained": 23,
+   "unanswerable proposed": 0,
+   "unanswerable abstained": 24
+  }
+ },
+ "now": {
+  "validation": {
+   "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+   "split": "validation",
+   "solver": {
+    "id": "sceno-native",
+    "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+   },
+   "reachMetres": 3.0,
+   "tasks": 110,
+   "skipped": 0,
+   "counts": {
+    "answerable proposed": 71,
+    "answerable abstained": 5,
+    "answerable refused": 0,
+    "unanswerable proposed": 0,
+    "unanswerable abstained": 34,
+    "unanswerable refused": 0
+   },
+   "ends": {
+    "acoustics": {
+     "proposed": 2
+    },
+    "ambiguous": {
+     "abstained: unknown-requirement": 16
+    },
+    "circulation": {
+     "abstained: search-exhausted": 5,
+     "proposed": 9
+    },
+    "cues": {
+     "proposed": 4
+    },
+    "emitter": {
+     "proposed": 8
+    },
+    "exhibition": {
+     "proposed": 2
+    },
+    "film": {
+     "proposed": 4
+    },
+    "game": {
+     "proposed": 10
+    },
+    "immersive": {
+     "proposed": 8
+    },
+    "infeasible": {
+     "abstained: no-feasible-candidate": 10,
+     "abstained: proved-infeasible": 6,
+     "abstained: search-exhausted": 2
+    },
+    "lighting": {
+     "proposed": 6
+    },
+    "openings": {
+     "proposed": 2
+    },
+    "sightlines": {
+     "proposed": 4
+    },
+    "stage": {
+     "proposed": 10
+    },
+    "virtual-production": {
+     "proposed": 2
+    }
+   },
+   "candidatesRanked": 1751,
+   "solverLayoutsRefusedByHardChecks": {
+    "cue-gap": 4,
+    "outside-zone": 8,
+    "route-order": 210,
+    "sightline": 200
+   },
+   "proposalsThatBreakARule": 0,
+   "proposalsWhereAbstentionWasExpected": 0,
+   "latency": {
+    "p50Ms": 31.936834999896746,
+    "p95Ms": 44.897192000007635,
+    "maxMs": 50.92689399998562
+   }
+  },
+  "test": {
+   "manifestSha256": "2b9d6bd49bbc4a0b0c4062ca7181986ea9b9c02f35a9992bae54bad373b61c5c",
+   "split": "test",
+   "solver": {
+    "id": "sceno-native",
+    "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+   },
+   "reachMetres": 3.0,
+   "tasks": 126,
+   "skipped": 0,
+   "counts": {
+    "answerable proposed": 77,
+    "answerable abstained": 5,
+    "answerable refused": 0,
+    "unanswerable proposed": 0,
+    "unanswerable abstained": 44,
+    "unanswerable refused": 0
+   },
+   "ends": {
+    "acoustics": {
+     "proposed": 8
+    },
+    "ambiguous": {
+     "abstained: unknown-requirement": 24
+    },
+    "circulation": {
+     "abstained: search-exhausted": 3,
+     "proposed": 5
+    },
+    "cues": {
+     "proposed": 10
+    },
+    "emitter": {
+     "proposed": 4
+    },
+    "exhibition": {
+     "proposed": 8
+    },
+    "film": {
+     "proposed": 6
+    },
+    "game": {
+     "abstained: search-exhausted": 2,
+     "proposed": 2
+    },
+    "immersive": {
+     "proposed": 6
+    },
+    "infeasible": {
+     "abstained: no-feasible-candidate": 4,
+     "abstained: proved-infeasible": 12,
+     "abstained: search-exhausted": 4
+    },
+    "lighting": {
+     "proposed": 8
+    },
+    "openings": {
+     "proposed": 2
+    },
+    "sequence": {
+     "proposed": 8
+    },
+    "sightlines": {
+     "proposed": 4
+    },
+    "stage": {
+     "proposed": 4
+    },
+    "virtual-production": {
+     "proposed": 2
+    }
+   },
+   "candidatesRanked": 1755,
+   "solverLayoutsRefusedByHardChecks": {
+    "cue-gap": 4,
+    "outside-zone": 12,
+    "route-order": 120,
+    "sightline": 70
+   },
+   "proposalsThatBreakARule": 0,
+   "proposalsWhereAbstentionWasExpected": 0,
+   "latency": {
+    "p50Ms": 28.30147899999247,
+    "p95Ms": 42.541187000097125,
+    "maxMs": 51.80254899983083
+   }
+  },
+  "challenge": {
+   "manifestSha256": "9c60df250de434c4bd8608a8f8b0db75e2b680737c71706e250f935bd17176d2",
+   "split": "challenge",
+   "solver": {
+    "id": "sceno-native",
+    "sha256": "fb1f625018b03de73f3488cca31cb6cbaf6148ebf837e1eb14903e2b33e3f0b3"
+   },
+   "reachMetres": 3.0,
+   "tasks": 120,
+   "skipped": 0,
+   "counts": {
+    "answerable proposed": 96,
+    "answerable abstained": 0,
+    "answerable refused": 0,
+    "unanswerable proposed": 0,
+    "unanswerable abstained": 24,
+    "unanswerable refused": 0
+   },
+   "ends": {
+    "a-centimetre": {
+     "proposed": 12
+    },
+    "cues-in-a-chain": {
+     "proposed": 12
+    },
+    "left-or-right": {
+     "proposed": 12
+    },
+    "lights-at-odds": {
+     "proposed": 12
+    },
+    "no-measure": {
+     "abstained: unknown-requirement": 12
+    },
+    "obstructed-entrance": {
+     "proposed": 12
+    },
+    "restricted-route": {
+     "proposed": 12
+    },
+    "turned-parent": {
+     "proposed": 12
+    },
+    "two-in-the-way": {
+     "proposed": 12
+    },
+    "two-rules-no-room": {
+     "abstained: search-exhausted": 12
+    }
+   },
+   "candidatesRanked": 2031,
+   "solverLayoutsRefusedByHardChecks": {
+    "sightline": 460
+   },
+   "proposalsThatBreakARule": 0,
+   "proposalsWhereAbstentionWasExpected": 0,
+   "latency": {
+    "p50Ms": 25.02596900012577,
+    "p95Ms": 32.93637199999466,
+    "maxMs": 49.45174199997382
+   }
+  }
+ },
+ "noLayoutFound": {
+  "about": "Random layouts inside the same permission, 20,000 for each answerable task without a proposal",
+  "validation": {
+   "tasks": 5,
+   "allowed": 0
+  },
+  "test": {
+   "tasks": 5,
+   "allowed": 0
+  }
+ }
+}

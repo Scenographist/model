@@ -6,17 +6,19 @@ or a tool that is not on the list. The parser checks the result again and takes
 nothing on trust, because an answer may come from elsewhere.
 """
 
+from __future__ import annotations
+
 import itertools
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
-
-import torch
-from torch import Tensor
+from typing import TYPE_CHECKING, Any
 
 from ..canonical import Json, canonical, parse_json
 from ..errors import Refusal, need
 from .tools import TOOLS, FrozenScene
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 END = 256
 VOCABULARY = 257
@@ -94,6 +96,8 @@ def build_tree(answers: Sequence[str]) -> Tree:
 def mask_logits(logits: Tensor, allowed: Sequence[int]) -> Tensor:
     """Minus infinity everywhere else. Refuses numbers that are not finite where a choice is made."""
     need(logits.shape == (VOCABULARY,) and len(allowed) > 0, "SHAPE_REFUSED", "one number for each byte and the end")
+    import torch  # noqa: PLC0415 - a planner without a model starts in a fraction of the time
+
     at = torch.tensor(allowed, dtype=torch.int64, device=logits.device)
     need(bool(torch.isfinite(logits[at]).all()), "NOT_FINITE", "a logit is not finite")
     return torch.full_like(logits, -torch.inf).index_copy(0, at, logits[at])
@@ -111,6 +115,8 @@ def decode(
     logits: Callable[[Sequence[int]], Tensor], prompt: Sequence[int], tree: Tree, max_tokens: int, check: Callable[[], None] = lambda: None
 ) -> Decoded:
     """Always takes the best permitted byte, the lowest one on a tie. Repeats exactly for equal logits."""
+    import torch  # noqa: PLC0415
+
     out: list[int] = []
     at, chosen = tree, 0
     while True:
