@@ -1,0 +1,64 @@
+# Independent evidence for the #386 dependency replacement, never an authority.
+name: Grant verifier
+on:
+  pull_request:
+    paths:
+      - 'native/grant-verifier/**'
+      - 'ml/**'
+      - '.github/native/uv.txt'
+      - '.github/workflows/grant-verifier.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'native/grant-verifier/**'
+      - 'ml/**'
+      - '.github/native/uv.txt'
+      - '.github/workflows/grant-verifier.yml'
+permissions:
+  contents: read
+concurrency:
+  group: grant-verifier-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+      - name: Validate lock and review actual crate licence metadata before compiling
+        working-directory: native/grant-verifier
+        shell: bash
+        run: |
+          rustup toolchain install
+          cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-metadata.json"
+          python3 check_licences.py < "$RUNNER_TEMP/grant-metadata.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Test native verifier
+        working-directory: native/grant-verifier
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo test --release --locked
+          cargo build --release --locked
+      - name: Install pinned uv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --no-deps --only-binary :all: --require-hashes -r .github/native/uv.txt
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Check both Python lockfiles without installing CUDA
+        working-directory: ml
+        run: |
+          uv lock --check
+          (cd profiles/cuda && uv lock --check)
+          uv sync --locked
+      - name: Exercise cross-language grant conformance
+        working-directory: ml
+        run: |
+          uv run --locked ruff check src/scenographist_ml/ranker/authority.py tests/ranker/test_authority.py
+          uv run --locked ruff format --check src/scenographist_ml/ranker/authority.py tests/ranker/test_authority.py
+          uv run --locked pytest tests/ranker/test_authority.py
