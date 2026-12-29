@@ -348,7 +348,6 @@ def main(argv: list[str] | None = None) -> int:
     faster.add_argument("--against", type=Path, help="the `ml/src` folder of an older checkout")
     faster.add_argument("--turns", type=int, default=2)
 
-
     glass = sub.add_parser("glass-ledger", help="ask the native program about every line of sight of those rooms, or check the committed ledger")
     glass.add_argument("--root", type=Path, default=Path(), help="the repository")
     glass.add_argument("--solver", type=Path, required=True, help="the program sceno-native")
@@ -391,7 +390,6 @@ def main(argv: list[str] | None = None) -> int:
                 out = _relational(args.root)
             case "optimize":
                 out = _optimize(args.root, args.against, args.turns)
-
 
             case "glass-ledger":
                 out = _glass(args.root, args.solver, args.solver_sha256, args.check)
