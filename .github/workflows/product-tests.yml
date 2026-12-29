@@ -2,15 +2,12 @@
 name: Product tests
 on:
   workflow_dispatch:
+  # Everything but prose. A list of folders forgets the next one: a change in src/ broke these tests, and nothing ran.
   pull_request:
-    paths:
-      - src/product/pin.ts
-      - contracts/product-lock.json
-      - scripts/product-tests.ts
-      - scripts/skips.ts
-      - scripts/skip-reporter.mjs
-      - contracts/testing/skips.v1.json
-      - .github/workflows/product-tests.yml
+    paths-ignore: ['docs/**', '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
 permissions:
   contents: read
 concurrency:
@@ -19,7 +16,7 @@ concurrency:
 jobs:
   product-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +27,23 @@ jobs:
       - run: npm ci
       # Before the product is there: what the normal check skips, against the list.
       - run: node bin/run.mjs scripts/skips.ts
+      # After that comparison: some tests need the Rust programs and the product together.
+      - if: hashFiles('native/Cargo.toml') != ''
+        working-directory: native
+        run: |
+          rustup toolchain install
+          cargo build --locked --release
+      # The planner and the readers in Python, for the tests that start them beside the product and the programs.
+      - if: hashFiles('ml/uv.lock') != ''
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --no-deps --only-binary :all: --require-hashes -r .github/native/uv.txt
+          (cd ml && "$RUNNER_TEMP/uv/bin/uv" sync --locked)
+          echo "SCENO_ML_PYTHON=$PWD/ml/.venv/bin/python" >> "$GITHUB_ENV"
+      # The workflow Native runs these with recorded answers. Here the solver itself answers, and has to say the same.
+      - if: hashFiles('native/crates/sceno-ffi/Cargo.toml') != '' && hashFiles('ml/src/scenographist_ml/planner/solver.py') != ''
+        working-directory: ml
+        run: SCENO_NATIVE="$PWD/../native/target/release/sceno-native" .venv/bin/python -m pytest tests/planner tests/brief tests/brief_comparison
       # Ubuntu 24.04 keeps ordinary users from making the namespaces that Bubblewrap needs.
       - run: |
           sudo apt-get update -q
