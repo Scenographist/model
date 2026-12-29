@@ -721,6 +721,27 @@
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
+   "file": "tests/native/layout-roundtrip.test.ts",
+   "tests": [
+    "the solver finds what a count by hand finds, and says what it did not prove"
+   ],
+   "groups": [
+    "the gallery with the product"
+   ],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/",
+    "the product was not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 290,
+   "status": "ran and passed with everything there, at pin 0c37690 and at the product's main 5fd3f6a, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests with the product (#220)"
+  },
+  {
    "file": "tests/native/layouts.test.ts",
    "tests": [
     "a planner in Python finds the same optimum by hand, and orders the layouts",

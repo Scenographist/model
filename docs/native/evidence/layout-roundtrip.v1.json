@@ -1,0 +1,243 @@
+{
+ "schema": "scenographist-model.layout-replay/v1",
+ "note": "Made by scripts/native-layout-replay.ts. The scene is made up, and the review is a fixture. Nothing here says that a place is safe.",
+ "product": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+ "question": "909bdf03e71b4e0e11771aa1fa47ef76b7d646cbc1b380352d6cc41e9da0d51a",
+ "offer": {
+  "contract": "scenographist-model.layout-offer/v1",
+  "scene": {
+   "projectId": "project-1",
+   "id": "gallery",
+   "revision": 7,
+   "sha256": "19de3d90c21a263278f5f077fb1006a9b1b93b3a56135a572d578019a5124efe"
+  },
+  "product": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "problem": "909bdf03e71b4e0e11771aa1fa47ef76b7d646cbc1b380352d6cc41e9da0d51a",
+  "status": "alternatives",
+  "open": null,
+  "offers": [
+   {
+    "id": "cand-a696498996aab60b",
+    "ops": [
+     {
+      "type": "move",
+      "id": "plinth",
+      "position": {
+       "x": -0.5,
+       "y": 0.5,
+       "z": 2
+      }
+     }
+    ],
+    "operationSha256": "a696498996aab60b21315731203fce438917ccbd163211b34c147993adc4dc52",
+    "layouts": [
+     {
+      "id": "alt-c7bc95cfb8d5",
+      "moves": [
+       {
+        "by": [
+         0,
+         -1.5
+        ],
+        "object": "plinth"
+       }
+      ],
+      "loss": 1.5,
+      "witnesses": [
+       "plinth"
+      ]
+     }
+    ],
+    "targets": {
+     "plinth": "7b570fb6"
+    }
+   },
+   {
+    "id": "cand-06bce74105173aa5",
+    "ops": [
+     {
+      "type": "move",
+      "id": "plinth",
+      "position": {
+       "x": 2.5,
+       "y": 0.5,
+       "z": 2
+      }
+     }
+    ],
+    "operationSha256": "06bce74105173aa54357e783c1161d9783e5393296145bbdc58a5ae682ece3e4",
+    "layouts": [
+     {
+      "id": "alt-d25b787f80b2",
+      "moves": [
+       {
+        "by": [
+         0,
+         1.5
+        ],
+        "object": "plinth"
+       }
+      ],
+      "loss": 1.5,
+      "witnesses": [
+       "plinth"
+      ]
+     }
+    ],
+    "targets": {
+     "plinth": "7b570fb6"
+    }
+   }
+  ],
+  "manual": []
+ },
+ "ranked": {
+  "decision": "rank",
+  "reason": null,
+  "order": [
+   "cand-06bce74105173aa5",
+   "cand-a696498996aab60b"
+  ],
+  "refused": [],
+  "unanswered": [],
+  "contextDigest": null
+ },
+ "preview": {
+  "status": "preview",
+  "id": "cand-06bce74105173aa5",
+  "ops": [
+   {
+    "type": "move",
+    "id": "plinth",
+    "position": {
+     "x": 2.5,
+     "y": 0.5,
+     "z": 2
+    }
+   }
+  ],
+  "diff": [
+   {
+    "id": "plinth",
+    "field": "position",
+    "before": {
+     "x": 1,
+     "y": 0.5,
+     "z": 2
+    },
+    "after": {
+     "x": 2.5,
+     "y": 0.5,
+     "z": 2
+    }
+   }
+  ],
+  "flags": [],
+  "bound": {
+   "projectId": "project-1",
+   "id": "gallery",
+   "revision": 7,
+   "sha256": "19de3d90c21a263278f5f077fb1006a9b1b93b3a56135a572d578019a5124efe",
+   "problem": "909bdf03e71b4e0e11771aa1fa47ef76b7d646cbc1b380352d6cc41e9da0d51a",
+   "layout": "alt-d25b787f80b2",
+   "operationSha256": "06bce74105173aa54357e783c1161d9783e5393296145bbdc58a5ae682ece3e4",
+   "witnesses": [
+    "plinth"
+   ],
+   "targets": {
+    "plinth": "7b570fb6"
+   }
+  }
+ },
+ "withoutReview": {
+  "status": "refused",
+  "code": "NOT_ASSESSED",
+  "reasons": [
+   "no assessment"
+  ]
+ },
+ "before": {
+  "revision": 7,
+  "sha256": "19de3d90c21a263278f5f077fb1006a9b1b93b3a56135a572d578019a5124efe",
+  "content": "af15a655a45897ddbb400d7cbb38417473176693acce7bcb47795a8c3d31666d"
+ },
+ "applied": {
+  "revision": 8,
+  "sha256": "751913d2727817eceed460334df24f87ebe081b1dccef81efc38a5ac2e79eaf3",
+  "content": "3d2088a5a27dd69a5b4c62e818903c1975d9a1bd5b40b24e77d50f9fcbf18bc9"
+ },
+ "undo": [
+  {
+   "type": "move",
+   "id": "plinth",
+   "position": {
+    "x": 1,
+    "y": 0.5,
+    "z": 2
+   }
+  }
+ ],
+ "undone": {
+  "revision": 9,
+  "sha256": "ce62259e951de045fb640f56e6da58010fcebf7829b2bbbcdbdd76381d1923b6",
+  "content": "af15a655a45897ddbb400d7cbb38417473176693acce7bcb47795a8c3d31666d"
+ },
+ "laterRevision": {
+  "status": "refused",
+  "code": "STALE",
+  "reasons": [
+   "the offer is about revision 7, and this is 8"
+  ]
+ },
+ "variants": [
+  {
+   "id": "impossible",
+   "status": "infeasible",
+   "open": null,
+   "problem": "8e2e3a890ef82fec323406b5b6a5949269bfe276935e4e40814d41af449cc28e",
+   "offers": 0,
+   "manual": []
+  },
+  {
+   "id": "short-move",
+   "status": "exhausted",
+   "open": "grid-tried",
+   "problem": "d90737e9366f1116f372baccb264a510dc49deca6715eea6776a3f0e535ef2f0",
+   "offers": 0,
+   "manual": []
+  },
+  {
+   "id": "unknown-height",
+   "status": "exhausted",
+   "open": "unmeasured",
+   "problem": "689c1f28ce72e8d10599e14518f5b8f3658507498125bea18b2647118f16486a",
+   "offers": 0,
+   "manual": []
+  },
+  {
+   "id": "unknown-scale",
+   "status": "cannot-measure",
+   "open": null,
+   "problem": "c3d712fb8a70c3f4709db92a31549f91320a4ffbbd3702bccaa2cd502fc14ac8",
+   "offers": 0,
+   "manual": []
+  },
+  {
+   "id": "cue",
+   "status": "alternatives",
+   "open": null,
+   "problem": "ecad1a0a253ca3da153076cba6fbb1cbaf72ab007cf2aec375f0daf815a2dfc4",
+   "offers": 0,
+   "manual": [
+    {
+     "layout": "alt-8fcdcf71dcba",
+     "reason": "CUE_SHIFT_HAS_NO_OPERATION"
+    },
+    {
+     "layout": "alt-a925a95b0906",
+     "reason": "CUE_SHIFT_HAS_NO_OPERATION"
+    }
+   ]
+  }
+ ]
+}

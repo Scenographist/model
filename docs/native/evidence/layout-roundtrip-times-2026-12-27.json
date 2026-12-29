@@ -1,0 +1,152 @@
+{
+ "schema": "scenographist-model.layout-roundtrip-times/v1",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "node": "v22.24.0",
+ "product": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+ "programSha256": "73faf0722202f721d46a533eda1e6a1e2d5254a24d77cfd81e2f41aa8edf252f",
+ "rows": [
+  {
+   "asked": 1,
+   "offered": 1,
+   "rounds": 40,
+   "bytes": {
+    "question": 1511,
+    "answer": 1173,
+    "offer": 713,
+    "sample": 2935
+   },
+   "ms": {
+    "solver process": {
+     "first": 7.44
+    },
+    "ranker process": {
+     "first": 77.259
+    },
+    "question": {
+     "first": 0.981,
+     "p50": 0.075,
+     "p95": 0.182
+    },
+    "layout.solve": {
+     "first": 22.23,
+     "p50": 18.914,
+     "p95": 30.433
+    },
+    "operations and ids": {
+     "first": 4.1,
+     "p50": 0.485,
+     "p95": 1.037
+    },
+    "masked list": {
+     "first": 0.198,
+     "p50": 0.07,
+     "p95": 0.144
+    },
+    "planner.rank": {
+     "first": 5.339,
+     "p50": 3.797,
+     "p95": 5.444
+    },
+    "preview, all checks": {
+     "first": 9.176,
+     "p50": 3.133,
+     "p95": 5.569
+    }
+   }
+  },
+  {
+   "asked": 16,
+   "offered": 16,
+   "rounds": 40,
+   "bytes": {
+    "question": 1512,
+    "answer": 4360,
+    "offer": 6012,
+    "sample": 4718
+   },
+   "ms": {
+    "solver process": {
+     "first": 4.55
+    },
+    "ranker process": {
+     "first": 76.728
+    },
+    "question": {
+     "first": 0.079,
+     "p50": 0.059,
+     "p95": 0.106
+    },
+    "layout.solve": {
+     "first": 19.312,
+     "p50": 18.609,
+     "p95": 29.958
+    },
+    "operations and ids": {
+     "first": 2.15,
+     "p50": 1.888,
+     "p95": 2.828
+    },
+    "masked list": {
+     "first": 0.061,
+     "p50": 0.068,
+     "p95": 0.122
+    },
+    "planner.rank": {
+     "first": 10.451,
+     "p50": 10,
+     "p95": 13.565
+    },
+    "preview, all checks": {
+     "first": 3.058,
+     "p50": 2.731,
+     "p95": 3.658
+    }
+   }
+  },
+  {
+   "asked": 128,
+   "offered": 128,
+   "rounds": 20,
+   "bytes": {
+    "question": 1513,
+    "answer": 28439,
+    "offer": 45676,
+    "sample": 18028
+   },
+   "rankerRefused": "SAMPLE_REFUSED: SAMPLE_REFUSED: candidates",
+   "ms": {
+    "solver process": {
+     "first": 3.419
+    },
+    "ranker process": {
+     "first": 64.574
+    },
+    "question": {
+     "first": 0.094,
+     "p50": 0.057,
+     "p95": 0.098
+    },
+    "layout.solve": {
+     "first": 19.579,
+     "p50": 20.224,
+     "p95": 33.51
+    },
+    "operations and ids": {
+     "first": 12.861,
+     "p50": 10.109,
+     "p95": 16.571
+    },
+    "masked list": {
+     "first": 0.083,
+     "p50": 0.104,
+     "p95": 0.157
+    },
+    "preview, all checks": {
+     "first": 2.473,
+     "p50": 2.821,
+     "p95": 3.374
+    }
+   }
+  }
+ ]
+}
