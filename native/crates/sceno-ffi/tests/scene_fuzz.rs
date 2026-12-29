@@ -1,7 +1,7 @@
 //! Damaged columns of a scene get an answer or a refusal, and never stop the program.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use sceno_ffi::frame::{DONE, Frame, Kind, REFUSED, Section};
-use sceno_ffi::ops::{SCENE_ASK, SCENE_CHANGES, answer};
+use sceno_ffi::ops::{SCENE_ASK, SCENE_CHANGES, SCENE_SIGHT, answer};
 use sceno_types::Limits;
 
 fn u32s(tag: u32, xs: &[u32]) -> Section {
@@ -76,6 +76,23 @@ fn damaged_revisions_never_stop_the_program() {
     let text = a.section(1).unwrap().as_text().unwrap();
     assert!(a.what == DONE && text.contains(r#""changes":[]"#), "{text}");
     damage(two, SCENE_CHANGES, 60_000);
+}
+/// The scene above without its questions, and one line through both boxes.
+fn lines() -> Vec<Section> {
+    let asked = r#"{"statements":[{"about":"object","id":"a","optics":"clear","basis":"authored","record":"r"},
+        {"about":"object","id":"b","optics":"opaque","basis":"measured","record":"r"}],
+        "lines":[{"from":[-4,0,0],"to":[9,0,0],"ends":[]},{"from":[-4,0,0],"to":[9,0,0],"ends":["b"]}]}"#;
+    let mut all: Vec<_> = scene().into_iter().filter(|s| s.tag != 23).collect();
+    all.push(Section::text(26, asked));
+    all
+}
+#[test]
+fn damaged_lines_never_stop_the_program() {
+    let a = answer(&Frame { what: SCENE_SIGHT, id: 1, steps: 100_000, sections: lines() }, &Limits::MAX);
+    let text = a.section(1).unwrap().as_text().unwrap();
+    assert!(a.what == DONE && text.contains(r#""verdict":"occluded""#), "{text}");
+    assert!(text.contains(r#""verdict":"visible""#), "{text}");
+    damage(lines, SCENE_SIGHT, 60_000);
 }
 fn damage(scene: fn() -> Vec<Section>, what: u32, times: usize) {
     let mut x = 224u64;
