@@ -11,7 +11,7 @@ export interface Section { readonly tag: number; readonly kind: SectionKind; rea
 export const text = (tag: number, s: string): Section => ({ tag, kind: 'text', data: new TextEncoder().encode(s) });
 
 /** Number of each operation, as the program lists it. */
-export const OPERATIONS = ['native.describe', 'mesh.digest', 'mesh.topology', 'mesh.solid', 'scene.ask', 'boxes.ask', 'layout.solve', 'layout.confirm', 'glb.read', 'scene.changes', 'plan.facts'] as const;
+export const OPERATIONS = ['native.describe', 'mesh.digest', 'mesh.topology', 'mesh.solid', 'scene.ask', 'boxes.ask', 'layout.solve', 'layout.confirm', 'glb.read', 'scene.changes', 'plan.facts', 'scene.sight'] as const;
 export type OperationName = (typeof OPERATIONS)[number];
 
 export const sectionTensor = (s: Section): Tensor => {
