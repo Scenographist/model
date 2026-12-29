@@ -10,11 +10,7 @@ const HEADER: usize = 8 + 44 + 64 + 4;
 const MAX_MESSAGE: usize = 2 * 1024 * 1024;
 
 fn verify_bytes(key: &[u8; 32], sig: &[u8; 64], message: &[u8]) -> bool {
-    VerifyingKey::from_bytes(key).is_ok_and(|public| {
-        public
-            .verify_strict(message, &Signature::from_bytes(sig))
-            .is_ok()
-    })
+    VerifyingKey::from_bytes(key).is_ok_and(|public| public.verify_strict(message, &Signature::from_bytes(sig)).is_ok())
 }
 
 fn verify_frame(frame: &[u8]) -> bool {
@@ -48,12 +44,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     let mut buffer = Vec::new();
-    if io::stdin()
-        .take((HEADER + MAX_MESSAGE + 1) as u64)
-        .read_to_end(&mut buffer)
-        .is_err()
-        || !verify_frame(&buffer)
-    {
+    if io::stdin().take((HEADER + MAX_MESSAGE + 1) as u64).read_to_end(&mut buffer).is_err() || !verify_frame(&buffer) {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
@@ -76,8 +67,8 @@ mod tests {
 
     #[test]
     fn rfc8032_vector_one_and_tampering() -> Result<(), &'static str> {
-        let key = hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
-            .ok_or("public key fixture")?;
+        let key =
+            hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a").ok_or("public key fixture")?;
         let sig = hex(concat!(
             "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155",
             "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
