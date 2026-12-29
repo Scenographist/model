@@ -43,16 +43,18 @@ export const opsDigest = (ops: unknown): string => digestJson(ops);
 
 /** One reference that somebody wrote down, with the permission to use it. */
 export async function contextFor(scene: GalleryScene, authority: () => Authority): Promise<{ context: SceneContext; cleared: () => boolean }> {
+  // The project and the scene are those of the document, so a scene that the product made itself works too.
+  const projectId = scene.projectId as string, id = scene.id as string;
   const file = tsv(COLUMNS, [syntheticRow('SYN-RES-001', { Claim: 'A plinth needs a walkway around it.' })]), policy = { decide: () => ({ allow: true, reason: 'ok' }) };
   const admission = { epoch: () => authority().epoch, check: () => ({ granted: true, epoch: authority().epoch, reason: 'ok' }) };
-  const report = reconcile({ ...manifest([{ id: 's0', bytes: file, over: { path: 'one.tsv' } }]), project: at.project }, { policy, principal: 'p', now: NOW, read: reader({ 'one.tsv': file }) });
+  const report = reconcile({ ...manifest([{ id: 's0', bytes: file, over: { path: 'one.tsv' } }]), project: projectId }, { policy, principal: 'p', now: NOW, read: reader({ 'one.tsv': file }) });
   const candidates = claimCandidates(report, { domain: 'research', classification: ['public'] }), answers = Object.fromEntries(PERMISSIONS.map((k) => [k, 'granted'])) as FilePermission['answers'];
-  const permissions = (): Permissions => ({ schema: 'sceno.model.research-permissions/v1', project: at.project, files: [{ sha256: sha256(file), answers, basis: 'CC0-1.0', decidedBy: 'person:someone', decidedAt: '2026-12-01T00:00:00Z', expiresAt: '2027-03-01T00:00:00Z', withdrawnAt: authority().withdrawn ? '2026-12-27T11:00:00Z' : null }] });
-  const { projection } = project(candidates, { project: at.project, principal: 'p', use: 'cite', fixture: true, policy, admission, records: recordsFrom(permissions, candidates, () => NOW), clock: () => NOW });
+  const permissions = (): Permissions => ({ schema: 'sceno.model.research-permissions/v1', project: projectId, files: [{ sha256: sha256(file), answers, basis: 'CC0-1.0', decidedBy: 'person:someone', decidedAt: '2026-12-01T00:00:00Z', expiresAt: '2027-03-01T00:00:00Z', withdrawnAt: authority().withdrawn ? '2026-12-27T11:00:00Z' : null }] });
+  const { projection } = project(candidates, { project: projectId, principal: 'p', use: 'cite', fixture: true, policy, admission, records: recordsFrom(permissions, candidates, () => NOW), clock: () => NOW });
   const gate = new ProjectionGate({ admission, clock: () => NOW, drop: () => undefined });
   gate.send(projection, () => null);
-  const built = await sceneContext({ scene: (await assistant(records({ live: scene }))).engine, epoch: () => authority().epoch, now: () => NOW, research: { projection, partly: new Set(), live: (d) => gate.live(d) } },
-    { principal: 'reader-1', projectId: at.project, sceneId: at.id, revision: { of: 'live', number: null }, purpose: 'plan', text: 'Does a plinth need a walkway?', locale: 'en' });
+  const built = await sceneContext({ scene: (await assistant(records({ live: scene, projectId, sceneId: id }))).engine, epoch: () => authority().epoch, now: () => NOW, research: { projection, partly: new Set(), live: (d) => gate.live(d) } },
+    { principal: 'reader-1', projectId, sceneId: id, revision: { of: 'live', number: null }, purpose: 'plan', text: 'Does a plinth need a walkway?', locale: 'en' });
   if (built.status !== 'ready') throw new Refusal('CONTEXT_REFUSED', built.reason);
   return { context: built.context, cleared: () => gate.live(projection.digest) };
 }
