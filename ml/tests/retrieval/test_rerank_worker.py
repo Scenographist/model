@@ -8,7 +8,7 @@ import pytest
 from scenographist_ml.canonical import canonical, digest_of
 from scenographist_ml.protocol import Answer, Job, Tensor
 from scenographist_ml.retrieval import rerank_worker
-from scenographist_ml.retrieval.rerank import Reranked
+from scenographist_ml.retrieval.rerank import Reranked, rerank
 
 from ..protocol.test_serve import Parent
 from .test_worker import CASES, ROOT
@@ -30,11 +30,10 @@ def test_last_batch_releases_neither_scores_nor_order(monkeypatch: pytest.Monkey
     }
     spec = json.loads((ROOT / "retrieval-rerank.v1.json").read_bytes())
     reached, release = Event(), Event()
-    original = rerank_worker.rerank
     clock = 1000
 
     def finish(*args: Any, **kwargs: Any) -> Reranked:
-        result = original(*args, **kwargs)
+        result = rerank(*args, **kwargs)
         reached.set()
         assert release.wait(5)
         return result
