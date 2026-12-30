@@ -41,7 +41,7 @@ What leaves the answer open is named in `why`:
 | `shape-not-known` | its box is no measurement, or sheared |
 | `withheld` | its material may not be seen by this reader |
 
-If anything was left out for the reader, `complete` is false and the best answer is `unknown`. The two `ends` are who looks and what is looked at; their own boxes hide nothing. Objects that are not shown or have no size are not on a line, as in `on-line`.
+If anything was left out for the reader, `complete` is false. A confirmed opaque blocker can still establish `occluded`. Otherwise the result is `unknown`. The two `ends` are who looks and what is looked at; their own boxes hide nothing. Objects that are not shown or have no size are not on a line, as in `on-line`.
 
 ## Limits
 
