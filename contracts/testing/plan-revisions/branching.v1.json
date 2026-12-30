@@ -1,0 +1,17 @@
+{
+  "evidence": "original synthetic persisted plan and independently authored observations",
+  "scene": {"id":"forest","revision":7},
+  "masterSeed":2026,
+  "steps":[
+    {"id":"layout","family":"layout","dependsOn":[],"slots":[{"name":"width","value":12,"source":"supplied"}]},
+    {"id":"props","family":"model3d","dependsOn":["layout"],"slots":[{"name":"subject","value":"a brass lantern","source":"supplied"}]},
+    {"id":"soundscape","family":"environment","dependsOn":[],"slots":[]},
+    {"id":"light","family":"lighting","dependsOn":["layout"],"slots":[]},
+    {"id":"still","family":"still","dependsOn":["props","light","soundscape"],"slots":[]}
+  ],
+  "expected":{
+    "initial":{"layout":"ready","props":"waiting","soundscape":"ready","light":"waiting","still":"waiting"},
+    "afterWidth":{"layout":"ready","props":"waiting","soundscape":"done","light":"waiting","still":"waiting"},
+    "keep":["soundscape"],"invalidate":["layout","props","light","still"],"missing":["width"]
+  }
+}
