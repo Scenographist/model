@@ -131,6 +131,17 @@ def test_a_withdrawal_while_the_model_writes_voids_the_plan() -> None:
         run(Script(BEST, then=lambda: clock.update(now=c.expires_at)), c, now=lambda: clock["now"])
 
 
+def test_only_an_explicit_current_decision_can_release_context_to_the_planner() -> None:
+    model = Script(BEST)
+
+    def unknown() -> Any:
+        return "unknown"
+
+    with refused("CONTEXT_WITHDRAWN"):
+        run(model, context(), live=unknown)
+    assert model.asked == []
+
+
 def test_a_context_that_does_not_fit_is_refused_and_not_cut() -> None:
     def long(v: Any) -> None:
         v["items"][1]["text"] = "plinth " * 3_000

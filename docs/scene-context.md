@@ -75,7 +75,7 @@ Asked about directly, a hidden object gives the same bundle as one that doesn't 
 - The context stands under `data` in the prompt, as JSON. It adds no tool, no edit and no rule. The planner's closed list of answers and its gate stay as they are.
 - The digest of the context becomes part of the model's digest in the plan, so a plan says what was read.
 - A context that isn't answerable, is about another revision than the task, or was made for another purpose never reaches the model.
-- Rights, scene and time are asked before and after every step of the model, and once more at the end. A withdrawal meanwhile voids the plan.
+- Rights, scene and time are asked before the first prompt, before and after every step of the model, and once more at the end. The live authority must explicitly return Boolean `true`. A withdrawal, authority exception or ambiguous value voids the plan.
 - A prompt over 16 KiB is refused. Nothing is cut without a word. Ask for a smaller budget.
 
 No planner model is admitted. The tests use a script in its place, so they show what a model would get and what stops it, and nothing about the quality of plans.
