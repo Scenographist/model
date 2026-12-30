@@ -24,7 +24,7 @@ const fromPython = () => (said ??= promisify(execFile)(python!, ['-B', `${root}s
 
 test('the solver finds what a count by hand finds, and says what it did not prove', { skip: noProgram || (python ? false : 'no python3 on this machine') }, async () => {
   const { byHand, variants } = await fromPython(), [gallery, ...rest] = variants;
-  assert.deepEqual(byHand, { feasible: 4, best: [[0, -1.5], [0, 1.5]], impossible: 0, 'short-move': 0 });
+  assert.deepEqual(byHand, { feasible: 4, best: [[0, -1.5], [0, 1.5]], impossible: 0, 'short-move': 0, 'route-only': 0 });
   assert.deepEqual([gallery!.status, gallery!.gridFeasible, gallery!.layouts.length], [cases.expect.status, cases.expect.gridFeasible, 2]);
   assert.deepEqual(new Set(gallery!.layouts.map((l) => (JSON.parse(l.operations!) as { position: unknown }[])[0]!.position)), new Set(cases.expect.order.map((e) => e.position)));
   assert.deepEqual(rest.map((v) => [v.id, v.status, v.open]), cases.variants.map((v) => [v.id, v.expect.status, v.expect.open]));

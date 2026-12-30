@@ -91,6 +91,7 @@ def by_hand(cases):
     return {
         'feasible': len(clear), 'best': [[0, z / 1000] for z in clear if abs(z) == least],
         'impossible': sum(abs(z) - 600 >= 3000 for z in range(-2000, 2001)), 'short-move': sum(abs(z) - 600 >= 900 for z in range(-1400, 1401)),
+        'route-only': sum(abs(z) - 500 >= 450 for z in range(-700, 701)),
     }
 
 

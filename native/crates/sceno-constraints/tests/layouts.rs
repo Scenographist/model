@@ -55,6 +55,29 @@ fn rooms(door: f64) -> PlanInput {
     }
 }
 const BODY: Footprint = Footprint { diameter: 0.9, margin: 0.0, height: Some(1.8) };
+
+#[test]
+fn near_tied_tradeoffs_do_not_form_a_cycle() {
+    let goals = ["a", "b", "c"].map(|id| Goal { id: id.into(), weight: 1.0, scale: 1.0, kind: GoalKind::Movement });
+    let a = [Some(0.0), Some(0.75e-9), Some(1.5e-9)];
+    let b = [Some(1.5e-9), Some(0.0), Some(0.75e-9)];
+    let c = [Some(0.75e-9), Some(1.5e-9), Some(0.0)];
+    for (first, second) in [(&a, &b), (&b, &c), (&c, &a)] {
+        assert!(!dominates(&goals, first, second));
+        assert!(!dominates(&goals, second, first));
+    }
+    assert!(dominates(&goals, &[Some(0.0); 3], &a));
+}
+
+#[test]
+fn sub_tolerance_improvements_keep_equivalent_layouts() {
+    let goals = [Goal { id: "move".into(), weight: 1.0, scale: 1.0, kind: GoalKind::Movement }];
+    let short = [Some(0.1e-9)];
+    let long = [Some(0.2e-9)];
+    assert!(!dominates(&goals, &short, &long));
+    assert!(!dominates(&goals, &long, &short));
+}
+
 const WAY: LimitKind = LimitKind::Passage { from: [1.0, 2.0], to: [7.0, 2.0], body: BODY };
 fn problem(input: PlanInput, freedoms: Vec<Freedom>, limits: Vec<LimitKind>) -> Problem {
     Problem {
@@ -373,6 +396,93 @@ fn hard_limits_win_over_goals() {
     );
 }
 
+/// Turned rectangles, triangles and boxes against moves in every direction. The answers come from the definition.
+#[test]
+fn what_stays_covered_and_the_way_out() {
+    let mut x = 230u64;
+    let mut next = |lo: f64, hi: f64| {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        lo + (hi - lo) * (x % 1_000_003) as f64 / 1_000_003.0
+    };
+    // On paper: a box of 4 by 2 that moves by up to 0.5 leaves 3 by 1, and one that moves by 1 leaves nothing.
+    let b = poly(rect(0.0, 0.0, 4.0, 2.0));
+    assert_eq!(b.core(0.5).unwrap().points(), rect(0.5, 0.5, 3.5, 1.5));
+    assert!(b.core(1.0).is_none() && b.core(f64::NAN).is_none() && b.core(-1.0).is_none());
+    // Its nearest way out of a box that covers its last 0.7 m is 0.7 m along x. Beside each other there is none.
+    assert!((b.depth(&poly(rect(3.3, -1.0, 6.0, 3.0))) - 0.7).abs() < 1e-12);
+    assert_eq!(b.depth(&poly(rect(4.0, 0.0, 5.0, 1.0))), 0.0);
+    let bent = poly(vec![[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0], [1.0, 2.0], [0.0, 2.0]]);
+    assert!(bent.core(0.01).is_none() && bent.depth(&b) == 0.0);
+    let (mut cores, mut deep) = (0, 0);
+    for round in 0..3000 {
+        let mut shape = || {
+            let (c, w, d, t) = ([next(-2.0, 2.0), next(-2.0, 2.0)], next(0.2, 3.0), next(0.2, 3.0), next(0.0, 7.0));
+            let corners = if round % 3 == 0 { vec![[-w, -d], [w, -d], [0.0, d]] } else { rect(-w, -d, w, d) };
+            let (s, k) = t.sin_cos();
+            poly(corners.iter().map(|p| [c[0] + k * p[0] - s * p[1], c[1] + s * p[0] + k * p[1]]).collect())
+        };
+        let (a, b) = (shape(), shape());
+        let by = next(0.0, 1.5);
+        if let Some(core) = a.core(by) {
+            cores += 1;
+            for k in 0..16 {
+                let (s, c) = (f64::from(k) * std::f64::consts::TAU / 16.0).sin_cos();
+                let there = a.moved([by * c, by * s]);
+                assert!(core.points().iter().all(|p| there.distance(*p) < 1e-8 || there.overlaps(&poly(near(p)))));
+            }
+        }
+        let out = a.depth(&b);
+        assert_eq!(out > 0.0, a.overlaps(&b));
+        if out > 1e-6 {
+            deep += 1;
+            let way = |far: f64, k: u32| {
+                let (s, c) = (f64::from(k) * std::f64::consts::TAU / 720.0).sin_cos();
+                a.moved([far * c, far * s]).overlaps(&b)
+            };
+            // Nowhere out a little before, and out in one direction a little after.
+            assert!((0..720).all(|k| way(out * 0.9999 - 1e-8, k)), "{a:?} {b:?}");
+            assert!((0..720).any(|k| !way(out * 1.001 + 1e-8, k)), "{a:?} {b:?}");
+        }
+    }
+    assert!(cores > 800 && deep > 1000, "{cores} {deep}");
+}
+/// A very small box around a point.
+fn near(p: &P2) -> Vec<P2> {
+    rect(p[0] - 1e-9, p[1] - 1e-9, p[0] + 1e-9, p[1] + 1e-9)
+}
+/// What a move that is too short cannot do is proved, and one that is just long enough is not refused.
+#[test]
+fn a_move_that_is_too_short_is_proved() {
+    let far = |max_move: f64, first: Vec<P2>, min: f64| {
+        let mut input = rooms(1.2);
+        input.solids = vec![wall("lamp", rect(1.9, 1.9, 2.1, 2.1)), solid("plinth", first)];
+        let slide = Freedom::Slide { object: 1, zone: poly(rect(0.0, 0.0, 8.0, 4.0)), max_move };
+        let out = answer(&problem(input, vec![slide], vec![LimitKind::Separation { objects: [1, 0], min }]));
+        assert_eq!(out.status == Status::Infeasible, out.conflicts.iter().any(|c| c.why == Why::TooClose));
+        out.status == Status::Infeasible
+    };
+    // The plinth of 1 m stands around the lamp of 0.2 m: 0.5 + 0.1 to get out, and 0.9 m more.
+    let around = rect(1.5, 1.5, 2.5, 2.5);
+    assert!(far(1.4999, around.clone(), 0.9));
+    assert!(!far(1.5, around, 0.9));
+    // Beside each other with 0.4 m between them.
+    let beside = rect(2.5, 1.5, 3.5, 2.5);
+    assert!(far(0.4999, beside.clone(), 0.9));
+    assert!(!far(0.5, beside, 0.9));
+    // A visitor of 0.9 m walks along z = 2. The plinth there would have to move by 0.95 m. If it may move by 0.4 m, its
+    // middle of 0.2 m stays covered. If it may move by 0.6 m, nothing does. That is not enough either, and is not proved.
+    let walk = |max_move: f64| {
+        let mut input = rooms(1.2);
+        input.routes = vec![Route { id: "walk".into(), points: vec![[1.0, 2.0], [7.0, 2.0]] }];
+        let slide = Freedom::Slide { object: 2, zone: poly(rect(0.0, 0.0, 8.0, 4.0)), max_move };
+        let out = answer(&problem(input, vec![slide], vec![LimitKind::Route { route: 0, body: BODY }]));
+        (out.status, out.conflicts.first().map(|c| c.names.clone()))
+    };
+    assert_eq!(walk(0.4), (Status::Infeasible, Some(vec![Name::Solid(2)])));
+    assert_eq!(walk(0.6), (Status::Exhausted, None));
+}
 #[test]
 fn what_no_place_can_give_is_infeasible() {
     let far = |min| {
