@@ -1,0 +1,11 @@
+{
+  "operation": "mesh.solid",
+  "volumeM3": 24.0,
+  "errorM3": 5.329070518200819E-15,
+  "oracleM3": 24,
+  "programSha256": "5528bf9c67285e42fe17262cd12eccea1f391e2b04740958a7cb5811a024679b",
+  "requestSha256": "c96f95bc8252b8f356572f5181ce5acdffa94fa825fc382c3d5a621d683d3976",
+  "responseSha256": "3b2291a0903074bc685e061e0aa264375ff7e4c3777f2c352e955e51663e51dc",
+  "steps": 358,
+  "evidence": "independent synthetic closed box"
+}
