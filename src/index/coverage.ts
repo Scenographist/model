@@ -31,6 +31,10 @@ export interface CoverageReport {
   readonly excluded: ReferenceSet["excluded"];
 }
 
+const LANGUAGE_SUFFIX: Readonly<Record<ReferenceSet["files"][number]["language"], RegExp>> = {
+  ts: /\.[mc]?ts$/, tsx: /\.tsx$/, js: /\.(?:[mc]?js|jsx)$/, python: /\.py$/, sql: /\.sql$/,
+};
+
 export function measureCoverage(index: SymbolIndex, reference: ReferenceSet): CoverageReport {
   if (reference.contract !== REFERENCE_CONTRACT) throw new Refusal("invalid-reference", `expected ${REFERENCE_CONTRACT}`);
   if (reference.commit !== index.commit) throw new Refusal("stale-coverage", `the reference is for ${reference.commit}, the index is at ${index.commit}`);
@@ -45,6 +49,9 @@ export function measureCoverage(index: SymbolIndex, reference: ReferenceSet): Co
     seen.add(f.path);
     const mine = files.get(f.path);
     if (mine?.blob !== f.blob) throw new Refusal("blob-mismatch", `the reference read another version of ${f.path}`, { path: f.path });
+    if (!Object.hasOwn(LANGUAGE_SUFFIX, f.language) || !LANGUAGE_SUFFIX[f.language].test(f.path)) {
+      throw new Refusal("invalid-reference", `the reference language does not match ${f.path}`, { path: f.path });
+    }
     // Name and line together, each index row used once. Members of a class are not part of the denominator.
     const left = new Map<string, number>();
     for (const d of mine.interfaces) if (d.kind !== "method") left.set(`${d.name}\0${d.line}`, (left.get(`${d.name}\0${d.line}`) ?? 0) + 1);
@@ -69,7 +76,7 @@ export function measureCoverage(index: SymbolIndex, reference: ReferenceSet): Co
 export interface CoverageGate { readonly level: "L1"; readonly open: boolean; readonly reasons: readonly string[] }
 /** L1 opens at 90% in every language, for this commit, against a reference that somebody else reviewed. */
 export function gateCoverage(index: SymbolIndex, report: CoverageReport, floor = 0.9): CoverageGate {
-  if (floor < 0.9 || floor > 1) throw new Refusal("invalid-limit", "the floor cannot be below 0.9");
+  if (!Number.isFinite(floor) || floor < 0.9 || floor > 1) throw new Refusal("invalid-limit", "the floor must be between 0.9 and 1");
   const reasons: string[] = [];
   if (report.commit !== index.commit) reasons.push(`the measurement is for ${report.commit}`);
   if (!report.reviewedBy) reasons.push("the reference set has no independent reviewer");

@@ -97,6 +97,10 @@ Three-room exhibition, revision 7, 0.9 m body, with the real checks:
 
 ## Rights
 
+The reader checks the revisions, records and permission decisions again before
+releasing an answer or choices derived from them. If a route check finishes
+after a permission change, its witness and any affected choices are discarded.
+
 Each record and named thing is asked for with `mayRead`. Facts about a hidden thing are
 hidden with it. If a doorway answer depends on something hidden, it is refused with
 `evidence-withheld`. That does tell the reader that something they may not see matters; the

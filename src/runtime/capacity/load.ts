@@ -8,7 +8,7 @@ import { digestJson } from '../../core/digest.ts';
 import { validate } from '../../core/json-schema.ts';
 import { ManualClock } from '../../core/clock.ts';
 import { Refusal } from '../../core/refusal.ts';
-import { CapacityGate, LEVELS, type Demand, type Models, type Policy } from './gate.ts';
+import { CapacityGate, LEVELS, projectKey, type Demand, type Models, type Policy, type QueueExperiment } from './gate.ts';
 import { MemoryLedger, type MemoryHold } from './ledger.ts';
 
 export const PLAN_SCHEMA = 'sceno.model.capacity-plan/v1', RECEIPT_SCHEMA = 'sceno.model.capacity-receipt/v1';
@@ -53,8 +53,22 @@ export function spread(values: readonly number[]): Spread {
 /** Jain's index: 1 when all got the same share of what they asked for, 1/n when one got everything. */
 export const fairness = (shares: readonly number[]): Observed => { const sum = shares.reduce((a, b) => a + b, 0), squares = shares.reduce((a, b) => a + b * b, 0); return squares > 0 ? available((sum * sum) / (shares.length * squares)) : unavailable('nobody got anything'); };
 
-type Kind = 'interactive' | 'engineering' | 'embedding' | 'geometry' | 'render';
-interface Item { readonly at: number; readonly id: string; readonly kind: Kind; readonly project: string; readonly prompt: number; readonly output: number; readonly job: Job; readonly cancelAfter: number | null }
+export type Kind = 'interactive' | 'engineering' | 'embedding' | 'geometry' | 'render';
+export interface Item { readonly at: number; readonly id: string; readonly kind: Kind; readonly project: string; readonly prompt: number; readonly output: number; readonly job: Job; readonly cancelAfter: number | null }
+export interface Trial {
+  readonly id: string; readonly tenant: string; readonly kind: Kind; readonly outcome: 'completed' | 'cancelled' | 'refused';
+  readonly reason: string | null; readonly queueMs: number | null; readonly loadMs: number | null;
+  readonly prefillMs: number | null; readonly executionMs: number | null; readonly firstTextMs: number | null;
+  readonly reservedHighWaterBytes: number;
+}
+export interface Contention {
+  readonly items: readonly Item[];
+  readonly experiment?: QueueExperiment;
+  readonly rateAt: (at: number) => number;
+  readonly repeatedPrefix: ReadonlySet<string>;
+  readonly revocations: readonly { readonly tenant: string; readonly at: number }[];
+  readonly observe: (trial: Trial) => void;
+}
 export interface Cell {
   readonly contextTokens: number; readonly concurrency: number; readonly load: number; readonly state: 'simulated' | 'refused'; readonly reason: string | null; readonly withinLimits: boolean | null;
   readonly offered: number; readonly completed: number; readonly cancelled: number; readonly refused: Readonly<Record<string, number>>; readonly refusedShare: number;
@@ -87,7 +101,7 @@ export function arrivals(plan: CapacityPlan, contextTokens: number, load: number
 export const modelBytes = (plan: CapacityPlan, contextTokens: number, lanes: number): number =>
   plan.model.weightsBytes + kvCacheBytes({ kind: 'declared', bytesPerToken: plan.model.kvBytesPerToken, fixedBytesPerSequence: 0 }, contextTokens, lanes) + plan.model.workspaceBytes;
 
-export function simulate(plan: CapacityPlan, contextTokens: number, concurrency: number, load: number): Cell {
+export function simulate(plan: CapacityPlan, contextTokens: number, concurrency: number, load: number, contention?: Contention): Cell {
   const { machine, model, policy: p } = plan, usable = (n: number): number => Math.floor(n * (1 - machine.reserveShare)), clock = new ManualClock(0);
   const unified = machine.deviceBytes === 0, stores: Record<string, number> = unified ? { shared: usable(machine.hostBytes) } : { host: usable(machine.hostBytes), device: usable(machine.deviceBytes) };
   const ledger = new MemoryLedger({ stores, storeOf: unified ? { cpu: 'shared', accelerator: 'shared' } : { cpu: 'host', accelerator: 'device' } }), bytes = modelBytes(plan, contextTokens, concurrency);
@@ -97,27 +111,41 @@ export function simulate(plan: CapacityPlan, contextTokens: number, concurrency:
   let loads = 0, uses = 0;
   const policy: Policy = { units: { cores: machine.cores, accelerator: machine.acceleratorPlaces * concurrency }, all: { running: p.running, waiting: p.waiting }, project: { running: p.projectRunning, waiting: p.projectWaiting, share: p.projectShare }, agingMs: p.agingMs };
   const models: Models = { isWarm: (k) => house.get(k)?.ready ?? false, idleBytes: (store) => (store === home ? idle().reduce((n, [, h]) => n + h.bytes, 0) : 0), makeRoom: (_store, n, done) => { room(n); done(); } };
-  const items = arrivals(plan, contextTokens, load), waits: Record<Kind, number[]> = { interactive: [], engineering: [], embedding: [], geometry: [], render: [] }, firstText: number[] = [], refused: Record<string, number> = {}, starts = new Map<string, number>(), asked = new Map<string, number>(), got = new Map<string, number>();
+  const items = contention?.items ?? arrivals(plan, contextTokens, load), waits: Record<Kind, number[]> = { interactive: [], engineering: [], embedding: [], geometry: [], render: [] }, firstText: number[] = [], refused: Record<string, number> = {}, starts = new Map<string, number>(), asked = new Map<string, number>(), got = new Map<string, number>();
   let completed = 0, cancelled = 0, tokens = 0, writing = 0;
   const none = { offered: items.length, completed, cancelled, completedPerMinute: 0, outputTokensPerSecond: 0, waitMs: { interactive: spread([]), engineering: spread([]), embedding: spread([]), geometry: spread([]), render: spread([]) }, firstTextMs: spread([]), usableBytes: stores, fairness: unavailable('nothing ran'), doubleStarts: 0, heldAfterwards: 0 };
   // No text could ever be answered, so the rest would say nothing about this size.
   if (bytes > ledger.total(home) * p.projectShare) return { contextTokens, concurrency, load, state: 'refused', reason: 'a model with so many whole contexts is larger than one project may have', withinLimits: null, ...none, modelLoads: 0, refused: {}, refusedShare: 1, peakBytes: { needed: bytes } };
-  const gate = new CapacityGate({ clock, policy, ledger, models }), sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b) => a + b, 0);
+  const gate = new CapacityGate({ clock, policy, ledger, models, ...(contention?.experiment ? { experiment: contention.experiment } : {}) }), sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b) => a + b, 0);
+  const revoked = new Set<string>();
+  for (const change of contention?.revocations ?? []) clock.after(change.at, () => { revoked.add(change.tenant); gate.recheck(); });
   for (const it of items) clock.after(it.at, () => {
     const { job, kind } = it, isText = it.output > 0, demand: Demand = { units: { cores: job.cores, ...(isText || kind === 'embedding' ? { accelerator: 1 } : {}) }, memory: [{ device: 'cpu', bytes: job.bytes }], model: isText ? { key: it.project, device: 'accelerator', bytes, lanes: concurrency } : null };
+    const scope = contention ? { tenant: it.project, project: 'fixture-desk' } : { tenant: 'fixture', project: it.project };
+    const allowed = (): Refusal | null => revoked.has(it.project) ? new Refusal('ADMISSION_REVOKED', 'the synthetic permission ended') : null;
+    let active = false, leftEarly = false;
+    let queueMs: number | null = null, loadMs: number | null = null, prefillMs: number | null = null, executionMs: number | null = null, firstTextMs: number | null = null, reservedHighWaterBytes = 0;
+    const note = (outcome: Trial['outcome'], reason: string | null): void =>
+      contention?.observe({ id: it.id, tenant: it.project, kind, outcome, reason, queueMs, loadMs, prefillMs, executionMs, firstTextMs, reservedHighWaterBytes });
+    const refusedAs = (code: string): void => { refused[code] = (refused[code] ?? 0) + 1; note('refused', code); };
     // The fastest that it can be: alone.
     const alone = isText ? Math.round((it.prompt / model.readTokensPerSecond + it.output / model.writeTokensPerSecond) * 1000) : job.ms;
     asked.set(it.project, (asked.get(it.project) ?? 0) + 1);
-    const back = gate.enter({ id: it.id, scope: { tenant: 'fixture', project: it.project }, level: job.level, demand, deadline: clock.now() + job.deadlineMs, expectedMs: alone }, {
-      refuse: ({ code }) => { if (code === 'CANCELLED') cancelled++; else refused[code] = (refused[code] ?? 0) + 1; },
+    const back = gate.enter({ id: it.id, scope, level: job.level, demand, deadline: clock.now() + job.deadlineMs, expectedMs: alone, ...(contention ? { allowed } : {}) }, {
+      refuse: ({ code }) => {
+        queueMs ??= clock.now() - it.at;
+        if (code === 'CANCELLED') { cancelled++; note('cancelled', code); } else refusedAs(code);
+      },
       start: (hold) => {
+        active = true;
         starts.set(it.id, (starts.get(it.id) ?? 0) + 1);
         waits[kind].push(hold.waitedMs);
+        queueMs = hold.waitedMs;
         const own = isText ? house.get(it.project) : undefined;
         if (own) { own.users++; own.used = ++uses; }
         if (isText && !own) {
           room(bytes);
-          const h = ledger.take(JSON.stringify(['fixture', it.project]), 'accelerator', bytes);
+          const h = ledger.take(projectKey(scope), 'accelerator', bytes);
           if (!h) throw new Error('the gate let a model in that has no room');
           const fresh = { hold: h, ready: false, users: 1, used: ++uses };
           house.set(it.project, fresh);
@@ -127,16 +155,37 @@ export function simulate(plan: CapacityPlan, contextTokens: number, concurrency:
         }
         go(0);
         function go(loading: number): void {
+          loadMs = loading;
+          if (contention) reservedHighWaterBytes = Object.keys(stores).reduce((n, store) => n + ledger.heldBy(store, projectKey(scope)), 0);
+          const finish = (): void => {
+            active = false;
+            if (isText) house.get(it.project)!.users--;
+            const gone = allowed();
+            if (gone) refusedAs(gone.code);
+            else if (leftEarly) { cancelled++; note('cancelled', 'CANCELLED'); }
+            else { completed++; tokens += it.output; got.set(it.project, (got.get(it.project) ?? 0) + 1); note('completed', null); }
+            hold.release();
+          };
+          if (contention && (allowed() || leftEarly)) { finish(); return; }
           if (isText) writing++;
           // Each answer at the same time makes the others slower. Taken once, at its start.
-          const slower = isText ? 1 + model.slowdownPerLane * (writing - 1) : 1, reading = (it.prompt / model.readTokensPerSecond) * 1000 * slower;
-          if (isText) clock.after(Math.round(reading), () => { firstText.push(hold.waitedMs + loading + Math.round(reading)); });
-          clock.after(Math.round(alone * slower), () => { completed++; tokens += it.output; if (isText) { writing--; house.get(it.project)!.users--; } got.set(it.project, (got.get(it.project) ?? 0) + 1); hold.release(); });
+          const slower = (isText ? 1 + model.slowdownPerLane * (writing - 1) : 1) / (contention?.rateAt(clock.now()) ?? 1);
+          const promptMs = it.prompt / model.readTokensPerSecond * 1000;
+          const saved = contention?.repeatedPrefix.has(it.id) && own ? promptMs * 0.4 : 0;
+          const reading = Math.round((promptMs - saved) * slower);
+          if (isText) clock.after(reading, () => {
+            if (leftEarly || allowed()) return;
+            prefillMs = reading;
+            firstTextMs = hold.waitedMs + loading + reading;
+            firstText.push(firstTextMs);
+          });
+          executionMs = Math.round((alone - saved) * slower);
+          clock.after(executionMs, () => { if (isText) writing--; finish(); });
         }
       },
     });
     // Whoever leaves while it runs is not counted apart: it holds its place until it has ended.
-    if (it.cancelAfter !== null) clock.after(it.cancelAfter, back);
+    if (it.cancelAfter !== null) clock.after(it.cancelAfter, () => { back(); if (contention && active) leftEarly = true; });
   });
   const end = (plan.minutes + plan.drainMinutes) * 60_000;
   clock.advance(end);

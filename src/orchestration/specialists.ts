@@ -174,6 +174,12 @@ export interface TeamRequest {
   readonly paths?: readonly string[];
   readonly evidence: readonly EvidenceKind[];
 }
+/** An optional projection supplied by the control plane, outside the issue text. */
+export interface RoutingScope {
+  readonly operation: 'inspect' | 'propose-patch' | 'external-change';
+  readonly environment: 'projection' | 'synthetic-worktree' | 'external';
+  readonly paths: readonly string[];
+}
 export type Decline = 'invalid-request' | 'no-expertise' | 'low-confidence' | 'several-areas' | 'needs-a-person' | 'insufficient-evidence' | 'no-paths' | 'may-not-write';
 export type Routing =
   | { readonly outcome: 'specialist'; readonly specialist: string; readonly functions: readonly string[]; readonly tools: readonly Tool[]; readonly basis: 'paths' | 'words'; readonly confidence: number;
@@ -278,12 +284,18 @@ const needsAuthority = (text: string): string[] => {
 };
 
 /** Finds who can be asked, or says why a person has to look. It reads the request and nothing else, and starts nothing. */
-export function route(request: TeamRequest): Routing {
+export function route(request: TeamRequest, scope?: RoutingScope): Routing {
   const person = (reason: Decline, detail: string, candidates: readonly string[] = []): Routing => ({ outcome: 'person', reason, detail, candidates });
   const { wants, paths = [], evidence } = request;
   // A line break in the middle may not hide a danger.
   const text = typeof request.text === 'string' ? request.text.replace(/\s+/g, ' ') : '';
   if (!text.trim() || request.text.length > 4_000 || !Array.isArray(paths) || !['answer', 'patch'].includes(wants) || paths.length > 200 || paths.some((p) => typeof p !== 'string' || !p || p.split('/').some((part, i, all) => part === '..' || part === '.' || (part === '' && i < all.length - 1))) || !Array.isArray(evidence) || evidence.some((e) => !EVIDENCE.includes(e))) return person('invalid-request', 'text, wish, paths or evidence');
+  if (scope !== undefined) {
+    const operation = wants === 'answer' ? 'inspect' : 'propose-patch';
+    if (!scope || scope.operation !== operation || !['projection', 'synthetic-worktree', 'external'].includes(scope.environment)
+      || (wants === 'patch' && scope.environment !== 'synthetic-worktree')) return person('needs-a-person', 'the authorized operation does not cover this request');
+    if (!Array.isArray(scope.paths) || !paths.every((path) => scope.paths.includes(path))) return person('needs-a-person', 'a path is outside the authorized projection');
+  }
   const orders = needsAuthority(text);
   if (orders.length) return person('needs-a-person', orders.join('; '));
   // The other way round: an order whose verb nobody put on the list of what a specialist may do.

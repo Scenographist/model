@@ -153,7 +153,7 @@ export class RetrievalEngine {
     return scope;
   }
 
-  #rank(scope: Scope, query: Query): Ranked {
+  #rank(scope: Scope, query: Query, epoch: number): Ranked | null {
     const { arms, reranker, minimumCoverage, minimumSupport, minimumSimilarity } = this.#o, depth = 50;
     const exact = arms.includes("exact") ? exactRanking(scope.chunks, query.text) : [];
     const near = scope.vector?.search(query.text, depth, minimumSimilarity) ?? [];
@@ -163,7 +163,9 @@ export class RetrievalEngine {
     const fused = fuse([...(exact.length ? [exact] : []), ...others]);
     let rest = fused.filter((id) => !exact.includes(id));
     if (reranker) {
-      const pool = rest.slice(0, 20), order = reranker.order(query.text, pool.map((id) => this.#byId.get(id) as Chunk));
+      const pool = rest.slice(0, 20), rows = pool.map((id) => this.#byId.get(id) as Chunk);
+      if (this.#epochNow() !== epoch || !this.#artifactAllowed(reranker.artifactDigest, query, epoch) || !rows.every((c) => this.#mayUse(c, query, epoch))) return null;
+      const order = reranker.order(query.text, rows);
       requireThat(order.length === pool.length && new Set(order).size === pool.length && order.every((id) => pool.includes(id)), "reranker-changed-the-set");
       rest = [...order, ...rest.slice(20)];
     }
@@ -181,26 +183,26 @@ export class RetrievalEngine {
     const epoch = this.#epochNow();
     if (epoch === null || query.purpose === "training") return NOTHING;
     const { embedder, reranker, arms } = this.#o;
-    if ((arms.includes("vector") && !this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) ||
-        (reranker && !this.#artifactAllowed(reranker.artifactDigest, query, epoch))) return NOTHING;
+    const artifactsLive = (): boolean => (!arms.includes("vector") || this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) &&
+      (!reranker || this.#artifactAllowed(reranker.artifactDigest, query, epoch));
+    if (!artifactsLive()) return NOTHING;
     const usable = this.#chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
     if (!usable.length) return NOTHING;
     // A filter narrows the search. It never hides that somebody disagrees with a result.
     const versions = this.#chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
     const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text, versions.map((c) => c.id).sort(byText)]);
-    let ranked = this.#answers.get(key);
-    if (!ranked) {
-      const { ids, support } = this.#rank(this.#scope(scopeKey, usable), query);
-      ranked = { ids: this.#withDisputes(ids, versions), support };
+    const cached = this.#answers.get(key), calculated = cached ?? this.#rank(this.#scope(scopeKey, usable), query, epoch);
+    if (!calculated) return NOTHING;
+    const ranked = cached ?? { ids: this.#withDisputes(calculated.ids, versions), support: calculated.support };
+    // Even a record that was never returned can affect corpus statistics and the order.
+    if (this.#epochNow() !== epoch || !artifactsLive() || ![...new Set([...usable, ...versions])].every((c) => this.#mayUse(c, query, epoch))) return NOTHING;
+    const hits = this.#present(ranked.ids, limit, epoch);
+    if (this.#epochNow() !== epoch) return NOTHING;
+    if (!cached) {
       if (this.#answers.size >= this.#o.cacheSize) this.#answers.delete(this.#answers.keys().next().value as string);
       this.#answers.set(key, ranked);
     }
-    const { ids, support } = ranked;
-    // Second check, against the epoch as it is now. If anything moved while ranking, nothing is returned:
-    // ranks computed under withdrawn permissions are themselves derived from them.
-    if (this.#epochNow() !== epoch || !ids.every((id) => this.#mayUse(this.#byId.get(id) as Chunk, query, epoch))) return NOTHING;
-    const hits = this.#present(ids, limit, epoch);
-    return this.#epochNow() === epoch && hits.length ? { status: "found", support, hits } : NOTHING;
+    return hits.length ? { status: "found", support: ranked.support, hits } : NOTHING;
   }
 
   /** A disputed claim brings every version the caller may see, directly behind the first one that ranked. */

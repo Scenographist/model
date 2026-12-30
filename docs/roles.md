@@ -180,3 +180,10 @@ The tests run it on a synthetic repository with scripted models. Retrieval, sand
 | `independent-review`: replay and challenge of a patch | – | – | read_repo, search_repo, read_receipt, run_tests | shared-text | task; patch-and-base | verdict bound to patch and base | strict-sandbox | testing | independent-reviewer | defects found before a person did |
 | `infrastructure-security`: trust boundaries, isolation and dependencies | – | security | read_repo, search_repo, read_receipt | shared-text | task; pinned-commit | findings | no-execution | – | human | confirmed findings over reported findings |
 | `documentation`: evidence records | – | – | read_repo, search_repo, read_receipt | none | task; receipts | redacted packet | no-execution | independent-review | human | claims with a receipt |
+
+The engineering workflow accepts an optional scope supplied by its control plane.
+It specifies the operation, environment, and exact paths. Inspection can use a
+scoped projection. A patch proposal needs the synthetic worktree environment
+and every requested path in scope. An external change or out-of-scope path goes
+to a person before topic scoring. Issue text can only narrow the route. A route
+still requires the existing role qualification, lease, tool and review checks.

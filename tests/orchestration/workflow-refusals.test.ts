@@ -1,12 +1,32 @@
 // The same workflow where something is wrong: a test that proves nothing, a changed port, an odd answer, other evidence.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { systemClock } from '../../src/core/clock.ts';
 import { LIMITS, work } from '../../src/orchestration/index.ts';
 import type { Issue, Plan, Ports } from '../../src/orchestration/index.ts';
 import { sha256 } from '../../src/policy/index.ts';
 import { FIXED, REGRESSION, TEST } from '../execution/helpers.ts';
 import { needsProduct } from '../product/support.ts';
 import { rig } from './workflow-rig.ts';
+
+test('an out-of-scope operation stops before the workflow dispatches a tool', async () => {
+  const unexpected = () => assert.fail('an out-of-scope request must not reach a port');
+  const issue: Issue = { id: 'outside', text: 'Correct the geometry calculation.', baseSha: 'a'.repeat(40), paths: ['shared/lens/geometry.ts'], tests: [], component: 'geometry' };
+  const { run, patch, receipt } = await work({
+    clock: systemClock,
+    stopped: () => false,
+    routingScope: { operation: 'external-change', environment: 'external', paths: [] },
+    authorize: unexpected,
+    vouched: unexpected,
+    ask: unexpected,
+    recall: unexpected,
+    research: unexpected,
+    plan: unexpected,
+    repair: unexpected,
+    engineering: { submit: unexpected, issued: unexpected },
+  }, issue);
+  assert.deepEqual([run.outcome, run.reason, run.steps.map(({ step }) => step), patch, receipt], ['declined', 'needs-a-person', ['route'], null, null]);
+});
 
 test('the test that a plan brings has to fail first', needsProduct, async () => {
   const s = await rig();

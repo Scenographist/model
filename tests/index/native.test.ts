@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -146,6 +147,36 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
     const ts = { ...records[0]!, path: "src/a.ts" }, py = { ...records[0]!, symbol: "stale" };
     assert.deepEqual(mergeRecords([ts, py], records).map((r) => r.symbol), ["weld", "weld", "key", "main", "work", "work.id"]);
     assert.throws(() => mergeRecords([], [ts]), code("two-sources"));
+  });
+  await t.test("the measured input includes every native language and reports oversized files separately", async () => {
+    const revision = repo.commit({
+      "gpu/render.frag": "float shade() { return 1.0; }\n",
+      "gpu/kernel.wgsl": "const LIMIT: i32 = 3;\n",
+      "geometry/mesh.cc": "int area() { return 7; }\n",
+      "geometry/mesh.rs": "pub fn area() -> usize { 7 }\n",
+      "geometry/shape.pyi": "def volume() -> int: ...\n",
+    });
+    const expected = new Map<string, [string, string, string]>([
+      ["gpu/render.frag", ["glsl", "shade", "function"]], ["gpu/kernel.wgsl", ["wgsl", "LIMIT", "constant"]],
+      ["geometry/mesh.cc", ["cpp", "area", "function"]], ["geometry/mesh.rs", ["rust", "area", "function"]],
+      ["geometry/shape.pyi", ["python", "volume", "function"]],
+    ]);
+    const scope = new Rights();
+    scope.now = 2;
+    const index = await NativeIndex.open(native, repo.reader(revision), scope);
+    const examples = (await index.symbols()).filter((symbol) => expected.has(symbol.path));
+    assert.equal(examples.length, 5);
+    for (const symbol of examples) {
+      assert.deepEqual([symbol.language, symbol.name, symbol.kind], expected.get(symbol.path));
+      assert.equal(symbol.nameLine, 1);
+      assert.ok(index.textOf(symbol).includes(symbol.name));
+    }
+    const run = spawnSync(process.execPath, ["bin/run.mjs", "scripts/measure-native-index.ts", repo.dir, "--commit", revision], {
+      encoding: "utf8", env: { ...process.env, SCENO_INDEX_BIN: binary },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const receipt = JSON.parse(run.stdout) as { files: number; oversizeFiles: number; languages: Record<string, { files: number }> };
+    assert.deepEqual([receipt.files, receipt.oversizeFiles, Object.values(receipt.languages).reduce((sum, language) => sum + language.files, 0)], [11, 1, 12]);
   });
 });
 

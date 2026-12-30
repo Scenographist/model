@@ -1,0 +1,1022 @@
+{
+ "schema": "scenographist-model.dimensions/v1",
+ "graph": {
+  "contract": "scenographist-model.experience-graph/v1",
+  "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+ },
+ "projectId": "gallery",
+ "sceneId": "room-1",
+ "revision": 7,
+ "takeId": "take-3",
+ "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+ "frames": [
+  {
+   "id": "scene-world",
+   "kind": "world",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "parent": null,
+   "toParent": null,
+   "status": "known",
+   "sources": []
+  },
+  {
+   "id": "scene-floor",
+   "kind": "plan",
+   "axes": [
+    "x",
+    "z"
+   ],
+   "parent": "scene-world",
+   "toParent": {
+    "scale": "1",
+    "axes": {
+     "x": "+x",
+     "z": "+z"
+    },
+    "origin": {
+     "x": "0",
+     "y": "0",
+     "z": "0"
+    }
+   },
+   "status": "known",
+   "sources": []
+  },
+  {
+   "id": "sheet-1",
+   "kind": "page",
+   "axes": [
+    "right",
+    "down"
+   ],
+   "parent": "scene-floor",
+   "toParent": {
+    "scale": "50",
+    "axes": {
+     "right": "+x",
+     "down": "+z"
+    },
+    "origin": {
+     "x": "-5",
+     "z": "-3"
+    }
+   },
+   "status": "known",
+   "sources": [
+    {
+     "record": "reference-assertion",
+     "id": "sheet-1",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pointer": "/scale"
+    }
+   ]
+  },
+  {
+   "id": "scan-1",
+   "kind": "image",
+   "axes": [
+    "u",
+    "v"
+   ],
+   "parent": "sheet-1",
+   "toParent": {
+    "scale": "127/1500000",
+    "axes": {
+     "u": "+right",
+     "v": "+down"
+    },
+    "origin": {
+     "right": "0",
+     "down": "0"
+    }
+   },
+   "status": "known",
+   "sources": [
+    {
+     "record": "reference-assertion",
+     "id": "sheet-1",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pointer": "/scale"
+    }
+   ]
+  },
+  {
+   "id": "photo-1",
+   "kind": "image",
+   "axes": [
+    "u",
+    "v"
+   ],
+   "parent": "scene-world",
+   "toParent": null,
+   "status": "unknown",
+   "sources": []
+  },
+  {
+   "id": "route-main",
+   "kind": "route",
+   "axes": [
+    "station"
+   ],
+   "parent": null,
+   "toParent": null,
+   "status": "known",
+   "sources": []
+  },
+  {
+   "id": "stops-main",
+   "kind": "sequence",
+   "axes": [
+    "stop"
+   ],
+   "parent": null,
+   "toParent": null,
+   "status": "known",
+   "sources": []
+  }
+ ],
+ "clocks": [
+  {
+   "id": "score",
+   "unit": "tick",
+   "perSecond": "48000",
+   "event": null
+  },
+  {
+   "id": "sound",
+   "unit": "sample",
+   "perSecond": "44100",
+   "event": null
+  },
+  {
+   "id": "score-seconds",
+   "unit": "s",
+   "perSecond": null,
+   "event": null
+  },
+  {
+   "id": "since-arrival",
+   "unit": "s",
+   "perSecond": null,
+   "event": "gallery/room-1#cue:arrival"
+  }
+ ],
+ "variants": [
+  {
+   "id": "visit",
+   "name": "visit",
+   "choices": [
+    "standard",
+    "quiet"
+   ],
+   "bounds": null,
+   "status": "known",
+   "sources": [
+    {
+     "record": "take-row",
+     "id": "plan-1",
+     "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "pointer": "/visits"
+    }
+   ]
+  },
+  {
+   "id": "visitors",
+   "name": "visitors",
+   "choices": [],
+   "bounds": {
+    "unit": "count",
+    "least": "1",
+    "most": "40"
+   },
+   "status": "known",
+   "sources": [
+    {
+     "record": "take-row",
+     "id": "plan-1",
+     "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "pointer": "/visits"
+    }
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "id": "partition-x",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "x"
+   },
+   "status": "known",
+   "value": "762/625",
+   "unit": "m",
+   "authored": {
+    "value": "4",
+    "unit": "ft"
+   },
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "exact",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "partition-y",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "y"
+   },
+   "status": "known",
+   "value": "5/4",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "exact",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "partition-z",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "z"
+   },
+   "status": "known",
+   "value": "-2",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "within",
+    "value": "1/200"
+   },
+   "basis": "measured",
+   "evidence": "external",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "partition-width",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": null,
+   "axis": {
+    "namespace": "measure",
+    "name": "width"
+   },
+   "status": "known",
+   "value": "3",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "partition-area",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": null,
+   "axis": {
+    "namespace": "measure",
+    "name": "area"
+   },
+   "status": "known",
+   "value": "15/2",
+   "unit": "m2",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "derived",
+   "method": "width times height",
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "partition-turn",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": null,
+   "axis": {
+    "namespace": "measure",
+    "name": "angle"
+   },
+   "status": "known",
+   "value": "-45",
+   "unit": "deg",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "sheet-right",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "sheet-1",
+   "axis": {
+    "namespace": "space",
+    "name": "right"
+   },
+   "status": "known",
+   "value": "3/50",
+   "unit": "m",
+   "authored": {
+    "value": "60",
+    "unit": "mm"
+   },
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "reference-assertion",
+     "id": "sheet-1",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pointer": "/scale"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "sheet-down",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "sheet-1",
+   "axis": {
+    "namespace": "space",
+    "name": "down"
+   },
+   "status": "known",
+   "value": "1/50",
+   "unit": "m",
+   "authored": {
+    "value": "20",
+    "unit": "mm"
+   },
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "reference-assertion",
+     "id": "sheet-1",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pointer": "/scale"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "stop-station",
+   "graphRef": "gallery/room-1#stop:s-2",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "route-main",
+   "axis": {
+    "namespace": "space",
+    "name": "station"
+   },
+   "status": "known",
+   "value": "17/2",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "derived",
+   "method": "length of the route up to the stop",
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "stop-order",
+   "graphRef": "gallery/room-1#stop:s-2",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "stops-main",
+   "axis": {
+    "namespace": "space",
+    "name": "stop"
+   },
+   "status": "known",
+   "value": "2",
+   "unit": "step",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "light-at",
+   "graphRef": "gallery/room-1#cue:light-1",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "score",
+   "axis": {
+    "namespace": "time",
+    "name": "clock"
+   },
+   "status": "known",
+   "value": "576000",
+   "unit": "tick",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "sound-after",
+   "graphRef": "gallery/room-1#cue:sound-1",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "since-arrival",
+   "axis": {
+    "namespace": "time",
+    "name": "event"
+   },
+   "status": "known",
+   "value": "3/2",
+   "unit": "s",
+   "authored": {
+    "value": "1500",
+    "unit": "ms"
+   },
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "visit-held",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "visit",
+   "axis": {
+    "namespace": "experience.variant",
+    "name": "visit"
+   },
+   "status": "known",
+   "value": "quiet",
+   "unit": null,
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take-row",
+     "id": "plan-1",
+     "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "pointer": "/visits"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "visit-people",
+   "graphRef": "gallery/room-1#object:partition",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "visitors",
+   "axis": {
+    "namespace": "experience.variant",
+    "name": "visitors"
+   },
+   "status": "known",
+   "value": "12",
+   "unit": "count",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take-row",
+     "id": "plan-1",
+     "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "pointer": "/visits"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "lamp-x-early",
+   "graphRef": "gallery/room-1#object:lamp",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "x"
+   },
+   "status": "known",
+   "value": "1",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": {
+    "clockId": "score",
+    "from": "0",
+    "to": "576000"
+   },
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "lamp-x-late",
+   "graphRef": "gallery/room-1#object:lamp",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "x"
+   },
+   "status": "known",
+   "value": "2",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": {
+    "clockId": "score",
+    "from": "576000",
+    "to": null
+   },
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "lamp-y",
+   "graphRef": "gallery/room-1#object:lamp",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "y"
+   },
+   "status": "unknown",
+   "value": null,
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": null,
+   "evidence": null,
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "lamp-z",
+   "graphRef": "gallery/room-1#object:lamp",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "z"
+   },
+   "status": "disputed",
+   "value": null,
+   "unit": "m",
+   "authored": null,
+   "readings": [
+    {
+     "value": "-1",
+     "source": 0
+    },
+    {
+     "value": "-11/10",
+     "source": 1
+    }
+   ],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    },
+    {
+     "record": "reference-assertion",
+     "id": "sheet-1",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pointer": "/scale"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "loan-x",
+   "graphRef": "gallery/room-1#object:loan",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": "scene-world",
+   "axis": {
+    "namespace": "space",
+    "name": "x"
+   },
+   "status": "withheld",
+   "value": null,
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": null,
+   "evidence": null,
+   "method": null,
+   "sources": [],
+   "rights": {
+    "status": "denied",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "door-height",
+   "graphRef": "gallery/room-1#object:door",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": null,
+   "axis": {
+    "namespace": "measure",
+    "name": "height"
+   },
+   "status": "assumed",
+   "value": "21/10",
+   "unit": "m",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "assumed",
+   "evidence": "external",
+   "method": null,
+   "sources": [],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "wind",
+   "graphRef": "gallery/room-1#object:fan",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": null,
+   "axis": {
+    "namespace": "effects.sensory",
+    "name": "strength"
+   },
+   "status": "known",
+   "value": "1/2",
+   "unit": "one",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "within",
+    "value": "1/4"
+   },
+   "basis": "estimated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  {
+   "id": "shape-w",
+   "graphRef": "gallery/room-1#object:sculpture",
+   "revision": 7,
+   "takeId": "take-3",
+   "frameId": null,
+   "axis": {
+    "namespace": "math.coordinate",
+    "name": "w"
+   },
+   "status": "known",
+   "value": "1/3",
+   "unit": "one",
+   "authored": null,
+   "readings": [],
+   "valid": null,
+   "uncertainty": {
+    "kind": "unknown",
+    "value": null
+   },
+   "basis": "stated",
+   "evidence": "stored",
+   "method": null,
+   "sources": [
+    {
+     "record": "take",
+     "id": "take-3",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "pointer": "/objects/0/transform"
+    }
+   ],
+   "rights": {
+    "status": "granted",
+    "policy": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  }
+ ]
+}

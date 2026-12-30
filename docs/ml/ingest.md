@@ -82,6 +82,9 @@ It gives each file its revision, digest, what it claims about itself, the seven 
 `send` and `live` ask the rights again: policy, use record, epoch and time. So a file that is withdrawn between `project` and `send` isn't sent, and a grant that ends early ends the projection at the next `live`. The worker doesn't see that by itself: **ask `live` before using anything it made**. A copy of a projection can't be sent.
 
 In the worker, `ProjectionStore` keeps records and everything made from them. A higher epoch deletes all of it for that project, under every use. `drop` does it for one projection by its digest, also when that order arrives first. A projection that was made earlier than the last one is refused. A record that is missing from the next projection takes its results along. A result that was still being computed is thrown away.
+If the next projection keeps the same subject but changes its text or source lineage,
+the worker discards the old results and counts the record as replaced. Settled
+records retain the digests needed for that check after their text is released.
 
 ## Threat boundary
 

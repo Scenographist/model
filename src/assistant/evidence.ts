@@ -129,6 +129,10 @@ export class Gatherer {
     const symbol = [...this.#index.symbols()].find((s) => s.path === excerpt.span.path && s.declarations.some((d) => spanKey(d.span) === spanKey(excerpt.span)));
     if (!symbol) return false;
     const answer = this.#retrieval.query({ ...this.#scope, purpose: "retrieval", text: symbol.key, commit: this.#index.commit, filter: { kind: "symbol" }, limit: 5 });
-    return answer.hits.some((h) => h.text === excerpt.text && [h.locator, ...h.alsoAt].some((at) => spanKey(spanOf(this.#index.commit, h, at)) === spanKey(excerpt.span)));
+    return answer.status === "found" && answer.hits.some((hit) => hit.kind === "symbol" && hit.version === excerpt.span.commit && hit.text === excerpt.text
+      && [hit.locator, ...hit.alsoAt].some((at) => {
+        const span = spanOf(excerpt.span.commit, hit, at);
+        return span.blob === excerpt.span.blob && spanKey(span) === spanKey(excerpt.span);
+      }));
   }
 }

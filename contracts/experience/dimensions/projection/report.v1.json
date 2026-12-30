@@ -1,0 +1,24 @@
+{
+ "schema": "scenographist-model.projection-report/v1",
+ "evidence": "one synthetic room; no survey, drawing or photo was measured",
+ "cases": "6aef9545fa2d6f7df1d837185b09def7e3bd4cf2fe293041a008a8f345f0a7e5",
+ "points": 10000,
+ "notInThePicture": 0,
+ "largestResidualMetresBelow": {
+  "station": "1e-15",
+  "scan": "1e-14",
+  "section": "1e-15",
+  "node": "1e-15",
+  "pixelToFloor": "1e-14",
+  "pixelToDepth": "1e-14"
+ },
+ "largestResidualPixelsBelow": {
+  "scan": "1e-12",
+  "photo": "1e-12"
+ },
+ "route": {
+  "metres": 7.0,
+  "printedMillimetresAt1To50": 140.0,
+  "notShownMetres": -0.0
+ }
+}
