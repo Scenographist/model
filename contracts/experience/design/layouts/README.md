@@ -4,13 +4,13 @@
 
 `study` tries a seeded, bounded catalogue of placement cells. A separate exact orthogonal oracle checks bounds, locks, clearance, overlap, requested adjacencies and 3D sight segments. Each surviving layout goes through the existing `layout.solve` and `layout.confirm` operations at the submitted placement. Candidates the worker cannot confirm stay unavailable. The search keeps one option per spatial adjacency graph and sorts by requested placement loss, movement and stable digests. A translated copy has the same adjacency graph. A mirrored shell is checked anew against mirrored constraints.
 
-The current scope covers rectangular single-level shells with two rectangular rooms and a shared divider. Native confirmation checks enumerated placements in the existing scene protocol. The catalogue does not choose arbitrary wall geometry, add real assets, or infer structural or accessibility requirements. An exhausted catalogue supplies witnesses from rejected candidates. Infeasibility is reserved for a measured fixed obstruction such as a required route through a 600 mm opening for an 850 mm body. An opening that was never measured stays undecided. Venue, structural, rigging and accessibility reviews remain human decisions.
+The current scope covers rectangular single-level shells with two rectangular rooms and a shared divider. Native confirmation checks enumerated placements in the existing scene protocol. The separate oracle checks each opening's clear width and height because the native floor portal carries only its jambs. An exhausted catalogue supplies witnesses from rejected candidates. Infeasibility is reserved for a measured fixed obstruction such as a required route through a 600 mm opening for an 850 mm body. Missing opening dimensions leave the route undecided. Venue, structural, rigging and accessibility reviews remain human decisions.
 
 ## Handoff for S19
 
 [example-studies.v1.json](example-studies.v1.json) contains the four synthetic programmes and their studied options. Each option has a dimensioned plan, a divider section, an exact rectangular 3D blockout, camera or audience viewpoints, and a dry-run pair of product `move` operations and inverses. Plan coordinates are millimetres from the near left corner. Product positions are metres in its centred coordinate system. Apply product normalization, bind the candidate and targets to the actual product revision and authorization, and obtain product review before any product write. Take the inverse returned by the product when an approved edit is applied. These synthetic studies contain no admission or permission to write.
 
-The gallery, black-box stage, film set and exhibition stand each have three valid layout graphs on the authored catalogue. Tests exhaust the finite fixture catalogue separately, check the forced single solution, reproduce the fixed-width conflict, preserve a locked object, check an unseen opening measurement and compare the mirrored graph sets. The pinned product previewed and reversed 12 changed candidates and refused their 12 stale versions. Geometry and untouched fields matched exactly. [Product replay](product-replay.v1.json) [Native answers](native-witnesses.v1.json)
+The gallery, black-box stage, film set and exhibition stand each have three valid layout graphs on the authored catalogue. Tests exhaust the finite fixture catalogue separately, check the forced single solution, reproduce fixed width and height conflicts, preserve a locked object, check missing dimensions, compare mirrored graph sets and reject a strongly preferred placement that blocks a required route. The pinned product previewed and reversed 12 changed candidates and refused their 12 stale versions. Geometry and untouched fields matched exactly. [Product replay](product-replay.v1.json) [Native answers](native-witnesses.v1.json)
 
 ## Reproduce
 
@@ -26,13 +26,13 @@ Run the product script with `SCENO_PRODUCT_PATH` and `SCENO_PRODUCT_MODULES` for
 
 ## Timing and limits
 
-Twenty seeded gallery studies at each size, cap 16. The timed path includes confirmation by a fresh native process. The CPU host was AMD EPYC 9V74, Python 3.13, Node 22.18.0 and Rust 1.97.0. All runs returned three layout graphs. Child memory is the maximum reported by the OS across worker startups. It can include inherited pages and is comparable only within this setup.
+Twenty seeded gallery studies at each size, cap 16. The timed path includes confirmation by a fresh native process. The shared CPU host was AMD EPYC 9V74, Python 3.13, Node 22.18.0 and Rust 1.97.0. Other validation suites ran concurrently. All runs returned three layout graphs. Child memory is the maximum reported by the OS across worker startups and can include inherited pages.
 
 | Blocks | First confirmation p50 / p95 | Whole study p50 / p95 | Parent peak | Largest reported child peak |
 |---:|---:|---:|---:|---:|
-| 4 | 10.56 / 16.44 ms | 89.65 / 111.50 ms | 28,200 KiB | 28,200 KiB |
-| 16 | 9.82 / 12.05 ms | 77.29 / 94.20 ms | 28,300 KiB | 28,300 KiB |
-| 64 | 13.94 / 16.53 ms | 105.31 / 118.78 ms | 28,812 KiB | 28,812 KiB |
+| 4 | 46.90 / 73.43 ms | 428.82 / 528.54 ms | 28,064 KiB | 28,064 KiB |
+| 16 | 49.30 / 79.30 ms | 460.00 / 647.22 ms | 28,196 KiB | 28,196 KiB |
+| 64 | 82.07 / 99.94 ms | 671.85 / 778.24 ms | 28,700 KiB | 28,700 KiB |
 
 The baseline worker came from `91258d963e884ae5ed9e6bb8f06328c527a7667f` and had SHA-256 `aca6ca6e8c8c80e1aa1aaf7fde256bdeaba6a424ac421d866439c6087f2f36f4`. The [measurement receipt](measurements.v1.json) records programme digests and seeds. A broader comparison with #233 on representative architectural programmes, geometry imports and asset-aware proposals awaits compatible reviewed inputs. The operating surface here is original, measured synthetic shells.
 

@@ -51,6 +51,7 @@ class Opening:
     id: str
     x: int
     width: int | None
+    clear_height: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +150,7 @@ class Programme:
                 "BRIEF_REFUSED",
                 f"invalid opening {door.id}",
             )
+            need(door.clear_height is None or 0 <= door.clear_height <= self.ceiling, "BRIEF_REFUSED", f"invalid opening height for {door.id}")
             previous = door.x + width // 2
         for route in self.routes:
             need(route.opening in doors and route.radius > 0 and route.clear_height > 0, "BRIEF_REFUSED", f"invalid route {route.id}")

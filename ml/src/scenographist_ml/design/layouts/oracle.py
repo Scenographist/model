@@ -21,9 +21,12 @@ def shell_refusals(programme: Programme) -> tuple[Witness, ...]:
     doors = {door.id: door for door in programme.openings}
     failures: list[Witness] = []
     for route in programme.routes:
-        width = doors[route.opening].width
+        door = doors[route.opening]
+        width = door.width
         if width is not None and width < 2 * route.radius:
             failures.append(Witness("opening-too-narrow", (route.id, route.opening), 2 * route.radius, width))
+        if door.clear_height is not None and door.clear_height < route.clear_height:
+            failures.append(Witness("opening-too-low", (route.id, route.opening), route.clear_height, door.clear_height))
         if programme.ceiling < route.clear_height:
             failures.append(Witness("ceiling-too-low", (route.id,), route.clear_height, programme.ceiling))
     return tuple(failures)
@@ -52,8 +55,13 @@ def _through_divider(programme: Programme, start: ViewPoint, end: ViewPoint) -> 
     if az == bz:
         return False
     cuts = (max(low, min(az, bz)), min(high, max(az, bz)))
-    xs = [start[0] + Fraction((end[0] - start[0]) * (z - az), bz - az) for z in cuts]
-    return any(door.width is not None and all(abs(x - door.x) * 2 < door.width for x in xs) for door in programme.openings)
+    at = [tuple(start[k] + Fraction((end[k] - start[k]) * (z - az), bz - az) for k in (0, 1)) for z in cuts]
+    return any(
+        door.width is not None
+        and door.clear_height is not None
+        and all(abs(x - door.x) * 2 < door.width and 0 < y < door.clear_height for x, y in at)
+        for door in programme.openings
+    )
 
 
 def squared_distance(a: Point, b: Point) -> int:
@@ -81,6 +89,8 @@ def check(programme: Programme, positions: Mapping[str, Point]) -> tuple[Witness
         door = doors[route.opening]
         if door.width is None or door.width == 2 * route.radius:
             failures.append(Witness("opening-undecided", (route.id, door.id), 2 * route.radius, door.width))
+        if door.clear_height is None or door.clear_height == route.clear_height:
+            failures.append(Witness("opening-height-undecided", (route.id, door.id), route.clear_height, door.clear_height))
         swept = Rectangle(door.x - route.radius, route.near - route.radius, door.x + route.radius, route.far + route.radius)
         if not inner.contains(swept):
             failures.append(Witness("route-bounds", (route.id,)))

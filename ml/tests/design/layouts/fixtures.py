@@ -32,7 +32,7 @@ def authored(name: str, *, fillers: int = 0) -> Programme:
         divider,
         200,
         blocks + extras,
-        (Opening("entry", 2000, 1700), Opening("alternate", 10000, 1800)),
+        (Opening("entry", 2000, 1700, 2500), Opening("alternate", 10000, 1800, 2400)),
         (Route("circulation", "entry", 1500, 10500, 425, 2050), Route("alternate-clear", "alternate", 1500, 10500, 600, 2050)),
         (View("audience" if name in ("gallery", "black-box") else "camera", (6100, 2250, 1500), "focus", 1100),),
         (Nearby("anchor", "support", 2800),),
