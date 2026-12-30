@@ -8,6 +8,7 @@ import json
 import math
 from collections import Counter
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import Final, Literal
 
@@ -39,11 +40,20 @@ class Observation:
 
 
 @dataclass(frozen=True)
+class Residual:
+    field: str
+    unit: str
+    numerator: int
+    denominator: int
+
+
+@dataclass(frozen=True)
 class Result:
     case_id: str
     family: str
     verdict: Verdict
     checks: tuple[str, ...]
+    residuals: tuple[Residual, ...] = ()
 
 
 def load(folder: Path) -> dict[str, object]:
@@ -79,6 +89,38 @@ def _canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
 
 
+def _residuals(expected: dict[str, object], observed: dict[str, object]) -> tuple[Residual, ...]:
+    fields = (
+        ("1D", "stationMm", "mm"),
+        ("2D", "planMm", "mm"),
+        ("3D", "worldMm", "mm"),
+        ("3D", "renderGeometryMm", "mm"),
+        ("4D", "startSeconds", "s"),
+        ("4D", "endSeconds", "s"),
+    )
+    errors = []
+    for layer, field, unit in fields:
+        want, got = expected.get(layer), observed.get(layer)
+        if not isinstance(want, dict) or not isinstance(got, dict):
+            continue
+        a, b = want.get(field), got.get(field)
+        if a == b:
+            continue
+        if type(a) is int and type(b) is int:
+            error = Fraction(abs(a - b))
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and a and all(type(value) is int for value in a + b):
+            if unit == "s":
+                if len(a) != 2 or a[1] <= 0 or b[1] <= 0:
+                    continue
+                error = abs(Fraction(a[0], a[1]) - Fraction(b[0], b[1]))
+            else:
+                error = Fraction(max(abs(target - actual) for target, actual in zip(a, b, strict=True)))
+        else:
+            continue
+        errors.append(Residual(f"{layer}.{field}", unit, error.numerator, error.denominator))
+    return tuple(errors)
+
+
 def score(
     case: Case,
     received: Observation | None,
@@ -112,17 +154,39 @@ def score(
         differs = tuple(layer for layer in case.layers if _canonical(received.values[layer]) != _canonical(expected[layer]))
     except (TypeError, ValueError):
         return Result(case.id, case.family, "fail", ("malformed-layer",))
-    return Result(case.id, case.family, "fail" if differs else "pass", differs)
+    return Result(case.id, case.family, "fail" if differs else "pass", differs, _residuals(expected, received.values))
 
 
 def summary(results: tuple[Result, ...]) -> dict[str, object]:
     counts: dict[str, Counter[str]] = {}
     for result in results:
         counts.setdefault(result.family, Counter()).update((result.verdict,))
+    residuals: dict[str, list[Residual]] = {}
+    for result in results:
+        for residual in result.residuals:
+            residuals.setdefault(residual.field, []).append(residual)
     return {
         "schema": "sceno.ml.dimensional-development-report/v1",
         "split": "public-development",
         "qualifies": False,
-        "results": [{"case": row.case_id, "family": row.family, "verdict": row.verdict, "checks": row.checks} for row in results],
+        "results": [
+            {
+                "case": row.case_id,
+                "family": row.family,
+                "verdict": row.verdict,
+                "checks": row.checks,
+                "residuals": [
+                    {"field": value.field, "unit": value.unit, "absolute": (value.numerator, value.denominator)} for value in row.residuals
+                ],
+            }
+            for row in results
+        ],
         "families": {family: {key: counts[family][key] for key in ("pass", "fail", "unavailable")} for family in sorted(counts)},
+        "errorDistributions": {
+            field: {
+                "unit": values[0].unit,
+                "samples": sorted(((item.numerator, item.denominator) for item in values), key=lambda value: Fraction(*value)),
+            }
+            for field, values in sorted(residuals.items())
+        },
     }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, cast
@@ -49,6 +50,16 @@ def replay(folder: Path) -> dict[str, object]:
         )
 
     unavailable = arm((None,) * len(cases))
+    gallery = next(case for case in cases if case.id == "gallery-route-to-quiet-visit")
+    originals = observe(gallery)
+    controls = {}
+    for fault in spec["faults"]:
+        values = {**originals.values, fault["layer"]: {**cast("dict[str, object]", originals.values[fault["layer"]]), fault["field"]: fault["value"]}}
+        result = score(
+            gallery, replace(originals, values=values), spec["observations"], wall_budget_ms=budget["wallMs"], tool_budget=budget["toolCalls"]
+        )
+        controls[fault["name"]] = summary((result,))
+
     return {
         "schema": "sceno.ml.dimensional-replay/v1",
         "scope": "public synthetic fixtures with stipulated tool and wall observations",
@@ -65,6 +76,7 @@ def replay(folder: Path) -> dict[str, object]:
             "constrained-planner": unavailable,
             "learned": unavailable,
         },
+        "mutants": controls,
         "professionalReview": spec["professionalReview"],
         "qualifies": False,
     }

@@ -42,6 +42,12 @@ def test_each_plausible_error_fails_its_layer(fault: dict[str, Any]) -> None:
     cast("dict[str, object]", values[layer])[fault["field"]] = fault["value"]
     result = judge(case, Observation("proceed", values, wall_ms=1, tool_calls=1))
     assert (result.verdict, result.checks) == ("fail", (layer,))
+    if fault["name"] == "cue-rounded-early":
+        assert [(r.field, r.unit, r.numerator, r.denominator) for r in result.residuals] == [("4D.startSeconds", "s", 7, 24)]
+    if fault["name"] == "altered-renderer-geometry":
+        assert [(r.field, r.unit, r.numerator) for r in result.residuals] == [("3D.renderGeometryMm", "mm", 90)]
+    if fault["name"] == "5d-cost-sensory-mix":
+        assert result.residuals == ()
 
 
 def test_always_proceed_ask_or_refuse_unavailable_and_stale_controls() -> None:

@@ -37,3 +37,9 @@ common source even when case lineage labels identify different projections.
 The arithmetic arm and fixed-decision controls use stipulated resource
 observations. The dashboard records the other arms as unavailable and keeps
 each task and family denominator visible.
+
+Each mutant has its own verdict and an error distribution where the compared
+values share a measured unit. Spatial residuals use the largest absolute
+component in millimetres. Cue residuals are exact fractions of a second.
+A category or unit mismatch remains a failed layer without a numerical
+residual, so monetary and sensory quantities never share a scale.
