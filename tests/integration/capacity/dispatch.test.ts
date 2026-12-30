@@ -15,7 +15,7 @@ import { installNetworkGuard } from '../../../src/net/guard.ts';
 import { LocalDispatch } from '../../../src/runtime/capacity/dispatch.ts';
 import { MemoryLedger } from '../../../src/runtime/capacity/ledger.ts';
 import { HEADERS, readRequest, readResponse, sign, signatureMatches } from '../../../src/service/contract.ts';
-import { Replay } from '../../../src/service/replay/replay.ts';
+import { Replay, scoped } from '../../../src/service/replay/replay.ts';
 import { listen } from '../../../src/service/server.ts';
 import { ModelService, PATHS } from '../../../src/service/service.ts';
 import { workerRig } from '../../../src/testing/native-worker.ts';
@@ -133,7 +133,7 @@ test('signed service, confined inference and a built Rust worker share one physi
   await inGeometry.waiting;
   assert.ok(geometryPid && rss(geometryPid), 'the geometry worker must be resident while the request waits');
   assert.equal(ledger.used('host'), capacity);
-  const startedAt = performance.now(), now = Date.now();
+  const now = Date.now();
   const body = fresh([
     { path: '/caller/accountId', value: scope.tenant }, { path: '/caller/projectId', value: scope.project },
     { path: '/issuedAtMs', value: now }, { path: '/expiresAtMs', value: now + 60_000 },
@@ -143,6 +143,21 @@ test('signed service, confined inference and a built Rust worker share one physi
     { path: '/budget/maxMemoryBytes', value: capacity },
     { path: '/output/schemaText', value: schema }, { path: '/output/schemaSha256', value: sha256(schema) },
   ]);
+  const parsed = readRequest(body);
+  const disconnectedId = randomUUID();
+  const disconnectedBody = JSON.stringify({ ...parsed, requestId: disconnectedId, cancellationId: randomUUID() });
+  const connection = new AbortController();
+  const disconnected = assert.rejects(signRequest(disconnectedBody)(server.endpoint, connection.signal), { name: 'AbortError' });
+  await until(() => dispatch.status().waiting === 1);
+  connection.abort();
+  await disconnected;
+  await until(() => dispatch.status().waiting === 0);
+  await until(() => replay.find(scoped(scope.tenant, disconnectedId))?.state === 'unknown');
+  const abandoned = await signRequest(disconnectedBody)(server.endpoint);
+  assert.ok(abandoned.signed);
+  assert.ok(['CANCELLED', 'OUTCOME_UNKNOWN'].includes(JSON.parse(abandoned.text).error.code), abandoned.text);
+  assert.deepEqual([inferenceCalls, dispatch.status().waiting, ledger.used('host')], [0, 0, capacity]);
+  const startedAt = performance.now();
   const send = signRequest(body), call = send(server.endpoint);
   await until(() => dispatch.status().waiting === 1);
   const joined = signRequest(body)(server.endpoint);
@@ -159,7 +174,6 @@ test('signed service, confined inference and a built Rust worker share one physi
   assert.ok(paid > 0);
   const replayed = await send(server.endpoint), retry = await signRequest(body)(server.endpoint);
   assert.deepEqual([replayed.status, JSON.parse(replayed.text).error.code, retry.signed, retry.text], [409, 'REPLAYED', true, first.text]);
-  const parsed = readRequest(body);
   const foreign = JSON.stringify({ ...parsed, requestId: randomUUID(), cancellationId: randomUUID(), caller: { ...parsed.caller, accountId: 'foreign-fixture-account' } });
   const refused = await signRequest(foreign)(server.endpoint);
   assert.deepEqual([refused.signed, JSON.parse(refused.text).error.code], [true, 'NOT_PERMITTED']);
