@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import replace
@@ -19,8 +20,8 @@ from scenographist_ml.ranker.authority import (
     SIGNED_SCHEMA,
     Authority,
     NativeVerifier,
-    _genuine,
     draft,
+    genuine,
     grant_message,
     key_id,
     machine_fingerprint,
@@ -44,7 +45,7 @@ def verifier() -> NativeVerifier:
 
 
 def node_fixture(command: str, *args: str, data: bytes = b"") -> bytes:
-    node = shutil.which("node")
+    node = shutil.which(os.environ.get("SCENO_TEST_NODE", "node"))
     assert node is not None, "Node.js is required for the independent signature fixture"
     executable = str(Path(node).resolve(strict=True))
     return subprocess.run([executable, str(ISSUER), command, *args], input=data, capture_output=True, check=True, timeout=5).stdout
@@ -161,8 +162,8 @@ def test_the_case_that_node_signed() -> None:
     case = json.loads((ROOT / "contracts/ml/training/grant-case.v1.json").read_text())
     s, der = case["signed"], base64.b64decode(case["publicKey"])
     who = Authority({key_id(der): der}, lambda: 3, lambda _: True, lambda: False, verifier())
-    assert digest_of(s["grant"]) == case["grantSha256"] and _genuine(who, s["keyId"], s["grant"], s["signature"])
-    assert not _genuine(who, s["keyId"], {**s["grant"], "epoch": 4}, s["signature"])
+    assert digest_of(s["grant"]) == case["grantSha256"] and genuine(who, s["keyId"], s["grant"], s["signature"])
+    assert not genuine(who, s["keyId"], {**s["grant"], "epoch": 4}, s["signature"])
     assert not hasattr(module, "issue") and not hasattr(module, "sign")
 
 

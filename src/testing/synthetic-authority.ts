@@ -16,11 +16,15 @@ export const PRODUCT_MACHINE = sha256('the machine by the rule of the product');
 export interface SyntheticAuthority extends GrantAuthority {
   readonly keyId: string;
   issue(grant: NativeGrant): SignedGrant;
+  /** Signs and approves a document of another kind. The bytes say of which. */
+  attest<T extends object>(document: T, bytes: Buffer): { readonly keyId: string; readonly document: T; readonly signature: string };
   /** The owner's word on any other document, by its digest. */
   approve(digest: string): void;
   /** Takes back every grant issued so far. */
   revoke(): void;
   withdraw(document: object): void;
+  /** The same by its digest. */
+  disown(digest: string): void;
   stop(on: boolean): void;
 }
 
@@ -36,9 +40,14 @@ export function syntheticAuthority({ registered = true, epoch: first = 1 }: { re
       approvals.add(digestJson(grant));
       return { schema: SIGNED_GRANT_SCHEMA, keyId, grant, signature: sign(null, grantMessage(grant), privateKey).toString('base64') };
     },
+    attest(document, bytes) {
+      approvals.add(digestJson(document));
+      return { keyId, document, signature: sign(null, bytes, privateKey).toString('base64') };
+    },
     approve: (digest) => { approvals.add(digest); },
     revoke: () => { epoch++; },
     withdraw: (document) => { approvals.delete(digestJson(document)); },
+    disown: (digest) => { approvals.delete(digest); },
     stop: (on) => { stopped = on; },
   };
   return registered ? registerSyntheticAuthority(authority) : authority;

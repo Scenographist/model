@@ -208,3 +208,13 @@ test('a service without a key does not start; other paths and methods are refuse
   assert.equal(code(await s.send('{')), 'MALFORMED_JSON');
   assert.equal((await s.ask(fresh(noTools))).status, 'failed');
 });
+
+test('an answer whose permission ends while it is reviewed is not signed, and the run is over', async () => {
+  const s = await setup(() => JSON.stringify({ answer: JSON.parse(ANSWER) }));
+  let ended = false;
+  const service = new ModelService({ gateway: s.gateway, clock: s.clock, keys: new Map([['k1', KEY]]), review: async () => { if (!ended) { ended = true; s.clock.advance(3_600_000); } return null; } });
+  const body = fresh([{ path: '/expiresAtMs', value: s.clock.now() + 600_000 }]), out = await service.handle({ method: 'POST', path: PATHS.request, headers: s.headers(body), body });
+  const r = JSON.parse(out.body) as { status: string; output: unknown; error: { code: string } };
+  assert.deepEqual([r.status, r.output, r.error.code, s.gateway.state], ['failed', null, 'ADMISSION_STALE', 'closed']);
+  assert.ok(!out.body.includes('truss'));
+});

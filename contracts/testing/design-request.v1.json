@@ -1,0 +1,61 @@
+{
+ "schema": "sceno.model.design-request/v1",
+ "about": "One made-up request for a gallery and what has to come of it, written before any run. Read by scripts/replay-design-request.mjs.",
+ "product": { "pinned": "0c3769060f444938eb1e9a7a3e7d8a85b444665f", "adapter": { "pullRequest": 1478, "file": "worker/services/modelService.ts" } },
+ "outcome": "contracts/testing/design-request-outcome.v1.json",
+ "locks": ["contracts/testing/design-request-outcome.v1.json", "native/Cargo.lock", "ml/uv.lock", "package-lock.json", "contracts/product-lock.json", "contracts/model-service/contract.v1.json", "contracts/native-compute/protocol.v1.json", "contracts/native-compute/stages.v1.json"],
+ "scene": { "id": "scene-1", "project": "project-1", "revision": 3, "pillar": { "x": 4, "z": 4, "locked": true }, "case": { "x": 5.5, "y": 0.5, "z": 4 } },
+ "request": { "text": "Keep one metre between the pillar and the case.", "metres": 1 },
+ "expected": {
+  "why": "Pillar and case are 1 m wide. Between x 4.5 and x 5 there is half a metre, so the case has to slide half a metre away. No permitted slide is shorter.",
+  "object": "case", "gapM": 1, "slideM": 0.5, "toleranceM": 0.02
+ },
+ "cases": [
+  { "id": "cue", "what": "a cue would have to change, and the product has no operation for that", "at": "answer", "code": "CUE_NEEDS_A_PERSON" },
+  { "id": "no-dimension", "what": "nobody said how many metres", "at": "answer", "code": "unknown-requirement" },
+  { "id": "stale", "what": "the scene has a newer revision before the plan", "at": "answer", "code": "STALE_REVISION" },
+  { "id": "stale-content", "what": "other content under the same revision", "at": "answer", "code": "STALE_REVISION" },
+  { "id": "stale-preview", "what": "the scene has a newer revision after the answer", "at": "preview", "code": "stale-revision" },
+  { "id": "locked-before", "what": "somebody locks the case before the plan", "at": "answer", "code": "STALE_REVISION" },
+  { "id": "locked-after", "what": "somebody locks the case after the answer", "at": "preview", "code": "stale-revision" },
+  { "id": "locked-silently", "what": "the case is locked after the answer and the revision stays", "at": "preview", "code": "snapshot-mismatch" },
+  { "id": "rights-changed", "what": "rights change before the plan", "at": "answer", "code": "PERMISSION_CHANGED" },
+  { "id": "rights-gone", "what": "the permission goes after the answer", "at": "preview", "code": "not-permitted" },
+  { "id": "foreign", "what": "the context belongs to another project", "at": "answer", "code": "CONTEXT_SCOPE" },
+  { "id": "withdrawn-before", "what": "a reference is withdrawn after it was read, and the epoch stays", "at": "answer", "code": "CONTEXT_WITHDRAWN" },
+  { "id": "withdrawn-during", "what": "a reference is withdrawn while the planner works, and the epoch stays", "at": "answer", "code": "CONTEXT_WITHDRAWN" },
+  { "id": "withdrawn-after", "what": "a reference is withdrawn after the answer, and the epoch stays", "at": "preview", "code": "not-permitted" },
+  { "id": "other-id", "what": "the model names a plan that nobody made", "at": "answer", "code": "EDIT_NOT_OFFERED" },
+  { "id": "other-place", "what": "the model moves the case a little further", "at": "answer", "code": "EDIT_CHANGED" },
+  { "id": "other-object", "what": "the model moves something else", "at": "answer", "code": "EDIT_CHANGED" },
+  { "id": "corrupted", "what": "one letter of the reply is changed on the way", "at": "answer", "code": "SIGNATURE_REFUSED" },
+  { "id": "same-message", "what": "the same message comes twice", "at": "answer", "code": "REPLAYED" },
+  { "id": "cancelled", "what": "the cancellation comes first", "at": "answer", "code": "CANCELLED" }
+ ],
+ "rail": {
+  "what": "the same request through the product's own command rail and its own client, for a commit of the product that has them. The status is what the client says to its route",
+  "cases": [
+   { "id": "another-sentence", "what": "a sentence that nothing here can read", "status": 503, "code": "REQUEST_NOT_READ" },
+   { "id": "stale", "what": "the scene has a newer revision before the plan", "status": 503, "code": "STALE_REVISION" },
+   { "id": "stale-content", "what": "the case stands somewhere else under the same revision", "status": 503, "code": "STALE_REVISION" },
+   { "id": "foreign", "what": "the request names another project", "status": 503, "code": "CONTEXT_SCOPE" },
+   { "id": "withdrawn", "what": "a reference is withdrawn after it was read", "status": 503, "code": "CONTEXT_WITHDRAWN" },
+   { "id": "rights-gone", "what": "the permission goes before the plan", "status": 503, "code": "NOT_PERMITTED" },
+   { "id": "other-place", "what": "the model moves the case a little further", "status": 503, "code": "EDIT_CHANGED" },
+   { "id": "other-object", "what": "the model moves something else", "status": 503, "code": "EDIT_CHANGED" },
+   { "id": "corrupted", "what": "one letter of the reply is changed on the way", "status": 502, "code": null },
+   { "id": "unsigned", "what": "the reply comes without its signature", "status": 502, "code": null },
+   { "id": "a-script", "what": "the product wants a model, and a script answered", "status": 502, "code": null },
+   { "id": "other-key", "what": "the product signs with another key", "status": 503, "code": "UNAUTHENTICATED" },
+   { "id": "gone", "what": "the person leaves while the planner works", "status": 503, "code": "CANCELLED" },
+   { "id": "locked-after", "what": "somebody locks the case after the answer", "status": 200, "code": "blocked" }
+  ]
+ },
+ "again": { "what": "the same request comes again under a new signature, to the same process. It gets the same bytes, and nobody works twice", "asked": 1, "sameBytes": true },
+ "interruptions": [
+  { "place": "claimed-before", "what": "before anything was claimed or asked", "asked": 0, "then": "answered" },
+  { "place": "scored", "what": "after the planner and the ranker answered", "asked": 1, "then": "OUTCOME_UNKNOWN" },
+  { "place": "response", "what": "after the answer was kept, before it was sent", "asked": 1, "then": "ALREADY_COMPLETED" }
+ ],
+ "measured": { "cold": 5, "warm": 20 }
+}

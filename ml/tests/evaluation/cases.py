@@ -47,6 +47,8 @@ def cases(t: dict[str, Any]) -> list[dict[str, Any]]:
     # 0.55 - 0.5 is a little more than 0.05 in floating point, and 0.85 - 0.8 a little less.
     add("coverage 0.55 against 0.5", summary(coverage=0.55))
     add("coverage 0.85 against 0.8", summary(coverage=0.85), rules=summary(coverage=0.8), second=summary(coverage=0.8))
+    # A ranker can order the first three far better than the rules and still begin with the same edit.
+    add("better order, same first edit", summary(coverage=0.5))
     for k in (0, 1):
         add(f"hard failures {k} over", summary(hardFailures={"overlap": t["hardFailuresMax"] + k} if t["hardFailuresMax"] + k else {}))
     add("beats the rules only", summary(), second=summary(coverage=0.88))

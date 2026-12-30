@@ -56,7 +56,7 @@ cd ml && uv run --locked sceno-ml calibrate ../../ranker-run-1/best CHECKPOINT_S
 cd ml && uv run --locked sceno-ml measure ../../ranker-run-1/best CHECKPOINT_SHA256 --data ../../scene-cue-data
 ```
 
-`measure` opens the test split. It reports NDCG against every baseline, abstentions, size, memory, speed and what stands against promotion. Run it once for each run: choosing between runs by their test results would spend that split.
+`measure` opens the test split. It reports NDCG against every baseline, abstentions, size, memory, speed and what stands against its order, which is advice and no release. Run it once for each run: choosing between runs by their test results would spend that split.
 
 ## What the owner has to add first
 

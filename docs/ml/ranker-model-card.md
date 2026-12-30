@@ -48,9 +48,15 @@ Three things are missing:
 2. Preferences from people, with permission to train on them. On the synthetic formula the baseline scores 0.997, so a trained ranker has nothing to gain there. A run on it can only show that the machinery works.
 3. The owner's approval of one recipe and its budget. Both recipes stop at 2,000 steps or 5 minutes.
 
-## Promotion
+## What its order says, and what a release needs
 
-Fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/2` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. The code then answers `ready-for-owner-decision` at best. It never promotes a model. Today it answers `blocked`.
+These are two questions, and an answer to one is none to the other.
+
+**The order**, fixed before any training: a gain of 0.05 in NDCG@3 over `wishes/2` at the lower end of the interval, at least 30 unseen families, no refused edit shown, 95% of tasks within 50 ms, no answer missing in more than 10% of the tasks that have one, and 30 blind reviews. The baseline must have answered every task that has an answer. Only answered families count, and a missing answer scores 0. `diagnose` reports objections. It is advice, and at best says `no-objections`.
+
+**A release** follows the product's rule alone, which `product_report.py` repeats and the product's own code confirms. Its 0.05 is a gain in *coverage*, over two baselines. The two can come apart: on the frozen test rooms, a scorer that keeps the first edit of the product's rules and orders the rest better gains 0.13 in NDCG@3 (0.09 at the lower end) and nothing in coverage. The product's rule says `below-thresholds`, and a test holds that. The second baseline is withdrawn and the owner has not chosen another one (D6), so every release is `blocked` today.
+
+How such a scorer runs next to the planner before that: [learned-shadow.md](learned-shadow.md).
 
 When the ranker may answer is decided on the validation split by `sceno-ml calibrate`: only above the margin at which at least 80% of first places were right, at the lower end of the interval. With too little evidence there is no such margin and it never answers. The record names the checkpoint, and `sceno-ml measure` refuses to open the test split without it.
 

@@ -33,6 +33,13 @@ jobs:
         run: |
           rustup toolchain install
           cargo build --locked --release
+      - if: hashFiles('native/grant-verifier/Cargo.toml') != ''
+        working-directory: native/grant-verifier
+        run: |
+          rustup toolchain install
+          cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-product-metadata.json"
+          python3 check_licences.py < "$RUNNER_TEMP/grant-product-metadata.json"
+          cargo build --release --locked
       # The planner and the readers in Python, for the tests that start them beside the product and the programs.
       - if: hashFiles('ml/uv.lock') != ''
         run: |
@@ -50,3 +57,12 @@ jobs:
           sudo apt-get install -yq bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: node bin/run.mjs scripts/product-tests.ts https://github.com/Scenographist/scenographist.git
+      # One request through every process, twice and interrupted. What is missing here ends it as blocked, which is no pass.
+      - run: node scripts/replay-design-request.mjs --offline --product pinned --clone "$(echo "$PWD"/.scratch/product-*)" --out "$RUNNER_TEMP/design-replay.json" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-replay
+          path: ${{ runner.temp }}/design-replay.json
+          if-no-files-found: error

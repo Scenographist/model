@@ -472,6 +472,7 @@
    "tests": [
     "a planner that is stopped gives no plan, and a new one gives the same plan as before",
     "a request becomes a preview: the expected move, checked four times, reversible, and applied by nobody",
+    "an answer whose edit stands beside a cue is no plan, because applying it would lose the cue",
     "what changes on the way ends in a refusal with a code, and nothing is shown"
    ],
    "groups": [],
@@ -863,6 +864,22 @@
    "issue": 230,
    "status": "ran and passed with everything there, at 04dd2b8, 27 December 2026",
    "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/native/learned-shadow.test.ts",
+   "tests": [
+    "weights written by hand answer over the real channel, and a revoked grant ends them while they are warm"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/"
+   ],
+   "issue": 339,
+   "status": "ran and passed with everything there, 28 December 2026",
+   "remedy": "none for the code; the workflow Product tests has the interpreter"
   },
   {
    "file": "tests/native/operations.test.ts",
@@ -2053,6 +2070,8 @@
    "tests": [
     "a brief becomes the table that the product asks for, and nothing beside it",
     "a caller who stops waiting ends the run in the service",
+    "a permission that ends during the run gives the product nothing, and the next request does not run",
+    "each answer names the exact request, model and work, and the same request again costs nothing",
     "the product takes a signed proposal, also after the model looked at the scene",
     "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script"
    ],
@@ -2065,7 +2084,7 @@
     "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
    ],
    "issue": 214,
-   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
+   "status": "ran and passed at product commit f8e349a0, 28 December 2026. The pin has no such client",
    "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {

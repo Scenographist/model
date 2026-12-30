@@ -111,6 +111,8 @@ export function nativeDenials(input: ActivationInput, admission: NativeAdmission
   else {
     if (profile.format === 'fixture') deny('ADMISSION_MISMATCH', 'a fixture needs no product authority');
     if (!native) deny('LIVE_BACKEND_DISABLED', 'a real model runs only under the supervisor');
+    if (!admission.budgetSurvivesRestart) deny('BUDGET_NOT_DURABLE', 'the requests of a real model are counted where a restart does not forget them');
+    if (!admission.epochSurvivesRestart) deny('EPOCH_NOT_DURABLE', 'a real model needs a revocation record that survives restart');
     // Read here. What the caller says about the machine proves nothing.
     if (grant && grant.machine.fingerprint !== here().fingerprint) deny('MACHINE_MISMATCH', 'this is not the machine in the grant');
     const named = readProductAdmission(admission.productAdmission);

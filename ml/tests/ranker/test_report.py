@@ -47,7 +47,7 @@ def test_a_ranker_is_measured_only_after_its_margin_was_chosen(made: tuple[Path,
     with pytest.raises(Refusal, match="ARTIFACT_EXISTS"):
         calibrate_checkpoint(where, digest, data)
     found: Any = measure_checkpoint(where, digest, data)
-    assert found["promotion"]["state"] == "blocked" and found["split"] == "test" and found["parameters"] == parameters(build("compact-set/1", 1))
+    assert found["diagnostics"]["state"] == "objections" and found["split"] == "test" and found["parameters"] == parameters(build("compact-set/1", 1))
     own = next(v for k, v in found["report"]["scorers"].items() if k.startswith("compact-set"))
     # Without a margin it never answers, and that costs it every task that has an answer.
     assert own["ndcg"] == 0 and own["answeredFamilies"] == 0 and own["acceptedHardViolations"] == 0

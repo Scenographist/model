@@ -6,6 +6,7 @@ use std::process::ExitCode;
 const MAGIC: &[u8; 8] = b"SCNGRNT1";
 const SPKI_PREFIX: &[u8; 12] = b"\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00";
 const DOMAIN: &[u8] = b"sceno.model.training-grant/v1\n";
+const SHADOW_DOMAIN: &[u8] = b"sceno.model.ranker-shadow-grant/v1\n";
 const HEADER: usize = 8 + 44 + 64 + 4;
 const MAX_MESSAGE: usize = 2 * 1024 * 1024;
 
@@ -21,7 +22,7 @@ fn verify_frame(frame: &[u8]) -> bool {
     if !header.starts_with(MAGIC) || &header[8..20] != SPKI_PREFIX {
         return false;
     }
-    if !message.starts_with(DOMAIN) {
+    if !message.starts_with(DOMAIN) && !message.starts_with(SHADOW_DOMAIN) {
         return false;
     }
     let Ok(key) = <&[u8; 32]>::try_from(&header[20..52]) else {

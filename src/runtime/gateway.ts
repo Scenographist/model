@@ -133,6 +133,12 @@ export class Gateway {
     if (denials[0]) throw new Refusal(denials[0].code, denials.map((d) => `${d.code}: ${d.reason}`));
   }
 
+  /**
+   * Why an answer that exists must not be given out: the permission ended while it was made or checked. The code, or
+   * null. The budget is no reason, because this request was already taken from it.
+   */
+  withheld(): string | null { return this.#denials().find((d) => d.code !== 'BUDGET_EXHAUSTED')?.code ?? null; }
+
   /** The only way to call a backend. Its errors are replaced, because their text and type are not trusted. */
   async #call<T>(work: () => Promise<T>, failure: string): Promise<T> {
     const call = (async () => work())();
@@ -321,6 +327,8 @@ export class Gateway {
       const parsed = parseOutput(output, outputText as unknown as string);
       if (clock.now() - started >= maxWallMs) throw new Refusal('WALL_BUDGET_EXCEEDED', `no result within ${maxWallMs} ms`);
       controller.signal.throwIfAborted(); // cancelled after the last event
+      const withheld = this.withheld(); // it took time to answer, and the grant may have ended meanwhile
+      if (withheld) throw new Refusal(withheld, 'the permission ended before the answer was given out');
       const done = record('OK');
       if (this.#is('generating')) this.#enter('ready');
       return { ok: true, output: parsed, stopReason, record: done };

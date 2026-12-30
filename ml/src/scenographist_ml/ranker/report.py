@@ -20,7 +20,7 @@ from .batch import inputs
 from .calibrate import best_temperature, choose_margin
 from .checkpoint import read_manifest
 from .model import Ranker, build, parameters
-from .scorer import LearnedScorer, open_scorer, promotion
+from .scorer import LearnedScorer, diagnose, open_scorer
 
 CALIBRATION_SCHEMA = "scenographist-model.ranker-calibration/v1"
 #: The share of right first places that a ranker has to reach before it may answer, at the lower end of the interval.
@@ -139,5 +139,5 @@ def measure_checkpoint(directory: Path, sha256: str, root: Path, blind_reviews: 
     return {
         "trained": True, "checkpointSha256": sha256, "split": "test", "margin": margin, "report": found, "latency": time_taken,
         "challenge": score(scorer, scorer.name),
-        "promotion": promotion(found, WISHES, scorer.name, time_taken["p95Ms"], blind_reviews), **cost(scorer.model, [s.task for s, _ in pairs]),
+        "diagnostics": diagnose(found, WISHES, scorer.name, time_taken["p95Ms"], blind_reviews), **cost(scorer.model, [s.task for s, _ in pairs]),
     }  # fmt: skip

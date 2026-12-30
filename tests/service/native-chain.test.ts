@@ -15,6 +15,7 @@ import { layoutReview, reviews } from '../../src/service/layout-review.ts';
 import { ModelService, PATHS } from '../../src/service/service.ts';
 import type { Problem } from '../../src/spatial/alternatives/contract.ts';
 import { layoutQuestion, type NativeResult } from '../../src/spatial/alternatives/native.ts';
+import { promote } from '../../src/testing/stage-decisions.ts';
 import type { P2 } from '../../src/spatial/geometry/exact.ts';
 import { cases, fresh, KEY, setup } from './support.ts';
 
@@ -35,7 +36,8 @@ const body = (): string => fresh([{ path: '/tools', value: [] }, { path: '/outpu
 
 function route(stage: Setting['stage'], more: Partial<RouteOptions> = {}): { r: NativeRoute; log: Entry[] } {
   const log: Entry[] = [], approval = { by: 'a person in a test', at: '2026-12-27', programSha256: digest, receiptSha256: 'c'.repeat(64), percent: 100 };
-  const r = new NativeRoute({ settings: [{ capability: 'layout.confirm', version: 1, stage, approval: stage === 'canary' || stage === 'active' ? approval : null, blockedBy: null }], spec: nativeSpec(program, root, ['layout.confirm']), programSha256: digest, log: (e) => log.push(e), ...more });
+  const about = { settings: [{ capability: 'layout.confirm', version: 1, stage, approval: stage === 'canary' || stage === 'active' ? approval : null, blockedBy: null }], spec: nativeSpec(program, root, ['layout.confirm']), programSha256: digest }, { settings, eligibility, trips } = promote({ ...about, ...more });
+  const r = new NativeRoute({ ...about, settings, eligibility, trips, log: (e) => log.push(e), ...more });
   open.push(r);
   return { r, log };
 }

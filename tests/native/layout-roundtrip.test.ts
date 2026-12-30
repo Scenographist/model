@@ -185,8 +185,12 @@ describe('the gallery with the product', { skip }, () => {
       const r = await openRanker({ ...spec, args: ['-s', '-B', `${root}tests/native/fixtures/hostile_ranker.py`, how] });
       try { return await r.rank(sample); } finally { await r.close(); }
     };
-    const refused = ['foreign-id', 'twice', 'not-passed', 'no-number', 'learned', 'not-a-proposal', 'other-revision'];
-    await Promise.all(refused.map((how) => assert.rejects(ask(how), how)));
+    // Each one is refused for its own lie, and not for something else that this test forgot.
+    const refused = {
+      'foreign-id': /nobody offered/, twice: /there twice/, 'not-passed': /did not pass/, 'no-number': /did not pass/,
+      learned: /no learned ranker/, 'not-a-proposal': /no learned ranker/, 'other-revision': /another question/,
+    };
+    await Promise.all(Object.entries(refused).map(([how, why]) => assert.rejects(ask(how), why, how)));
     const [worst, moved] = await Promise.all([ask('worst-first'), ask('other-moves')]);
     assert.deepEqual(worst.order, [...moved.order].reverse());
     // Moves that come back with an id go nowhere: the edit is the one of the offer.
