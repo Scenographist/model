@@ -1,6 +1,7 @@
 // One local page of all native receipts: no script, no request. Every number is
 // computed again from the single runs, and each kind of work has its own table.
 import { badge, CSS, escape, table, type Tone } from '../../reporting/render.ts';
+import { digestJson } from '../../core/digest.ts';
 import type { Observed } from '../hardware/observation.ts';
 import { checkManifest } from './manifest.ts';
 import { readReceipt, type Receipt, type Row } from './receipt.ts';
@@ -13,10 +14,15 @@ export function page(kept: readonly Kept[]): string {
   const all = [...kept].sort((a, b) => b.receipt.at.localeCompare(a.receipt.at)).map((k) => ({ ...k, workloads: checkManifest(k.manifest).manifest.workloads, rows: readReceipt(k.manifest, k.receipt) }));
   const [now, ...before] = all;
   if (!now) throw new Error('there is no receipt');
-  // The same work: the same question with the same input and answer. Another input is another workload, whatever its name.
+  // Compare releases on the same recorded system and workload. Software and fixture timings retain their own evidence class.
   const same = (k: (typeof all)[number], id: string): Row | undefined => {
-    const [a, b] = [now, k].map((x) => x.workloads.find((w) => w.id === id)), ran = [now, k].map((x) => x.receipt.results.find((r) => r.workload === id));
-    return a && b && a.task === b.task && a.input?.sha256 === b.input?.sha256 && ran.every((r) => r?.status === 'ran') ? k.rows.find((r) => r.workload === id && r.verdict !== 'invalid') : undefined;
+    const [a, b] = [now, k].map((x) => x.workloads.find((w) => w.id === id));
+    const [fresh, prior] = [now, k].map((x) => x.receipt.results.find((r) => r.workload === id));
+    if (!a || !b || fresh?.status !== 'ran' || prior?.status !== 'ran') return undefined;
+    if (digestJson(a) !== digestJson(b) || now.receipt.host.fingerprint !== k.receipt.host.fingerprint
+      || digestJson(now.receipt.toolchain) !== digestJson(k.receipt.toolchain)
+      || fresh.evidence !== prior.evidence || fresh.device.kind !== prior.device.kind || fresh.device.name !== prior.device.name) return undefined;
+    return k.rows.find((row) => row.workload === id && row.verdict !== 'invalid');
   };
   const from = (k: (typeof all)[number]): string => `<code>${escape(k.receipt.commit.slice(0, 8))}</code>`, { cpu } = now.receipt.host;
   const earlier = (id: string): string => {
