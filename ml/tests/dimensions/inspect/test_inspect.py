@@ -5,8 +5,11 @@ import pytest
 
 from scenographist_ml.dimensions.inspect import Edit, Element, InspectionScene, Request, Selection, inspect, preview, summary
 from scenographist_ml.dimensions.projection.route import Branch
+from scenographist_ml.dimensions.projection.view import View
 from scenographist_ml.dimensions.scenarios import Gate
 from scenographist_ml.errors import Refusal
+from scenographist_ml.vision.camera import Camera
+from scenographist_ml.vision.frame import Frame
 
 from ..scenarios.test_compare import ACCESS, AT, AXIS, SOURCE, authored
 
@@ -16,7 +19,11 @@ WALL = Element("wall", (1_000, 100, 0), False, "reveal", AT, footprint_mm=(200, 
 ROUTE = Branch("visit", "visit:station", "world", ((0.0, 0.0, 0.0), (4.0, 0.0, 0.0), (0.0, 0.0, 0.0)), SOURCE)
 assert FIXTURE.plan is not None
 PLAN = replace(FIXTURE.plan, reach=(3.0, -3.0))
-SCENE = InspectionScene(FIXTURE.project, FIXTURE.take, FIXTURE.revision, ROUTE, PLAN, FIXTURE.section, (DOOR, WALL), AXIS, FIXTURE, "wall")
+PHOTO = View(
+    "photo", "world", "photo-pixels", Camera("lens", 1400.0, 1400.0, 960.0, 540.0, (1.5, 1.7, 9.0), 0.0, 10.0),
+    Frame(1080, 1920, orientation=6), ((40.0, 60.0, 1000.0, 1800.0),), 0.05, SOURCE,
+)  # fmt: skip
+SCENE = InspectionScene(FIXTURE.project, FIXTURE.take, FIXTURE.revision, ROUTE, PLAN, FIXTURE.section, (DOOR, WALL), AXIS, FIXTURE, "wall", PHOTO)
 PERMISSION = replace(ACCESS, readable=ACCESS.readable | {"door", "wall", "arrival", "reveal", "camera"}, editable=ACCESS.editable | {"wall"})
 GATE = Gate(PERMISSION, lambda: PERMISSION, lambda: 100)
 
@@ -62,6 +69,8 @@ def test_plan_edit_previews_half_a_metre_and_preserves_cue() -> None:
     assert moved.after.world_mm == (1_500, 100, 0)
     assert moved.before.plan_mm == (20.0, 0.0) and moved.after.plan_mm == (30.0, 0.0)
     assert moved.before.cue_tick == moved.after.cue_tick == AT
+    assert moved.before.photo_px is not None and moved.after.photo_px is not None
+    assert moved.before.photo_px != moved.after.photo_px
     assert moved.operations == ({"type": "move", "id": "wall", "position": {"x": 1.5, "y": 0.1, "z": 0.0}},)
     assert (moved.before.pair_gap_mm, moved.after.pair_gap_mm) == (800.0, 300.0)
     assert moved.effects is not None and moved.effects.after["acoustics"].status == "unavailable"
@@ -108,6 +117,19 @@ def test_unknown_world_point_remains_available_as_a_named_manual_selection() -> 
     assert info.element == "door" and info.world_mm is None and info.plan_mm is None
     assert info.route == () and info.cue_tick == AT
     assert "unavailable" in summary(info)
+
+
+def test_image_with_an_independent_depth_reopens_the_same_doorway() -> None:
+    world = ask("world", "door")
+    projected = inspect(SCENE, world, GATE, current=lambda: world)
+    assert projected.photo_px is not None
+    depth = PHOTO.ahead((2.0, 0.0, 0.0))
+    picture = replace(world, selection=Selection("image", "door", pixel=projected.photo_px, depth_m=depth))
+    opened = inspect(SCENE, picture, GATE, current=lambda: picture)
+    assert opened.element == "door" and opened.route == projected.route
+    wrong = replace(picture, selection=replace(picture.selection, depth_m=depth / 2))
+    with pytest.raises(Refusal, match="TARGET_UNAVAILABLE"):
+        inspect(SCENE, wrong, GATE, current=lambda: wrong)
 
 
 def test_withheld_views_and_cues_do_not_leak_through_a_known_element() -> None:

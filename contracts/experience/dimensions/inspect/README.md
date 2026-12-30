@@ -1,6 +1,6 @@
 # Linked dimensional inspection (#472)
 
-The model resolves one element across a named route, a calibrated plan and section, world space, a cue and a visitor mode. A repeated doorway has two route occurrences at 2 m and 6 m. A caller can select either occurrence or see both candidates. All linked coordinates are computed from the current authorized snapshot. Score time and mode can change while the geometry and the absolute cue stay fixed.
+The model resolves one element across a named route, a calibrated plan and section, world space, a camera image, a cue and a visitor mode. A repeated doorway has two route occurrences at 2 m and 6 m. A caller can select either occurrence or see both candidates. An image selection needs an independently supplied depth and has to reach the same world anchor. All linked coordinates are computed from the current authorized snapshot. Score time and mode can change while the geometry and the absolute cue stay fixed.
 
 The [synthetic replay](replay.v1.json) moves the wall 500 mm in world space. At 1:50 it shifts 10 mm on the plan. The preview includes old and new points, the paired footprint gap, a named sightline and unavailable acoustic evidence. Display zoom and annotation produce no geometry operation. Unknown image depth, stale selection, missing or withheld targets, locks and expired scope have explicit refusals.
 
@@ -23,7 +23,7 @@ For the Product replay, set `SCENO_PRODUCT_PATH` and `SCENO_PRODUCT_MODULES` to 
 
 | Objects | First selection p50 / p95 | Full preview p50 / p95 | Peak traced bytes |
 |---:|---:|---:|---:|
-| 2 | 0.031 / 0.049 ms | 0.196 / 0.292 ms | 8,912 |
-| 256 | 0.044 / 0.069 ms | 0.205 / 0.301 ms | 8,632 |
+| 2 | 0.087 / 0.181 ms | 0.376 / 0.527 ms | 9,152 |
+| 256 | 0.113 / 0.157 ms | 0.437 / 0.565 ms | 8,872 |
 
-These are 80 synthetic samples per size on the shared CPU. A selection made three spatial queries and a full preview made six, plus 21 scenario rules. The two cancellation fixtures completed one spatial query and avoided five. Revert this inspector package and its fixtures to roll back.
+These are 80 synthetic samples per size on the shared CPU. A selection made four spatial queries and a full preview made eight, plus 21 scenario rules. The two cancellation fixtures completed one spatial query and avoided seven. Revert this inspector package and its fixtures to roll back.

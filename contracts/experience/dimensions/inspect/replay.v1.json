@@ -78,14 +78,17 @@
         "tick": 8467200000,
         "variant": "standard",
         "uncertainty_mm": 0.0,
-        "photo_px": null,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
         "pair_gap_mm": null,
-        "queries": 3,
+        "queries": 4,
         "plan_error_mm": 0.0,
         "section_error_mm": 0.0,
-        "photo_error_px": null
+        "photo_error_px": 0.0
       },
-      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
     },
     {
       "view": "route",
@@ -124,14 +127,17 @@
         "tick": 8467200000,
         "variant": "standard",
         "uncertainty_mm": 0.0,
-        "photo_px": null,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
         "pair_gap_mm": null,
-        "queries": 3,
+        "queries": 4,
         "plan_error_mm": 0.0,
         "section_error_mm": 0.0,
-        "photo_error_px": null
+        "photo_error_px": 0.0
       },
-      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
     },
     {
       "view": "plan",
@@ -170,14 +176,17 @@
         "tick": 8467200000,
         "variant": "standard",
         "uncertainty_mm": 0.0,
-        "photo_px": null,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
         "pair_gap_mm": null,
-        "queries": 3,
+        "queries": 4,
         "plan_error_mm": 0.0,
         "section_error_mm": 0.0,
-        "photo_error_px": null
+        "photo_error_px": 0.0
       },
-      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
     },
     {
       "view": "world",
@@ -216,14 +225,17 @@
         "tick": 8467200000,
         "variant": "standard",
         "uncertainty_mm": 0.0,
-        "photo_px": null,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
         "pair_gap_mm": null,
-        "queries": 3,
+        "queries": 4,
         "plan_error_mm": 0.0,
         "section_error_mm": 0.0,
-        "photo_error_px": null
+        "photo_error_px": 0.0
       },
-      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
     },
     {
       "view": "timeline",
@@ -262,18 +274,21 @@
         "tick": 8467200000,
         "variant": "standard",
         "uncertainty_mm": 0.0,
-        "photo_px": null,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
         "pair_gap_mm": null,
-        "queries": 3,
+        "queries": 4,
         "plan_error_mm": 0.0,
         "section_error_mm": 0.0,
-        "photo_error_px": null
+        "photo_error_px": 0.0
       },
-      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
     }
   ],
-  "beforeText": "wall\nPlan 20, 0 mm\nSection 20, 2 mm\nWorld 1000, 100, 0 mm\nCue reveal at tick 8467200000\nScore tick 8467200000, standard mode",
-  "afterText": "wall\nPlan 30, 0 mm\nSection 30, 2 mm\nWorld 1500, 100, 0 mm\nCue reveal at tick 8467200000\nScore tick 8467200000, standard mode",
+  "beforeText": "wall\nPlan 20, 0 mm\nSection 20, 2 mm\nWorld 1000, 100, 0 mm\nCamera 501.969, 976.577 px\nCue reveal at tick 8467200000\nScore tick 8467200000, standard mode",
+  "afterText": "wall\nPlan 30, 0 mm\nSection 30, 2 mm\nWorld 1500, 100, 0 mm\nCamera 501.969, 900 px\nCue reveal at tick 8467200000\nScore tick 8467200000, standard mode",
   "preview": {
     "before": {
       "element": "wall",
@@ -297,12 +312,15 @@
       "tick": 8467200000,
       "variant": "standard",
       "uncertainty_mm": 0.0,
-      "photo_px": null,
+      "photo_px": [
+        501.96938165334086,
+        976.5771597045477
+      ],
       "pair_gap_mm": 800.0,
-      "queries": 3,
+      "queries": 4,
       "plan_error_mm": 0.0,
       "section_error_mm": 0.0,
-      "photo_error_px": null
+      "photo_error_px": 0.0
     },
     "after": {
       "element": "wall",
@@ -326,12 +344,15 @@
       "tick": 8467200000,
       "variant": "standard",
       "uncertainty_mm": 0.0,
-      "photo_px": null,
+      "photo_px": [
+        501.96938165334086,
+        900.0
+      ],
       "pair_gap_mm": 300.0,
-      "queries": 3,
+      "queries": 4,
       "plan_error_mm": 0.0,
       "section_error_mm": 0.0,
-      "photo_error_px": null
+      "photo_error_px": 0.0
     },
     "operations": [
       {

@@ -116,6 +116,7 @@
       ['Plan position (mm)', short(info.plan_mm)],
       ['World position (mm)', short(info.world_mm)],
       ['Section position (mm)', short(info.section_mm)],
+      ['Camera position (px)', info.photo_px ? info.photo_px.map(value => value.toFixed(2)).join(', ') : 'Unavailable'],
       ['Absolute cue (ticks)', info.cue_tick ?? 'Unavailable'],
       ['Mode', mode.options[mode.selectedIndex].text],
     ];
