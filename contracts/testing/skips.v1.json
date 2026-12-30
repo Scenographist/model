@@ -450,6 +450,23 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/integration/capacity/dispatch.test.ts",
+   "tests": [
+    "signed service, confined inference and a built Rust worker share one physical-memory ledger"
+   ],
+   "groups": [],
+   "reasons": [
+    "build sceno-compute, or set SCENO_COMPUTE",
+    "this host has no working Bubblewrap"
+   ],
+   "needs": [
+    "the release build of sceno-compute and working Bubblewrap"
+   ],
+   "issue": 402,
+   "status": "ran locally with the compiled geometry worker and a confined no-weight worker",
+   "remedy": "run in required mode with the built worker and Bubblewrap as in docs/native-migration/capacity-dispatch.md"
+  },
+  {
    "file": "tests/integration/withdrawal/chain.test.ts",
    "tests": [
     "a text that is withdrawn from the search takes its weight along",

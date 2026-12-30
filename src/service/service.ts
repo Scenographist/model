@@ -11,6 +11,7 @@ import { parseStrictJson } from '../runtime/strict-json.ts';
 import { type Envelope, HEADERS, MAX_LIFETIME_MS, readCancellation, readRequest, type ServiceRequest, type ServiceResponse, sign, signatureMatches, type ToolReceipt, CONTRACT } from './contract.ts';
 import { type Claim, type Nonce, type Outcome, Replay, scoped, SKEW_MS } from './replay/replay.ts';
 import { callTool, type FrozenScene, readScene, TOOLS } from './scene-tools.ts';
+import type { ServiceDispatch } from '../runtime/capacity/dispatch.ts';
 
 export { SKEW_MS };
 
@@ -26,6 +27,8 @@ export interface ServiceOptions {
   readonly memory?: number;
   /** What survives a restart. Without it everything is forgotten, which only a fixture may do. Its own limit counts instead of `memory`. */
   readonly replay?: Replay;
+  /** Optional host admission after the request claim. */
+  readonly dispatch?: ServiceDispatch;
   /**
    * Looks at a finished proposal before it is signed. It can stop the proposal
    * with a code, and cannot change it. Without it nothing is different.
@@ -219,8 +222,14 @@ export class ModelService {
   }
 
   async #run(request: ServiceRequest, digest: string, signal: AbortSignal): Promise<ServiceResponse> {
+    const started = this.#o.clock.now();
+    const ask = (): Promise<ServiceResponse> => this.#runGateway(request, digest, signal, started);
+    return this.#o.dispatch ? this.#o.dispatch(request, signal, ask) : ask();
+  }
+
+  async #runGateway(request: ServiceRequest, digest: string, signal: AbortSignal, started: number): Promise<ServiceResponse> {
     const { gateway, clock } = this.#o, { limits } = gateway.profile, { budget } = request;
-    const started = clock.now(), schema = parseStrictJson(request.output.schemaText) as Schema;
+    const schema = parseStrictJson(request.output.schemaText) as Schema;
     let scene: FrozenScene | null = null;
     const receipts: ToolReceipt[] = [], results: { tool: string; input: string; result: string }[] = [];
     let inputTokens = 0, outputTokens = 0;
