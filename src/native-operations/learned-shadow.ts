@@ -6,7 +6,7 @@ import { digestJson } from '../core/digest.ts';
 import type { Operation } from '../native/route.ts';
 import type { WorkerSpec } from '../native/worker.ts';
 import { type PlanAnswer, type PlanAsk, plannerRank, plannerSpec } from './planner.ts';
-import { type RankReceipt, readRankReceipt } from './rank-receipt.ts';
+import { PLANNER_SCORER, type RankReceipt, readRankReceipt } from './rank-receipt.ts';
 import { textTensor } from './text.ts';
 
 export interface ShadowAsk extends Pick<PlanAsk, 'sample'> {
@@ -15,7 +15,13 @@ export interface ShadowAsk extends Pick<PlanAsk, 'sample'> {
 }
 interface Told {
   readonly receipt: unknown; readonly servesCaller: boolean;
-  readonly learned: { readonly decision: 'rank' | 'abstain'; readonly reason: string | null; readonly ranked: readonly { readonly id: string; readonly score: number; readonly hardChecks: string }[]; readonly refused: readonly string[]; readonly unanswered: readonly string[] };
+  readonly learned: {
+    readonly proposalOnly: boolean; readonly scene: RankReceipt['scene']; readonly scorer: RankReceipt['scorer'];
+    readonly decision: 'rank' | 'abstain'; readonly reason: string | null;
+    readonly ranked: readonly { readonly id: string; readonly score: number; readonly hardChecks: string }[];
+    readonly refused: readonly { readonly id: string }[]; readonly questions: readonly { readonly id: string }[];
+  };
+  readonly baseline: { readonly scorer: string; readonly order: readonly string[] };
   readonly agreement: Agreement;
 }
 export interface Agreement { readonly sameFirst: boolean | null; readonly sameOrder: boolean | null }
@@ -29,13 +35,26 @@ export const learnedShadow = (record: (receipt: RankReceipt, agreement: Agreemen
   present: (q) => plannerRank.present({ sample: q.sample }),
   tensors: ({ sample }) => [textTensor('sample', JSON.stringify(sample)), textTensor('candidates_sha256', digestJson(sample.candidates))],
   read: (reply, q) => {
-    const { receipt, servesCaller, learned: l, agreement } = JSON.parse(reply.response.output!.text) as Told, all = q.sample.candidates.map((c) => c.id), order = l.ranked.map((x) => x.id), said = [...order, ...l.refused, ...l.unanswered];
-    if (servesCaller) throw new Error('an answer that wants to be shown');
+    const { receipt, servesCaller, learned: l, baseline, agreement } = JSON.parse(reply.response.output!.text) as Told, all = q.sample.candidates.map((c) => c.id);
+    if (servesCaller !== false) throw new Error('an answer that wants to be shown');
     const own = readRankReceipt(receipt, 'shadow', q.sample, reply);
-    if (new Set(said).size !== said.length || said.some((id) => !all.includes(id)) || (l.decision === 'rank') !== order.length > 0 || (l.reason === null) !== order.length > 0) throw new Error('an edit that nobody offered, or that is there twice');
+    if (own.responseSha256 !== digestJson(l) || l.scorer.id !== own.scorer.id || l.scorer.learned !== true
+        || l.scene.id !== own.scene.id || l.scene.baseRevision !== own.scene.baseRevision || l.scene.sha256 !== own.scene.sha256) {
+      throw new Error('a receipt about another answer');
+    }
+    if (l.proposalOnly !== true) throw new Error('an answer that wants to be shown');
+    const order = l.ranked.map((x) => x.id), refused = l.refused.map((x) => x.id), unanswered = l.questions.map((x) => x.id), said = [...order, ...refused, ...unanswered];
+    const ranked = order.length > 0;
+    if (new Set(said).size !== said.length || said.some((id) => !all.includes(id)) || l.decision !== (ranked ? 'rank' : 'abstain') || (l.reason === null) !== ranked) throw new Error('an edit that nobody offered, or that is there twice');
     if (l.ranked.some((x, i) => x.hardChecks !== 'passed' || !Number.isFinite(x.score) || (i > 0 && x.score > l.ranked[i - 1]!.score))) throw new Error('an edit that did not pass, or a wrong order');
+    const theirs = baseline.order;
+    if (baseline.scorer !== PLANNER_SCORER || new Set(theirs).size !== theirs.length || theirs.some((id) => !all.includes(id))
+        || agreement.sameFirst !== (ranked && theirs.length ? order[0] === theirs[0] : null)
+        || agreement.sameOrder !== (ranked ? order.length === theirs.length && order.every((id, i) => id === theirs[i]) : null)) {
+      throw new Error('an invalid shadow comparison');
+    }
     record(own, agreement);
-    return { decision: l.decision, reason: l.reason, order, refused: l.refused, unanswered: l.unanswered, contextDigest: null };
+    return { decision: l.decision, reason: l.reason, order, refused, unanswered, contextDigest: null };
   },
   // Two scorers may like different edits. Here agreement means only: the same edits, and none lost.
   same: (a, b) => plannerRank.same(a, b),
