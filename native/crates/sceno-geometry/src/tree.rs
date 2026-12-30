@@ -51,6 +51,12 @@ fn checked(boxes: &[Aabb]) -> Result<()> {
     Ok(())
 }
 impl Tree {
+    /// Memory that it keeps.
+    pub fn bytes(&self) -> usize {
+        self.nodes.capacity() * size_of::<Node>()
+            + self.items.capacity() * size_of::<u32>()
+            + self.boxes.capacity() * size_of::<Aabb>()
+    }
     /// Every box has to be finite, as [`Aabb::new`] and the points of a mesh are.
     pub fn build(boxes: Vec<Aabb>, work: &mut Work) -> Result<Tree> {
         checked(&boxes)?;
