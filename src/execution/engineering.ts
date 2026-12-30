@@ -157,9 +157,18 @@ export class Engineering {
 
     const base = { repository, baseSha };
     const quick = { timeoutMs: 30_000, memoryMb: 512, ...(signal ? { signal } : {}) };
+    const requireCurrent = (): void => {
+      if (signal?.aborted) throw new Stop('refused', 'cancelled');
+      if (this.#stopped()) throw new Stop('refused', 'emergency-stop');
+      if (profileOf(taskId) !== profileDigest) throw new Stop('refused', 'profile-changed');
+      if (baseOf(taskId) !== baseSha) throw new Stop('refused', 'base-changed');
+      if (oracleOf(taskId) !== oracle) throw new Stop('refused', 'sealed-oracle-changed');
+    };
     const combine = async (...patches: Buffer[]): Promise<Combined> => value<Combined>(await this.#jobs.run({ kind: 'combine', ...base, patches: patches.map((p) => p.toString('base64')) }, quick));
     try {
+      requireCurrent();
       const whole = await combine(test, fix);
+      requireCurrent();
       const [testFiles, fixFiles] = whole.listed as [readonly string[], readonly string[]];
       if (!testFiles.every((f) => profile.tests.includes(f))) throw new Stop('refused', 'test-patch-out-of-scope');
       if (fixFiles.some((f) => profile.tests.includes(f))) throw new Stop('refused', 'fix-changes-a-test');
@@ -177,7 +186,7 @@ export class Engineering {
       const added = testFiles.filter((f) => git(repository, ['cat-file', '-e', `${baseSha}:${f}`]).status !== 0);
 
       const run = async (name: string, patches: readonly Buffer[]): Promise<CommandRecord> => {
-        if (this.#stopped()) throw new Stop('refused', 'emergency-stop');
+        requireCurrent();
         const c = profile.commands[name]!;
         const files = profile.visible.filter((f) => f !== sealedScript && (patches.length > 0 || !added.includes(f)));
         const o = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: patches.map((p) => p.toString('base64')), files, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
@@ -209,20 +218,21 @@ export class Engineering {
       known.replays.push(second);
       if (recordDigest({ ...second, by: null }) !== recordDigest({ ...first, by: null })) throw new Stop('rejected', 'not-reproduced');
 
+      requireCurrent();
       const c = profile.commands[profile.sealed]!;
       const without = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: [test.toString('base64')], files: profile.visible, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
+      requireCurrent();
       known.sealedFailedBefore = without.exitCode !== 0 || without.outputSha256 !== oracle;
       if (!known.sealedFailedBefore) throw new Stop('rejected', 'nothing-to-repair');
       const { oracleDigest: _, outputSha256: __, ...sealed } = value<SealedReceipt>(await this.#jobs.run({
         kind: 'sealed', ...base, patch: whole.patch, expectedDigest: whole.digest, producedBy: writer, verifiedBy: verifier, oracle: { outputSha256: oracle }, command: profile.sealed, files: profile.visible,
         policy: { schema: EXEC_SCHEMA, kind: 'policy', write: [...profile.source, ...profile.tests], deny: [], commands: { [profile.sealed]: { argv: argvOf(c), timeoutMs: c.timeoutMs } }, network: { mode: 'none', require: true } },
       }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
+      requireCurrent();
       known.sealed = sealed;
       judged = sealed.outcome === 'fail';
       if (sealed.outcome !== 'pass') throw new Stop(sealed.outcome === 'fail' ? 'rejected' : 'refused', `sealed-${sealed.outcome}`);
       if (sealed.patchDigest !== whole.digest || sealed.resultTree !== whole.resultTree || sealed.startSha !== baseSha) throw new Stop('refused', 'sealed-mismatch');
-      if (signal?.aborted) throw new Stop('refused', 'cancelled');
-      if (this.#stopped()) throw new Stop('refused', 'emergency-stop');
       judged = true;
       return end('verified');
     } catch (error) {
