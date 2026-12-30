@@ -34,9 +34,30 @@ An index carries its project, scene, revision, digest and the reader's view, and
 - Contacts at the very end of 4,000 motions, and the k first of many equal boxes, against a loop.
 - 720 moving boxes and 720 segments against Python's rational numbers (`scripts/native-exact-sweeps.py`): whole numbers, tenths, 10 km away, very small, flat boxes, corners missed by one step of an `f64`.
 - 36,000 random questions against a loop over every box, before and after `refit`. 18,000 segments against a loop over every face.
+- The same question asked in another way (`tests/metamorphic.rs`): see below.
 - The exact TypeScript references `sweptAabb` and `aabbOverlap`, and the check of this repository for every accelerator, `verifyAccelerator`, through the real program.
 - The comparison with TypeScript found a fault that only the optimised program had: a contact at time -0 was sorted before one at 0. In Rust the sign of `max(0, -0)` is open, and the compiler used that. Tests of these crates have to run with `cargo test` **and** `cargo test --release`.
 - 27 damaged versions of this code, all noticed by the tests. The first run left 6 unnoticed: 2 were code that did nothing and are gone, and the tests were made stronger for the rest.
+
+### The same question in another way
+
+The boxes, rays, triangles and meshes of `tests/metamorphic.rs` have whole eighths of a metre as coordinates. So they can be moved by up to 8 km, turned by quarters and mirrored without any rounding. The answers then have to be the same to the last bit. What they have to be comes from fractions of whole numbers in the test itself.
+
+| Changed | Moving boxes | Segment and triangle | Box index | Mesh index | Turned boxes | Groups in groups |
+|---|---|---|---|---|---|---|
+| moved, turned by quarters, mirrored | yes | yes | yes | yes | yes | yes, turned by any angle |
+| larger or stretched | by axis | by any whole matrix | – | – | twice | 0.25 and 3 times |
+| the other way round | the other one moves; backwards | backwards; seen from behind | – | backwards; seen from behind | yes | – |
+| numbered anew, something added or left out | – | from another corner | yes | – | other names for the sides | one more group |
+| metres, centimetres, millimetres, inches, feet | yes, also Z up | – | overlap and distance | – | yes | – |
+
+Turned boxes are turned by fractions, such as 3/5 and 4/5. Whether they are apart, touch or overlap is then known from whole numbers along the 15 directions.
+
+This showed three things that a caller has to know:
+
+- **A moving box that only just touches can be missed if the file was not in metres.** Every coordinate is rounded once on the way to metres, and a contact hangs on a sum of two. Of 2,254 to 2,338 such contacts for each unit, 1,102 to 1,260 were missed. In metres none was, and boxes that stand still keep their contact in every unit. A clearance of 1e-9 m finds all of them. All other answers were the same in every unit.
+- **Exactly the required clearance counts as in the way.** The clearance is made larger by one step of an `f64`, so that nothing is missed. Such a contact can come back as `touching: false`.
+- A plate or a rod inside a box is `touching` for `Overlap`, because they have no volume in common. For `First` it is not, because it goes through the inside.
 
 ## Speed
 
@@ -82,3 +103,35 @@ The table above has boxes of one size, anywhere. That suits a tree. `measure_sha
 - The build takes 36 ms at 100,000 boxes and 2.6 ms at 10,000, for every scene but the last much the same. It asks for memory 27 times, whatever the scene. A question asks for it fewer than 10 times.
 
 These are times inside the process. What the way there and back adds is in [interface.md](interface.md) and in the measurements of #247. [All numbers](evidence/box-shapes-2026-12-27.json).
+
+## Session 12 CPU replay
+
+The release index and the TypeScript packed scan used the same seeded boxes and query points, with the same coordinate change before querying. Each size used 15 builds and refreshes and 5,000 queries per operation. The packed array has a linear refresh. These are in-process samples from one virtual CPU on an AMD EPYC 9V74 cloud host using Rust 1.97.0 and Node 22.18.0. Other jobs shared the host's CPU quota.
+
+| Measurement, p50 / p95 | 500 boxes | 10,000 boxes | 100,000 boxes |
+|---|---:|---:|---:|
+| Rust index build (ms) | 0.10 / 24.66 | 6.27 / 10.82 | 130.21 / 207.04 |
+| TS packed build (ms) | 0.01 / 1.72 | 0.22 / 0.29 | 12.74 / 102.11 |
+| Rust refit (ms) | 0.03 / 0.04 | 0.59 / 25.08 | 24.25 / 43.37 |
+| TS packed refresh (ms) | <0.01 / 6.98 | 0.07 / 0.20 | 3.04 / 42.74 |
+| Rust overlap (µs) | 0.55 / 0.95 | 0.87 / 1.45 | 1.75 / 3.08 |
+| TS overlap (µs) | 2.40 / 3.74 | 64.80 / 97.77 | 563.22 / 4,767.73 |
+| Rust nearest (µs) | 0.78 / 1.29 | 1.28 / 2.42 | 1.95 / 4.15 |
+| TS nearest (µs) | 12.06 / 13.97 | 196.83 / 334.91 | 2,151.57 / 21,154.66 |
+| Rust first on segment (µs) | 1.36 / 2.47 | 2.28 / 4.93 | 3.44 / 8.39 |
+| TS first on segment (µs) | 18.73 / 22.00 | 359.92 / 4,431.62 | 10,486.85 / 40,335.82 |
+| Rust first for a moving box (µs) | 1.40 / 2.42 | 2.08 / 4.02 | 3.33 / 7.04 |
+| TS first for a moving box (µs) | 17.64 / 20.92 | 360.99 / 4,424.72 | 11,625.44 / 42,178.36 |
+| Process peak RSS, Rust / TS (KiB) | 1,684 / 103,748 | 5,384 / 118,600 | 40,968 / 198,596 |
+
+RSS includes the whole process, including the Node runtime for TypeScript. The exact oracle is a separate correctness control. Its costs are excluded from the packed-scan measurements in this table. Index queries reduced latency for these seeded boxes. Index construction, refit, marshaling and scene lifetimes still matter for deciding when to use the index at the product's 500-object limit.
+
+```sh
+(cd native && cargo build --release --locked -p sceno-spatial --example measure_spatial)
+for boxes in 500 10000 100000; do
+  native/target/release/examples/measure_spatial "$boxes"
+  node bin/run.mjs scripts/native-boxes-benchmark.ts "$boxes" --packed-only
+done
+```
+
+The existing independent tests retain their exact arithmetic controls. `cargo test --locked -p sceno-geometry -p sceno-scene -p sceno-spatial` and its release equivalent covered eight metamorphic cases and the nearly flat, stale, and removed-object regressions. Revert the test and benchmark commits to roll back this review packet.

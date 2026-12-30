@@ -773,3 +773,43 @@ fn rules_of_the_scene_are_facts_with_their_objects() {
         assert_eq!(code(with(bad)), Code::MalformedInput);
     }
 }
+
+/// Each object of a scene is taken out in turn, with nothing else changed.
+#[test]
+fn an_object_that_was_removed_leaves_no_trace() {
+    let whole = build(show()).unwrap();
+    // Nothing else in the scene leads to it: its children and the cues that name it stay as they are.
+    for (gone, may_stay) in
+        [("handle", true), ("bar", false), ("dark", false), ("group", true), ("wall", false), ("door", false)]
+    {
+        let mut i = show();
+        i.key = key("p", 2);
+        i.objects.retain(|o| o.id != gone);
+        let built = build(i.clone());
+        // A parent, a mount, a light or a camera that is gone: the scene is refused, and nobody guesses.
+        assert_eq!(built.is_ok(), may_stay, "{gone}: {:?}", built.err());
+        // Those who depended on it go or stand by themselves, and then the scene is whole again.
+        i.objects.iter_mut().filter(|o| o.parent == to(gone)).for_each(|o| o.parent = Link::None);
+        i.lights.retain(|l| l.object != gone && l.mounted_on != to(gone));
+        i.cameras.retain(|c| c.object != gone);
+        let s = build(i).unwrap();
+        assert_eq!(code(ask(&s, Query::World(gone))), Code::NotFound);
+        assert_eq!(code(ask(&s, Query::CentreDistance("lamp", gone))), Code::NotFound);
+        assert_eq!(
+            code(s.ask(whole.key(), whole.view(), &[Query::World("lamp")], &Limits::MAX, &mut Work::unbounded())),
+            Code::Stale
+        );
+        let ids: Vec<String> = s.objects().iter().map(|o| o.id.clone()).collect();
+        for id in &ids {
+            // What an object says about its own place is the same as before.
+            assert_eq!(fact(&s, Query::World(id)), fact(&whole, Query::World(id)), "{gone}, {id}");
+            for q in [Query::Ancestors(id), Query::Children(id), Query::LitBy(id), Query::World(id)] {
+                let a = ask(&s, q).unwrap();
+                assert!(
+                    !a.witnesses.iter().any(|w| w == gone) && !format!("{:?}", a.fact).contains(&format!("\"{gone}\"")),
+                    "{gone}: {q:?} {a:?}"
+                );
+            }
+        }
+    }
+}
