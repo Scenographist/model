@@ -90,10 +90,11 @@ function row(w: Workload, r: Measured | Blocked | undefined, wrong: readonly str
   const speedup = map(baseline.p50, (b) => map(time.p50, (t) => (t > 0 ? available(b / t) : unavailable('too fast to compare'))));
   const peakBytes = r.peakBytes === null ? unavailable('the process did not say') : available(r.peakBytes);
   if (failed.length) reasons.push(`${failed.length} of ${r.runs.length} attempts failed: ${[...new Set(failed.map((x) => x.failure))].join(', ')}`);
-  let unknown = false;
+  let unknown = false, missed = false;
   const compare = (what: string, seen: Observed, limit: number | undefined, most: boolean): void => {
     if (limit === undefined) return;
-    if (seen.state === 'unavailable') { unknown = true; reasons.push(`${what}: ${seen.reason}`); } else if (most ? seen.value > limit : seen.value < limit) reasons.push(`${what}: ${Number(seen.value.toPrecision(3))}, the limit is ${limit}`);
+    if (seen.state === 'unavailable') { unknown = true; reasons.push(`${what}: ${seen.reason}`); }
+    else if (most ? seen.value > limit : seen.value < limit) { missed = true; reasons.push(`${what}: ${Number(seen.value.toPrecision(3))}, the limit is ${limit}`); }
   };
   compare('95th percentile in ms', failed.length ? unavailable('not every attempt worked') : time.p95, w.limits.p95Ms?.value, true);
   compare('times faster', speedup, w.limits.speedup?.value, false);
@@ -103,7 +104,7 @@ function row(w: Workload, r: Measured | Blocked | undefined, wrong: readonly str
     ...base, cold: r.coldMs === undefined ? none : available(r.coldMs), error: r.error === undefined ? none : available(r.error), attempts: r.runs.length, failures: failed.length, time, baseline, speedup, peakBytes,
     perSecond: map(time.p50, (t) => (t > 0 ? available((1000 * w.concurrency) / t) : unavailable('nothing was timed'))),
     outsideMs: map(time.p50, (t) => map(inside, (i) => available(Math.max(0, t - i)))),
-    verdict: failed.length ? 'failed' : reasons.length && !unknown ? 'not met' : unknown ? 'blocked' : r.evidence === 'fixture' && w.class !== 'channel' ? 'fixture only' : software ? 'software only' : 'met', reasons,
+    verdict: failed.length ? 'failed' : missed ? 'not met' : unknown ? 'blocked' : r.evidence === 'fixture' && w.class !== 'channel' ? 'fixture only' : software ? 'software only' : 'met', reasons,
   };
 }
 
@@ -125,7 +126,7 @@ export function manifestOf(receipt: Receipt, manifests: readonly unknown[]): unk
   return manifests.find((m) => checkManifest(m).digest === receipt.manifestSha256) ?? manifests.at(-1);
 }
 
-/** Why a receipt cannot carry the approval of one program for one task, or null. An approval names a receipt by the digest of its file. */
+/** Check the task's benchmark limits and program digest. Eligibility also checks the kind of evidence. */
 export function approvalProblem(manifest: unknown, receipt: Receipt, task: string, programSha256: string): string | null {
   const rows = readReceipt(manifest, receipt), tasks = checkManifest(manifest).manifest.workloads.filter((w) => w.task === task);
   if (!tasks.length) return `no workload measures ${task}`;
