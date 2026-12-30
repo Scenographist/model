@@ -153,6 +153,7 @@ class RoomProposal:
     height: Value
     walls: tuple[Wall, ...]
     openings: tuple[Opening, ...]
+    unregistered_corrections: tuple[Correction, ...]
     reason: str | None
 
 
@@ -255,7 +256,8 @@ def _room(room: Room, auth: Authorization, sources: dict[str, Source], edits: di
     residuals: tuple[tuple[str, float], ...] = ()
 
     def unavailable(reason: str) -> RoomProposal:
-        return RoomProposal(room.id, room.level, source, None, residuals, (), None, "missing", floor, height, (), (), reason)
+        retained = tuple(edits[wall.id] for wall in room.walls if wall.id in edits)
+        return RoomProposal(room.id, room.level, source, None, residuals, (), None, "missing", floor, height, (), (), retained, reason)
 
     if not source.supported:
         return unavailable("UNSUPPORTED_LAYER")
@@ -294,7 +296,7 @@ def _room(room: Room, auth: Authorization, sources: dict[str, Source], edits: di
         area_status = "disputed"
     return RoomProposal(
         room.id, room.level, source, step.digest, residuals, loop, _signed_area(loop), area_status, floor, height,
-        tuple(walls), openings, None,
+        tuple(walls), openings, (), None,
     )  # fmt: skip
 
 

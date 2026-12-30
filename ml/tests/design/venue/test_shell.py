@@ -99,6 +99,10 @@ def test_anchor_change_invalidates_only_dependent_registration_and_keeps_correct
     one = result(Vectors((replace(a, registration=replace(a.registration, checkpoints=(checkpoint,))), b)))
     assert one.rooms[0].registration_sha256 != before.rooms[0].registration_sha256
     assert one.rooms[1].registration_sha256 == before.rooms[1].registration_sha256
+    rejected = result(shifted_hall(data, 0.25, replace_checkpoint=False), edits=(edit,))
+    assert rejected.rooms[0].reason == "BAD_CHECKPOINT"
+    assert rejected.rooms[0].unregistered_corrections == (edit,)
+    assert rejected.rooms[0].walls == ()
 
 
 def test_withdrawal_and_wrong_digest_never_release() -> None:

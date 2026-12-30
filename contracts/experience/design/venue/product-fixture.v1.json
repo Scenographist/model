@@ -1,7 +1,7 @@
 {
   "schema": "scenographist-model.venue-product-fixture/v1",
   "revision": 7,
-  "proposalSha256": "c0cfe7112fdf58074b19d6e029a2f63ef267c2b79062652b210aab5780169720",
+  "proposalSha256": "ac30123324566a9af574ef523cc196051531ae3a8030d3a1afe5c4cbbd05452f",
   "source": {
     "id": "plan",
     "revision": 7,
