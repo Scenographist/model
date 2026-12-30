@@ -201,7 +201,11 @@ export function reconcile(value: unknown, inputs: Inputs): Report {
 
   // Evidence. The same evidence ID naming two resources is a conflict on every row that says so.
   for (const same of group(byRole("evidence"), (row) => keyOf(row.population, row.originalId as string)).values()) {
-    const targets = new Set(same.map((row) => row.values.resourceId ?? "").filter((id) => id !== "").map((id) => resolve((same[0] as Draft).refersTo, id) ?? `?${id}`));
+    const targets = new Set<string>();
+    for (const row of same) {
+      const named = row.values.resourceId;
+      if (named) targets.add(keyOf(row.refersTo, resolve(row.refersTo, named) ?? `?${named}`));
+    }
     for (const row of same) {
       const named = row.values.resourceId as string;
       const id = named === "" ? null : resolve(row.refersTo, named);

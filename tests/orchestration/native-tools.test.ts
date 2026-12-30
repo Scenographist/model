@@ -107,12 +107,21 @@ test('a receipt names what ran on what, and falls with it', async () => {
   assert.equal(recordDigest(body), digest);
   assert.deepEqual([receipt.tool, receipt.kind, receipt.build, receipt.baseSha, receipt.agent, receipt.specialist, receipt.input], ['code.references', 'simulated', sha256('stub'), BASE, 'agent-1', 'computational-geometry', recordDigest({ name: 'feet' })]);
   assert.equal(d.issued(digest), r.result);
+  s.holds = false;
+  assert.equal(d.issued(digest), null);
+  s.holds = true;
+  s.stop = true;
+  assert.equal(d.issued(digest), null);
+  s.stop = false;
   assert.equal(desk().desk.issued(digest), null, 'another desk did not give it out');
   assert.throws(() => { (receipt as { kind: string }).kind = 'native'; });
   s.withdrawn.add(BASE);
   assert.equal(d.issued(digest), null);
   s.withdrawn.clear(); s.epoch++;
   assert.equal(d.issued(digest), null);
+  s.epoch--;
+  assert.equal(d.issued(digest), null);
+  assert.equal(reason(await ask(d)), 'epoch-rollback');
 });
 
 test('the supervisor decides who may call, and a second writer or a revoked agent may not', needsProduct, async () => {

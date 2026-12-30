@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canonical, digestOf } from "../../../src/product/index.ts";
+import { sign, signatureMatches } from "../../../src/service/contract.ts";
 import { openProposer, REQUEST_CONTRACT, type Draft, type Proposal, type ProposalAuthority } from "../../../src/scene/proposals/index.ts";
 import { accepted, box, cad, contract, input, needsProduct, sceneOf } from "../support.ts";
 import { exhibition, project, records, ref } from "../graph/support.ts";
@@ -149,6 +150,24 @@ test("draft edits on a frozen scene", needsProduct, async (t) => {
     assert.equal(again(s, { ...body, digest: digestOf(body) } as unknown as Draft), "proposal-altered", "a new digest does not make it the same draft");
   });
 
+  await t.test("a signed fixture keeps the reviewed batch, which still needs the current snapshot", () => {
+    const raw = scene(), before = canonical(raw), d = draft(run(raw, { a: ["name"] }, [{ kind: "rename", target: "a", name: "Gallery plinth" }]));
+    const key = new Uint8Array(32).fill(22), path = "/fixture/scene-preview";
+    const metadata = { keyId: "fixture", timestampMs: "1000", nonce: "scene-preview-fixture" };
+    const body = canonical(d), envelope = { ...metadata, signature: sign(key, "response", path, metadata, body) };
+    assert.ok(signatureMatches(key, "response", path, envelope, body));
+    const received = JSON.parse(body) as Draft;
+    const changed = canonical({ ...received, batch: { ...received.batch, ops: [{ type: "rename", id: "a", name: "Other" }] } });
+    assert.equal(signatureMatches(key, "response", path, envelope, changed), false);
+    assert.equal(proposer.revalidate(received, raw).status, "ready-for-review");
+    const after = accepted(c.dryRun(accepted(c.readScene(raw)), received.envelope, received.batch)).scene;
+    assert.deepEqual(received.changes, [{ target: "a", field: "name", before: "a", after: "Gallery plinth", unit: null }]);
+    assert.equal(c.digest(after), received.predicted.sceneDigest);
+    const stale = proposer.revalidate(received, after);
+    assert.ok(stale.status === "refused" && stale.refusal.code === "stale-revision");
+    assert.equal(canonical(raw), before);
+  });
+
   await t.test("rights are asked for again at handoff", async () => {
     let open = true;
     const p = await openProposer(c, { mayPropose: () => ({ allowed: open, reference: "grant-3" }) }), s = scene();
@@ -179,6 +198,15 @@ test("effects on a full exhibition: fixtures, rules, overlaps and the records th
   assert.ok(bar.collateral.some((x) => x.target === "lamp-1" && x.field === "position"), "the hanging lamp moves with its bar");
   assert.ok(bar.changes.every((x) => x.target === "bar-1") && bar.unresolved.some((u) => /1 mounted fixture/.test(u)));
   assert.equal(bar.compensation.status, "verified");
+  const barOnly = await openProposer(c, {
+    mayPropose: ({ objectIds }) => ({ allowed: objectIds.every((id) => id === "bar-1"), reference: "grant-bar" }),
+  });
+  const before = canonical(raw);
+  const denied = barOnly.propose(bar.request, raw, { graph });
+  assert.ok(denied.status === "refused" && denied.refusal.code === "not-permitted");
+  assert.equal(canonical(raw), before);
+  const revoked = barOnly.revalidate(bar, raw);
+  assert.ok(revoked.status === "refused" && revoked.refusal.code === "not-permitted");
 
   const old = await project(records({ live: exhibition(2) }));
   const stale = proposer.propose({ contract: REQUEST_CONTRACT, sceneId: raw.id, projectId: raw.projectId, baseRevision: raw.revision, sceneDigest, intent: "x", mayChange: { "plinth-a": ["name"] }, body: { kind: "edit", actions: [{ kind: "rename", target: "plinth-a", name: "y" }], openQuestions: [] } }, raw, { graph: old });

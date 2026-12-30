@@ -163,12 +163,14 @@ test("synthetic index", needsProduct, async (t) => {
     assert.deepEqual(partial.missing.map((m) => m.name), ["scale", "absent"]);
     assert.equal(gateCoverage(index, partial).open, false);
     assert.throws(() => gateCoverage(index, full, 0.5), refuses("invalid-limit"));
+    assert.throws(() => gateCoverage(index, partial, Number.NaN), refuses("invalid-limit"));
   });
   await t.test("coverage refuses a stale, altered or duplicated reference", () => {
     const whole = reference([["scale", 1]]);
     assert.throws(() => measureCoverage(index, { ...whole, commit: "0".repeat(40) }), refuses("stale-coverage"));
     assert.throws(() => measureCoverage(index, { ...whole, files: [{ ...whole.files[0]!, blob: "0".repeat(40) }] }), refuses("blob-mismatch"));
     assert.throws(() => measureCoverage(index, { ...whole, files: [whole.files[0]!, whole.files[0]!] }), refuses("duplicate-path"));
+    assert.throws(() => measureCoverage(index, { ...whole, files: [{ ...whole.files[0]!, language: "python" }] }), refuses("invalid-reference"));
     assert.equal(gateCoverage(index, measureCoverage(index, { ...whole, files: [] })).open, false);
   });
 });

@@ -38,7 +38,10 @@ Options: `--sha` (refused unless it is the locked commit), `--project`, `--steps
 5. **Check every claim.** The cited excerpt, lines and quote must match Git. At most
    40 lines per citation. Names and numbers in the sentence must appear in what it
    cites. A claim about deployment is dropped.
-6. **Check rights again** for cited sources before answering.
+6. **Check rights again** for cited sources before answering. The new response
+   must carry the same commit, blob, path, lines and text. A cached hit with the
+   same words at another revision cannot renew access. Proposed contradictions
+   and uncertainty go through the static-source and cited-name checks too.
 
 An answer has claims with spans (commit, path, blob, lines, quote), contradictions,
 uncertainty and the reasons for dropped claims. A refusal has one stable reason.

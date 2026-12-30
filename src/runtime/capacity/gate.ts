@@ -36,6 +36,8 @@ export interface Work {
   readonly allowed?: () => Refusal | null;
 }
 export interface Limits { readonly running: number; readonly waiting: number }
+/** Explicit offline comparisons. Normal hosts use the incumbent order. */
+export type QueueExperiment = { readonly kind: 'warm-affinity' } | { readonly kind: 'deadline-reservation'; readonly windowMs: number };
 export interface Policy {
   readonly units: Readonly<Record<string, number>>;
   readonly all: Limits;
@@ -80,16 +82,19 @@ export class CapacityGate {
   readonly #turns = new Map<string, number>();
   readonly #refused = new Map<string, number>();
   readonly #stopListening: () => void;
+  readonly #experiment: QueueExperiment | undefined;
   #seq = 0;
   #pumping = false;
   /** While a model loads or makes room, nothing else may take memory. */
   #moving = false;
   #closed = false;
 
-  constructor({ models = NO_MODELS, ...rest }: { readonly clock: Clock; readonly policy: Policy; readonly ledger: MemoryLedger; readonly models?: Models }) {
+  constructor({ models = NO_MODELS, experiment, ...rest }: { readonly clock: Clock; readonly policy: Policy; readonly ledger: MemoryLedger; readonly models?: Models; readonly experiment?: QueueExperiment }) {
     const { all, project, agingMs, units } = rest.policy, whole = (n: number): boolean => Number.isSafeInteger(n) && n >= 0;
     if (![all.running, project.running].every((n) => whole(n) && n > 0) || ![all.waiting, project.waiting, ...Object.values(units)].every(whole) || !(agingMs >= 0) || !(project.share > 0 && project.share <= 1)) throw new RangeError('a limit is not usable');
     this.#o = { models, ...rest };
+    if (experiment?.kind === 'deadline-reservation' && !whole(experiment.windowMs)) throw new RangeError('a reservation window needs whole milliseconds');
+    this.#experiment = experiment && { ...experiment };
     this.#stopListening = rest.ledger.onFree(() => { this.#pump(); });
   }
 
@@ -205,9 +210,17 @@ export class CapacityGate {
     return null;
   }
 
+  #urgent({ work }: Waiter, now: number): boolean {
+    const option = this.#experiment, expected = work.expectedMs;
+    return option?.kind === 'deadline-reservation' && expected !== null && work.deadline - expected - now <= option.windowMs;
+  }
+
   #order(): Waiter[] {
-    const { clock, policy } = this.#o, now = clock.now(), old = (w: Waiter): boolean => now - w.since >= policy.agingMs, turn = (w: Waiter): number => this.#turns.get(w.project) ?? 0;
-    return [...this.#waiting].sort((a, b) => Number(old(b)) - Number(old(a)) || (old(a) ? a.seq - b.seq : LEVELS.indexOf(a.work.level) - LEVELS.indexOf(b.work.level) || turn(a) - turn(b) || a.seq - b.seq));
+    const { clock, policy, models } = this.#o, now = clock.now(), old = (w: Waiter): boolean => now - w.since >= policy.agingMs, turn = (w: Waiter): number => this.#turns.get(w.project) ?? 0;
+    const warm = ({ work: { demand: { model } } }: Waiter): boolean => this.#experiment?.kind === 'warm-affinity' && model !== null && models.isWarm(model.key);
+    return [...this.#waiting].sort((a, b) => Number(old(b)) - Number(old(a)) || (old(a) ? a.seq - b.seq
+      : Number(this.#urgent(b, now)) - Number(this.#urgent(a, now)) || LEVELS.indexOf(a.work.level) - LEVELS.indexOf(b.work.level)
+      || Number(warm(b)) - Number(warm(a)) || turn(a) - turn(b) || a.seq - b.seq));
   }
 
   /** Starts whatever may start now. */
@@ -225,7 +238,8 @@ export class CapacityGate {
           if (obstacle === null) { this.#start(w); again = true; break; }
           // Small work must not keep the machine too full for one that has waited long. Where only the limits
           // of its own project are in the way, just that project waits for it.
-          if (this.#o.clock.now() - w.since < this.#o.policy.agingMs) continue;
+          const now = this.#o.clock.now();
+          if (now - w.since < this.#o.policy.agingMs && !this.#urgent(w, now)) continue;
           if (obstacle === 'machine') break;
           if (obstacle === 'project') behind.add(w.project);
         }

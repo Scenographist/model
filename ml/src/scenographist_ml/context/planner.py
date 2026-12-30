@@ -43,12 +43,12 @@ class Grounded:
     def kind(self) -> Literal["fixture", "model"]:
         return self.model.kind
 
-    def _check(self) -> None:
+    def check(self) -> None:
         need(self.now_ms() < self.context.expires_at, "CONTEXT_EXPIRED", "the context ran out while a model was thinking")
-        need(self.live(), "CONTEXT_WITHDRAWN", "a right or the scene changed under the context")
+        need(self.live() is True, "CONTEXT_WITHDRAWN", "a right or the scene changed under the context")
 
     def step(self, ask: Ask) -> Turn:
-        self._check()
+        self.check()
         prompt = parse_json(ask.prompt)
         need(
             isinstance(prompt, dict) and isinstance(prompt.get("data"), dict) and prompt["data"].get(NAME) is None,
@@ -61,7 +61,7 @@ class Grounded:
         need(len(text.encode()) <= MAX_PROMPT_BYTES, "PROMPT_TOO_LARGE", "the context does not fit; ask for a smaller one")
         turn = self.model.step(replace(ask, prompt=text))
         # A withdrawal while the model was writing voids what it wrote.
-        self._check()
+        self.check()
         return turn
 
 
@@ -81,8 +81,10 @@ def propose_grounded(
     )
     if not context.answerable:
         need(False, "CONTEXT_INSUFFICIENT", ", ".join(sorted({m.code for m in context.missing}))[:300])
-    plan = propose_with(task, current, Grounded(model, context, live, now_ms))
+    grounded = Grounded(model, context, live, now_ms)
+    grounded.check()
+    plan = propose_with(task, current, grounded)
     # Once more before it leaves. What was read may have been withdrawn during the last checks.
     need(now_ms() < context.expires_at, "CONTEXT_EXPIRED", "the context ran out")
-    need(live(), "CONTEXT_WITHDRAWN", "a right or the scene changed under the context")
+    need(live() is True, "CONTEXT_WITHDRAWN", "a right or the scene changed under the context")
     return plan

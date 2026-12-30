@@ -220,6 +220,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/commercial/pilot.test.ts",
+   "tests": [
+    "the supported product commit cannot run the event journey"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 424,
+   "status": "ran and passed with everything there, at b65d340 and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/adaptation/decision.test.ts",
    "tests": [
     "the pinned product still denies training as a constant"
@@ -742,6 +758,22 @@
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
+   "file": "tests/native/layout-coverage.test.ts",
+   "tests": [
+    "no layout breaks a rule, no proof denies a place, and two passes give the scores of one"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 341,
+   "status": "ran and passed with everything there, on the branch of #341, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/layout-roundtrip.test.ts",
    "tests": [
     "the solver finds what a count by hand finds, and says what it did not prove"
@@ -761,22 +793,6 @@
    "issue": 290,
    "status": "ran and passed with everything there, at pin 0c37690 and at the product's main 5fd3f6a, 27 December 2026",
    "remedy": "build native/ in the job that runs the tests with the product (#220)"
-  },
-  {
-   "file": "tests/native/layout-coverage.test.ts",
-   "tests": [
-    "no layout breaks a rule, no proof denies a place, and two passes give the scores of one"
-   ],
-   "groups": [],
-   "reasons": [
-    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
-   ],
-   "needs": [
-    "native/target/release/sceno-native, or the one in native/target/debug"
-   ],
-   "issue": 341,
-   "status": "ran and passed with everything there, on the branch of #341, 28 December 2026",
-   "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
    "file": "tests/native/layouts.test.ts",
@@ -801,6 +817,23 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/operations.test.ts",
+   "tests": [
+    "Rust and TypeScript find the same boxes",
+    "Rust and TypeScript say the same about chosen layouts, and a changed move has no answer"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native"
+   ],
+   "issue": 248,
+   "status": "ran and passed with the program built, 27 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
    "file": "tests/native/plan-facts.test.ts",
    "tests": [
     "a yes or no about a route is never the opposite of what the exact judge says",
@@ -818,23 +851,6 @@
    ],
    "issue": 224,
    "status": "ran and passed with the program built, 28 December 2026",
-   "remedy": "build it with cargo; the workflow Native does that"
-  },
-  {
-   "file": "tests/native/operations.test.ts",
-   "tests": [
-    "Rust and TypeScript find the same boxes",
-    "Rust and TypeScript say the same about chosen layouts, and a changed move has no answer"
-   ],
-   "groups": [],
-   "reasons": [
-    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
-   ],
-   "needs": [
-    "native/target/release/sceno-native"
-   ],
-   "issue": 248,
-   "status": "ran and passed with the program built, 27 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
@@ -1774,6 +1790,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/scene/graph/dimensions.test.ts",
+   "tests": [
+    "the piece of a graph that Python reads is what the graph says"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 443,
+   "status": "ran and passed with everything there, at pin 0c37690, 29 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/scene/graph/graph.test.ts",
    "tests": [
     "a parent cycle is refused by the product's validator, a take cycle here",
@@ -1932,6 +1964,22 @@
    ],
    "issue": 25,
    "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/timeline/product-trace.test.ts",
+   "tests": [
+    "the product's engine plays the same shows in the same way"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 445,
+   "status": "ran and passed with everything there, at pin 0c37690, 29 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {

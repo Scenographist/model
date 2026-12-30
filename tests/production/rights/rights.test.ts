@@ -215,6 +215,25 @@ test('a cached preview is gone after a revocation, also when the cache was saved
   assert.equal(cache.size, 1);
 });
 
+test('a new grant cannot revive a preview made under a withdrawn grant', () => {
+  const { graph } = world();
+  const r = { principal: 'member', project: 'synthetic', asset: 'crop', use: use({ action: 'preview' }) };
+  const unrelated = { ...r, asset: 'other' };
+  const cache = new RightsCache<string>(graph);
+  assert.equal(cache.put(r, 'old preview').allow, true);
+  assert.equal(cache.put(unrelated, 'other preview').allow, true);
+  const saved = cache.save();
+  graph.revokeGrant('g-photo');
+  graph.addGrant(grant('photo', { id: 'g-photo-new' }));
+  assert.equal(graph.decide(r).allow, true);
+  for (const c of [cache, new RightsCache(graph, saved)]) {
+    assert.equal(c.get(r), null);
+    assert.equal(c.get(unrelated), 'other preview');
+    assert.equal(c.put(r, 'new preview').allow, true);
+    assert.equal(c.get(r), 'new preview');
+  }
+});
+
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 test('a restored backup honors everything denied since', () => {

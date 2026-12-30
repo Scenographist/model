@@ -21,8 +21,9 @@ at the pin validates and reads each product record.
 
 - **Identity:** `project/scene#kind:nativeKey`, made only from product ids. Two
   objects with one label stay two. Equal ids in two projects never meet.
-- **Source:** record, record digest and a JSON Pointer. `resolveFact` reads the
-  value back, and refuses if the record has changed.
+- **Source:** record, record digest and a JSON Pointer. `resolveFact` checks the
+  supplied current decisions for the scene and source before reading the value.
+  An earlier locator is refused if the record changed or either grant closed.
 - **Status:** `valid`, `unresolved` (something it needs is absent), `unsupported`
   (stored but not interpreted) or `withheld` (no right to see it).
 - **Provenance:** stored, derived or external. A derived fact names its method and

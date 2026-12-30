@@ -274,4 +274,9 @@ test("a note whose sources may not be used any more is not recalled, also when t
   live.clear();
   assert.deepEqual([reader.recall(ask()), reader.standing(ask())?.map((x) => [x.usable, x.reasons])], [NOTHING, [[false, ["source-withdrawn"]]]]);
   assert.deepEqual(new MemoryReader({ ...options, origin: () => { throw new Error("no answer"); } }, [record]).recall(ask()), NOTHING);
+  for (const ambiguous of [undefined, null, "allowed"]) {
+    const pending = new MemoryReader({ ...options, origin: () => ambiguous as unknown as boolean }, [record]);
+    assert.deepEqual(pending.recall(ask()), NOTHING);
+    assert.deepEqual(pending.records(), []);
+  }
 });

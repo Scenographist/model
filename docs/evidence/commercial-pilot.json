@@ -1,0 +1,94 @@
+{
+ "schema": "scenographist.commercial-pilot-run/v1",
+ "note": "One browser run by a test, not by a person. Times are from one 4-core machine with a software renderer.",
+ "product": {
+  "repository": "Scenographist/scenographist",
+  "commit": "d4629a87509ab870fab656c500741491fdf4cfe5",
+  "base": "97944391dbe75865ba0591c7001c626d3d0c519a",
+  "test": "tests/e2e/commercial-manual.spec.ts",
+  "fixtures": "tests/fixtures/commercial/manual.ts"
+ },
+ "command": "npx playwright test commercial-manual",
+ "date": "2026-12-28",
+ "wallSeconds": 170.7,
+ "peakMiB": {
+  "browserAndRunner": 1883,
+  "worker": 1005
+ },
+ "skipped": 0,
+ "participants": {
+  "unaided": 0,
+  "helped": 0
+ },
+ "runs": [
+  {
+   "project": "gallery",
+   "input": "keyboard",
+   "width": 1280,
+   "status": "passed",
+   "steps": 60,
+   "firstSaveMs": 3619,
+   "exportDoneMs": 41181,
+   "endMs": 43307,
+   "waitedMs": 6500,
+   "requests": 162,
+   "saves": 22,
+   "lostReplies": 2,
+   "files": 10,
+   "counts": {
+    "jobs": 0,
+    "breakdowns": 0,
+    "commands": 0,
+    "holds": 0,
+    "payments": 0,
+    "packages": 1
+   }
+  },
+  {
+   "project": "gallery",
+   "input": "pointer",
+   "width": 390,
+   "status": "passed",
+   "steps": 67,
+   "firstSaveMs": 6221,
+   "exportDoneMs": 53552,
+   "endMs": 55773,
+   "waitedMs": 28750,
+   "requests": 151,
+   "saves": 22,
+   "lostReplies": 2,
+   "files": 10,
+   "counts": {
+    "jobs": 0,
+    "breakdowns": 0,
+    "commands": 0,
+    "holds": 0,
+    "payments": 0,
+    "packages": 1
+   }
+  },
+  {
+   "project": "event",
+   "input": "pointer",
+   "width": 1440,
+   "status": "passed",
+   "steps": 63,
+   "firstSaveMs": 7265,
+   "exportDoneMs": 62026,
+   "endMs": 64864,
+   "waitedMs": 9000,
+   "requests": 163,
+   "saves": 21,
+   "lostReplies": 2,
+   "files": 12,
+   "counts": {
+    "jobs": 0,
+    "breakdowns": 0,
+    "commands": 0,
+    "holds": 0,
+    "payments": 0,
+    "packages": 1
+   }
+  }
+ ]
+}

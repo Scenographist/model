@@ -38,7 +38,7 @@ test('cost per accepted counts failed attempts and is N/A whenever it would misl
   assert.deepEqual(per([a], [sampleReceipt('a', 1, 'fail', cost(0))]), { notAvailable: ['nothing-accepted'] });
   assert.deepEqual(per([a, b], [sampleReceipt('a'), sampleReceipt('b', 1, 'fail', { cost: null })]), { notAvailable: ['cost-not-metered'] });
   assert.deepEqual(per([a, b], [sampleReceipt('a')]), { notAvailable: ['receipts-missing'] });
-  assert.deepEqual(per([a], [sampleReceipt('a', 1, 'fail'), sampleReceipt('a', 3)]), { notAvailable: ['receipts-missing'] });
+  assert.deepEqual(per([a], [sampleReceipt('a', 1, 'fail'), sampleReceipt('a', 3)]), { notAvailable: ['nothing-accepted', 'receipts-missing'] });
   assert.deepEqual(per([a, b], [sampleReceipt('a'), sampleReceipt('b', 1, 'pass', cost(5, 'EUR'))]), { notAvailable: ['mixed-currency'] });
   // Work on an invalid run is shown apart.
   const s = sum(bundle([a, b], [sampleReceipt('a', 1, 'pass', cost(10)), sampleReceipt('b', 1, 'contaminated', cost(90))])).groups[0]!;
@@ -208,4 +208,12 @@ test('files are written privately, once, and never inside a checkout', (t) => {
   assert.equal(main(['--sample', join(root, 'two'), '--only', 'class=security']), 0);
   assert.equal(main([join(root, 'nothing.json'), join(root, 'three')]), 1);
   assert.deepEqual([main([]), main(['--sample', join(root, 'x'), '--only', 'class'])], [2, 2]);
+});
+
+test('a later receipt cannot count as accepted across an unreported attempt', () => {
+  const group = sum(bundle([a], [sampleReceipt('a', 2)])).groups[0]!;
+  assert.equal(group.withReceipt, 1);
+  assert.equal(group.accepted.met, 0);
+  assert.equal(group.approvalLapsed, 0);
+  assert.deepEqual(group.costPerAccepted, { notAvailable: ['nothing-accepted', 'receipts-missing'] });
 });

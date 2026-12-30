@@ -22,3 +22,8 @@ Scores several local candidates on the same private tasks. Nothing real has been
 
 `thresholds-met` is not a qualification. `notAssessed` lists what the product also needs.
 Hosted candidates are refused, because no spending or data transfer is approved.
+
+Paired counts are retained when a comparison is blocked. A pair receives a
+verdict only with comparable evidence, individually eligible runs and verified
+intervention observations under the preregistered owner limit. Public and
+synthetic inputs can exercise the arithmetic without producing a winner.

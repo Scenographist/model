@@ -16,7 +16,7 @@ If two versions of a claim disagree, both are returned and marked, even past the
 
 ## Caches
 
-The key covers corpus, project, principal, commit, purpose, revocation epoch, the set of allowed chunks, embedding version, reranker version and the arms in use. A new epoch empties every cache. A cached answer is still authorised again before it is returned.
+The key covers corpus, project, principal, commit, purpose, revocation epoch, the set of allowed chunks, embedding version, reranker version and the arms in use. A new epoch empties every cache. Before releasing a new or cached answer, the engine rechecks all records admitted to ranking and visible dispute resolution, including records omitted from the final hits. The optional encoder and reranker must still be admitted, and the rerank shortlist is checked immediately before calling the reranker.
 
 ## Models stay off
 

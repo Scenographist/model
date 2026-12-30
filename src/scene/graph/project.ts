@@ -9,7 +9,7 @@
 import { canonical, compare, deepFreeze, digestOf, Refusal } from "../../product/index.ts";
 import type { SceneContract } from "../contract/index.ts";
 import type { ProductReaders, TargetRef } from "./product.ts";
-import { takeRow } from "./resolve.ts";
+import { isWithheld, takeRow } from "./resolve.ts";
 import { AREAS, GRAPH_CONTRACT, type Area, type AreaReport, type Cardinality, type Edge, type Entity, type ExperienceGraph, type Frame, type Grant, type Locator, type Mapping, type Provenance, type RecordKind, type ReviewLinkRecord, type SourceRecords } from "./types.ts";
 
 export const MAPPINGS: Readonly<Record<Area, { readonly mapping: Mapping; readonly productSource: string | null; readonly gaps: readonly string[] }>> = {
@@ -86,10 +86,9 @@ export async function projectExperience(contract: SceneContract, readers: Produc
     grants.set(key, { status: g.status, reference: g.reference });
   }
   const grantOf = (l: Locator): Grant => grants.get(`${l.record === "take-row" ? "take" : l.record}\0${l.id}`) ?? { status: "unknown", reference: null };
-  const closed = (g: Grant) => g.status === "denied" || g.status === "revoked" || g.status === "expired";
   // Object and zone ids are part of the document, so a closed document gives no graph at all rather than an outline of it.
   const document = take ? { record: "take" as const, id: take.id } : { record: "scene" as const, id: scene.id };
-  for (const d of [document, { record: "scene" as const, id: scene.id }]) if (closed(grantOf({ ...d, digest: "", pointer: "" }))) throw new Refusal("access-withdrawn", "this revision may not be read");
+  for (const d of [document, { record: "scene" as const, id: scene.id }]) if (isWithheld(grantOf({ ...d, digest: "", pointer: "" }))) throw new Refusal("access-withdrawn", "this revision may not be read");
 
   const entities = new Map<string, Entity>();
   const edges: (Edge & { area: Area })[] = [];
@@ -99,7 +98,7 @@ export async function projectExperience(contract: SceneContract, readers: Produc
   const add = (f: Fact): string => {
     const id = ref(f.kind, f.key);
     if (entities.has(id)) throw new Refusal("ambiguous-identity", `two ${f.kind} records share the key ${f.key}`, { ref: id });
-    const grant = grantOf(f.source), withheld = closed(grant), issues = withheld ? [] : [...(f.issues ?? [])];
+    const grant = grantOf(f.source), withheld = isWithheld(grant), issues = withheld ? [] : [...(f.issues ?? [])];
     entities.set(id, {
       ref: id, area: f.area, kind: f.kind, nativeKey: f.key, label: withheld ? null : f.label ?? null, projectId: scene.projectId, sceneId: scene.id,
       revision: f.revision === undefined ? scene.revision : f.revision, digest: digestOf(withheld ? { withheld: f.source.digest } : { kind: f.kind, key: f.key, label: f.label ?? null, properties: f.properties ?? {} }),
@@ -393,7 +392,7 @@ export async function projectExperience(contract: SceneContract, readers: Produc
   const finished = edges.map(({ area: _area, ...e }): Edge => {
     const ends = [entities.get(e.from), entities.get(e.to)];
     const issues = [...e.issues, ...(ends[1] ? [] : ["the target is not in this graph"])];
-    const withheld = ends.some((x) => x?.status === "withheld") || closed(grantOf(e.source));
+    const withheld = ends.some((x) => x?.status === "withheld") || isWithheld(grantOf(e.source));
     return { ...e, issues: withheld ? [] : issues, status: withheld ? "withheld" : issues.length ? "unresolved" : "valid" };
   });
   const perArea = (area: Area) => ({ entities: [...entities.values()].filter((e) => e.area === area).length, edges: edges.filter((e) => e.area === area).length });
