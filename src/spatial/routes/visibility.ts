@@ -10,8 +10,8 @@ import { besideDoor, sharedWall, withoutDoors } from './graph.ts';
 import { RouteError, type ClaimResult, type RouteScene, type Solid, type Unknown, type Witness } from './contract.ts';
 
 export interface Sight {
-  /** [x, y, z], y up. */
-  readonly eye: P3;
+  /** [x, y, z], y up. Use null when the observer height is unknown. */
+  readonly eye: readonly [x: number, y: number | null, z: number];
   /** The solid looked at, which never hides itself, and the points of it that must be seen. */
   readonly target: { readonly id: string; readonly points: readonly P3[] };
 }
@@ -55,7 +55,7 @@ export function segmentThroughPrism(a: P3, b: P3, outline: readonly P2[], base: 
 const NEAR_M = 1e-5;
 const extent = (s: Solid) => [s.base ?? -Infinity, s.top ?? Infinity] as const;
 
-export function visibility(scene: RouteScene, { eye, target }: Sight): ClaimResult {
+export function visibility(scene: RouteScene, { eye: [x, y, z], target }: Sight): ClaimResult {
   const base = {
     claim: 'visibility' as const,
     assumptions: [
@@ -64,6 +64,11 @@ export function visibility(scene: RouteScene, { eye, target }: Sight): ClaimResu
       ...scene.solids.filter((s) => s.opaque === false).map((s) => `${s.id} is seen through.`),
     ],
   };
+  if (y === null) {
+    checkCoordinates([[x, z], ...target.points]);
+    return { ...base, answer: 'unknown', witnesses: [], unknowns: [{ code: 'UNKNOWN_HEIGHT', subject: 'observer', detail: 'the observer height was not supplied' }] };
+  }
+  const eye: P3 = [x, y, z];
   checkCoordinates([eye, ...target.points]);
   const solid = scene.solids.find((s) => s.id === target.id);
   if (!solid || !target.points.length)
