@@ -1,6 +1,6 @@
 /** Matched evaluation arms: one frozen plan, one run per arm, scored by someone other than the producer. */
 import { byText, canonical, closed, digest, HEX64, sha256, ID, isRecord, isUint, matches, oneOf, problem, SHA40, type Problem } from './check.ts';
-import { findDuplicates, distinctTasks } from './lineage.ts';
+import { findDuplicates, distinctTasks, lineageGroups } from './lineage.ts';
 import { findExposure, type Exposure, type VisibleText } from './contamination.ts';
 import { judge, validateVault, vaultDigest, type Response, type SideEvidence, type Vault } from './oracle.ts';
 import { countOutcomes, EVIDENCE_CLASSES, type EvidenceClass, type Outcome, type OutcomeCounts } from './outcome.ts';
@@ -367,10 +367,15 @@ export function qualificationBlockers(s: ArmScore, plan: TrialPlan, tasks: reado
   if (s.split === 'public-smoke') e.push(problem('public-split', s.arm, 'public answers never count'));
   if (s.repeated.length) e.push(problem('repeated-task', s.repeated.map((g) => g.join('=')).join(','), 'variants of one task are not separate trials'));
   if (s.scopeUnchecked.length) e.push(problem('scope-not-checked', s.scopeUnchecked.join(','), 'the scorer was not given these files'));
-  if (s.split === 'holdout') for (const t of tasks) {
-    const mine = openings.filter((o) => o.taskId === t.id), me = candidateDigest(plan);
-    if (!mine.some((o) => o.candidateDigest === me)) e.push(problem('holdout-opening-not-recorded', t.id));
-    if (mine.some((o) => o.candidateDigest !== me)) e.push(problem('holdout-spent', t.id));
+  if (s.split === 'holdout') {
+    const me = candidateDigest(plan);
+    const spent = new Set(openings.filter((o) => o.candidateDigest !== me).map((o) => o.taskId));
+    const recorded = new Set(openings.filter((o) => o.candidateDigest === me).map((o) => o.taskId));
+    const spentLineage = new Set(lineageGroups(tasks).filter((g) => g.taskIds.some((id) => spent.has(id))).flatMap((g) => g.taskIds));
+    for (const t of tasks) {
+      if (!recorded.has(t.id)) e.push(problem('holdout-opening-not-recorded', t.id));
+      if (spentLineage.has(t.id)) e.push(problem('holdout-spent', t.id));
+    }
   }
   if (s.split === 'development') e.push(problem('development-split', s.arm, 'development cases were visible while the system was built'));
   if (plan.model.generation === null) e.push(problem('model-not-admitted', 'plan.model.generation'));
