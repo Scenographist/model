@@ -135,6 +135,7 @@ export class NativeDesk {
   readonly #o: DeskOptions;
   readonly #issued = new Map<string, Checked>();
   readonly #log: Attempt[] = [];
+  #highestEpoch = -1;
 
   constructor(options: DeskOptions) {
     const { scope, adapters } = options;
@@ -145,6 +146,14 @@ export class NativeDesk {
     this.#o = { ...options, scope: { ...scope }, adapters: { ...adapters } };
   }
   #stopped(): boolean { try { return this.#o.stopped() !== false; } catch { return true; } }
+  #epoch(): number | null {
+    try {
+      const epoch = this.#o.epoch();
+      if (!Number.isSafeInteger(epoch) || epoch < 0 || epoch < this.#highestEpoch) return null;
+      this.#highestEpoch = epoch;
+      return epoch;
+    } catch { return null; }
+  }
   /** What was asked, granted or not. Refusals are what `gaps` reads. */
   get log(): readonly Attempt[] { return [...this.#log]; }
 
@@ -164,11 +173,13 @@ export class NativeDesk {
     if (!read.success) return say('invalid-input');
     const adapter = this.#o.adapters[id];
     if (!adapter) return say('tool-not-connected');
+    const epoch = this.#epoch();
+    if (epoch === null) return say('epoch-rollback');
     const asked = read.data as { path?: string }, may = this.#o.use(t.needs, asked.path === undefined ? [] : [asked.path]);
     if (!may.granted) return say(may.reason);
     if (signals.some((s) => s.aborted)) return say('cancelled');
 
-    const epoch = this.#o.epoch(), at = clock.now(), { build, kind, version } = adapter, stop = new AbortController();
+    const at = clock.now(), { build, kind, version } = adapter, stop = new AbortController();
     const undo: (() => void)[] = [];
     let raw: Awaited<ReturnType<Adapter['run']>>;
     try {
@@ -190,12 +201,13 @@ export class NativeDesk {
     } finally { for (const f of undo) f(); stop.abort(); }
 
     if (this.#stopped()) return say('emergency-stop');
+    if (signals.some((s) => s.aborted)) return say('cancelled');
     const held = this.#o.holds();
     if (!held.granted) return say(held.reason);
     const out = t.output.safeParse(raw?.output), rests = z.array(z.strictObject({ source: z.string().min(1).max(600), digest: z.string().regex(/^[0-9a-f]{40,64}$/) })).min(1).max(1_000).safeParse(raw?.rests);
     if (!out.success || !rests.success || Buffer.byteLength(JSON.stringify(out.data)) > outputBytes) return say('invalid-output');
     if (rests.data.some((r) => r.source === 'commit' && r.digest !== scope.baseSha)) return say('other-commit');
-    if (this.#o.epoch() !== epoch || rests.data.some((r) => this.#o.withdrawn(r))) return say('evidence-withdrawn');
+    if (this.#epoch() !== epoch || rests.data.some((r) => this.#o.withdrawn(r))) return say('evidence-withdrawn');
     // The program of a later call can be another one. The receipt names the one that ran.
     if (adapter.build !== build) return say('tool-changed');
     const body = { schema: TOOL_RECEIPT, tool: id, kind, build, version, ...scope, epoch, input: recordDigest(read.data), output: recordDigest(out.data), rests: rests.data, at, ms: clock.now() - at } as const;
@@ -213,7 +225,11 @@ export class NativeDesk {
    */
   issued(digest: string): Checked | null {
     const c = this.#issued.get(digest);
-    try { return c && this.#o.epoch() === c.receipt.epoch && !c.receipt.rests.some((x) => this.#o.withdrawn(x)) ? c : null; } catch { return null; }
+    try {
+      const epoch = this.#epoch();
+      return c && epoch === c.receipt.epoch && !this.#stopped() && !this.#o.signal?.aborted && this.#o.holds().granted
+        && !c.receipt.rests.some((x) => this.#o.withdrawn(x)) ? c : null;
+    } catch { return null; }
   }
 }
 
