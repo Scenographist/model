@@ -148,6 +148,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // Without any report there is no folder, as in a run that a newer commit stopped.
     const reports = (existsSync(folder) ? readdirSync(folder) : []).filter((f) => f.endsWith('.report.json')).map((f) => read(join(folder, f)) as Report);
     for (const r of reports) console.log(`${r.job}: ${r.status}${r.reason ? `, ${r.reason}` : ''}`);
-    finish(reportProblems(reports, expected(commit())), 'All reports are there and belong to this commit.');
+    const want = expected(commit()), problems = reportProblems(reports, want);
+    for (const r of reports) {
+      if (r.status !== 'passed' || !want.jobs[r.job]?.present || !['rust', 'python'].includes(r.job)) continue;
+      const files = Object.entries(r.outputs ?? {});
+      if (!files.length || files.some(([, digest]) => !/^[0-9a-f]{64}$/.test(digest))
+        || (r.job === 'python' && (files.length !== 1 || !files[0]?.[0].endsWith('.whl')))) {
+        problems.push(`${r.job}: missing or invalid build digests`);
+      }
+    }
+    finish(problems, 'All reports are there and belong to this commit.');
   } else throw new Error('see the first lines of scripts/native-ci.ts');
 }
