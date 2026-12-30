@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks';
 import { aabbOverlap, sweptAabb, type Aabb } from '../src/spatial/geometry/bounds.ts';
 import type { P3 } from '../src/spatial/geometry/exact.ts';
 
+const packedOnly = process.argv.includes('--packed-only');
 const n = Number(process.argv[2] ?? 100_000), side = Math.cbrt(n) * 2;
 let seed = 1;
 const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647, point = (): P3 => [random() * side, random() * side, random() * side], grown = (a: P3, by: number): Aabb => ({ min: a, max: [a[0] + by, a[1] + by, a[2] + by] });
@@ -24,7 +25,9 @@ const sample = (what: string, values: number[], unit: string) => {
   values.sort((a, b) => a - b);
   console.log(`${what.padEnd(34)} p50 ${values[count >> 1]!.toFixed(2).padStart(9)} ${unit}  p95 ${values[Math.floor(count * 0.95)]!.toFixed(2).padStart(9)} ${unit}  (${count})`);
 };
-let flat = new Float64Array(0);
+let flat = new Float64Array(n * 6);
+pack(flat, boxes);
+pack(flat, moved);
 const builds = [], refreshes = [];
 for (let i = 0; i < (n > 300_000 ? 5 : 15); i++) {
   let start = performance.now();
@@ -58,6 +61,7 @@ const time = (what: string, count: number, f: (p: P3, q: P3) => number) => {
     checksum += result;
     return elapsed;
   };
+  if (count > 100) for (const [p, q] of asked.slice(0, 100)) checksum += f(p, q);
   sample(what, asked.slice(0, count).map(measure), 'µs');
 };
 console.log(`${n} boxes, Node ${process.version}`);
@@ -68,8 +72,8 @@ time('loop: overlap of 2 m', many, loop.overlap);
 time('loop: nearest', many, loop.nearest);
 time('loop: first on a segment', many, loop.segment);
 console.log(`packed loop peak ${process.resourceUsage().maxRSS} KiB; checksum ${checksum}`);
-if (n <= 100_000) {
+if (!packedOnly && n <= 100_000) {
   time('exact reference: overlap of 2 m', few, (p) => { const b = grown(p, 2); return moved.filter((x) => aabbOverlap(x, b).relation !== 'disjoint').length; });
   time('exact reference: first on a segment', few, (p, q) => moved.map((b) => sweptAabb({ min: p, max: p }, [q[0] - p[0], q[1] - p[1], q[2] - p[2]], b)).filter((x) => x).length);
+  console.log(`peak with exact oracle ${process.resourceUsage().maxRSS} KiB; checksum ${checksum}`);
 }
-console.log(`peak with exact oracle ${process.resourceUsage().maxRSS} KiB; checksum ${checksum}`);
