@@ -230,7 +230,8 @@ export async function openProposer(contract: SceneContract, authority: ProposalA
     if (!result.ok) return { status: "refused", refusal: result.refusal };
     const after = result.value.scene, all = sceneChanges(scene, after);
     if (!all.length) return refuse("no-change", "the scene already is as requested");
-    const changedObjects = all.filter((c) => !c.target.startsWith("setting:")).map((c) => c.target);
+    const objectIds = new Set([...scene.objects, ...after.objects].map((o) => o.id));
+    const changedObjects = all.filter((c) => objectIds.has(c.target)).map((c) => c.target);
     const rights = permitted([...new Set([...opTargets, ...changedObjects])].sort(compare));
     if (rights.allowed !== true || !rights.reference) return refuse("not-permitted", "no right to propose changes to these objects");
 
