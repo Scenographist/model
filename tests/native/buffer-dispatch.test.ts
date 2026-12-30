@@ -78,12 +78,28 @@ test('a lost worker or wrong witness count publishes nothing and rejects invalid
   assert.deepEqual(calls, []);
 });
 
+test('submission pins the binding and only batchable operations can share a request', async () => {
+  const { calls, options } = fixture(), scope = { ...question(0).scope };
+  const expected = await dispatchReadOnly([question(2, { scope, capability: 'mesh.topology' })], {
+    ...options,
+    approved: () => 'batch',
+    execute: async (path, qs, deadline) => {
+      scope.projectId = 'changed-after-submission';
+      assert.equal(qs[0]!.scope.projectId, 'one');
+      return options.execute(path, qs, deadline);
+    },
+  });
+  assert.deepEqual(expected, [{ status: 'fulfilled', value: 4 }]);
+  assert.equal(calls[0]?.path, 'direct');
+});
+
 test('the frozen adoption thresholds reject unknown tails, stale answers and small gains', () => {
   const limits = { singleP95Ratio: 1.05, minExecutionSavings: 0.05, wrongAnswers: 0 };
   const measure = { count: 10, p95: 25, directP95: 30, pairedMedianRatio: 0.90, wrongAnswers: 0 };
   assert.ok(passesTransferGate(measure, limits));
   assert.ok(!passesTransferGate({ ...measure, pairedMedianRatio: 0.96 }, limits));
   assert.ok(!passesTransferGate({ ...measure, p95: null }, limits));
+  assert.ok(!passesTransferGate({ ...measure, directP95: Infinity }, limits));
   assert.ok(!passesTransferGate({ ...measure, wrongAnswers: 1 }, limits));
   assert.ok(!passesTransferGate({ ...measure, count: 1, p95: 32 }, limits));
 });

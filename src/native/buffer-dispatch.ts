@@ -22,9 +22,11 @@ export function passesTransferGate(
   },
 ): boolean {
   const { count, p95, directP95, pairedMedianRatio } = evidence;
-  if (evidence.wrongAnswers > wrongAnswers || p95 === null || directP95 === null) return false;
+  const positive = (n: number | null): n is number => n !== null && Number.isFinite(n) && n > 0;
+  if (!Number.isSafeInteger(count) || count < 1 || !Number.isSafeInteger(evidence.wrongAnswers)
+    || evidence.wrongAnswers < 0 || evidence.wrongAnswers > wrongAnswers || !positive(p95) || !positive(directP95)) return false;
   return count === 1 ? p95 <= directP95 * singleP95Ratio
-    : pairedMedianRatio !== null && pairedMedianRatio <= 1 - minExecutionSavings;
+    : positive(pairedMedianRatio) && pairedMedianRatio <= 1 - minExecutionSavings;
 }
 
 export interface ReadOnlyQuery<Q> {
@@ -53,10 +55,14 @@ const id = <Q>({ scope, epoch, capability, geometrySha256, geometryBytes }: Read
 
 /** Returns one result per input. Revoked or cancelled items have no published value. */
 export async function dispatchReadOnly<Q, R>(
-  queries: readonly ReadOnlyQuery<Q>[],
+  incoming: readonly ReadOnlyQuery<Q>[],
   options: DispatchOptions<Q, R>,
 ): Promise<PromiseSettledResult<R>[]> {
-  if (queries.length > MAX_BATCH_ITEMS) throw new Refusal('LIMIT_EXCEEDED', 'too many questions in one group');
+  if (incoming.length > MAX_BATCH_ITEMS) throw new Refusal('LIMIT_EXCEEDED', 'too many questions in one group');
+  // Keep the submitted binding while the operation awaits. The caller owns immutable query payloads.
+  const queries = incoming.map((q) => Object.freeze({
+    ...q, scope: Object.freeze({ ...q.scope, scene: Object.freeze({ ...q.scope.scene }) }),
+  }));
   const results: PromiseSettledResult<R>[] = new Array(queries.length);
   const ready: number[] = [];
   const allowed = (q: ReadOnlyQuery<Q>): void => {
@@ -79,7 +85,8 @@ export async function dispatchReadOnly<Q, R>(
   const first = queries[ready[0]!]!;
   const same = ready.length === queries.length && ready.every((i) => id(queries[i]!) === id(first));
   const size = ready.reduce((sum, i) => sum + queries[i]!.questionBytes, first.geometryBytes);
-  const path = same && size <= MAX_BATCH_BYTES ? options.approved?.(first, ready.length) ?? 'direct' : 'direct';
+  const approved = same && size <= MAX_BATCH_BYTES ? options.approved?.(first, ready.length) : undefined;
+  const path = approved === 'batch' && first.capability.startsWith('mesh.') ? 'direct' : approved ?? 'direct';
   const execute = async (how: TransferPath, indices: readonly number[]) => {
     const live: number[] = [];
     for (const i of indices) {
