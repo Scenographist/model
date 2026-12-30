@@ -3,8 +3,9 @@
 // --links also reads the strings of TypeScript, times that apart, and writes every relation for tests/index/second-reference/links.py.
 // --before opens an older commit first and times the step from there.
 import { readFileSync, writeFileSync } from "node:fs";
-import { NativeIndex, NativeIndexProcess, type NativeSymbol } from "../src/index/native.ts";
+import { MAX_NATIVE_SOURCE_BYTES, nativeSourceFiles, NativeIndex, NativeIndexProcess, type NativeSymbol } from "../src/index/native.ts";
 import { openIndex } from "../src/index/index.ts";
+import { SCRIPT } from "../src/index/script-texts.ts";
 import { buildInventory, digestOf, GitObjectReader, openProduct, readLock } from "../src/product/index.ts";
 
 interface List { commit: string; declarations: { language: string; path: string; name: string; kind: string; line: number; nameLine: number }[] }
@@ -17,7 +18,9 @@ const rights = { project: "scenographist", principal: "measure", epoch: () => 1,
 const peak = (pid: number | "self") => Number(/VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1]) / 1024;
 
 // Reading from Git is left out of the time: both sides need it, and it says nothing about either.
-const reader = open(), files = reader.entries.filter((e) => /\.(?:py|rs|sql|wgsl|json|toml|ya?ml)$/.test(e.path) && e.type === "blob" && e.mode !== "120000" && (e.bytes ?? 0) <= 1024 * 1024);
+const reader = open(), allFiles = nativeSourceFiles(reader.entries);
+const readable = ({ bytes }: { bytes: number | null }): boolean => (bytes ?? 0) <= MAX_NATIVE_SOURCE_BYTES;
+const files = allFiles.filter(readable);
 reader.prefetch(files.map((f) => f.path));
 const cold: number[] = [], warm: number[] = [];
 let native!: NativeIndexProcess, index!: NativeIndex;
@@ -39,7 +42,7 @@ for (const s of probes) {
 }
 const bytes = files.reduce((n, f) => n + (f.bytes ?? 0), 0);
 const out: Record<string, unknown> = {
-  commit: reader.commit, build: native.build, machine: { cpus: (await import("node:os")).cpus()[0]?.model, node: process.version }, files: files.length, megabytes: round(bytes / 1e6), languages: index.languages,
+  commit: reader.commit, build: native.build, machine: { cpus: (await import("node:os")).cpus()[0]?.model, node: process.version }, files: files.length, oversizeFiles: allFiles.length - files.length, megabytes: round(bytes / 1e6), languages: index.languages,
   locators: { given: symbols.length, wrong: wrongPlace, idsTwice: symbols.length - new Set(symbols.map((s) => s.id)).size },
   ms: { cold: { p50: at(cold, 0.5), max: at(cold, 1) }, sameCommitAgain: { p50: at(warm, 0.5), max: at(warm, 1) }, lookup: { p50: at(lookups, 0.5), p95: at(lookups, 0.95), asked: lookups.length }, references: { p50: at(references, 0.5), p95: at(references, 0.95) } },
   megabytesPerSecond: round(bytes / 1e6 / (at(cold, 0.5) / 1000)), peakMegabytes: round(peak(await pidOf(binary))),
@@ -55,7 +58,7 @@ native.close();
 const older = option("--before");
 if (older) {
   const earlier = new GitObjectReader(repo, older), before: number[] = [];
-  earlier.prefetch(earlier.entries.filter((e) => /\.(?:py|rs|sql|c|h|cpp|wgsl|json|toml|ya?ml)$/.test(e.path) && e.type === "blob" && e.mode !== "120000").map((e) => e.path));
+  earlier.prefetch(nativeSourceFiles(earlier.entries).filter(readable).map((e) => e.path));
   let sent = 0;
   for (let i = 0; i < 10; i++) {
     const fresh = await NativeIndexProcess.start(binary);
@@ -68,7 +71,7 @@ if (older) {
 }
 const links = option("--links");
 if (links) {
-  const scripts = reader.entries.filter((e) => /\.[cm]?[jt]sx?$/.test(e.path) && e.type === "blob" && e.mode !== "120000" && (e.bytes ?? 0) <= 1024 * 1024);
+  const scripts = nativeSourceFiles(reader.entries, true).filter((e) => SCRIPT.test(e.path) && readable(e));
   reader.prefetch(scripts.map((e) => e.path));
   const first: number[] = [], again: number[] = [], one: number[] = [], tests: number[] = [];
   let whole!: NativeIndex, own!: NativeIndexProcess;
@@ -123,6 +126,15 @@ if (rest.includes("--compiler")) {
   const compiler = await openIndex(again, (await buildInventory(again, undefined, again)).inventory, again);
   const ms = performance.now() - t, byLanguage: Record<string, number> = {};
   for (const s of compiler.symbols()) byLanguage[s.language] = (byLanguage[s.language] ?? 0) + s.declarations.length;
-  out["compiler"] = { ms: Math.round(ms), peakMegabytes: Math.round(peak("self")), peakMegabytesBefore: Math.round(before), declarations: byLanguage };
+  const times: number[] = [];
+  let exact = 0, ambiguous = 0;
+  for (const { name } of probes) {
+    const time = performance.now(), result = compiler.lookup({ name });
+    times.push(performance.now() - time);
+    if (result.status === "found") exact++;
+    if (result.status === "ambiguous") ambiguous++;
+  }
+  out["compiler"] = { ms: Math.round(ms), peakMegabytes: Math.round(peak("self")), peakMegabytesBefore: Math.round(before), declarations: byLanguage,
+    lookup: { p50: at(times, 0.5), p95: at(times, 0.95), asked: times.length, exact, ambiguous } };
 }
 console.log(JSON.stringify(out, null, 2));
