@@ -94,6 +94,22 @@ test("evidence is linked, orphaned or conflicting, and always kept", () => {
   assert.deepEqual(entry(report, "A")?.evidence, ["ev:2"]);
 });
 
+test("the same evidence ID naming different catalogue populations is a conflict", () => {
+  const first = evidence([["E1", "A"], ["E2", "A"]]);
+  const second = evidence([["E1", "A"]]);
+  const report = reconciled([
+    { id: "wave", bytes: table(["A"]) },
+    { id: "master", bytes: table(["A"]), over: { population: "master" } },
+    first,
+    { ...second, id: "ev-master", over: { ...second.over, refersTo: "master" } },
+  ]);
+  assert.deepEqual(dispositions(report, "ev"), [["E1", "conflicting-evidence", "different-resources"], ["E2", "linked-evidence", null]]);
+  assert.deepEqual(dispositions(report, "ev-master"), [["E1", "conflicting-evidence", "different-resources"]]);
+  assert.deepEqual(report.catalogue.map(({ population, evidence }) => [population, evidence]), [["master", []], ["wave", ["ev:3"]]]);
+  assert.equal(report.populations.evidence?.distinctIds, 2);
+  assert.equal(report.admitted, 0);
+});
+
 test("a shared address is reported and never merges two entries", () => {
   const url = "https://example.invalid/same";
   const report = reconciled([{ id: "a", bytes: tsv(COLUMNS, [syntheticRow("A", { URL: url }), syntheticRow("B", { URL: url })]) }]);
