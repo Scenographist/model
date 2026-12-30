@@ -50,6 +50,9 @@ Plain `f64` arithmetic gets more than 100 of the 900 signs in space wrong, so th
 
 The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts, the formulas and `mesh-oracle-exact.py`, which uses other mathematics.
 
+- **Faces nearly in one plane:** two blocks on top of each other, with a gap or an overlap of one part in a million, level or slanting, sheared and mirrored, at four sizes from 2^-60 to 2^7: 84 meshes. All corners are whole numbers, so a whole number says which ones cross.
+- **Things that are taken away** (`sceno-spatial`, `sceno-scene`): 60 scenes lose their 40 boxes one by one. After each step the old index is `STALE`, and the new one answers like a loop over what is left. A scene that still names a parent, mount, light or camera that is gone is refused.
+
 ## Speed and memory
 
 Measured on 27 December 2026, Intel Xeon 2.10 GHz, 4 cores, 16 GB, Node 22.24.0, Rust 1.97.0. One thread. A torus. Each number is the median of 3 reference runs (1 at a million faces) and 41 native runs (9 at a million), each kind in a process of its own; peaks are of the whole process, mesh included. The receipt is `docs/native/evidence/geometry-speed-2026-12-27.json`.

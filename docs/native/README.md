@@ -6,7 +6,7 @@
 |---|---|---|
 | `sceno-types` | errors, limits, units, axis frames, typed buffers, digests, identity of a scene | #217 |
 | [`sceno-geometry`](geometry.md) | exact predicates, topology, solid check, volume, transforms, boxes | #221 |
-| [`sceno-scene`](scene.md) | one revision as one reader sees it, and batches of questions | #224 |
+| [`sceno-scene`](scene.md) | one revision as one reader sees it, batches of questions, and what changed between two | #224 |
 | [`sceno-spatial`](spatial.md) | trees over boxes and faces: overlap, nearest, rays, moving boxes | #223 |
 | [`sceno-constraints`](constraints.md) | layouts that keep every hard limit, proofs that there is none, and the check of a ranking | #230 |
 | [`sceno-interop`](interop.md) | reads GLB files into checked data in metres, and names what it left out | #231 |
@@ -51,6 +51,8 @@ cd native && cargo fmt --check && cargo clippy --locked --all-targets -- -D warn
 Not covered: a caller that means harm and has the right to start the program. There is no sandbox around the process and no limit on its memory other than the counts above.
 
 How the crates of all branches come together: [workspace.md](workspace.md).
+
+From a layout of the solver to an edit of the product: [roundtrip.md](roundtrip.md). What the solver misses, and lists longer than 64: [coverage.md](coverage.md).
 
 What is met and what is open for each issue: [closure.md](closure.md).
 

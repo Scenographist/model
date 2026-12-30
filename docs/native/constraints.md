@@ -15,6 +15,8 @@ The rules, statuses, ids, goals and proofs are those of the TypeScript reference
 
 A weight never buys a hard limit: a layout that breaks one is gone before the goals are looked at.
 
+Pareto dominance compares each goal directly before calculating the weighted order. A layout must be as good on every goal and better by more than the existing tie tolerance on at least one to dominate another. The weighted ordering retains its tie precision and stable IDs. Tests cover three-way trade-offs, equivalent movements and the recorded brief proposal.
+
 **Unknown is never yes and never a proof.** It has a reason: no scale, a door that nobody measured, an object that is only drawn (`measured: false`), a height or opacity that nobody gave, a line of sight that only grazes, a cue that waits for a person.
 
 An answer without a layout says which of these it is:
@@ -66,6 +68,25 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 
 `scripts/native_planner.py` does this from Python with the standard library only. `src/spatial/alternatives/native.ts` has the types.
 
+## Facts about a plan
+
+`plan.facts` answers with what one revision of a route plan says, in metres (#224). It looks for nothing and proposes nothing.
+
+| About | Facts |
+|---|---|
+| Room | bounds, area, the doors that open to it |
+| Door | centre, clear width. The width is null if nobody measured the door |
+| Solid | bounds, the rooms whose inside it shares, whether it lies wholly in one. To touch a room is not to be in it |
+| Drawn route | length, the rooms at each point, whether doors join its two ends |
+| Drawn route and a stated body | yes, no or unknown, with the tight place or what is in the way, and a reason for each unknown |
+
+- The verdict about a body comes from the code that judges the `route` limit of a layout.
+- The answer has the digest of the question, the scene and its revision. An older revision gives `stale`, a plan without a scale `cannot-measure`, and then no figure at all.
+- `joined` says only that doors are there. It is null if an end of the route is in no room; the TypeScript judge refuses such a route.
+- **Tests:** in 150 random plans the rooms, containment and areas are those of the exact polygons in `src/spatial/geometry/polygon.ts`, and in 150 others no yes or no about a route contradicts `assess`. Centimetres, millimetres, inches, feet, and a quarter turn with a move change no fact but the coordinates.
+- **Time** for 20 rooms, 500 solids and 20 routes, with a new process each (20 runs, Xeon 2.10 GHz, 28 December): 11.4 ms p50, 12.7 ms p95; 77 kB in, 52 kB out. The exact reference takes 1.1 s for the rooms and 0.9 s for the routes.
+- Not in it: any way between two points and lines of sight, which are limits of `layout.solve`; zones; and who may see the plan. The caller sends only what the reader may see.
+
 ## Where it differs from the reference
 
 - Plain `f64` with bounds for its error in place of fractions. Overlap and containment are exact. A line of sight within 1e-9 m of an edge is `GRAZING_RAY`, where the reference may still decide.
@@ -80,9 +101,12 @@ An id that is invented, moves that do not belong to it, or a layout that is not 
 - **Small cases by trying everything:** `scripts/native_planner.py` tries up to 14,883 layouts in whole millimetres, with rules of its own. The number of permitted layouts and the best loss agree in all 5 cases, and in a sixth nothing is permitted and the answer says so.
 - **On paper:** ten layout questions in the same file, on a changed target, four equally good places, an impossible distance, a lock, an unknown height, a grid that was tried and tries that ran out. Turned round, the question has the same answer. TypeScript answers the eight that are within its budget, and the Python script counts the permitted places of those with distances only.
 - **Against TypeScript:** 50 random questions have the same status, conflicts, ids, moves, values and gains. In 160 random scenes, a yes or no about ways, routes and sight never contradicts the exact reference.
+- **A move that is too short:** in 250 random questions, 114 proofs that a limit cannot be met. At 60 places each (12 for a way), in all directions up to the longest move, the exact check of the reference finds the limit broken as well.
 - **Damaged questions:** each value of a question that uses every kind of limit and goal is replaced by odd ones. There is always an answer or a refusal.
 - **After an automated review**, which found 11 faults: two doors that touch were called too narrow, a solid under the floor blocked every way, touching solids overlapped by 1e-16 m, a line of sight left a room through its corner unseen, a solid that is only drawn could get a yes, and small questions could take minutes or gigabytes. Each has a test. The first four were also in the TypeScript reference, and are repaired there too. The reference still accepts a route outside every room. The reviewer's own checks were then run again: 12,000 random scenes against sampling, 59,400 lines through a corner, and 1,000 places that touch, without a wrong answer. A second automated review found the first two again, and three more: a field that is there twice silently replaced the first one, layouts kept all their witnesses and took 5 GB, and four broken versions of the code that no test noticed. All are repaired.
 - 40 damaged versions of this code, all noticed by the Rust tests. The first run left 8 unnoticed, and the tests were made stronger.
+
+- **What it misses:** 120 new rooms, tried place by place, and ten cases where the planner had no answer: [coverage.md](coverage.md).
 
 These cases were written by the developer of the solver. They are not an independent qualification.
 

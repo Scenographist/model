@@ -208,7 +208,7 @@ Repeated faces / watertight / genus. The verdict was the same for all three corn
 
 "–": the pin does not count repeated faces. That makes seven wrong verdicts in five meshes: two about watertight and five about genus. Our adapter refuses volume and genus for all five, at both commits, so no caller gets the wrong number.
 
-The wrong verdicts of the pin stay as expected failures in `tests/spatial/geometry/topology.test.ts`. The product was repaired in [Scenographist/scenographist#1053](https://github.com/Scenographist/scenographist/pull/1053). What is left is #214: move the pin to `fe546ba4` or later, and then review.
+The wrong verdicts of the pin stay as expected failures in `tests/spatial/geometry/topology.test.ts`. The product was repaired in [Scenographist/scenographist#1053](https://github.com/Scenographist/scenographist/pull/1053). On 28 December 2026 the product's `main` at `2637a292` gave no wrong verdict and no other difference in the 30 cases, and the pin still gave the same 7 wrong ones. What is left is #214: move the pin to `fe546ba4` or later, and then review.
 
 ### Cloudflare: #64, #85 to #88
 

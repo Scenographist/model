@@ -60,10 +60,36 @@ fn main() {
             assert!(a.iter().all(|a| a.is_ok()));
         }
     }
+    let s = Scene::build(input.clone(), &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let about = |i: usize| Statement {
+        about: About::Object(name(i)),
+        optics: Optics::Clear,
+        basis: Basis::Authored,
+        record: String::new(),
+    };
+    let statements: Vec<_> = (0..n).map(about).collect();
+    let lines: Vec<_> = ids
+        .iter()
+        .take(100)
+        .map(|(a, b)| {
+            let middle = |id: &str| s.worlds()[s.number(id).unwrap() as usize].origin;
+            Line { from: middle(a), to: middle(b), ends: vec![a.clone(), b.clone()] }
+        })
+        .filter(|l| l.from != l.to)
+        .collect();
+    let mut sight = vec![];
+    for _ in 0..15 {
+        let t = Instant::now();
+        s.sight(&input.key, &input.view, &statements, &lines, &Limits::MAX, &mut Work::unbounded()).unwrap();
+        sight.push(t.elapsed().as_secs_f64() * 1e3);
+    }
+    times.push(sight);
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let peak = status.lines().find(|l| l.starts_with("VmHWM")).unwrap_or("");
     println!("{n} objects, 15 runs, ms; questions in batches of 100,000. {peak}");
-    for (what, t) in ["build", "world", "relative", "clear gap", "ancestors", "100 lines"].iter().zip(&mut times) {
+    for (what, t) in
+        ["build", "world", "relative", "clear gap", "ancestors", "100 lines", "100 sights"].iter().zip(&mut times)
+    {
         t.sort_by(f64::total_cmp);
         println!("{what:10} p50 {:9.2}  p95 {:9.2}", t[7], t[14]);
     }
