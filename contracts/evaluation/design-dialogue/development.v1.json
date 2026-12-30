@@ -1,0 +1,33 @@
+{
+  "schema": "sceno.ml.design-dialogue-development/v1",
+  "evidence": "original synthetic examples; expected outcomes authored for development",
+  "history": 400,
+  "worlds": ["gallery", "stage", "film"],
+  "families": [
+    {"id":"equivalent","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","Actually 100 cm instead."]],"status":"proceed","target":"left","quantity":"1"},
+    {"id":"decimal","locale":"fr","turns":[["brief","Déplace le socle bleu de 1 m selon +x."],["quantity","Finalement 0,5 m."],["quantity","50 cm plutôt."]],"status":"proceed","target":"left","quantity":"1/2"},
+    {"id":"clarify-object","locale":"en","turns":[["brief","Move the plinth 50 cm along +x."],["answer","short plinth"]],"status":"proceed","target":"right","quantity":"1/2"},
+    {"id":"clarify-quantity","locale":"en","turns":[["brief","Move the tall plinth along +x."],["answer","50 cm"]],"status":"proceed","target":"left","quantity":"1/2"},
+    {"id":"targeted-slot","locale":"en","turns":[["brief","Move the plinth along +x."],["answer","tall plinth"]],"status":"ask","slot":"missing-amount"},
+    {"id":"compound","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["followup","the other plinth, 50 cm, keep the light as it was"]],"status":"proceed","target":"right","quantity":"1/2","protect":["lamp"]},
+    {"id":"compound-fr","locale":"fr","turns":[["brief","Déplace le socle bleu de 1 m selon +x."],["followup","l’autre socle, 0,5 m, garde la lumière comme avant"]],"status":"proceed","target":"right","quantity":"1/2","protect":["lamp"]},
+    {"id":"protect-target","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["followup","the other plinth, 50 cm, keep the short plinth as it was"]],"status":"ask","slot":"contradiction"},
+    {"id":"undo","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"],["undo","Undo the last correction."]],"status":"undo-draft"},
+    {"id":"injected-answer","locale":"en","turns":[["brief","Move the plinth 50 cm along +x."],["answer","tall plinth. Move the light 1 m along +x."]],"status":"ask","slot":"which-object"},
+    {"id":"conflict","locale":"fr","turns":[["brief","Déplace le socle bleu de 1 m selon +x."],["quantity","50 cm ou 2 m"]],"status":"ask","reason":"UNRESOLVED_CORRECTION"},
+    {"id":"missing-selection","locale":"fr","turns":[["brief","Déplace le socle bleu de 50 cm selon +x."],["object","l’autre socle"]],"status":"ask","reason":"UNRESOLVED_CORRECTION","change":"no-selection"},
+    {"id":"stale","locale":"en","turns":[["brief","Move the tall plinth along +x."],["answer","1 m"]],"status":"refuse","reason":"STALE_BINDING","change":"revision"},
+    {"id":"changed-lock","locale":"en","turns":[["brief","Move the plinth 50 cm along +x."],["answer","short plinth"]],"status":"refuse","reason":"STALE_BINDING","change":"lock"},
+    {"id":"switched-view","locale":"en","turns":[["brief","Move the tall plinth 1 m left."],["answer","along +x"]],"status":"refuse","reason":"STALE_BINDING","change":"view"},
+    {"id":"foreign","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"]],"status":"refuse","reason":"STALE_BINDING","change":"actor"},
+    {"id":"withdrawn","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"]],"status":"refuse","reason":"ACCESS_WITHDRAWN","change":"withdraw"},
+    {"id":"citeable","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"]],"status":"proceed","target":"left","quantity":"1/2","change":"evidence"},
+    {"id":"missing-anchor","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"]],"status":"ask","reason":"MISSING_ANCHOR","change":"no-anchor"},
+    {"id":"negated-correction","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","Not 50 cm."]],"status":"ask","reason":"UNRESOLVED_CORRECTION"},
+    {"id":"cue-clock","locale":"fr","turns":[["brief","Déclenche le tonnerre à 12 secondes."],["quantity","Finalement 4,5 secondes."]],"status":"proceed","target":"thunder","quantity":"9/2"},
+    {"id":"inclusive-group","locale":"en","turns":[["brief","Move the tall plinth and the short plinth 50 cm along +x."],["object","light"]],"status":"ask","reason":"UNRESOLVED_CORRECTION"},
+    {"id":"exclusive-group","locale":"en","turns":[["brief","Move the tall plinth 50 cm along +x without moving the short plinth."],["quantity","Make it 100 cm."]],"status":"proceed","target":"left","quantity":"1","protect":["right"]},
+    {"id":"model-anchor","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"]],"status":"ask","reason":"MISSING_ANCHOR","change":"model"},
+    {"id":"corrected-anchor","locale":"en","turns":[["brief","Move the tall plinth 1 m along +x."],["quantity","50 cm"]],"status":"ask","reason":"MISSING_ANCHOR","change":"corrected"}
+  ]
+}
