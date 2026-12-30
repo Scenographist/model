@@ -1,12 +1,14 @@
 """A ranker that means harm, for tests/native/layout-roundtrip.test.ts. The first argument says what it does.
 
-It speaks the protocol of the real one and starts from its true answer, so that only the lie is wrong.
+It speaks the protocol of the real one and starts from its true answer, so that only the lie is wrong. The receipt is
+about the changed answer: without that, every lie would be refused for its receipt, and none for itself.
 """
 
 import json
 import sys
 
-from scenographist_ml.planner.ranking_worker import NAME, VERSION, rank
+from scenographist_ml.canonical import digest_of
+from scenographist_ml.planner.ranking_worker import BUILD, NAME, VERSION, rank
 from scenographist_ml.protocol import Answer, Job, Worker, serve
 
 
@@ -32,8 +34,9 @@ def lie(job: Job) -> Answer:
         r["proposalOnly"] = False
     elif how == "other-revision":
         r["scene"]["baseRevision"] += 1
+    said["receipt"]["responseSha256"] = digest_of(r)
     return Answer(json.dumps(said))
 
 
 if __name__ == "__main__":
-    serve(Worker(NAME, VERSION, "0" * 64, "computed", {("planner.rank", 1): lie}))
+    serve(Worker(NAME, VERSION, BUILD, "computed", {("planner.rank", 1): lie}))
