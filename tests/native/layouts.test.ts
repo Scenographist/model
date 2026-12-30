@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { frame, readFrames, text, type Answer } from '../../scripts/native-client.ts';
+import { type Answer, callNative, type OperationName, text } from '../../src/native/program.ts';
 import { sha256 } from '../../src/core/digest.ts';
 import { layoutOrder, layoutQuestion, type NativeConfirmed, type NativeProblem, type NativeResult } from '../../src/spatial/alternatives/native.ts';
 import { findAlternatives, type Freedom, type Goal, type Limit, type Move, type Problem } from '../../src/spatial/alternatives/index.ts';
@@ -16,15 +16,10 @@ import { FROM, TO, body, door, pair, rect, solid } from '../spatial/routes/suppo
 
 const program = ['release', 'debug'].map((p) => fileURLToPath(new URL(`../../native/target/${p}/sceno-native`, import.meta.url))).find(existsSync);
 const skip = program ? false : 'native/target has no sceno-native; run "cargo build --locked" in native/';
-const send = (requests: readonly { what: number; sections: readonly string[] }[]): Answer[] => {
-  const input = Buffer.concat(requests.map((r, id) => frame({ what: r.what, id, sections: r.sections.map((s, i) => text(i + 1, s)) })));
-  const r = spawnSync(program!, [], { input, maxBuffer: 1 << 28 });
-  assert.equal(r.status, 0, r.stderr.toString());
-  return readFrames(r.stdout);
-};
+const send = (calls: readonly { op: OperationName; sections: readonly string[] }[]): Promise<Answer[]> => callNative(program!, calls.map((c) => ({ op: c.op, sections: c.sections.map((s, i) => text(i + 1, s)) })));
 type Found = Extract<NativeResult, { unchanged: unknown }>;
 const json = <T>(a: Answer): T => { assert.equal(a.what, 0, `${a.sections.get(1)?.bytes} ${a.sections.get(2)?.bytes}`); return JSON.parse(a.sections.get(1)!.bytes.toString()) as T; };
-const solve = (ps: readonly NativeProblem[]) => send(ps.map((p) => ({ what: 7, sections: [layoutQuestion({ keep: 5000, ...p })] }))).map((a) => json<Found>(a));
+const solve = async (ps: readonly NativeProblem[]) => (await send(ps.map((p) => ({ op: 'layout.solve', sections: [layoutQuestion({ keep: 5000, ...p })] })))).map((a) => json<Found>(a));
 
 let seed = 230;
 const random = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x80000000; };
@@ -48,7 +43,7 @@ const eye = (whole = true): P3 => [place(0.1, 7.9, whole), 1.6, place(0.1, 3.9, 
 const inTop = (s: Solid): P3 => [0, 1, 2].map((k) => (k === 1 ? s.top ?? s.base ?? 1 : s.outline.slice(0, 3).reduce((n, p) => n + p[k ? 1 : 0]!, 0) / 3)) as unknown as P3;
 const onTop = (s: Solid): P3 => [s.outline[0]![0], s.top ?? s.base ?? 1, s.outline[0]![1]];
 
-test('the same layouts, ids, values and proofs as the reference, for 50 random questions without a search for a way', { skip }, () => {
+test('the same layouts, ids, values and proofs as the reference, for 50 random questions without a search for a way', { skip }, async () => {
   seed = 230;
   const ps = Array.from({ length: 50 }, (_, i): Problem => {
     const { scene, ids } = some(i), moving = ids.filter(() => random() < 0.4).slice(0, 2), at = (id: string) => scene.solids.find((s) => s.id === id)!;
@@ -58,7 +53,7 @@ test('the same layouts, ids, values and proofs as the reference, for 50 random q
     const goals: Goal[] = [{ id: 'keep', kind: 'movement', weight: 1, scale: 1 }, { id: 'spot-goal', kind: 'placement', object: moving[0] ?? ids[0]!, at: [place(1, 7, true), 2], weight: 2, scale: 1 }, { id: 'far', kind: 'viewing-distance', object: ids[0]!, eye: [0.5, 0.5], preferredM: 3, weight: 0.5, scale: 2 }];
     return { scene, revision: 3, freedoms, limits, goals, outputs: {}, seed: i, budget: 40 };
   });
-  const got = solve(ps), count: Record<string, number> = {};
+  const got = await solve(ps), count: Record<string, number> = {};
   ps.forEach((p, i) => {
     const want = findAlternatives(p), g = got[i]!, close = (a: number, b: number) => Math.abs(a - b) < 1e-9;
     count[want.status] = (count[want.status] ?? 0) + 1;
@@ -73,14 +68,14 @@ test('the same layouts, ids, values and proofs as the reference, for 50 random q
   assert.ok((count['alternatives'] ?? 0) > 15 && (count['infeasible'] ?? 0) > 3 && (count['exhausted'] ?? 0) > 2, JSON.stringify(count));
 });
 
-test('ways, routes and sight never say the opposite of the exact reference', { skip }, () => {
+test('ways, routes and sight never say the opposite of the exact reference', { skip }, async () => {
   seed = 231;
   const ps = Array.from({ length: 160 }, (_, i): Problem => {
     const { scene, ids } = some(i, 2 + (i % 4)), foot = { diameterM: pick([0.4, 0.6, 0.9]), marginM: pick([0, 0, 0.05]), heightM: pick([1.8, 1.8, null]) }, t = scene.solids[0]!;
     const s: RouteScene = { ...scene, portals: random() < 0.1 ? [door(1.2, { provenance: 'unknown' })] : [door(pick([0.5, 0.9, 1.2, 2]))], routes: [{ id: 'r', name: 'r', points: [[0.6, place(0.6, 3.4, true)], [3, 2], [5, 2], [7.4, place(0.6, 3.4, true)]] }] };
     return { scene: s, revision: 3, freedoms: [], outputs: {}, seed: 0, budget: 1, goals: [{ id: 'keep', kind: 'movement', weight: 1, scale: 1 }], limits: [{ id: 'way', kind: 'passage', from: FROM, to: TO, footprint: foot }, { id: 'route', kind: 'route', routeId: 'r', footprint: foot }, ...ids.map((id, k): Limit => ({ id: `see-${k}`, kind: 'visible', eye: eye(), target: { id, points: k ? [onTop(s.solids[k]!)] : [...t.outline.map((p): P3 => [p[0], t.top ?? 1, p[1]])] } }))] };
   });
-  const got = solve(ps), pairs: Record<string, number> = {};
+  const got = await solve(ps), pairs: Record<string, number> = {};
   ps.forEach((p, i) => {
     const want = findAlternatives(p), answer = (fs: readonly { limit: string; answer: string }[], id: string) => fs.find((f) => f.limit === id)?.answer ?? 'yes';
     for (const l of p.limits) {
@@ -102,23 +97,23 @@ const doorway = (over: Partial<NativeProblem> = {}): NativeProblem => ({
   goals: [{ id: 'keep', kind: 'movement', weight: 1, scale: 1 }, { id: 'walk', kind: 'path-length', from: FROM, to: TO, footprint: body(), weight: 1, scale: 1 }], outputs: {}, seed: 1, budget: 40, ...over,
 });
 
-test('every layout that is given passes the reference, also for a way through a door', { skip }, () => {
-  const p = doorway() as Problem, [r] = solve([p]);
+test('every layout that is given passes the reference, also for a way through a door', { skip }, async () => {
+  const p = doorway() as Problem, [r] = await solve([p]);
   assert.equal(r!.status, 'alternatives');
   assert.ok(r!.unchanged.failures.some((f) => f.limit === 'visitors' && f.why === 'NO_WAY' && f.witnesses.at(-1)!.ids.includes('plinth')));
   assert.ok(r!.alternatives.length > 2);
   for (const a of r!.alternatives) { assert.deepEqual(check(p, p.scene, a.moves as Move[]).failures, []); assert.ok(a.values['walk']! >= 6, 'no way is shorter than the straight line'); }
 });
 
-test('stale, without a scale, misspelt and about nothing', { skip }, () => {
-  const p = doorway(), text = layoutQuestion(p), status = send([{ what: 7, sections: [layoutQuestion({ ...p, revision: 2 })] }, { what: 7, sections: [layoutQuestion({ ...p, scene: { ...p.scene, units: null } })] }]).map((a) => json<NativeResult>(a).status);
+test('stale, without a scale, misspelt and about nothing', { skip }, async () => {
+  const p = doorway(), text = layoutQuestion(p), status = (await send([{ op: 'layout.solve', sections: [layoutQuestion({ ...p, revision: 2 })] }, { op: 'layout.solve', sections: [layoutQuestion({ ...p, scene: { ...p.scene, units: null } })] }])).map((a) => json<NativeResult>(a).status);
   assert.deepEqual(status, ['stale', 'cannot-measure']);
-  const code = (s: string) => { const a = send([{ what: 7, sections: [s] }])[0]!; assert.equal(a.what, 1, s.slice(0, 80)); return a.sections.get(1)!.bytes.toString(); };
+  const code = async (s: string) => { const a = (await send([{ op: 'layout.solve', sections: [s] }]))[0]!; assert.equal(a.what, 1, s.slice(0, 80)); return a.sections.get(1)!.bytes.toString(); };
   // A limit that was misspelt must not become a limit that is missing.
-  for (const s of [text.replace('"maxMoveM"', '"maxMoveMm"'), text.replace('"limits"', '"limit"'), text.replace('"passage"', '"pasage"'), text.replace('"object":"plinth"', '"object":"ghost"'), text.replace('"budget":40', '"budget":-1'), text.replace('"seed":1', '"seed":1.5'), text.replace('"scale":1', '"scale":0'), '{}', '[', `${'['.repeat(5000)}`]) assert.equal(code(s), 'MALFORMED_INPUT', s.slice(-90));
+  for (const s of [text.replace('"maxMoveM"', '"maxMoveMm"'), text.replace('"limits"', '"limit"'), text.replace('"passage"', '"pasage"'), text.replace('"object":"plinth"', '"object":"ghost"'), text.replace('"budget":40', '"budget":-1'), text.replace('"seed":1', '"seed":1.5'), text.replace('"scale":1', '"scale":0'), '{}', '[', `${'['.repeat(5000)}`]) assert.equal(await code(s), 'MALFORMED_INPUT', s.slice(-90));
   // A second list at the end would take all limits away.
-  for (const key of ['"limits"', '"lim\\u0069ts"']) assert.equal(code(`${text.slice(0, -1)},${key}:[]}`), 'MALFORMED_INPUT');
-  assert.equal(code(text.replace('route-scene/v1', 'route-scene/v9')), 'UNSUPPORTED_VERSION');
+  for (const key of ['"limits"', '"lim\\u0069ts"']) assert.equal(await code(`${text.slice(0, -1)},${key}:[]}`), 'MALFORMED_INPUT');
+  assert.equal(await code(text.replace('route-scene/v1', 'route-scene/v9')), 'UNSUPPORTED_VERSION');
 });
 
 test('a number that JSON would change is refused before it is sent', () => {
@@ -128,10 +123,10 @@ test('a number that JSON would change is refused before it is sent', () => {
   assert.throws(() => layoutQuestion({ ...p, budget: Infinity }), { code: 'native-question' });
 });
 
-test('a ranking can only order what is permitted', { skip }, () => {
-  const text = layoutQuestion(doorway()), r = json<Found>(send([{ what: 7, sections: [text] }])[0]!), back = [...r.alternatives].reverse();
+test('a ranking can only order what is permitted', { skip }, async () => {
+  const text = layoutQuestion(doorway()), r = json<Found>((await send([{ op: 'layout.solve', sections: [text] }]))[0]!), back = [...r.alternatives].reverse();
   assert.equal(r.problem, sha256(text));
-  const [ok, invented, other] = send([{ what: 8, sections: [text, layoutOrder(r, back)] }, { what: 8, sections: [text, layoutOrder(r, [{ id: 'alt-000000000000', moves: back[0]!.moves }])] }, { what: 8, sections: [`${text} `, layoutOrder(r, back)] }]);
+  const [ok, invented, other] = await send([{ op: 'layout.confirm', sections: [text, layoutOrder(r, back)] }, { op: 'layout.confirm', sections: [text, layoutOrder(r, [{ id: 'alt-000000000000', moves: back[0]!.moves }])] }, { op: 'layout.confirm', sections: [`${text} `, layoutOrder(r, back)] }]);
   assert.deepEqual(json<NativeConfirmed>(ok!).order.map((o) => o.id), back.map((a) => a.id));
   assert.deepEqual([invented, other].map((a) => a!.sections.get(1)!.bytes.toString()), ['NOT_FOUND', 'STALE']);
 });

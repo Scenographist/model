@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { frame, readFrames } from '../../scripts/native-client.ts';
+import { callNative, OPERATIONS } from '../../src/native/program.ts';
 import { ManualClock, systemClock } from '../../src/core/clock.ts';
 import { NativeIndex, NativeIndexProcess } from '../../src/index/native.ts';
 import { gaps, LOOK_MS, NATIVE_TOOLS, NativeDesk, once, pythonAdapter, referencesAdapter, sceneAdapter, searchAdapter, solidAdapter, SPECIALISTS } from '../../src/orchestration/index.ts';
@@ -144,7 +144,7 @@ test('the supervisor decides who may call, and a second writer or a revoked agen
 const program = (name: string) => fileURLToPath(new URL(`../../native/target/release/${name}`, import.meta.url));
 const built = ['sceno-index', 'sceno-retrieval', 'sceno-native'].every((n) => existsSync(program(n))) ? needsProduct : { skip: 'blocked: build native/ first (cargo build --release)' };
 export const kernel: Kernel = async (what, sections, signal) => {
-  const [a] = readFrames(await once(program('sceno-native'), [], frame({ what, id: 1, sections }), signal));
+  const [a] = await callNative(program('sceno-native'), [{ op: OPERATIONS[what - 1]!, sections }], signal);
   if (a?.what !== 0) throw new Error('refused');
   return a.sections;
 };

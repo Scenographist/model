@@ -16,7 +16,7 @@ import { meshReview } from '../../src/service/mesh-review.ts';
 import { ModelService, PATHS, type Review } from '../../src/service/service.ts';
 import { code, fresh, KEY, setup } from './support.ts';
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), program = process.env['SCENO_COMPUTE'] ?? `${root}native/target/release/sceno-compute`;
+const root = fileURLToPath(new URL('../../', import.meta.url)), program = `${root}native/target/release/sceno-native`;
 const built = existsSync(program), digest = built ? createHash('sha256').update(readFileSync(program)).digest('hex') : 'a'.repeat(64);
 const folder = mkdtempSync(join(tmpdir(), 'sceno-product-')), open: NativeRoute[] = [];
 after(async () => { await Promise.all(open.map((r) => r.close())); rmSync(folder, { recursive: true }); });
@@ -157,7 +157,7 @@ test('a review cannot change what is signed', async () => {
 
 test('without the program, with another version, or after a crash the present path answers', async () => {
   const spec = computeSpec(program, root);
-  for (const [name, change] of [['no program', { ...spec, command: '/nonexistent/sceno-compute' }], ['another program', { ...spec, command: '/bin/true' }], ...(built ? [['another version', { ...spec, runtime: { name: 'sceno-compute', version: '0.0.9' } }] as const, ['a capability it lacks', { ...spec, capabilities: [{ name: 'mesh.topology', version: 2 }] }] as const] : [])] as const) {
+  for (const [name, change] of [['no program', { ...spec, command: '/nonexistent/sceno-native' }], ['another program', { ...spec, command: '/bin/true' }], ...(built ? [['another version', { ...spec, runtime: { name: 'sceno-native', version: '0.0.9' } }] as const, ['a capability it lacks', { ...spec, capabilities: [{ name: 'mesh.topology', version: 2 }] }] as const] : [])] as const) {
     const { r, log } = route('active', { spec: change }), { send } = await start(proposal(BOX), meshReview(r)), a = JSON.parse((await send(body())).body) as ServiceResponse;
     assert.equal(a.status, 'completed', name);
     assert.deepEqual([log[0]?.answeredBy, log[0]?.outcome], ['present', 'failed'], name);

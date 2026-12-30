@@ -12,7 +12,7 @@ It takes about half a minute. The receipt counts only from a clean commit. This 
 node bin/run.mjs scripts/native-bench.ts table benchmarks/native/receipts/2026-12-27-channel.json
 ```
 
-The run builds `native/crates/sceno-compute` itself, from the commit that the receipt names. A program that is already there is not measured.
+The run builds `sceno-native` itself, from the commit that the receipt names. A program that is already there is not measured.
 
 ## How it decides
 

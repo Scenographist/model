@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { signedVolumeQ, solidDefect, topology, type Mesh } from '../src/spatial/geometry/mesh.ts';
-import { frame, readFrames } from './native-client.ts';
+import { callNative, type Call } from '../src/native/program.ts';
 
 const native = fileURLToPath(new URL('../native/', import.meta.url)), here = fileURLToPath(import.meta.url);
 export function torus(n: number, m: number): Mesh {
@@ -48,10 +48,10 @@ if (process.argv[1] === here && process.argv[2] === 'one') {
   }
   for (const [n, m] of [[100, 50], [250, 200], [1000, 500]] as const) {
     if (2 * n * m > most) continue;
-    const mesh = torus(n, m), pack = time(() => frame({ what: 4, id: 1, sections: [{ tag: 1, kind: 'f64', data: Float64Array.from(mesh.vertices.flat()) }, { tag: 2, kind: 'u32', data: Uint32Array.from(mesh.triangles.flat()) }] })), bytes = pack.result as Uint8Array;
-    const runs = Array.from({ length: 5 }, () => time(() => { const r = spawnSync(`${native}target/release/sceno-native`, [], { input: bytes, maxBuffer: 1 << 28 }); const [f] = readFrames(r.stdout); if (f?.what !== 0) throw new Error('the native program refused'); return f; }));
-    console.log(`through the process: ${mesh.triangles.length} faces, ${(bytes.length / 2 ** 20).toFixed(1)} MB, solid check p50 ${middle(runs.map((c) => c.ms)).toFixed(1)} ms with the start of the program, packing ${pack.ms.toFixed(1)} ms`);
-    calls.push({ faces: mesh.triangles.length, frameBytes: bytes.length, packMs: pack.ms, solidMs: runs.map((c) => c.ms) });
+    const mesh = torus(n, m), pack = time((): Call => ({ op: 'mesh.solid', sections: [{ tag: 1, kind: 'f64', data: Float64Array.from(mesh.vertices.flat()) }, { tag: 2, kind: 'u32', data: Uint32Array.from(mesh.triangles.flat()) }] })), call = pack.result as Call, ms: number[] = [];
+    for (let i = 0; i < 5; i++) { const t = performance.now(), [a] = await callNative(`${native}target/release/sceno-native`, [call]); ms.push(performance.now() - t); if (a?.what !== 0) throw new Error('the native program refused'); }
+    console.log(`through the process: ${mesh.triangles.length} faces, ${(call.sections.reduce((n, x) => n + x.data.byteLength, 0) / 2 ** 20).toFixed(1)} MB, solid check p50 ${middle(ms).toFixed(1)} ms with the start of the program, packing ${pack.ms.toFixed(1)} ms`);
+    calls.push({ faces: mesh.triangles.length, frameBytes: call.sections.reduce((n, x) => n + x.data.byteLength, 0), packMs: pack.ms, solidMs: ms });
   }
   if (file) {
     const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', cwd: native }).trim();

@@ -24,13 +24,13 @@ export interface ServiceOptions {
   readonly clock: Clock;
   /** Nonces, answers and cancellations that may be remembered. When full, new work is refused, never old memory dropped. */
   readonly memory?: number;
-  /** What survives a restart. Without it everything is forgotten, which only a fixture may do. Its own limit counts instead of `memory`. */
-  readonly replay?: Replay;
   /**
    * Looks at a finished proposal before it is signed. It can stop the proposal
    * with a code, and cannot change it. Without it nothing is different.
    */
   readonly review?: Review;
+  /** What survives a restart. Without it everything is forgotten, which only a fixture may do. Its own limit counts instead of `memory`. */
+  readonly replay?: Replay;
 }
 export type Review = (proposal: unknown, request: ServiceRequest, signal: AbortSignal) => Promise<{ readonly code: string; readonly message: string } | null>;
 

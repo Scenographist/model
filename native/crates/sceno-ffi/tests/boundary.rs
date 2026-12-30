@@ -1,114 +1,120 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use sceno_ffi::frame::*;
-use sceno_ffi::{ops, serve};
-use sceno_types::{Code, Limits};
+use sceno_ffi::{ops, worker};
+use sceno_protocol::{
+    Budget, Capability, Control, Dtype, FrameReader, FrameWriter, KEY_BYTES, MAX_PAYLOAD_BYTES, Request, Response,
+    SchemaRef, Status, Tensor, describe,
+};
+use sceno_types::Limits;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
 const L: Limits = Limits::MAX;
-fn bytes(f: &Frame) -> Vec<u8> {
-    let mut b = Vec::new();
-    f.write(&mut b).unwrap();
-    b
-}
-fn read(b: &[u8]) -> sceno_types::Result<Option<Frame>> {
-    Frame::read(&mut &b[..], &L)
-}
+const DIGEST: &str = include_str!("../../../../contracts/native-compute/fixtures/triangle.sha256");
+const KEY: [u8; KEY_BYTES] = [7; KEY_BYTES];
+const POINTS: [f64; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.1, -0.0];
+
 fn u32s(tag: u32, xs: &[u32]) -> Section {
     Section { tag, kind: Kind::U32, bytes: xs.iter().flat_map(|x| x.to_le_bytes()).collect() }
 }
 /// The mesh of the digest that `tests/native/interface.test.ts` takes from `meshDigest`.
 fn request() -> Frame {
-    let points = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.1, -0.0];
-    Frame { what: ops::MESH_DIGEST, id: 7, steps: 0, sections: vec![Section::f64s(1, &points), u32s(2, &[0, 1, 2])] }
+    let sections = vec![Section::f64s(1, &POINTS), u32s(2, &[0, 1, 2])];
+    Frame { what: ops::MESH_DIGEST, id: 7, steps: 0, sections }
 }
-const DIGEST: &str = include_str!("../../../../contracts/native-compute/fixtures/triangle.sha256");
-fn refused(f: &Frame) -> (String, String) {
-    assert_eq!(f.what, REFUSED);
-    (f.section(1).unwrap().as_text().unwrap().into(), f.section(2).unwrap().as_text().unwrap().into())
+fn mesh() -> Vec<Tensor> {
+    vec![Tensor::from_f64("data_1", &[9], &POINTS), Tensor::from_u32("data_2", &[3], &[0, 1, 2])]
 }
-
-#[test]
-fn a_frame_has_the_documented_bytes() {
-    let b = bytes(&Frame { what: 2, id: 0x0102, steps: 3, sections: vec![Section::text(9, "abc")] });
-    let mut want = b"SCENONAT".to_vec();
-    want.extend([1, 0, 0, 0, 2, 0, 0, 0]);
-    want.extend([2, 1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
-    // Both checks were computed apart, with Python's hashlib.
-    want.extend([0x5b, 0x7c, 0xe6, 0x42]);
-    want.extend([9, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]);
-    want.extend([0x90, 0x90, 0xe0, 0x8e, 0x1a, 0x7a, 0x04, 0xb7]);
-    want.extend(b"abc");
-    assert_eq!(b, want);
+fn ask(n: usize, name: &str, input: &str, tensors: &[Tensor]) -> Control {
+    let any = |id: &str| SchemaRef { schema_id: id.to_owned(), schema_sha256: "0".repeat(64) };
+    Control::Request(Box::new(Request {
+        request_id: format!("00000000-0000-4000-8000-{n:012}"),
+        cancellation_id: format!("00000000-0000-4000-9000-{n:012}"),
+        account_id: "account".to_owned(),
+        project_id: None,
+        scene: None,
+        capability: Capability { name: name.to_owned(), version: 1 },
+        profile: ("none".to_owned(), "1".to_owned(), "0".repeat(64)),
+        budget: Budget { max_wall_ms: 60_000, max_memory_bytes: 1 << 30, max_output_bytes: 1 << 26 },
+        input: any("in"),
+        input_text: input.to_owned(),
+        output: any("out"),
+        buffers: describe(tensors).unwrap(),
+    }))
+}
+/// One request to the real program, over its real input and output.
+fn program(name: &str, input: &str, tensors: &[Tensor]) -> (Response, Vec<Tensor>) {
+    let mut p =
+        Command::new(env!("CARGO_BIN_EXE_sceno-native")).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut to = p.stdin.take().unwrap();
+    to.write_all(&KEY).unwrap();
+    let mut from = FrameReader::new(p.stdout.take().unwrap(), KEY, MAX_PAYLOAD_BYTES);
+    let Control::Ready(ready) = from.read().unwrap().unwrap().control else { panic!("no ready") };
+    let mut names: Vec<_> = ops::OPERATIONS.iter().map(|o| o.1.to_owned()).collect();
+    names.sort();
+    assert_eq!(ready.capabilities.iter().map(|c| c.name.clone()).collect::<Vec<_>>(), names);
+    let mut writer = FrameWriter::new(to, KEY);
+    writer.write(&ask(1, name, input, tensors), tensors).unwrap();
+    let answer = from.read().unwrap().unwrap();
+    drop(writer);
+    assert_eq!(p.wait().unwrap().code(), Some(0));
+    let Control::Response(r) = answer.control else { panic!("no response") };
+    (*r, answer.tensors)
 }
 
 #[test]
 fn a_mesh_goes_through_unchanged() {
-    let f = request();
-    assert_eq!(read(&bytes(&f)).unwrap().unwrap(), f);
-    let a = ops::answer(&f, &L);
+    let a = ops::answer(&request(), &L);
     assert_eq!((a.what, a.id, a.steps), (DONE, 7, 4));
     assert_eq!(a.section(1).unwrap().as_text().unwrap(), DIGEST.trim());
+    let (r, tensors) = program("mesh.digest", "{\"steps\":0}", &mesh());
+    assert_eq!(r.output.unwrap().text, "{\"steps\":4}");
+    assert_eq!(
+        tensors,
+        [Tensor {
+            name: "text_1".to_owned(),
+            dtype: Dtype::U8,
+            shape: vec![64],
+            data: DIGEST.trim().as_bytes().to_vec()
+        }]
+    );
 }
 
 #[test]
-fn every_cut_and_every_changed_byte_is_noticed() {
-    let good = bytes(&request());
-    assert_eq!(read(&[]).unwrap(), None);
-    for n in 1..good.len() {
-        assert_eq!(read(&good[..n]).unwrap_err().code, Code::MalformedInput, "cut at {n}");
+fn a_refusal_keeps_its_code() {
+    let code = |name: &str, input: &str, t: &[Tensor]| {
+        let (r, tensors) = program(name, input, t);
+        assert!(tensors.is_empty() && r.output.is_none());
+        (r.status, r.error.unwrap().0)
+    };
+    let refused = |c: &str| (Status::Refused, c.to_owned());
+    let named = |i: usize, name: &str| {
+        let mut m = mesh();
+        m[i].name = name.to_owned();
+        code("mesh.digest", "{\"steps\":0}", &m)
+    };
+    for name in ["positions", "data_x", "data_01", "text_1", "data_4294967297"] {
+        assert_eq!(named(0, name), refused("MALFORMED_INPUT"), "{name}");
     }
-    for i in 0..good.len() {
-        for bit in [1, 0x80] {
-            let mut b = good.clone();
-            b[i] ^= bit;
-            assert!(read(&b).is_err(), "byte {i}");
-        }
+    let mut table = mesh();
+    table[0].shape = vec![3, 3];
+    assert_eq!(code("mesh.digest", "{\"steps\":0}", &table), refused("MALFORMED_INPUT"));
+    for input in ["{\"steps\":-1}", "{\"steps\":0.5}", "{\"steps\":0,\"x\":0}", "[]", "{\"steps\":\"1\"}"] {
+        assert_eq!(code("mesh.digest", input, &mesh()), refused("MALFORMED_INPUT"), "{input}");
     }
+    assert_eq!(code("mesh.digest", "{\"steps\":3}", &mesh()), (Status::Failed, "WORK_BUDGET".to_owned()));
+    let many: Vec<_> = (0..=MAX_SECTIONS).map(|i| Tensor::from_u32(&format!("data_{i}"), &[0], &[])).collect();
+    assert_eq!(code("mesh.digest", "{\"steps\":0}", &many), refused("LIMIT_EXCEEDED"));
+    assert_eq!(code("mesh.unknown", "{\"steps\":0}", &mesh()).0, Status::Refused);
 }
 
 #[test]
-fn promised_sizes_are_refused_before_they_are_read() {
-    let mut b = bytes(&request());
-    b[48..56].copy_from_slice(&u64::MAX.to_le_bytes());
-    assert_eq!(read(&b).unwrap_err().code, Code::LimitExceeded);
-    let mut b = bytes(&request());
-    b[32..36].copy_from_slice(&33u32.to_le_bytes());
-    let check = sceno_types::Digest::of(&b[..36]).0;
-    b[36..40].copy_from_slice(&check[..4]);
-    assert_eq!(read(&b).unwrap_err().code, Code::LimitExceeded);
-    // Two sections that are each allowed and together too large.
-    let small = Limits { bytes: 80, ..L };
-    assert_eq!(Frame::read(&mut &bytes(&request())[..], &small).unwrap_err().code, Code::LimitExceeded);
-    let mut b = bytes(&request());
-    b[8] = 2;
-    assert_eq!(read(&b).unwrap_err().code, Code::UnsupportedVersion);
-}
-
-#[test]
-fn a_promise_gets_no_memory_before_its_bytes_arrive() {
-    /// Remembers the largest piece that it was asked for at once.
-    struct Slow<'a>(&'a [u8], usize);
-    impl std::io::Read for Slow<'_> {
-        fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
-            self.1 = self.1.max(to.len());
-            std::io::Read::read(&mut self.0, to)
-        }
-    }
-    let f = Frame { what: 1, id: 1, steps: 0, sections: vec![Section::f64s(1, &vec![0.5; 700_000])] };
-    let good = bytes(&f);
-    for (sent, most) in [(64, 1 << 20), (64 + (1 << 20), 1 << 20), (70 + (1 << 20), 1 << 20), (64 + (2 << 20), 2 << 20)]
-    {
-        let mut from = Slow(&good[..sent], 0);
-        assert_eq!(Frame::read(&mut from, &L).unwrap_err().code, Code::MalformedInput);
-        assert!(from.1 <= most, "{sent} bytes got {}", from.1);
-    }
-    assert_eq!(read(&good).unwrap().unwrap(), f);
-}
-
-#[test]
-fn wrong_requests_are_answered_with_a_code() {
-    let ask = |f: Frame| refused(&ops::answer(&f, &L)).0;
+fn a_mesh_that_is_not_one_is_refused() {
+    let ask = |f: Frame| {
+        let a = ops::answer(&f, &L);
+        assert_eq!(a.what, REFUSED);
+        a.section(1).unwrap().as_text().unwrap().to_owned()
+    };
     let with = |i: usize, s: Section| {
         let mut f = request();
         f.sections[i] = s;
@@ -126,8 +132,7 @@ fn wrong_requests_are_answered_with_a_code() {
 }
 
 #[test]
-fn random_input_never_stops_the_program() {
-    let good = bytes(&request());
+fn random_sections_never_stop_an_operation() {
     let mut s = 217u64;
     let mut next = || {
         s ^= s << 13;
@@ -135,52 +140,26 @@ fn random_input_never_stops_the_program() {
         s ^= s << 17;
         s
     };
-    for _ in 0..20_000 {
-        let mut b = good.clone();
-        for _ in 0..1 + next() % 6 {
-            let i = next() as usize % b.len();
-            match next() % 4 {
-                0 => b[i] = next() as u8,
-                1 => b.truncate(i.max(1)),
-                2 => b.insert(i, next() as u8),
-                _ => b[i] = [0, 1, 0x7f, 0xff][next() as usize % 4],
-            }
-        }
-        let mut out = Vec::new();
-        let whole = serve(&mut &b[..], &mut out, &Limits { bytes: 1 << 20, ..L }).unwrap();
-        let mut rest = &out[..];
-        let mut answers = 0;
-        while let Some(f) = Frame::read(&mut rest, &L).unwrap() {
-            answers += 1;
-            assert!(f.what == DONE || f.what == REFUSED);
-        }
-        assert!(whole || answers > 0, "a frame that cannot be read gets an answer");
+    let kinds = [Kind::Text, Kind::F64, Kind::F32, Kind::U32, Kind::U64, Kind::Bytes];
+    for i in 0..20_000usize {
+        let sections = (0..next() % 5)
+            .map(|tag| {
+                let kind = kinds[next() as usize % 6];
+                let n = next() as usize % 40 * kind.size();
+                Section { tag: tag as u32 + 1, kind, bytes: (0..n).map(|_| next() as u8).collect() }
+            })
+            .collect();
+        let f = Frame { what: 1 + (i % 10) as u32, id: 1, steps: 100_000, sections };
+        let a = ops::answer(&f, &L);
+        assert!(a.what == DONE || a.what == REFUSED);
     }
 }
 
 #[test]
-fn the_program_answers_in_order_and_says_when_it_stops() {
-    let run = |input: &[u8]| {
-        let mut p = Command::new(env!("CARGO_BIN_EXE_sceno-native"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        p.stdin.take().unwrap().write_all(input).unwrap();
-        let o = p.wait_with_output().unwrap();
-        let (mut rest, mut frames) = (&o.stdout[..], vec![]);
-        while let Some(f) = Frame::read(&mut rest, &L).unwrap() {
-            frames.push(f);
-        }
-        (o.status.code(), frames)
-    };
-    let describe = Frame { what: ops::DESCRIBE, id: 1, steps: 0, sections: vec![] };
-    let (code, f) = run(&[bytes(&describe), bytes(&request()), bytes(&Frame { what: 99, ..request() })].concat());
-    assert_eq!((code, f.iter().map(|f| (f.what, f.id)).collect::<Vec<_>>()), (Some(0), vec![(0, 1), (0, 7), (1, 7)]));
-    let listed: Vec<_> = f[0].section(2).unwrap().as_text().unwrap().lines().map(str::to_owned).collect();
-    assert_eq!(listed.len(), ops::OPERATIONS.len());
-    assert_eq!(f[0].section(3).unwrap().as_u64s().unwrap(), [1, 2]);
-    let (code, f) = run(b"GET / HTTP/1.1\r\n\r\n and then something longer than a header");
-    assert_eq!((code, refused(&f[0]).0.as_str()), (Some(2), "MALFORMED_INPUT"));
-    assert_eq!(run(b"").0, Some(0));
+fn a_cancel_stops_a_kernel_that_runs() {
+    let cancel = sceno_types::Cancel::default();
+    cancel.cancel();
+    let a = ops::answer_until(&request(), &L, cancel);
+    assert_eq!(a.section(1).unwrap().as_text().unwrap(), "CANCELLED");
+    assert_eq!(worker().handlers.len(), ops::OPERATIONS.len());
 }

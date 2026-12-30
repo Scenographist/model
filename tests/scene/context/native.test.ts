@@ -1,10 +1,9 @@
 // The native scene as a source of facts for a context (#242, #224), through the real program and with answers that lie.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { frame, readFrames } from "../../../scripts/native-client.ts";
+import { callNative } from "../../../src/native/program.ts";
 import { sha256 } from "../../../src/research/canonical.ts";
 import { sceneContext, type ContextAsk, type ContextPorts, type SceneContext } from "../../../src/scene/context/index.ts";
 import type { NativePort } from "../../../src/scene/context/native.ts";
@@ -22,8 +21,8 @@ const native = program ? needsProduct : { skip: 'native/target has no sceno-nati
 async function real(source: SourceRecords, authority: ReadAuthority): Promise<NativePort> {
   const view = openView(await project(source), "reader-1", authority);
   return { build: sha256(readFileSync(program!).toString("latin1")), ask: async (questions) => {
-    const r = spawnSync(program!, [], { input: frame({ what: 5, id: 1, sections: nativeScene(view, questions) }), maxBuffer: 1 << 28 }), [a] = readFrames(r.stdout);
-    if (r.status !== 0 || a!.what !== 0) throw new Error("the program refused");
+    const [a] = await callNative(program!, [{ op: "scene.ask", sections: nativeScene(view, questions) }]);
+    if (a!.what !== 0) throw new Error("the program refused");
     return { held: askedOf(view), answers: readAnswers(a!.sections) };
   } };
 }
@@ -50,6 +49,18 @@ test("the native scene settles what the scene query cannot, with its witnesses",
   assert.deepEqual([facts[1].claims[0].value.metres, facts[1].claims[0].unit, facts[1].claims[0].witnesses], [10, "m", ["object:plinth-a", "object:plinth-b"]]);
   assert.ok(facts[0].claims[0].value.metres > 0 && /^sceno-native:clear-gap build [0-9a-f]{16}$/.test(facts[0].claims[0].algorithm));
   assert.deepEqual([c.answerable, c.items[0]!.trust, c.items[0]!.source.revision], [true, "computed", String(c.scene.revision)]);
+});
+
+test("a rule of the author is a fact with what it needs, and rests on the things it is about", native, async () => {
+  const rules = [{ id: "far out", requirement: "far", kind: "minimum-centre-distance", metres: 10, objects: ["plinth-a", "plinth-b"] }];
+  const source = records({ live: exhibition(3, (s) => { (s.settings as Record<string, unknown>)["authoring-requirements/v1"] = rules; }) }), about: SceneQuestion[] = [{ ask: "rule", of: "far out" }, { ask: "rules", of: "plinth-a" }];
+  const c = await ready(await ports(await real(source, everything), everything, source), ask({ spatial: about })), facts = c.items.filter((i) => i.source.ref.startsWith("native:")).map((i) => JSON.parse(i.text));
+  assert.deepEqual(facts.map((f) => [f.claims[0].value.rules, f.claims[0].unit, f.claims[0].witnesses]), about.map(() => [[{ id: "given:1", kept: true, needed: 10, actual: 10 }], "m", ["object:plinth-a", "object:plinth-b"]]));
+  // An author chose the name, so it stands beside the fact and not in it.
+  assert.ok(c.items.every((i) => !i.source.ref.startsWith("native:") || i.wording!.includes('given:1 is "far out"')));
+  // Who may not see one of the two learns of no rule, and that something was left out.
+  const hiding = without("object:plinth-b"), less = await ready(await ports(await real(source, hiding), hiding, source), ask({ spatial: about }));
+  assert.ok(codes(less).includes("native-not-found") && codes(less).includes("partial-view") && !JSON.stringify(less).includes('far out'), JSON.stringify(codes(less)));
 });
 
 test("what a camera frames and what a line meets are facts in metres, and a short line says so", needsProduct, async () => {

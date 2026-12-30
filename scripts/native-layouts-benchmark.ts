@@ -1,11 +1,10 @@
 /** Layout search in Rust and in TypeScript on the same questions: node bin/run.mjs scripts/native-layouts-benchmark.ts <sceno-native> [--native] */
-import { spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { findAlternatives, type Goal, type Limit, type Problem } from '../src/spatial/alternatives/index.ts';
 import { layoutQuestion, type NativeProblem, type NativeResult } from '../src/spatial/alternatives/native.ts';
 import type { P2 } from '../src/spatial/geometry/exact.ts';
 import { SCENE_SCHEMA } from '../src/spatial/routes/contract.ts';
-import { frame, readFrames, text } from './native-client.ts';
+import { callNative, text } from '../src/native/program.ts';
 
 const program = process.argv[2]!, only = process.argv.includes('--native');
 const rect = (x0: number, z0: number, x1: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -19,21 +18,20 @@ function question(budget: number, extra: number, way: boolean): Problem {
 }
 const tried = (r: { effort?: Readonly<Record<'baseline' | 'search', { tried: number }>> | null }) => (r.effort ? r.effort.baseline.tried + r.effort.search.tried : 0);
 const show = (ms: number[]) => { const s = [...ms].sort((a, b) => a - b), at = (q: number) => s[Math.min(s.length - 1, Math.floor(q * s.length))]!; return `p50 ${at(0.5).toFixed(1)} ms, p95 ${at(0.95).toFixed(1)} ms`; };
-function native(p: NativeProblem, times: number) {
+async function native(p: NativeProblem, times: number) {
   const ms: number[] = [];
   let answer!: NativeResult;
   for (let i = 0; i < times; i++) {
-    const input = frame({ what: 7, id: 1, sections: [text(1, layoutQuestion(p))] }), t = performance.now(), r = spawnSync(program, [], { input, maxBuffer: 1 << 28 });
+    const sections = [text(1, layoutQuestion(p))], t = performance.now(), [a] = await callNative(program, [{ op: 'layout.solve', sections }]);
     ms.push(performance.now() - t);
-    const a = readFrames(r.stdout)[0]!;
-    if (a.what) throw new Error(a.sections.get(2)!.bytes.toString());
+    if (!a || a.what) throw new Error(a?.sections.get(2)!.bytes.toString());
     answer = JSON.parse(a.sections.get(1)!.bytes.toString()) as NativeResult;
   }
   return { ms, answer };
 }
 console.log(`${cpus()[0]!.model}, Node ${process.version}`);
 for (const [name, budget, extra, way, times] of [['3 solids, 400 tries', 400, 0, false, 20], ['3 solids, 400 tries, way', 400, 0, true, 10], ['500 solids, 400 tries', 400, 497, false, 10], ['500 solids, 100 tries, way', 100, 497, true, 5], ['3 solids, 100,000 tries', 100_000, 0, false, 3]] as const) {
-  const p = question(budget, extra, way), n = native({ ...p, keep: 10_000, ...(budget > 2000 ? { grid: 21 } : {}) }, times), count = tried(n.answer as never), p50 = [...n.ms].sort((a, b) => a - b)[Math.floor(n.ms.length / 2)]!;
+  const p = question(budget, extra, way), n = await native({ ...p, keep: 10_000, ...(budget > 2000 ? { grid: 21 } : {}) }, times), count = tried(n.answer as never), p50 = [...n.ms].sort((a, b) => a - b)[Math.floor(n.ms.length / 2)]!;
   console.log(`${name}: native ${show(n.ms)}, ${count} layouts, ${((1000 * p50) / count).toFixed(1)} µs each, ${n.answer.status}`);
   if (only || budget > 2000) continue;
   // The reference is slow with many solids: fewer tries, and the time for each.

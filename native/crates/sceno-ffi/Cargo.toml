@@ -1,6 +1,6 @@
 [package]
 name = "sceno-ffi"
-description = "The only process boundary of the native crates: bounded frames on standard input and output"
+description = "The process of the native kernels: their operations behind the native channel"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,7 @@ path = "src/main.rs"
 sceno-constraints.workspace = true
 sceno-geometry.workspace = true
 sceno-interop.workspace = true
+sceno-protocol.workspace = true
 sceno-scene.workspace = true
 sceno-spatial.workspace = true
 sceno-types.workspace = true
