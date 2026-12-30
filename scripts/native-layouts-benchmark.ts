@@ -3,7 +3,10 @@ import { cpus } from 'node:os';
 import { findAlternatives, type Goal, type Limit, type Problem } from '../src/spatial/alternatives/index.ts';
 import { layoutQuestion, type NativeProblem, type NativeResult } from '../src/spatial/alternatives/native.ts';
 import type { P2 } from '../src/spatial/geometry/exact.ts';
-import { SCENE_SCHEMA } from '../src/spatial/routes/contract.ts';
+import { containment } from '../src/spatial/geometry/polygon.ts';
+import { SCENE_SCHEMA, type RouteScene } from '../src/spatial/routes/contract.ts';
+import { assess } from '../src/spatial/routes/index.ts';
+import { planQuestion, readPlanFacts } from '../src/spatial/routes/native.ts';
 import { callNative, text } from '../src/native/program.ts';
 
 const program = process.argv[2]!, only = process.argv.includes('--native');
@@ -37,4 +40,29 @@ for (const [name, budget, extra, way, times] of [['3 solids, 400 tries', 400, 0,
   // The reference is slow with many solids: fewer tries, and the time for each.
   const small = extra ? question(way ? 1 : 3, extra, way) : p, t = performance.now(), r = findAlternatives(small), ms = performance.now() - t;
   console.log(`${' '.repeat(name.length)}  reference ${ms.toFixed(0)} ms, ${tried(r)} layouts, ${(ms / Math.max(1, tried(r))).toFixed(2)} ms each, ${r.status}`);
+}
+
+// Facts about a plan (#224): 20 rooms in two rows, the solids among them, and 20 drawn routes from room to room.
+function plan(solids: number): RouteScene {
+  const rooms = Array.from({ length: 20 }, (_, i) => ({ id: `room${i}`, outline: rect(6 * (i % 10), 6 * Math.floor(i / 10), 6 * (i % 10) + 6, 6 * Math.floor(i / 10) + 6) }));
+  const portals = rooms.flatMap((_, i) => (i % 10 === 9 ? [] : [{ id: `door${i}`, rooms: [`room${i}`, `room${i + 1}`] as const, jambs: [[6 * (i % 10) + 6, 6 * Math.floor(i / 10) + 2.4], [6 * (i % 10) + 6, 6 * Math.floor(i / 10) + 3.6]] as const, provenance: 'measured' as const }]));
+  const things = Array.from({ length: solids }, (_, i) => { const x = 0.2 + ((i * 7) % 290) / 5, z = 6 * (i % 2) + 0.2 + ((i * 3) % 7) / 5; return solid(`x${i}`, rect(x, z, x + 0.3, z + 0.3)); });
+  return { schema: SCENE_SCHEMA, id: 'plan', revision: 1, units: 'm', scaleSource: 'authored', rooms, portals, solids: things, routes: rooms.map((r, i) => ({ id: `route${i}`, name: r.id, points: [[6 * (i % 10) + 1, 6 * Math.floor(i / 10) + 3], [6 * (i % 10) + (i % 10 === 9 ? 5 : 9), 6 * Math.floor(i / 10) + 3]] as P2[] })) };
+}
+const walker = { diameterM: 0.9, marginM: 0.1, heightM: 1.8 };
+for (const n of [50, 500]) {
+  const p = plan(n), ms: number[] = [];
+  let bytes: number[] = [], answers = '';
+  for (let i = 0; i < 20; i++) {
+    const t = performance.now(), q = planQuestion(p, 1, walker), [a] = await callNative(program, [{ op: 'plan.facts', sections: [text(1, q)] }]), f = readPlanFacts(a!.sections, q);
+    ms.push(performance.now() - t);
+    if (f.status !== 'facts') throw new Error(f.status);
+    bytes = [Buffer.byteLength(q), a!.sections.get(1)!.bytes.length]; answers = f.routes.map((r) => r.clearance!.answer).join(' ');
+  }
+  console.log(`facts of 20 rooms, ${n} solids, 20 routes: native ${show(ms)}, ${bytes[0]} bytes in, ${bytes[1]} out`);
+  if (only) continue;
+  const t = performance.now();
+  for (const s of p.solids) for (const r of p.rooms) containment(s.outline, r.outline);
+  const between = performance.now(), want = p.routes.map((r) => assess(p, { revision: 1, travel: { routeId: r.id, footprint: walker } }).claims.at(-1)!.answer).join(' ');
+  console.log(`  reference: ${(between - t).toFixed(0)} ms for what stands in which room, ${(performance.now() - between).toFixed(0)} ms for the routes, ${want === answers ? 'the same answers' : 'OTHER ANSWERS'}`);
 }

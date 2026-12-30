@@ -11,7 +11,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../src/core/digest.ts';
-import { cargoLock, type Expected, licenceProblems, type Locked, lockProblems, REPORT, type Report, reportProblems, sbom, uvLock } from '../src/native/supply.ts';
+import { declined } from '../src/native/review.ts';
+import { absentProblems, cargoLock, type Expected, type Installed, installedLicences, licenceProblems, type Locked, lockProblems, REPORT, type Report, reportProblems, sbom, uvLock } from '../src/native/supply.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 interface Job { readonly kind: 'cargo' | 'pypi' | 'node'; readonly marker: string; readonly folders: () => string[] }
@@ -55,28 +56,30 @@ const PYTHON_LICENCES = `
 import importlib.metadata as m, json, re
 names = {"Apache Software License": "Apache-2.0", "MIT License": "MIT", "BSD License": "BSD-3-Clause", "ISC License (ISCL)": "ISC", "Python Software Foundation License": "PSF-2.0", "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0"}
 out = {}
-for d in m.distributions():
+for d in m.distributions():  # a folder that is on the path twice shows its packages twice
     meta = d.metadata
     text = meta.get("License-Expression") or ""
     if not text:
         kinds = {names.get(c.split(" :: ")[-1], c.split(" :: ")[-1]) for c in meta.get_all("Classifier") or [] if c.startswith("License ::")} - {"OSI Approved"}
         short = (meta.get("License") or "").strip()
         text = " AND ".join(sorted(kinds)) or (short if re.fullmatch(r"[A-Za-z0-9.+ -]{1,60}", short) else "")
-    out[re.sub(r"[-_.]+", "-", meta["Name"]).lower() + " " + d.version] = text
-print(json.dumps(out))
+    out[str(d.locate_file("")) + "|" + meta["Name"] + "|" + d.version] = {"name": re.sub(r"[-_.]+", "-", meta["Name"]).lower(), "version": d.version, "licence": text}
+print(json.dumps(list(out.values())))
 `;
-function supply(job: Job, folder: string): { packages: Locked[]; licences: Map<string, string>; used: Locked[] } {
+function supply(job: Job, folder: string): { packages: Locked[]; licences: Map<string, string>; used: Locked[]; other: string[] } {
   const lock = readFileSync(at(`${folder}/${job.kind === 'pypi' ? 'uv.lock' : 'Cargo.lock'}`), 'utf8');
   if (job.kind === 'cargo') {
     // A lock names the optional parts too, so their licences have to be read with it.
     const meta = JSON.parse(run('cargo', ['metadata', '--locked', '--all-features', '--format-version', '1'], at(folder))) as { packages: { name: string; version: string; license: string | null }[] };
     const packages = cargoLock(lock);
-    return { packages, used: packages, licences: new Map(meta.packages.map((p) => [`${p.name} ${p.version}`, p.license ?? ''])) };
+    return { packages, used: packages, other: [], licences: new Map(meta.packages.map((p) => [`${p.name} ${p.version}`, p.license ?? ''])) };
   }
-  const packages = uvLock(lock), licences = new Map(Object.entries(JSON.parse(run('uv', ['run', '--locked', 'python', '-c', PYTHON_LICENCES], at(folder))) as Record<string, string>));
+  const packages = uvLock(lock), found = JSON.parse(run('uv', ['run', '--locked', 'python', '-c', PYTHON_LICENCES], at(folder))) as Installed[], { licences, problems } = installedLicences(found);
   // Packages for another system are in the lock and not here, so their licence cannot be read.
-  return { packages, licences, used: packages.filter((p) => p.own || licences.has(`${p.name} ${p.version}`)) };
+  return { packages, licences, used: packages.filter((p) => p.own || licences.has(`${p.name} ${p.version}`)), other: [...problems, ...absentProblems(lock, (id) => licences.has(id))] };
 }
+/** Python locks that this job does not install, such as the one for NVIDIA. Their digests and declined versions can be checked, and their licences cannot. */
+const otherLocks = (): string[] => spawnSync('git', ['-C', root, 'ls-files', '--', 'ml/**/uv.lock'], { encoding: 'utf8' }).stdout.split('\n').filter((f) => f && f !== 'ml/uv.lock').sort();
 
 /** Programs and libraries that others load, by name. Always from an empty folder of the same name: generated code can carry the path of its folder. */
 function build(folder: string, target: string): Record<string, string> {
@@ -103,13 +106,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (command === 'plan') for (const [n, j] of Object.entries(JOBS)) console.log(`${n}=${String(existsSync(at(j.marker)))}`);
   else if (command === 'folders' && JOBS[rest[0] ?? '']) console.log((JOBS[rest[0] as string] as Job).folders().join('\n'));
   else if (command === 'supply' && job) {
-    const kind = job.kind as 'cargo' | 'pypi', problems: string[] = [], good: string[] = [];
+    const kind = job.kind as 'cargo' | 'pypi', problems: string[] = [], good: string[] = [], seen: unknown[] = [];
     for (const f of job.folders()) {
-      const { packages, licences, used } = supply(job, f);
+      const { packages, licences, used, other } = supply(job, f), own = [...lockProblems(kind, packages), ...other, ...licenceProblems(kind, used, licences)].map((p) => `${f}: ${p}`);
+      const notRead = packages.filter((p) => !used.includes(p)).map((p) => `${p.name} ${p.version}`);
       write(folder, `${f.replaceAll('/', '.')}.cdx.json`, sbom(kind, packages, licences));
-      problems.push(...[...lockProblems(kind, packages), ...licenceProblems(kind, used, licences)].map((p) => `${f}: ${p}`));
-      good.push(`${f}: ${packages.length} packages, all locked with a digest; the licence of ${used.length} was read.`);
+      seen.push({ folder: f, packages: packages.length, licencesRead: used.length, notRead, problems: own });
+      problems.push(...own);
+      good.push(`${f}: ${packages.length} packages, all locked with a digest; the licence of ${used.length} was read.${notRead.length ? ` Not for this system: ${notRead.join(', ')}.` : ''}`);
     }
+    for (const l of kind === 'pypi' ? otherLocks() : []) {
+      const packages = uvLock(readFileSync(at(l), 'utf8')), own = [...lockProblems(kind, packages), ...packages.flatMap((p) => { const no = declined(kind, p); return no ? [`${p.name} ${p.version}: ${no}`] : []; })].map((p) => `${l}: ${p}`);
+      seen.push({ folder: dirname(l), packages: packages.length, licencesRead: 0, notRead: packages.map((p) => `${p.name} ${p.version}`), problems: own });
+      problems.push(...own);
+      good.push(`${dirname(l)}: ${packages.length} packages, all locked with a digest. It is not installed here, so NO licence was read.`);
+    }
+    write(folder, `${name}.licences.json`, seen);
     finish(problems, good.join('\n'));
   } else if (command === 'repeat' && job) {
     const outputs: Record<string, string> = {}, problems: string[] = [];
@@ -136,6 +148,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // Without any report there is no folder, as in a run that a newer commit stopped.
     const reports = (existsSync(folder) ? readdirSync(folder) : []).filter((f) => f.endsWith('.report.json')).map((f) => read(join(folder, f)) as Report);
     for (const r of reports) console.log(`${r.job}: ${r.status}${r.reason ? `, ${r.reason}` : ''}`);
-    finish(reportProblems(reports, expected(commit())), 'All reports are there and belong to this commit.');
+    const want = expected(commit()), problems = reportProblems(reports, want);
+    for (const r of reports) {
+      if (r.status !== 'passed' || !want.jobs[r.job]?.present || !['rust', 'python'].includes(r.job)) continue;
+      const files = Object.entries(r.outputs ?? {});
+      if (!files.length || files.some(([, digest]) => !/^[0-9a-f]{64}$/.test(digest))
+        || (r.job === 'python' && (files.length !== 1 || !files[0]?.[0].endsWith('.whl')))) {
+        problems.push(`${r.job}: missing or invalid build digests`);
+      }
+    }
+    finish(problems, 'All reports are there and belong to this commit.');
   } else throw new Error('see the first lines of scripts/native-ci.ts');
 }

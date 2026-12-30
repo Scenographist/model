@@ -72,6 +72,7 @@ test("what would make the result ambiguous is refused before anything happens", 
   const h = history(t), one = h.commit(h.base, { "one.txt": "1\n" }), copy = h.commit(h.base, { "one.txt": "1\n" }), refused = (m: object, code: string, ...args: string[]) => { const r = h.run(m, ...args); assert.deepEqual([r.status, r.out], [2, ""], r.err); assert.match(r.err, new RegExp(`refused ${code}`)); return r.err; };
   refused(h.manifest([h.pr(1, one, { dependsOn: [2] }), h.pr(2, copy, { dependsOn: [1] })]), "CYCLE");
   assert.match(refused(h.manifest([h.pr(1, "c".repeat(40))]), "OBJECT_MISSING"), /git fetch origin c{40}/);
+  assert.match(refused(h.manifest([h.pr(1, one, { base: "d".repeat(40) })]), "OBJECT_MISSING"), /1 base at d{40}/);
   refused(h.manifest([h.pr(1, one), h.pr(2, copy)]), "AMBIGUOUS_PATCH");
   assert.equal(h.run(h.manifest([h.pr(1, one), h.pr(2, copy)], { samePatch: [[one, copy]] })).status, 0);
   refused(h.manifest([h.pr(1, one), h.pr(1, one)]), "MANIFEST");
@@ -132,6 +133,46 @@ test("a receipt counts only for these commits, these locks, every package, every
   assert.match(why({ ...good, stages: good.stages.filter((s) => s.id !== "release-tests") }), /release-tests: left out/);
   assert.match(why({ ...good, stages: good.stages.map((s) => (s.id === "gpu" ? { ...s, device: { claimed: "hardware", seen: "llvmpipe (LLVM 20)" } } : s)) }), /llvmpipe .* is no hardware/);
   assert.match(why({ ...good, stages: good.stages.map((s) => (s.id === "tests" ? { ...s, status: "blocked" } : s)) }), /tests: blocked/);
+  assert.match(why({ ...good, product: { ...m.product, candidate: "0".repeat(40) } }), /another product or base/);
+  assert.match(why({ ...good, packages: { ...good.packages, found: {} } }), /package inventory/);
+  assert.match(why({ ...good, stages: [...good.stages, good.stages[0]] }), /tests: 2 reports/);
+  assert.match(why({ ...good, stages: good.stages.map((s) => (s.id === "release-tests" ? { ...s, folder: "one" } : s)) }), /release-tests: another folder/);
+  assert.match(why({ ...good, stages: good.stages.map((s) => (s.id === "driver" ? { ...s, device: { claimed: "software", seen: null } } : s)) }), /driver: no software device/);
+});
+
+test("a successful command cannot count as a device run without the expected driver", (t) => {
+  const h = history(t), one = h.commit(h.base, { "one.txt": "1\n" });
+  const probe = { schema: "sceno.model.gpu-capabilities/v1", adapters: { value: [
+    { name: "Mesa", kind: "software", class: "software-vulkan", status: { state: "ready" } },
+  ] } };
+  const m = h.manifest([h.pr(1, one)], { stages: [
+    stage("missing", ["true"], { device: "software" }),
+    stage("hardware", [process.execPath, "-e", "console.log('device: GPU')"], { device: "software" }),
+    stage("software", [process.execPath, "-e", "console.log('device: llvmpipe')"], { device: "software" }),
+    stage("probe", [process.execPath, "-e", `console.log(${JSON.stringify(JSON.stringify(probe))})`], { device: "software" }),
+  ] });
+  const r = h.run(m, "--stages", "all");
+  assert.equal(r.status, 1, r.err);
+  assert.deepEqual(r.result!.stages.map((s) => [s.id, s.status]), [["missing", "blocked"], ["hardware", "failed"], ["software", "passed"], ["probe", "passed"]]);
+});
+
+test("the open listing must contain each classified pull request at its frozen head and base", (t) => {
+  const h = history(t), head = h.commit(h.base, { "one.txt": "1\n" }), chosen = h.pr(1, head);
+  const blocked = h.pr(2, h.base), asOpen = (p: Pr) => ({
+    number: p.number, head: { ref: p.branch, sha: p.head }, base: { ref: p.baseBranch, sha: p.base },
+  });
+  const listed = [asOpen(chosen), asOpen(blocked)], inventory = [
+    { ...chosen, disposition: "selected", reason: "independent" },
+    { ...blocked, disposition: "blocked", reason: "integration ancestry" },
+  ];
+  const manifest = h.manifest([chosen], { inventory }), listing = join(h.at, "open.json");
+  const compare = (data: object) => { writeFileSync(listing, JSON.stringify(data)); return h.run(manifest, "--inventory", listing); };
+  assert.equal(compare(listed).status, 0);
+  assert.match(compare([listed[0]]).out, /#2: no longer in the open listing/);
+  assert.match(compare([...listed, { ...listed[0], number: 3 }]).out, /#3: missing from the frozen inventory/);
+  assert.match(compare([listed[0], { ...listed[1], head: { ...listed[1]!.head, sha: head } }]).out, /#2: head or base changed/);
+  assert.match(compare([...listed, listed[0]]).out, /#1: repeated in the open listing/);
+  assert.match(h.run(h.manifest([chosen], { inventory: [inventory[0], inventory[0]] })).err, /inventory: invalid or repeated PR 1/);
 });
 
 test("a candidate that lacks a head says so, and --keep leaves the folder that it names", (t) => {
@@ -140,6 +181,7 @@ test("a candidate that lacks a head says so, and --keep leaves the folder that i
   t.after(() => rmSync(result!.keptAt!, { recursive: true, force: true }));
   assert.deepEqual([status, result!.pullRequests.map((p) => p.status)], [1, ["already there", "not included"]]);
   assert.equal(readFileSync(join(result!.keptAt!, "repository/one.txt"), "utf8"), "1\n");
+  assert.match(h.run(h.manifest([h.pr(1, one)], { model: { base: two }, candidate: { pullRequest: 9, head: one } }), "--mode", "candidate").err, /CANDIDATE_BASE/);
 });
 
 test("the list of this repository is one that the program takes, and it runs only with --offline", (t) => {

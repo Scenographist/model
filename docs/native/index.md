@@ -78,6 +78,8 @@ The TypeScript index takes 10 s and 373 MB, but it reads 13,400 TypeScript decla
 
 The raw results, with the digest of the program that gave them: [`measured.v1.json`](measured.v1.json).
 
+The benchmark uses the adapter's tracked file selection, including C/C++, shader and stub extensions. Its bytes and throughput use the files actually read. `oversizeFiles` records the inputs that the index marks too large. With `--compiler`, lookup timings use the same probe names on both paths. The two indexes cover different declarations, and the compiler receipt records exact and ambiguous results separately.
+
 ## How it works
 
 - **No reach.** The process has no arguments, no environment and no path to open. It gets the bytes of files that `allowed` admitted, and checks each one against its Git ID.

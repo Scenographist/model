@@ -106,6 +106,23 @@ jobs:
           uv run --locked ruff format --check .
           uv run --locked mypy
           uv run --locked pytest
+      - name: Import the built wheel outside the checkout
+        if: needs.plan.outputs.python == 'true'
+        working-directory: ml
+        run: |
+          wheel_tmp="$(mktemp -d "$RUNNER_TEMP/sceno-wheel.XXXXXXXX")"
+          trap 'rm -rf -- "$wheel_tmp"' EXIT
+          uv build --offline --wheel --out-dir "$wheel_tmp/dist"
+          wheel=("$wheel_tmp"/dist/*.whl)
+          test "${#wheel[@]}" -eq 1
+          uv venv --offline --python .venv/bin/python "$wheel_tmp/venv"
+          uv pip install --offline --no-deps --python "$wheel_tmp/venv/bin/python" "${wheel[0]}"
+          (
+            cd "$wheel_tmp"
+            "$wheel_tmp/venv/bin/python" -I -c 'from pathlib import Path; import sys, scenographist_ml; assert Path(scenographist_ml.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())'
+          )
+          mkdir -p ../native-reports
+          python3 -c 'from pathlib import Path; import hashlib, json, sys; wheel = Path(sys.argv[1]); print(json.dumps({wheel.name: hashlib.sha256(wheel.read_bytes()).hexdigest()}))' "${wheel[0]}" > ../native-reports/python.outputs.json
       - if: needs.plan.outputs.python == 'true'
         run: node bin/run.mjs scripts/native-ci.ts supply python native-reports
       - run: node bin/run.mjs scripts/native-ci.ts report python native-reports

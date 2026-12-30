@@ -1,7 +1,7 @@
 // The consumer of `retrieval.embed` (#336): one Python process for one project.
-// Off until somebody makes one. Rights are asked for three times:
+// Off until somebody makes one. Rights are checked at enqueue and through release:
 //
-//   allowed? -> read the texts -> allowed? -> process -> allowed? -> give out
+//   enqueue -> allowed? -> read the texts -> allowed? -> process -> allowed? -> give out
 //
 // What the process holds can't be called back one by one, so a withdrawal ends the
 // process. The next request starts a new one, which knows nothing.
@@ -52,20 +52,23 @@ export class EmbedProcess {
 
   constructor(options: EmbedProcessOptions) { this.#o = options; }
 
-  /** One at a time, in the order of the calls. */
-  embed(work: EmbedWork): Promise<Embedding> {
-    const next = this.#last.then(() => this.#embed(work));
+  /** One at a time, in the order of the calls. A queued request keeps its original authority. */
+  async embed(work: EmbedWork): Promise<Embedding> {
+    const age = this.#age, epoch = this.#o.epoch();
+    requireThat(work.allowed(null) === true, "access-withdrawn");
+    const next = this.#last.then(() => this.#embed(work, age, epoch));
     this.#last = next.catch(() => {});
     return next;
   }
 
-  async #embed({ allowed, projection: read, question = null, dtype = "float32" }: EmbedWork): Promise<Embedding> {
-    const { project, account, profile, now } = this.#o, age = this.#age, epoch = this.#o.epoch();
+  async #embed({ allowed, projection: read, question = null, dtype = "float32" }: EmbedWork, age: number, epoch: number): Promise<Embedding> {
+    const { project, account, profile, now } = this.#o;
     let projection: Projection | null = null;
     const still = (): void => {
       requireThat(age === this.#age && this.#o.epoch() === epoch && allowed(projection?.digest ?? null) === true, "access-withdrawn");
       requireThat(projection === null || (now() >= projection.issuedAt && now() < projection.expiresAt), "rights-expired");
     };
+    await this.#ending;
     still();
     projection = read?.() ?? null;
     const ask = { project, epoch, dtype, question, projection }, { text, buffers } = embedRequest(ask);

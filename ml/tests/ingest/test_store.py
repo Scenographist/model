@@ -63,6 +63,21 @@ def test_a_record_that_is_no_longer_sent_takes_its_results_along() -> None:
     raises("NOT_HELD", lambda: derive(store, items[0], lambda _: 1))
 
 
+def test_same_subject_from_replacement_sources_has_no_old_derived_values() -> None:
+    store = ProjectionStore()
+    initial = projection()
+    store.receive(initial)
+    for item in held(store):
+        derive(store, item, lambda _: 1)
+    store.settle(initial)
+    replacement = json.loads(remade())["items"]
+    replacement[0]["sources"] = ["e" * 64]
+    assert store.receive(projection(items=replacement)) == Received(1, 2, 1)
+    first, second, _ = held(store)
+    assert derive(store, first, lambda _: 2) == (2, False)
+    assert derive(store, second, lambda _: 2) == (1, True)
+
+
 def test_a_new_epoch_removes_everything_of_the_project_and_of_no_other() -> None:
     store = ProjectionStore()
     for project in ("synthetic", "other"):

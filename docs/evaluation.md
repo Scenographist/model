@@ -57,3 +57,9 @@ Sixty public cases with written answers and references are in [regression-set.md
 ## Undo
 
 Revert the commit. Nothing else stores this format.
+
+An opening for one candidate spends the other known members of that lineage
+in the assessed holdout cohort. Each task still needs its own opening record
+for the current candidate. This check uses the preregistered manifests supplied
+to the evaluator. The custodian still records relationships across cohorts and
+keeps prompts, sealed answers and opening evidence outside the repository.

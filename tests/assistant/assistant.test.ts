@@ -124,6 +124,24 @@ test("answers over a synthetic repository", needsProduct, async (t) => {
     assert.equal(reason(await run(model((s) => { open = false; return says(claim("`withinLimit` compares.", s.excerpts[0]!.id, 5, "return n <= MAX;")); }), undefined, {}, port)), "access-withdrawn");
   });
 
+  await t.test("authorization recheck requires the original commit and blob", async () => {
+    for (const changed of ["commit", "blob"] as const) {
+      let answered = false;
+      const port: RetrievalPort = { query: (q) => {
+        const result = retrieval.query(q);
+        if (!answered || result.status !== "found") return result;
+        return { ...result, hits: result.hits.map((hit) => changed === "commit"
+          ? { ...hit, version: "0".repeat(40) }
+          : { ...hit, locator: { ...hit.locator, revision: "0".repeat(40) }, alsoAt: [] }) };
+      } };
+      const inference = model((s) => {
+        answered = true;
+        return says(claim("`withinLimit` compares.", s.excerpts[0]!.id, 5, "return n <= MAX;"));
+      });
+      assert.equal(reason(await run(inference, undefined, {}, port)), "access-withdrawn", changed);
+    }
+  });
+
   await t.test("budgets stop the work and are reported", async () => {
     const silent = model(() => assert.fail("the model was asked"));
     assert.equal(reason(await run(silent, undefined, { budget: { excerptBytes: 10 } })), "budget-exhausted");
@@ -141,6 +159,21 @@ test("answers over a synthetic repository", needsProduct, async (t) => {
     const disputed: RetrievalPort = { query: (q) => { const r = retrieval.query(q); return r.status === "found" ? { status: "found", support: r.support, hits: r.hits.map((h) => ({ ...h, disputed: true })) } : r; } };
     const b = await run(good, undefined, {}, disputed);
     assert.ok(b.status === "answered" && /opposing versions/.test(b.contradictions[0]!.text));
+  });
+
+  await t.test("uncited side fields cannot report a deployment or a foreign source", async () => {
+    const a = await run(model((s) => ({
+      ...says(claim("`withinLimit` compares.", s.excerpts[0]!.id, 5, "return n <= MAX;"), claim("`accept` passes the number on.", s.excerpts.find((e) => e.path === "worker/use.ts")!.id, 2, "withinLimit(n)")),
+      contradictions: [
+        { text: "This rule is currently live.", claims: [0, 1] },
+        { text: "`private/key.ts` proves that these differ.", claims: [0, 1] },
+      ],
+      uncertainty: ["The check is deployed.", "The result depends on additional context."],
+    })));
+    assert.ok(a.status === "answered");
+    assert.deepEqual(a.contradictions, []);
+    assert.ok(!JSON.stringify(a).includes("private/key.ts") && !JSON.stringify(a).includes("The check is deployed."));
+    assert.ok(a.uncertainty.some((u) => u.includes("additional context")));
   });
 });
 

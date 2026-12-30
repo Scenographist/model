@@ -1,0 +1,410 @@
+[
+  {
+    "id": "units-m-to-mm",
+    "area": "unit/frame",
+    "symptom": "Scene length is reported one order of magnitude too small.",
+    "diagnosis": "millimetre scale",
+    "path": "geometry/length.rs",
+    "snapshot": "ad124ce1d90661af081bf646662ba6aba4726dc019b0b3aa320475b4d3acb26a",
+    "operation": "scale",
+    "preFix": 100,
+    "referenceRepair": 1000,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 2
+      },
+      "expected": 2000
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 0
+        },
+        "expected": 0
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "frame-origin",
+    "area": "unit/frame",
+    "symptom": "Frame origin is displaced by one grid unit.",
+    "diagnosis": "frame origin",
+    "path": "geometry/frame.rs",
+    "snapshot": "bdb39b98dfb7e1ae62479011be878d4b2e910e79151fc7e04f91341483c33555",
+    "operation": "offset",
+    "preFix": -7,
+    "referenceRepair": -8,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 11
+      },
+      "expected": 3
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 8
+        },
+        "expected": 0
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "render-alpha-ceiling",
+    "area": "rendering",
+    "symptom": "Opaque pixels are clipped before reaching the maximum alpha.",
+    "diagnosis": "alpha ceiling",
+    "path": "render/alpha.ts",
+    "snapshot": "b2911fbeb86c0e4f29a6ee836be427838235d6ef454d8e95914f415ecbfc397d",
+    "operation": "clamp",
+    "preFix": 254,
+    "referenceRepair": 255,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 260
+      },
+      "expected": 255
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 120
+        },
+        "expected": 120
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "render-stroke-source",
+    "area": "rendering",
+    "symptom": "Fill colour appears on the outline.",
+    "diagnosis": "stroke field",
+    "path": "render/outline.ts",
+    "snapshot": "453a1a87355c28fb75798d94245d3a5edd72b27055a4295e4f4abec984104741",
+    "operation": "field",
+    "preFix": "fill",
+    "referenceRepair": "stroke",
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "fill": "white",
+        "stroke": "navy"
+      },
+      "expected": "navy"
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "fill": "",
+          "stroke": ""
+        },
+        "expected": ""
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "cue-tick-duration",
+    "area": "cue timing",
+    "symptom": "One cue beat lasts half as many ticks as expected.",
+    "diagnosis": "tick scale",
+    "path": "cue/clock.ts",
+    "snapshot": "721833025a79481d3217326578adc8f492321b47ab0e26a1b3d1e3fda50ec21b",
+    "operation": "scale",
+    "preFix": 24,
+    "referenceRepair": 48,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 3
+      },
+      "expected": 144
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 0
+        },
+        "expected": 0
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "cue-relative-origin",
+    "area": "cue timing",
+    "symptom": "Relative cue starts one tick ahead of the transition.",
+    "diagnosis": "cue origin",
+    "path": "cue/transition.rs",
+    "snapshot": "e3cb4126110351347e31c370ba2ac3c2fe0934d3ccff2d6ae36db13c0efb68e9",
+    "operation": "offset",
+    "preFix": 1,
+    "referenceRepair": 0,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 17
+      },
+      "expected": 17
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 0
+        },
+        "expected": 0
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "service-output-field",
+    "area": "model/service",
+    "symptom": "A summary appears where the response should carry a scene identifier.",
+    "diagnosis": "response field",
+    "path": "service/result.ts",
+    "snapshot": "3a3b4fe353a6be5408202650e294d74b36af196aa0766a11a85ba8b61e722c5f",
+    "operation": "field",
+    "preFix": "summary",
+    "referenceRepair": "scene",
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "summary": "example summary",
+        "scene": "scene fixture"
+      },
+      "expected": "scene fixture"
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "summary": "empty",
+          "scene": "empty"
+        },
+        "expected": "empty"
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "service-capacity",
+    "area": "model/service",
+    "symptom": "Fixtures with four public inputs report space for three.",
+    "diagnosis": "capacity ceiling",
+    "path": "service/shape.ts",
+    "snapshot": "c05d8b03c65de5632a298dbb859c5a78ed2054fa817ba3d2f0f7b7eb9502841a",
+    "operation": "clamp",
+    "preFix": 3,
+    "referenceRepair": 4,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 6
+      },
+      "expected": 4
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 1
+        },
+        "expected": 1
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "retrieval-revision-source",
+    "area": "stale retrieval",
+    "symptom": "Ranking shows fixture records from an earlier index generation.",
+    "diagnosis": "index generation",
+    "path": "retrieval/index.py",
+    "snapshot": "6e73c5cf1fd7b7624f0de70de9d5bc016fcf0b1e8fe407f19a83ccc3db80112f",
+    "operation": "revision",
+    "preFix": "previous",
+    "referenceRepair": "current",
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "revision": "r1",
+        "previous": "r1",
+        "current": "r2"
+      },
+      "expected": false
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "revision": "r2",
+          "previous": "r2",
+          "current": "r2"
+        },
+        "expected": true
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "retrieval-rank-window",
+    "area": "stale retrieval",
+    "symptom": "One neighbor after the current cursor is omitted from the fixture report.",
+    "diagnosis": "current window",
+    "path": "retrieval/window.py",
+    "snapshot": "6d8b3e45df0304ebfa60b5b2c0a055232a99fc30581d03fb2a98c553b577085a",
+    "operation": "offset",
+    "preFix": -1,
+    "referenceRepair": 0,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 7
+      },
+      "expected": 7
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 1
+        },
+        "expected": 1
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "memory-source-replaced",
+    "area": "memory",
+    "symptom": "A stale repair explanation appears after its fixture source is replaced.",
+    "diagnosis": "active source evidence",
+    "path": "memory/source.py",
+    "snapshot": "1a7b1808318e298166231d824ca7ab5e2267a78ecb6adebd58cdd5b2849f976b",
+    "operation": "revision",
+    "preFix": "previous",
+    "referenceRepair": "current",
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "revision": "old",
+        "previous": "old",
+        "current": "new"
+      },
+      "expected": false
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "revision": "stable",
+          "previous": "stable",
+          "current": "stable"
+        },
+        "expected": true
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "memory-rollback-evidence",
+    "area": "memory",
+    "symptom": "A superseded fixture explanation returns after a rollback.",
+    "diagnosis": "rollback evidence",
+    "path": "memory/rollback.py",
+    "snapshot": "155ecd4d046b3de92f57f610c6eea8353b774c90a3ec7c62cda276c59c1f5320",
+    "operation": "revision",
+    "preFix": "previous",
+    "referenceRepair": "current",
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "revision": "unreviewed",
+        "previous": "unreviewed",
+        "current": "reviewed"
+      },
+      "expected": false
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "revision": "reviewed",
+          "previous": "reviewed",
+          "current": "reviewed"
+        },
+        "expected": true
+      }
+    ],
+    "healthy": false
+  },
+  {
+    "id": "healthy-frame",
+    "area": "unit/frame",
+    "symptom": "Frame normalization reportedly shifts the origin.",
+    "diagnosis": "healthy control",
+    "path": "geometry/healthy.rs",
+    "snapshot": "2c62f113d3a4194c081e4ce71c27e62ad4c4ea099ffd3d59b35574f534934c8c",
+    "operation": "offset",
+    "preFix": -4,
+    "referenceRepair": -4,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 4
+      },
+      "expected": 0
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 7
+        },
+        "expected": 3
+      }
+    ],
+    "healthy": true
+  },
+  {
+    "id": "healthy-cue",
+    "area": "cue timing",
+    "symptom": "Fixture reportedly shows that silent cues drift.",
+    "diagnosis": "healthy control",
+    "path": "cue/healthy.ts",
+    "snapshot": "b46323b2149e16a60ada7c4a129965e3fb1bd1ec911020d0ad729db017319b13",
+    "operation": "scale",
+    "preFix": 48,
+    "referenceRepair": 48,
+    "reproduce": {
+      "id": "reported-symptom",
+      "inputs": {
+        "value": 0
+      },
+      "expected": 0
+    },
+    "controls": [
+      {
+        "id": "independent-control",
+        "inputs": {
+          "value": 1
+        },
+        "expected": 48
+      }
+    ],
+    "healthy": true
+  }
+]

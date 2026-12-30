@@ -70,6 +70,7 @@ A permit may name a `vocab.txt` or a `tokenizer.json`.
 
 - A `vocab.txt` doesn't say whether the model keeps capitals. One that holds capitals is refused. It used to be read in lower case without a word, which gives a cased model wrong tokens.
 - A `tokenizer.json` is read only when it asks for exactly BERT's arrangement. Another model type, normalizer, special token or template is refused with `TOKENIZER_REFUSED` and never ignored.
+- Saved padding and truncation settings are refused. The embedding batch contract sets these limits. A template's advertised special-token IDs must agree with the vocabulary.
 - `tokenizers` wants `huggingface-hub`, which it uses only to download. The lock leaves that package out, so `from_pretrained` can't work here.
 - Text with half a surrogate pair is refused with `TEXT_REFUSED`.
 

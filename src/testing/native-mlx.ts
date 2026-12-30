@@ -28,7 +28,7 @@ export const APPLE_STAND_IN: HostCapability = discoverHost({
   tool: (file, args) => (file.endsWith('sw_vers') ? '26.0' : args[1] === 'hw.memsize' ? String(2 ** 34) : 'Apple M0 stand-in'),
 });
 
-export interface MlxRig { readonly gateway: Gateway; readonly backend: SupervisedBackend; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly WorkerTiming[]; readonly profile: RuntimeProfile }
+export interface MlxRig { readonly gateway: Gateway; readonly backend: SupervisedBackend; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly WorkerTiming[]; readonly profile: RuntimeProfile; readonly grantDigest: string | null }
 export interface MlxRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
 
 export function mlxRig({ mode = 'good', name = 'mlx', host = APPLE_STAND_IN, device = 'metal', profile: other = {}, folder = null, platform, contextTokens }: MlxRigOptions = {}): MlxRig {
@@ -48,5 +48,5 @@ export function mlxRig({ mode = 'good', name = 'mlx', host = APPLE_STAND_IN, dev
   const admission = new NativeAdmission({ signed: authority.issue(grant), authority, scope: SCOPE, purpose: 'evaluation', machine, clock });
   const supervisor = new Supervisor({ clock, ...(platform ? { platform } : {}) }), timings: WorkerTiming[] = [];
   const backend = supervisedMlx({ supervisor, name, launch, host, folder, admission, epoch: () => 1, clock, onTiming: (t) => timings.push(t) });
-  return { gateway: new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes: deviceBytes(host, 'metal') ?? 2 ** 33, clock }), backend, supervisor, authority, timings, profile };
+  return { gateway: new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes: deviceBytes(host, 'metal') ?? 2 ** 33, clock }), backend, supervisor, authority, timings, profile, grantDigest: admission.digest };
 }

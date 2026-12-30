@@ -1,0 +1,632 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "scenographist-model.dimensions/v1",
+ "title": "Typed 1D to 5D coordinates over one Experience Graph",
+ "description": "The shape only. The reader in ml/src/scenographist_ml/dimensions/schema/model.py also checks what a schema can't say: units of an axis, sources, disputes, rights and nesting. Its answer counts. The vocabulary is provisional.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "graph",
+  "projectId",
+  "sceneId",
+  "revision",
+  "takeId",
+  "policy",
+  "frames",
+  "clocks",
+  "variants",
+  "claims"
+ ],
+ "properties": {
+  "schema": {
+   "const": "scenographist-model.dimensions/v1"
+  },
+  "graph": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract",
+    "digest"
+   ],
+   "properties": {
+    "contract": {
+     "const": "scenographist-model.experience-graph/v1"
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    }
+   }
+  },
+  "projectId": {
+   "$ref": "#/$defs/text"
+  },
+  "sceneId": {
+   "$ref": "#/$defs/text"
+  },
+  "revision": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "takeId": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/$defs/text"
+    }
+   ]
+  },
+  "policy": {
+   "$ref": "#/$defs/digest"
+  },
+  "frames": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/frame"
+   }
+  },
+  "clocks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/clock"
+   }
+  },
+  "variants": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/variant"
+   }
+  },
+  "claims": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/claim"
+   }
+  }
+ },
+ "$defs": {
+  "text": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 300
+  },
+  "digest": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "number": {
+   "description": "Text, because a JSON number has already been rounded once.",
+   "type": "string",
+   "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,18}|/[1-9][0-9]{0,18})?$"
+  },
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "record",
+    "id",
+    "digest",
+    "pointer"
+   ],
+   "properties": {
+    "record": {
+     "$ref": "#/$defs/text"
+    },
+    "id": {
+     "$ref": "#/$defs/text"
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    },
+    "pointer": {
+     "type": "string",
+     "pattern": "^(?:/.*)?$"
+    }
+   }
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/source"
+   },
+   "maxItems": 64,
+   "uniqueItems": true
+  },
+  "frame": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "axes",
+    "parent",
+    "toParent",
+    "status",
+    "sources"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/text"
+    },
+    "kind": {
+     "enum": [
+      "world",
+      "object",
+      "plan",
+      "section",
+      "page",
+      "image",
+      "route",
+      "sequence"
+     ]
+    },
+    "axes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/text"
+     },
+     "minItems": 1,
+     "maxItems": 3,
+     "uniqueItems": true
+    },
+    "parent": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/text"
+      }
+     ]
+    },
+    "toParent": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "scale",
+        "axes",
+        "origin"
+       ],
+       "properties": {
+        "scale": {
+         "$ref": "#/$defs/number"
+        },
+        "axes": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "pattern": "^[+-].+$"
+         }
+        },
+        "origin": {
+         "type": "object",
+         "additionalProperties": {
+          "$ref": "#/$defs/number"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "status": {
+     "enum": [
+      "known",
+      "unknown",
+      "withheld"
+     ]
+    },
+    "sources": {
+     "$ref": "#/$defs/sources"
+    }
+   }
+  },
+  "clock": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "unit",
+    "perSecond",
+    "event"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/text"
+    },
+    "unit": {
+     "enum": [
+      "tick",
+      "sample",
+      "s"
+     ]
+    },
+    "perSecond": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/number"
+      }
+     ]
+    },
+    "event": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/text"
+      }
+     ]
+    }
+   }
+  },
+  "variant": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "name",
+    "choices",
+    "bounds",
+    "status",
+    "sources"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/text"
+    },
+    "name": {
+     "$ref": "#/$defs/text"
+    },
+    "choices": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/text"
+     },
+     "maxItems": 100,
+     "uniqueItems": true
+    },
+    "bounds": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "unit",
+        "least",
+        "most"
+       ],
+       "properties": {
+        "unit": {
+         "$ref": "#/$defs/text"
+        },
+        "least": {
+         "$ref": "#/$defs/number"
+        },
+        "most": {
+         "$ref": "#/$defs/number"
+        }
+       }
+      }
+     ]
+    },
+    "status": {
+     "enum": [
+      "known",
+      "unknown",
+      "withheld"
+     ]
+    },
+    "sources": {
+     "$ref": "#/$defs/sources"
+    }
+   }
+  },
+  "claim": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "graphRef",
+    "revision",
+    "takeId",
+    "frameId",
+    "axis",
+    "status",
+    "value",
+    "unit",
+    "authored",
+    "readings",
+    "valid",
+    "uncertainty",
+    "basis",
+    "evidence",
+    "method",
+    "sources",
+    "rights"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/text"
+    },
+    "graphRef": {
+     "$ref": "#/$defs/text"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "takeId": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/text"
+      }
+     ]
+    },
+    "frameId": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/text"
+      }
+     ]
+    },
+    "axis": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "namespace",
+      "name"
+     ],
+     "properties": {
+      "namespace": {
+       "enum": [
+        "space",
+        "time",
+        "experience.variant",
+        "measure",
+        "effects.sensory",
+        "math.coordinate"
+       ]
+      },
+      "name": {
+       "$ref": "#/$defs/text"
+      }
+     }
+    },
+    "status": {
+     "enum": [
+      "known",
+      "assumed",
+      "unknown",
+      "disputed",
+      "withheld"
+     ]
+    },
+    "value": {
+     "description": "A number, or a choice of a scenario variable.",
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/text"
+      }
+     ]
+    },
+    "unit": {
+     "enum": [
+      "m",
+      "m2",
+      "deg",
+      "s",
+      "tick",
+      "sample",
+      "px",
+      "count",
+      "step",
+      "one",
+      null
+     ]
+    },
+    "authored": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "value",
+        "unit"
+       ],
+       "properties": {
+        "value": {
+         "$ref": "#/$defs/number"
+        },
+        "unit": {
+         "enum": [
+          "m",
+          "cm",
+          "mm",
+          "in",
+          "ft",
+          "m2",
+          "cm2",
+          "mm2",
+          "in2",
+          "ft2",
+          "deg",
+          "rad",
+          "s",
+          "ms",
+          "min",
+          "tick",
+          "sample",
+          "px",
+          "count",
+          "step",
+          "one"
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "readings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "value",
+       "source"
+      ],
+      "properties": {
+       "value": {
+        "$ref": "#/$defs/text"
+       },
+       "source": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     "maxItems": 64
+    },
+    "valid": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "clockId",
+        "from",
+        "to"
+       ],
+       "properties": {
+        "clockId": {
+         "$ref": "#/$defs/text"
+        },
+        "from": {
+         "$ref": "#/$defs/number"
+        },
+        "to": {
+         "oneOf": [
+          {
+           "type": "null"
+          },
+          {
+           "$ref": "#/$defs/number"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "uncertainty": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "value"
+     ],
+     "properties": {
+      "kind": {
+       "enum": [
+        "exact",
+        "within",
+        "deviation",
+        "unknown"
+       ]
+      },
+      "value": {
+       "oneOf": [
+        {
+         "type": "null"
+        },
+        {
+         "$ref": "#/$defs/number"
+        }
+       ]
+      }
+     }
+    },
+    "basis": {
+     "enum": [
+      "stated",
+      "measured",
+      "estimated",
+      "assumed",
+      null
+     ]
+    },
+    "evidence": {
+     "enum": [
+      "stored",
+      "derived",
+      "external",
+      null
+     ]
+    },
+    "method": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "$ref": "#/$defs/text"
+      }
+     ]
+    },
+    "sources": {
+     "$ref": "#/$defs/sources"
+    },
+    "rights": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "status",
+      "policy"
+     ],
+     "properties": {
+      "status": {
+       "enum": [
+        "granted",
+        "denied",
+        "revoked",
+        "expired",
+        "unknown"
+       ]
+      },
+      "policy": {
+       "$ref": "#/$defs/digest"
+      }
+     }
+    }
+   }
+  }
+ }
+}

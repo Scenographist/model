@@ -25,7 +25,7 @@ function subject(id: string, options: FixtureBackendOptions = {}, prompts: strin
       const base = fixtureProfile(), profile = fixtureProfile({ identity: { ...base.identity, contextTokens }, limits: { ...base.limits, maxWallMs: 5000 } }), authority = syntheticAuthority(), now = Date.now();
       const grant = new NativeAdmission({ signed: authority.issue(nativeGrant(profile, { notBefore: now - 1000, expiresAt: now + 100_000 })), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: systemClock });
       const respond: FixtureBackendOptions['respond'] = (r) => { prompts.push(r.prompt); return [{ text: 'a b ' }, { text: 'c d' }]; };
-      return { peakBytes: () => 1000, launchDigest: () => sha256('launch'), gateways: Array.from({ length: concurrency }, () => new Gateway({ profile, backend: fixtureBackend(profile, { respond, ...options }), grant, epoch: () => 1, deviceBytes: 2 ** 30, clock: systemClock })) };
+      return { peakBytes: () => 1000, grantDigest: grant.digest, launchDigest: () => sha256('launch'), gateways: Array.from({ length: concurrency }, () => new Gateway({ profile, backend: fixtureBackend(profile, { respond, ...options }), grant, epoch: () => 1, deviceBytes: 2 ** 30, clock: systemClock })) };
     },
   };
 }
@@ -35,6 +35,8 @@ test('every planned cell is there, with samples, a prompt of the right size and 
   assert.deepEqual([r.cells.map((c) => c.id), r.counts], [['one/64/c1', 'one/128/c1', 'one/64/c2', 'one/128/c2'], { measured: 0, synthetic: 4, unsupported: 0, blocked: 0, failed: 0 }]);
   for (const c of r.cells) {
     assert.equal(c.reason, null);
+    assert.equal(c.outputTokens, 4);
+    assert.match(c.grantDigest ?? '', /^[0-9a-f]{64}$/);
     assert.ok(c.inputTokens.state === 'available' && c.inputTokens.value <= c.contextTokens - 4 && c.inputTokens.value >= (c.contextTokens - 4) * 0.98);
     assert.deepEqual([c.metrics.wallMs.samples, c.metrics.firstTextMs.samples, c.metrics.firstTextMs.p95.state, c.failures, c.repeatLoadMs.state, c.metrics.cancelMs.samples], [3 * c.concurrency, 3 * c.concurrency, 'unavailable', {}, 'available', 1]);
   }
@@ -87,6 +89,8 @@ test('runtimes are compared only when they served the same thing', async () => {
   assert.deepEqual([same!.comparable, same!.differs, same!.decodeRatio.state === 'available' || /too short/.test((same!.decodeRatio as { reason: string }).reason)], [true, [], true]);
   const other = { ...cells[1]!, model: { ...cells[1]!.model!, quantization: 'q8' } };
   assert.deepEqual(compareRuntimes({ cells: [cells[0]!, other] })[0]!.differs, ['quantization']);
+  const shorter = { ...cells[1]!, outputTokens: 2 };
+  assert.deepEqual(compareRuntimes({ cells: [cells[0]!, shorter] })[0]!.differs, ['output cap']);
   assert.equal(compareRuntimes({ cells: [cells[0]!, { ...cells[1]!, contextTokens: 128 }] }).length, 0);
 });
 

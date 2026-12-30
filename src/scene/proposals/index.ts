@@ -217,19 +217,23 @@ export async function openProposer(contract: SceneContract, authority: ProposalA
     const interpreted = interpret(scene, request.body.actions);
     if (!("ops" in interpreted)) return interpreted;
     const { ops } = interpreted;
-    const targets = [...new Set(ops.map((op) => op.id ?? (op.object as { id?: unknown } | undefined)?.id).filter((x) => typeof x === "string"))].sort(compare);
-    const rights = authority.mayPropose({ projectId: scene.projectId, sceneId: scene.id, objectIds: targets });
-    if (rights.allowed !== true || !rights.reference) return refuse("not-permitted", "no right to propose changes to these objects");
     const lifts = ops.find((op) => (op.type === "set locked" && op.locked === false) || (op.type === "set scene setting" && op.key === "blockout" && (scene.settings.blockout as { structureLocked?: boolean } | undefined)?.structureLocked === true && (op.value as { structureLocked?: boolean } | null)?.structureLocked !== true));
+    const carried = contract.carryMounted(scene, ops), extra = carried.length > ops.length;
+    const opTargets = [...new Set(carried.map((op) => op.id ?? (op.object as { id?: unknown } | undefined)?.id).filter((x) => typeof x === "string"))].sort(compare);
+    const permitted = (objectIds: readonly string[]) => authority.mayPropose({ projectId: scene.projectId, sceneId: scene.id, objectIds });
+    const initial = permitted(opTargets);
+    if (initial.allowed !== true || !initial.reference) return refuse("not-permitted", "no right to propose changes to these objects");
     if (lifts) return refuse("lock-change", "a proposal may not lift a lock; a person decides that first", null, typeof lifts.id === "string" ? [lifts.id] : []);
 
-    const direct = contract.dryRun(scene, contract.bind(scene), { baseRevision: scene.revision, ops });
-    // The product refuses to move a lighting position without its fixtures, so add what it asks for and try again.
-    const carried = contract.carryMounted(scene, ops), extra = carried.length > ops.length;
-    const result = extra ? contract.dryRun(scene, contract.bind(scene), { baseRevision: scene.revision, ops: carried }) : direct;
+    // Product operations attach their mounted fixtures before the authorised batch is tried on a copy.
+    const batch = { baseRevision: scene.revision, ops: carried }, result = contract.dryRun(scene, contract.bind(scene), batch);
     if (!result.ok) return { status: "refused", refusal: result.refusal };
     const after = result.value.scene, all = sceneChanges(scene, after);
     if (!all.length) return refuse("no-change", "the scene already is as requested");
+    const objectIds = new Set([...scene.objects, ...after.objects].map((o) => o.id));
+    const changedObjects = all.filter((c) => objectIds.has(c.target)).map((c) => c.target);
+    const rights = permitted([...new Set([...opTargets, ...changedObjects])].sort(compare));
+    if (rights.allowed !== true || !rights.reference) return refuse("not-permitted", "no right to propose changes to these objects");
 
     const allowed = (c: Change) => request.mayChange[c.target]?.some((f) => f === "*" || f === c.field) ?? false;
     const added = extra ? new Set(carried.filter((op) => !ops.includes(op)).map((op) => op.id)) : new Set();
@@ -273,7 +277,7 @@ export async function openProposer(contract: SceneContract, authority: ProposalA
     ];
     const body = {
       contract: PROPOSAL_CONTRACT, status: "draft", committed: false, request, rights: rights.reference,
-      batch: { baseRevision: scene.revision, ops: extra ? carried : ops }, envelope: contract.bind(scene), predicted: { revision: result.value.predictedRevision, sceneDigest: result.value.after },
+      batch, envelope: contract.bind(scene), predicted: { revision: result.value.predictedRevision, sceneDigest: result.value.after },
       changes, collateral, protected: { lockedObjects: scene.objects.filter((o) => o.locked).map((o) => o.id).sort(compare), unchangedDigest },
       geometry, rules: ruleEffects, dependents, unresolved, compensation: compensate(scene, after),
       notEvaluated: [...result.value.notEvaluated, "clearance, structure, safety, accessibility and design intent"],

@@ -45,6 +45,30 @@ This works everything out again from the commits. It refuses a receipt with anot
 
 A check is `blocked` when its tool, its product or a package in the local cache is missing. That is never a pass.
 
+## Replay captured on 29 December 2026
+
+[The frozen input](../../contracts/testing/native-stack.live.v1.json) records the current model base, the supported product pin, the separately observed product main, and all 20 open PRs at the time of capture. #260 and #437 are already in the model base. #406 and #478 were merged into the throwaway repository. The remaining 18 open heads are listed with their dispositions. #296 and #324 are integration references. The other 16 excluded heads contain the integration merge `27048b6f085d936270051736f02f682d6096a586`, which is outside the pinned model main. Their owners need to agree on the replacement bases. #356 is already contained by #320, #372 by the #321 line, and #312 by #301. #335, #343 and #300 are in model main.
+
+To compare a saved GitHub listing with the frozen inputs and replay using local objects:
+
+```bash
+gh api --paginate 'repos/Scenographist/model/pulls?state=open&per_page=100' | jq -s add > open-pulls.json
+node scripts/rehearse-stack.mjs --inventory open-pulls.json --manifest contracts/testing/native-stack.live.v1.json
+node scripts/rehearse-stack.mjs --manifest contracts/testing/native-stack.live.v1.json --offline --stages locks,node-packages,node-check,node-doctor --out ../rehearsal
+```
+
+The inventory check reports additions, omissions, duplicate rows and changes to either ref. To replay the historical capture after the open list changes, use the exact SHAs in the manifest. The program refuses to refresh a frozen inventory in place.
+
+Both replays produced commit `d89ad39c523dec413502a7307b2c43e3065ac631` and tree `86b1eb2dc1f75070deee47dd6058f62f093cc103`. The first run passed six Cargo metadata checks, two Python lock checks, dependency installation, type and tracked-file checks, and the synthetic doctor with outbound network denied. It took 118.687 seconds, with 34,566,144 bytes of working files through the lock checks and 70,905,856 bytes after Node installation. The second replay checked tree identity in 3.003 seconds. It ran no suite stages. The first receipt is incomplete because the full Rust, Python, protocol, product and software Vulkan suites were unrun on the combined tree. The local receipt SHA-256 values are `2f1d8ca59dcd77322f25f450250c7eb69a4ce2b7a7836fdbb46fa4d1a2a1ac07` and `0b69540175ece2411eb658828f530d78293440bc918ff2c545aae0cb4feea6a1`.
+
+A read-only conflict check in a disposable repository compared #479 at `c690024811f663748c4562ea04e7368044a6bc9b` with model main at `13c412411b4db3b34c678cb6600a85e8e80a36af`. Both runs returned exit 1 with the same output digest, `a1db230c948b964b52aefcb0580116aa543658bbd9c1971575b55842973e238e`. The first path is `.github/workflows/product-tests.yml`, shared by the #260 CI work and the S02 branch's integration ancestry. Further conflicts include both planner fixtures, the skip ledger, the Cargo lock, and scene/service paths. The #287 replay makes no decisions about those files.
+
+```bash
+git merge-tree --write-tree --name-only --no-messages 13c412411b4db3b34c678cb6600a85e8e80a36af c690024811f663748c4562ea04e7368044a6bc9b
+```
+
+The software Vulkan stage now records a device probe after the suite. A command that exits successfully without the requested device leaves that stage blocked. A software adapter cannot satisfy a hardware stage.
+
 ## Keeping it current
 
 ```bash
