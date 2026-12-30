@@ -71,6 +71,8 @@ from another process should send the rows once. That is the channel's side, whic
 
 ## What is blocked
 
+The arithmetic study fits feature scaling on the frozen training partition and scores validation lists with that scale. It reports synthetic top-one accuracy against the highest eligible grade, NDCG loss, network p50 and p95, lists per second at the median, stored parameter size and process peak RSS. An arithmetic option must clear the frozen score and selection checks, gain at least 20% in p95 network latency and stay within the 50 ms limit to receive an arithmetic latency pass. The int8 variant measures storage after rounding and restores float32 for computation. The study's release decision is no-go until it can measure calibrated ranking on authorized weights.
+
 | What | Why |
 | --- | --- |
 | calibration and quality of a variant | needs a trained ranker with a permission |

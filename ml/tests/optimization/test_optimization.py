@@ -177,8 +177,15 @@ def test_a_child_needs_a_source_tree(tmp_path: Path) -> None:
 # Other arithmetic
 
 
+def validation_pairs(count: int) -> list[tuple[Task, Labels]]:
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    validation = {e["id"] for e in entries if e["split"] == "validation"}
+    return [(s.task, labels[s.id]) for s in samples if s.id in validation and labels[s.id].expected == "rank"][:count]
+
+
 def test_other_arithmetic_on_random_weights() -> None:
-    pairs = [(s.task, own) for s, own in few() if own.expected == "rank"][:8]
+    pairs = validation_pairs(8)
     small = copy.deepcopy(FROZEN)
     small["otherArithmetic"]["seeds"] = 2
     got: Any = study(pairs, small)
@@ -193,7 +200,7 @@ def test_other_arithmetic_on_random_weights() -> None:
 
 
 def test_a_variant_that_forgets_the_mask_is_against_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
-    pairs = [(s.task, own) for s, own in few() if own.expected == "rank"][:4]
+    pairs = validation_pairs(4)
     small = copy.deepcopy(FROZEN)
     small["otherArithmetic"]["seeds"] = 1
     real = variants_module.variants
@@ -207,6 +214,24 @@ def test_a_variant_that_forgets_the_mask_is_against_the_gate(monkeypatch: pytest
     assert got["forgets"]["notAllowedProposed"] == len(pairs) and not got["forgets"]["sameEnough"]
     assert "a forbidden first answer in 4" in got["forgets"]["against"]
     assert all(v["notAllowedProposed"] == 0 for n, v in got.items() if n != "forgets")
+
+
+def test_an_arithmetic_variant_that_returns_nan_cannot_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    pairs = validation_pairs(4)
+    small = copy.deepcopy(FROZEN)
+    small["otherArithmetic"]["seeds"] = 1
+    real = variants_module.variants
+
+    def one_more(model: Any) -> Any:
+        ways, blocked = real(model)
+        return [*ways, Variant("nan", lambda b: ways[0].score(b).masked_fill(b.mask, torch.nan), 1)], blocked
+
+    monkeypatch.setattr(variants_module, "variants", one_more)
+    result: Any = study(pairs, small)
+    invalid = result["variants"]["nan"]
+    assert invalid["invalidScoreRows"] == len(pairs)
+    assert not invalid["sameEnough"] and not invalid["meetsArithmeticLatencyGate"]
+    assert invalid["syntheticAccuracyAt1"] == 0 and result["decision"] == "no-go"
 
 
 def test_two_edits_with_one_id_are_refused() -> None:
@@ -241,3 +266,23 @@ def test_a_gradient_is_the_same_whoever_holds_the_rows() -> None:
     got: Any = handover(rows=256, width=8, rounds=2, threads=1)
     assert got["bytesSent"] == 256 * 9 * 8
     assert all(got[k]["count"] == 2 and got[k]["p95Ms"] > 0 for k in ("inOneProcess", "rowsSentEachTime", "rowsSentOnce"))
+
+
+def test_study_does_not_fit_on_the_evaluation_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    pairs = [(replace(t, scene=replace(t.scene, bounds=(500.0, 500.0, 8.0))), labels) for t, labels in validation_pairs(2)]
+    leaked = {tuple(inputs([t]).scene[0].tolist()) for t, _ in pairs}
+    seen: list[tuple[float, ...]] = []
+    real = build("compact-set/1", 0)
+
+    def see(batches: Any) -> None:
+        checked = list(batches)
+        seen.extend(tuple(row.tolist()) for batch in checked for row in batch.scene)
+        type(real).fit_scale(real, checked)
+
+    real.fit_scale = see  # type: ignore[method-assign]
+    monkeypatch.setattr(variants_module, "build", lambda *_: real)
+    small = copy.deepcopy(FROZEN)
+    small["otherArithmetic"]["seeds"] = 1
+    study(pairs, small)
+    assert len(seen) == 400
+    assert not leaked.intersection(seen)
