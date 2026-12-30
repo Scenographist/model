@@ -69,6 +69,15 @@ fn near_tied_tradeoffs_do_not_form_a_cycle() {
     assert!(dominates(&goals, &[Some(0.0); 3], &a));
 }
 
+#[test]
+fn sub_tolerance_improvements_keep_equivalent_layouts() {
+    let goals = [Goal { id: "move".into(), weight: 1.0, scale: 1.0, kind: GoalKind::Movement }];
+    let short = [Some(0.1e-9)];
+    let long = [Some(0.2e-9)];
+    assert!(!dominates(&goals, &short, &long));
+    assert!(!dominates(&goals, &long, &short));
+}
+
 const WAY: LimitKind = LimitKind::Passage { from: [1.0, 2.0], to: [7.0, 2.0], body: BODY };
 fn problem(input: PlanInput, freedoms: Vec<Freedom>, limits: Vec<LimitKind>) -> Problem {
     Problem {

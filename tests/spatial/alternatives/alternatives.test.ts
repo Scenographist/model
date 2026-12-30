@@ -75,6 +75,12 @@ test('three near-tied objectives keep their feasible trade-offs in every input o
   }
 });
 
+test('sub-tolerance improvements keep equivalent layouts in stable id order', () => {
+  const c = (id: string, value: number): Checked => ({ id, moves: [], failures: [], witnesses: [], values: { [MOVE.id]: value } });
+  const short = c('b', 0.1e-9), long = c('a', 0.2e-9);
+  assert.deepEqual(rank([MOVE], [short, long]).map((layout) => layout.id), ['a', 'b']);
+});
+
 test('changed weights reorder the same candidates in a real problem', () => {
   // Two spots pull in opposite directions; both are feasible.
   const goals = (near: number): Goal[] => [{ id: 'west', kind: 'placement', object: 'plinth', at: [1, 3.4], weight: near, scale: 1 }, { ...MOVE, weight: 1 }];

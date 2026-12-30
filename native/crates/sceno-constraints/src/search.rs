@@ -97,7 +97,7 @@ const TIE: f64 = 1e-9;
 const MAX_CONTACT_BODIES: usize = 64;
 const MAX_CONTACT_AXIS: usize = 8;
 const MAX_CONTACT_TRIES: u32 = 16;
-/// `a` is as good as `b` on every goal and better on one.
+/// `a` is as good as `b` on every goal and better by more than the tie tolerance on one.
 pub fn dominates(goals: &[Goal], a: &[Option<f64>], b: &[Option<f64>]) -> bool {
     let mut more = false;
     for ((g, a), b) in goals.iter().zip(a).zip(b) {
@@ -106,7 +106,7 @@ pub fn dominates(goals: &[Goal], a: &[Option<f64>], b: &[Option<f64>]) -> bool {
         if d < 0.0 {
             return false;
         }
-        more |= d > 0.0;
+        more |= d > TIE;
     }
     more
 }

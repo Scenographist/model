@@ -17,7 +17,7 @@ A faster solver with the same rules, and with cues, is in [docs/native/constrain
 A failed limit removes the layout. It is never turned into a penalty. An answer of "unknown", such as an unmeasured door, also removes it and is reported as unknown.
 
 Each goal has a weight and a scale in its own unit. The loss is Σ weight · value / scale; for a share, the value is 1 − share.
-Only layouts without hard failures enter the Pareto comparison. A layout leaves the front when another is at least as good on every goal and strictly better on one. Applying a tolerance to each dominance comparison can create a cycle and remove all three layouts in a near tie. The weighted loss still uses its existing tie tolerance, and ties go by id. The id is a digest of the moves.
+Only layouts without hard failures enter the Pareto comparison. A layout leaves the front when another is at least as good on every goal and better by more than the existing tie tolerance on at least one. Allowing a small regression on each goal can create a cycle and remove all three layouts in a near tie. The weighted loss still uses its existing tie tolerance, and ties go by id. The id is a digest of the moves.
 
 ## Results
 
