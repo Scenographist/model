@@ -113,4 +113,5 @@ test('the development table picks the fastest qualified path and the verificatio
   assert.equal(chooseMeasuredPath([held, batch], [held, batch], 10, limits), 'batch');
   assert.equal(chooseMeasuredPath([held, batch], [held, { ...batch, wrongAnswers: 1 }], 10, limits), 'direct');
   assert.equal(chooseMeasuredPath([held, batch], [held], 10, limits), 'direct');
+  assert.equal(chooseMeasuredPath([{ ...batch, count: 1 }], [{ ...batch, count: 1 }], 1, limits), 'direct');
 });

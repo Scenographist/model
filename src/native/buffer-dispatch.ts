@@ -45,7 +45,8 @@ export function chooseMeasuredPath(
   count: number,
   limits: TransferLimits,
 ): TransferPath {
-  const best = development.filter((o) => o.count === count && Number.isFinite(o.medianMs) && o.medianMs > 0
+  const best = development.filter((o) => o.count === count && (count > 1 || o.path === 'held')
+    && Number.isFinite(o.medianMs) && o.medianMs > 0
     && passesTransferGate(o, limits)).sort((a, b) => a.medianMs - b.medianMs || a.path.localeCompare(b.path))[0];
   const replay = best && verification.find((o) => o.path === best.path && o.count === count);
   return replay && passesTransferGate(replay, limits) ? replay.path : 'direct';
@@ -108,7 +109,8 @@ export async function dispatchReadOnly<Q, R>(
   const same = ready.length === queries.length && ready.every((i) => id(queries[i]!) === id(first));
   const size = ready.reduce((sum, i) => sum + queries[i]!.questionBytes, first.geometryBytes);
   const approved = same && size <= MAX_BATCH_BYTES ? options.approved?.(first, ready.length) : undefined;
-  const path = approved === 'batch' && first.capability.startsWith('mesh.') ? 'direct' : approved ?? 'direct';
+  const canBatch = ready.length > 1 && !first.capability.startsWith('mesh.');
+  const path = approved === 'batch' && !canBatch ? 'direct' : approved ?? 'direct';
   const execute = async (how: TransferPath, indices: readonly number[]) => {
     const live: number[] = [];
     for (const i of indices) {
