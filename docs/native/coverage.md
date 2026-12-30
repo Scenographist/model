@@ -82,3 +82,41 @@ Everything is synthetic, and the developer of the change wrote the reference too
 ## Going back
 
 Revert the commits. The proof and the range of the search are one place each in `sceno-constraints` and in `src/spatial/alternatives`. They have to go together, or the two implementations differ.
+
+## Session 14 comparison and contact fallback
+
+#372 was merged into #321's feature branch. Its final search preserves the original lattice and the best recorded planner loss of 0.2. The exact heads of #372 and #375 both passed the 67-test planner replay. On the shared 24 feasible narrow rooms they retained 14 and five of 81 best choices, respectively, at the planner budget. Keep #321's integrated branch and use the exact-contact idea from #375 only at the end of an otherwise exhausted single-slide search. Up to 16 checks come from the unused grid allowance. The ordinary grid, random search, successful layouts, result schema and v1 planner cap retain their existing semantics. Every extra proposal goes through the same hard checks. The reported grid effort still describes the original lattice.
+
+On #375's independently enumerated corpus, the selected branch previously found 378 of 383 feasible one-box scenes. The bounded contact checks found all 383. The two-box result stays at 96 of the 98 feasible scenes identified by the reference lattice and the other two report exhausted search. #375 found 383 and 94 on the same fixtures. None returned a broken layout or a proof that denied a witness. Independent fractions and `layout.confirm` checked each of the five recovered one-box layouts. One illustrative layout puts the box exactly against a stationary column at a translation of −3 m by +3 m. The 4.25 m reach still permits it. The previous solver reported `grid-tried` on this layout despite the independent witness.
+
+| Worker on the same corpus | One-box recall | Two-box recall | One-box regret p50 / p95 |
+|---|---:|---:|---:|
+| #321 before the contact fallback | 378 / 383 | 96 / 98 | 4.92 / 46.96 mm |
+| #375 alternate | 383 / 383 | 94 / 98 | 7.46 / 47.44 mm |
+| #321 with the contact fallback | 383 / 383 | 96 / 98 | 4.82 / 45.44 mm |
+
+The [matched corpus receipt](../../contracts/native-compute/fixtures/layout-coverage/session14/compare.json) records batch-mean latency distributions and the exact changed-question digests. The [full coverage receipt](../../contracts/native-compute/fixtures/layout-coverage/session14/coverage.json) preserves the ten-case correction log, the 120 narrow and wide rooms, and the set ranking samples. Eight reports are proved infeasible at 3 m. The two hidden-from-view cases have no supported native rule and remain behind the planner's independent check. The original labels were kept. The 120-room replay found 60/60 wide and 24/24 narrow rooms with a reference layout, with zero broken layouts or denied places. Narrow-room regret p95 was 42.7 mm and new-process latency p95 was 101.8 ms.
+
+The larger-list replay used the same global masked mean and reproduced the whole-list score in float64. With the fixture `CompactRanker` in float32, the maximum difference was `1.79e-7` and every top three was kept. Shuffled order, invalid padding, equal scores, changed locks and stale revisions were checked. The table shows live traced Python allocations after one scoring call, its peak traced memory, and encoded input bytes. These measurements were taken on a shared AMD EPYC 9V74 CPU host and screen implementation costs without qualifying a workload for a new limit.
+
+| List size | Valid | Top slots kept by chunk winners / total | Top slots kept by shortlist / total | Two-pass p50 / p95 (ms) | Live allocations | Peak bytes | Input bytes | v1 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 1 | 20 / 20 | 20 / 20 | 0.85 / 17.11 | 113 | 21,627 | 115 | answers |
+| 16 | 7 | 60 / 60 | 60 / 60 | 10.69 / 200.87 | 161 | 53,699 | 1,844 | answers |
+| 63 | 25 | 60 / 60 | 60 / 60 | 40.96 / 125.67 | 195 | 169,134 | 7,275 | answers |
+| 64 | 29 | 60 / 60 | 60 / 60 | 22.44 / 66.51 | 198 | 172,625 | 7,393 | answers |
+| 65 | 29 | 60 / 60 | 60 / 60 | 17.90 / 47.09 | 205 | 170,229 | 7,514 | refuses |
+| 128 | 50 | 50 / 60 | 60 / 60 | 42.78 / 97.61 | 236 | 327,481 | 14,786 | refuses |
+| 1,024 | 447 | 20 / 60 | 21 / 60 | 402.81 / 791.39 | 635 | 2,478,944 | 118,203 | refuses |
+
+At 1,024 candidates the median best-score regret was 0.001241 for chunk winners and 0.011365 for the shortlist. V1's limit remains 64. Adoption of a successor depends on evidence from the ranker owner on longer representative candidate sets. Random-weight fixtures have no bearing on the quality of a trained ranking.
+
+The selected source implementing this replay was `1986989ffdd99204940a1cdde0d4e7c35decd12f`, supported product `0c3769060f444938eb1e9a7a3e7d8a85b444665f`, release program SHA-256 `c7ac867e07f6b83dd55ea090126bede7579434b80b6c1938469621105c0636d6`. The comparison workers were #321 `91258d963e884ae5ed9e6bb8f06328c527a7667f` and #375 `b2784425a9156bdae86e346be577b20be07d8a6e`. Use the latter checkout's `scripts/layout-coverage.py` as the fixed oracle. The source and raw receipt identify the exact corpus and worker digests.
+
+```bash
+python3 scripts/layout-coverage.py --offline --torch --program native/target/release/sceno-native
+python3 scripts/layout-coverage-compare.py --fixture-script <375-checkout>/scripts/layout-coverage.py \
+  --alternate <375-program> --original <321-before-program> --program native/target/release/sceno-native
+```
+
+Revert the contact and ranking commits to restore the previous search. Neither change adds a dependency or modifies a label or planner limit.
