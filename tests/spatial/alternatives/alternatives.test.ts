@@ -62,6 +62,19 @@ test('nondominated: hand-made candidates, ties by id, weights only reorder', () 
   assert.deepEqual(rank([goals[0]!, { ...goals[1]!, weight: 10 }], [...all].reverse()).map((x) => x.id), ['r', 's', 'p', 'u']);
 });
 
+test('three near-tied objectives keep their feasible trade-offs in every input order', () => {
+  const goals = ['a', 'b', 'c'].map((id) => ({ ...MOVE, id }));
+  const c = (id: string, a: number, b: number, c: number): Checked => ({ id, moves: [], failures: [], witnesses: [], values: { a, b, c } });
+  // Each feasible candidate is best on one goal and third on another. Their weighted losses tie.
+  const a = c('a', 0, 0.75e-9, 1.5e-9), b = c('b', 1.5e-9, 0, 0.75e-9), c2 = c('c', 0.75e-9, 1.5e-9, 0);
+  const forbidden = { ...c('forbidden', 0, 0, 0), failures: check(problem(), scene(), []).failures };
+  assert.ok(forbidden.failures.length);
+  assert.deepEqual(rank(goals, [a, b, c2]).map((layout) => layout.id), ['a', 'b', 'c']);
+  for (const order of [[a, b, c2, forbidden], [forbidden, c2, a, b], [c2, b, a, forbidden]]) {
+    assert.deepEqual(rank(goals, order).map((layout) => layout.id), ['a', 'b', 'c']);
+  }
+});
+
 test('changed weights reorder the same candidates in a real problem', () => {
   // Two spots pull in opposite directions; both are feasible.
   const goals = (near: number): Goal[] => [{ id: 'west', kind: 'placement', object: 'plinth', at: [1, 3.4], weight: near, scale: 1 }, { ...MOVE, weight: 1 }];
