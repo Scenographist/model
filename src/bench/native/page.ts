@@ -31,11 +31,12 @@ export function page(kept: readonly Kept[]): string {
     const [low, high] = [Math.min(...seen.map((e) => e.value)), Math.max(...seen.map((e) => e.value))].map((v) => Number(v.toPrecision(3)));
     return `${show(seen[0]!.p50, ' ms')} at ${from(seen[0]!.k)}${seen.length > 1 ? `<br><small>${low} to ${high} in ${seen.length} receipts</small>` : ''}`;
   };
-  const section = (kind: string): string => `<h3>${escape(kind)}</h3>${table(['Workload', 'Timing verdict', 'Evidence', 'p50', 'p95', 'Limit', 'Outside the kernel', 'Times faster', 'Memory', 'First answer', 'Earlier p50', 'Why'], now.rows.filter((r) => r.class === kind).map((r) => {
+  const section = (kind: string): string => `<h3>${escape(kind)}</h3>${table(['Workload', 'Timing verdict', 'Evidence', 'Attempts', 'p50', 'p95', 'Limit', 'Outside the kernel', 'Times faster', 'Memory', 'First answer', 'Earlier p50', 'Why'], now.rows.filter((r) => r.class === kind).map((r) => {
     const w = now.workloads.find((x) => x.id === r.workload)!, l = w.limits;
     const result = now.receipt.results.find((x) => x.workload === r.workload);
     const evidence = result?.status === 'ran' && r.verdict !== 'invalid' ? escape(result.evidence) : '–';
-    return [escape(r.workload), badge(TONE[r.verdict], r.verdict), evidence, show(r.time.p50, ' ms'), show(r.time.p95, ' ms'), [l.p95Ms && `p95 ${l.p95Ms.value} ms`, l.speedup && `${l.speedup.value} times faster`, l.peakBytes && `${Number((l.peakBytes.value / 1e6).toPrecision(3))} MB`].filter(Boolean).map(escape).join('<br>') || '–',
+    const attempts = r.attempts ? `${r.attempts - r.failures} of ${r.attempts} timed` : '–';
+    return [escape(r.workload), badge(TONE[r.verdict], r.verdict), evidence, attempts, show(r.time.p50, ' ms'), show(r.time.p95, ' ms'), [l.p95Ms && `p95 ${l.p95Ms.value} ms`, l.speedup && `${l.speedup.value} times faster`, l.peakBytes && `${Number((l.peakBytes.value / 1e6).toPrecision(3))} MB`].filter(Boolean).map(escape).join('<br>') || '–',
       show(r.outsideMs, ' ms'), show(r.speedup, '×'), show(r.peakBytes, ' MB', 1e6), show(r.cold, ' ms'), earlier(r.workload), r.reasons.map(escape).join('<br>') || '–'];
   }), 'Nothing.')}`;
   return `<!doctype html>
