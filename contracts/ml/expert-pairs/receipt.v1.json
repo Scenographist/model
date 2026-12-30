@@ -2,7 +2,7 @@
  "schema": "scenographist-model.expert-receipt/v1",
  "synthetic": true,
  "intakeSha256": "70aa0d8e4d5c497decdd9f17602704df5af5a6ff26fef294e39c74e92d862429",
- "manifestSha256": "94f1b7f36fc7f4b01dd28c656d04a4b2104058b1a0d85bbbae81c5e747d1d033",
+ "manifestSha256": "84ed45b17392e8dae1e27585b288d71545a57fa5976b638fbed72e690068a97f",
  "totals": {
   "acceptedChangesMore": 2,
   "acceptedNotShown": 3,
@@ -95,5 +95,5 @@
    "effective": 4.235294117647059
   }
  },
- "sha256": "9a662d414dd9a6eb107de1c906c2fb50af4fe7b5448a65b8222e2a86a91c58e0"
+ "sha256": "e404cb36893f09b6ba3c89251e6e65ecfcca8d54aace922a4aecf5f91b032551"
 }

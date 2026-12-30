@@ -532,3 +532,76 @@ def test_the_fixture_says_that_it_is_made_up(made: Made) -> None:
     assert made[1].synthetic is True and expert_fixture.SEED == made[1].seed
     moved = record(made, "outside")["accepted"][0]["ops"][0]
     assert isinstance(read_op(moved), Op)
+
+
+def test_group_withdrawal_spans_shards_and_survives_reexport(made: Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder, _, given = made
+    monkeypatch.setattr(expert_pairs, "SHARD_LISTS", 1)
+
+    def lineage(v: dict[str, Any]) -> None:
+        by = {s["id"]: s for s in v["sources"]}
+        by["chosen"]["assets"] = by["tie"]["assets"] = by["unknown"]["assets"] = ["origin-asset"]
+
+    intake = intake_of(made, lineage)
+    rights = fresh(given)
+    out = tmp_path / "out"
+    manifest, _ = export(folder, out, intake, rights)
+    shards: Any = manifest["shards"]
+    group = [s for s in shards if s["lists"][0]["source"] in ("chosen", "tie")]
+    assert len(group) == 2 and group[0]["split"] == group[1]["split"]
+    first, later = group
+    rows = read_lists(out, first["split"], str(manifest["sha256"]), rights)
+    # Revoking the later source must block the earlier related list too.
+    rights.withdraw(later["lists"][0]["source"])
+    delivered: list[str] = []
+    with refused("RIGHTS_WITHDRAWN"):
+        for row in rows:
+            delivered.append(row.id)
+    assert {s["lists"][0]["list"] for s in group}.isdisjoint(delivered)
+    # An unjudged source also names the group, even though no shard contains its bytes.
+    summary = withdraw(out, ["unknown"])
+    assert set(summary["shardsRemoved"]) == {s["sha256"] for s in group}  # type: ignore[arg-type]
+    emit, receipt = export(folder, tmp_path / "again", intake, rights)
+    assert receipt["refused"]["related-to-withdrawn"] == 2  # type: ignore[index, call-overload]
+    emitted: Any = emit["shards"]
+    assert sum(len(s["lists"]) for s in emitted) == 4
+
+
+def test_author_lineage_joins_before_rights_or_scene_reads(made: Made, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder, _, given = made
+
+    def lineage(v: dict[str, Any]) -> None:
+        by = {s["id"]: s for s in v["sources"]}
+        by["chosen"]["contributor"] = by["cue"]["contributor"] = by["evaluation-only"]["contributor"] = "author-a"
+
+    linked = intake_of(made, lineage)
+    groups = together(linked.sources)
+    assert groups["chosen"] == groups["cue"] == groups["evaluation-only"]
+    actual = expert_pairs._bytes
+
+    def observed(path: Path, s: expert_pairs.Source) -> bytes:
+        assert s.id not in {"chosen", "cue", "evaluation-only"}
+        return actual(path, s)
+
+    monkeypatch.setattr(expert_pairs, "_bytes", observed)
+    found = gather(folder, linked, fresh(given))
+    assert found.refused["chosen"] == found.refused["cue"] == "related-to-held-out"
+
+
+def test_real_manifest_cannot_omit_contributor_lineage(made: Made) -> None:
+    with refused("INTAKE_REFUSED"):
+        intake_of(made, lambda v: v.update(synthetic=False))
+
+
+def test_an_open_reader_stops_when_its_manifest_is_replaced(made: Made, tmp_path: Path) -> None:
+    folder, intake, given = made
+    rights = fresh(given)
+    out = tmp_path / "out"
+    manifest, _ = export(folder, out, intake, rights)
+    shards: Any = manifest["shards"]
+    shard = max(shards, key=lambda s: len(s["lists"]))
+    rows = read_lists(out, shard["split"], str(manifest["sha256"]), rights)
+    assert next(rows).id == shard["lists"][0]["list"]
+    withdraw(out, [shard["lists"][1]["source"]])
+    with refused("DATASET_CHANGED"):
+        next(rows)
