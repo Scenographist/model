@@ -74,7 +74,7 @@ export async function runArms(p: Programs, repeats: number, say: (what: string) 
       if (new Set(all.map((a) => digestJson(a.answer))).size !== 1) throw new Error(`${arm.name}: ${task.id} got two different answers`);
       const runsMs = all.map((a) => Math.round(a.wallMs * 10) / 10).sort((a, b) => a - b), most = (of: 'planner' | 'solver'): number | null => Math.max(...all.map((a) => a.peakBytes[of] ?? 0)) || null;
       // The slowest run counts against the limit, and planner and solver hold their memory at the same time.
-      const planner = most('planner'), solver = most('solver'), solverCalls = all[0]!.solverCalls;
+      const planner = most('planner'), solver = most('solver'), solverCalls = Math.max(...all.map((answer) => answer.solverCalls));
       const peakBytes = planner === null || (solverCalls > 0 && solver === null) ? null : planner + (solver ?? 0);
       return { case: task.id, answer: all[0]!.answer, wallMs: runsMs.at(-1)! + contextMs, toolCalls: solverCalls + (c ? 1 : 0), peakBytes, because: all[0]!.because, runsMs, contextMs, solverPeakBytes: solver };
     }) };
