@@ -12,6 +12,8 @@ From `ml/`, run `uv run --locked pytest tests/retrieval/test_claim_support.py` a
 From the repository root, set `SCENO_ML_PYTHON` to the absolute path of the locked
 interpreter and run `node bin/run-tests.mjs tests/retrieval/claim-support.test.ts`
 to check the report against the fixture digest and required controls.
+The ordinary Node-only run checks the fixture manifest. The same command with
+the interpreter set also runs the locked cross-language integration.
 The report compares lexical overlap, computed hybrid fusion and a typed gate over
 the computed hybrid shortlist. These development arms are illustrative. The
 separate #240 and #366 replays use the existing native and chain runners with
