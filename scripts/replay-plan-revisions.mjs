@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { digestJson } from '../src/core/digest.ts';
@@ -17,7 +16,7 @@ const PATHS = ['worker/services/plans.ts', 'shared/generation-plan.ts', 'shared/
 const fixture = JSON.parse(readFileSync(new URL('../contracts/testing/plan-revisions/branching.v1.json', import.meta.url), 'utf8'));
 const { values } = parseArgs({ options: {
   offline: { type: 'boolean' }, product: { type: 'string', default: PROBED },
-  clone: { type: 'string', default: process.env.SCENO_PRODUCT_PATH }, out: { type: 'string' },
+  clone: { type: 'string', default: process.env.SCENO_PRODUCT_PATH }, out: { type: 'string' }, 'probe-unfollowed-scene': { type: 'boolean' },
 } });
 if (!values.offline || !values.clone || !/^[0-9a-f]{40}$/.test(values.product)) {
   throw new Error('use --offline --clone <git-repository> [--product <full-SHA>] [--out <receipt>]');
@@ -36,7 +35,7 @@ if (missing.length) {
   output({ status: 'blocked', product: values.product, missing, supportedPin: { sha: PRODUCT_SHA, missing: missingAt(pinned) } });
   process.exitCode = 3;
 } else {
-  output(await replay(reader));
+  output(await replay(reader, values['probe-unfollowed-scene']));
 }
 
 // Translate D1's small prepare/bind/batch surface to real statements and transactions.
@@ -68,7 +67,8 @@ function database(raw) {
   };
 }
 
-async function replay(object) {
+async function replay(object, probeUnfollowedScene) {
+  const { DatabaseSync } = await import('node:sqlite');
   const started = performance.now();
   const modules = productModules(object, ['zod', 'node:crypto', 'node:fs', 'node:path', 'node:url', 'node:zlib']);
   const planModule = await modules.load('shared/generation-plan.ts');
@@ -165,7 +165,10 @@ async function replay(object) {
     raw.exec("UPDATE scenes SET revision = 8 WHERE id = 'forest'");
     const beforeFollow = await read();
     assert.equal(beforeFollow.sceneChanged, true);
-    const followed = await service.followScene(env, owner, id, beforeFollow.version, 8);
+    // This control exists only on a disposable DB. The harness never uses its output as evidence.
+    const unfollowedScene = probeUnfollowedScene ? await finish(fresh, 101) : null;
+    const followVersion = unfollowedScene?.taken ? (await read()).version : beforeFollow.version;
+    const followed = await service.followScene(env, owner, id, followVersion, 8);
     assert.deepEqual(bound(followed, 'soundscape'), bound(saved, 'soundscape'));
     const staleScene = await finish(fresh, 100);
     checkLate(staleScene);
@@ -175,7 +178,8 @@ async function replay(object) {
       status: 'replayed', evidence: 'Product services from Git objects, disposable SQLite with D1-shaped statements',
       product: object.commit, fixture: digestJson(fixture), supportedPin: { sha: PRODUCT_SHA, missing: missingAt(pinned) },
       initial: states(initial), revised: states(revised), invalidated: expected.invalidate, kept: expected.keep,
-      late, staleScene, historicalOutputUsed: false, restart: unresolved.because, concurrentWrites: 1, mutationsDetected: 2,
+      late, staleScene, ...(unfollowedScene ? { unfollowedScene } : {}), historicalOutputUsed: false,
+      restart: unresolved.because, concurrentWrites: 1, mutationsDetected: 2,
       referencedOutputDigests: step(revised, 'soundscape').outputs,
       ms: Math.round((performance.now() - started) * 100) / 100, peakRssKiB: process.resourceUsage().maxRSS,
     };

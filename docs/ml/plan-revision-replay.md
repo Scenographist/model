@@ -6,6 +6,8 @@ The revision invalidated layout, props, light and still. The independent soundsc
 
 The newer Product replay took about 774 ms with peak process RSS 194,520 KiB, including immutable Git-module loading and local SQLite. The replay covers the local database transition and leaves real Worker scheduling, lease recovery and Product pin admission open. Disabling it means reverting this fixture and script.
 
+Run the same command with `--probe-unfollowed-scene` to check the window before `followScene`. At this Product revision `readPlan` flagged the live scene change, yet `finishStep` took the earlier operation. After `followScene` it rejected that operation as outdated. The disposable probe uses no stale output. Live integration needs an authoritative check of the scene revision before accepting the ending, including the case where the stored plan has not yet followed the new scene.
+
 ```sh
 node scripts/replay-plan-revisions.mjs --offline --product 17b573409847dc2ae2caa032d9b2bea22985da61 --clone <git-repository>
 cd ml && uv run --locked pytest tests/planner/search/test_product_revisions.py
