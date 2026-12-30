@@ -1,0 +1,19 @@
+{
+  "schema": "sceno.model.claim-support-development/v1",
+  "class": "synthetic-development",
+  "families": {
+    "repository": ["cad export", "cache revision", "curve sampling", "draw order", "frame parsing", "geometry bounds", "index migration", "label routing", "mask blending", "scene undo"],
+    "scene": ["gallery entrance", "forest route", "stage plinth", "rehearsal wall", "screen plane", "ramp landing", "exhibit frame", "sound partition", "camera corridor", "aisle turn"],
+    "rights": ["paper crop", "oak texture", "cue sheet", "seat drawing", "stage photograph", "floor survey", "wall finish", "poster font", "reference film", "room recording"],
+    "knowledge": ["brick finish", "opening width", "cue time", "deck height", "side wall", "door frame", "exit route", "surface scale", "lobby sightline", "gallery threshold"]
+  },
+  "variants": {
+    "complete": {"available": ["primary", "constraint"], "expected": true},
+    "missing": {"available": ["primary"], "expected": false},
+    "alternate": {"available": ["alternate"], "expected": true},
+    "distraction": {"available": ["primary", "distractor"], "expected": false},
+    "stale": {"available": ["primary", "stale"], "expected": false},
+    "contradictory": {"available": ["primary", "constraint", "conflict"], "expected": false},
+    "withheld": {"available": ["primary", "constraint"], "expected": false}
+  }
+}
