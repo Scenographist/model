@@ -142,10 +142,6 @@ export function decide(input: Input): Decision {
   const declared = owner.thresholds?.declaredAt;
   if (declared !== undefined && !input.attempts.every((a) => declared < a.measuredAt)) blockers.add('thresholds-not-predeclared');
 
-  // What the baseline can already do leaves no gap to close.
-  const open = new Set(residuals.map((r) => r.task));
-  if (input.attempts.some((a) => a.baseline === input.baseline && a.results.some((r) => r.baseline && open.has(r.task)))) blockers.add('residual-already-solved');
-
   const table: Row[] = [];
   for (const cause of CAUSES) {
     const cases = residuals.filter((r) => r.cause === cause), tasks = new Set(cases.map((r) => r.task));
@@ -156,22 +152,30 @@ export function decide(input: Input): Decision {
         return usable(a.evidence) && a.baseline === input.baseline;
       });
       const base = { cause, intervention, residuals: tasks.size }, own = cases.map((r) => r.evidence.receipt);
-      const complete = sound.filter((a) => [...tasks].every((t) => a.results.some((r) => r.task === t)));
-      const covered = Math.max(0, ...sound.map((a) => a.results.filter((r) => tasks.has(r.task)).length));
+      const matched = sound.map((a) => {
+        const residuals = a.results.filter((r) => tasks.has(r.task));
+        const coverage = new Set(residuals.map((r) => r.task)).size;
+        // Hold the outcome of an unrelated safety control to its baseline unless it regressed.
+        const controls = a.results.filter((r) => r.safety && !tasks.has(r.task)).map((r) => ({ ...r, candidate: r.baseline && r.candidate }));
+        return { a, residuals, coverage, results: [...residuals, ...controls] };
+      });
+      if (matched.some(({ a, residuals }) => !input.seenFamilies.includes(a.family) && residuals.some((r) => r.baseline))) blockers.add('residual-already-solved');
+      const complete = matched.filter(({ coverage }) => coverage === tasks.size);
+      const covered = Math.max(0, ...matched.map(({ coverage }) => coverage));
       const row = (recommendation: Recommendation, gain: number | null, evidence: readonly string[]): void => { table.push({ ...base, covered, gain, recommendation, evidence: [...new Set(evidence)].sort(byText) }); };
       if (!complete.length) {
         blockers.add('cheaper-option-untried');
         row(tried.length && !sound.length ? 'no-verified-evidence' : 'try-first', null, tried.length && !sound.length ? [] : own);
         continue;
       }
-      const verdicts = complete.map((a) => ({ a, v: judge({ family: a.family, seenFamilies: new Set(input.seenFamilies), tasks: a.results.map((r) => r.task), results: a.results, thresholds: owner.thresholds }) }));
-      const proof = [...own, ...complete.map((a) => a.evidence.receipt)], found = (verdict: string) => verdicts.find(({ v }) => v.verdict === verdict)?.v;
-      if (verdicts.some(({ v }) => v.reason === 'family-already-seen')) blockers.add('evaluation-family-leaked');
+      const verdicts = complete.map(({ a, results }) => judge({ family: a.family, seenFamilies: new Set(input.seenFamilies), tasks: results.map((r) => r.task), results, thresholds: owner.thresholds }));
+      const proof = [...own, ...complete.map(({ a }) => a.evidence.receipt)], found = (verdict: string) => verdicts.find((v) => v.verdict === verdict);
+      if (verdicts.some((v) => v.reason === 'family-already-seen')) blockers.add('evaluation-family-leaked');
       const unsafe = found('catastrophic-regression'), good = found('offer-for-admission'), open = found('not-evaluable');
       if (unsafe) { blockers.add('safety-degraded'); row('unsafe', unsafe.gain, proof); }
       else if (open) { blockers.add('benefit-not-measured'); row('no-verified-evidence', null, []); }
       else if (good) { blockers.add('cheaper-option-works'); row('offer-for-admission', good.gain, proof); }
-      else row('does-not-help', Math.max(...verdicts.map(({ v }) => v.gain ?? 0)), proof);
+      else row('does-not-help', Math.max(...verdicts.map((v) => v.gain ?? 0)), proof);
     }
   }
 
