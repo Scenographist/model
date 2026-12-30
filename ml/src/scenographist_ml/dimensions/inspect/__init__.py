@@ -334,7 +334,12 @@ def summary(info: Inspection) -> str:
     """A plain text alternative for a product inspector or replay transcript."""
     where: Place | World | None
     rows = [info.element]
-    for label, where, unit in (("Plan", info.plan_mm, "mm"), ("Section", info.section_mm, "mm"), ("World", info.world_mm, "mm")):
+    for label, where, unit in (
+        ("Plan", info.plan_mm, "mm"),
+        ("Section", info.section_mm, "mm"),
+        ("World", info.world_mm, "mm"),
+        ("Camera", info.photo_px, "px"),
+    ):
         coords = ", ".join(f"{v:.6g}" for v in where) if where is not None else None
         rows.append(f"{label} {coords} {unit}" if coords is not None else f"{label} unavailable")
     rows.extend(f"Occurrence {s.occurrence} on {s.branch} at {s.metres:g} m" for s in info.route)
