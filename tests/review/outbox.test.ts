@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { DecisionReader } from '../../src/admission/index.ts';
 import { buildBundle } from '../../src/ci/index.ts';
 import { NO_JOBS, ProcessJobs, proveIsolation } from '../../src/execution/index.ts';
 import type { EngineeringReceipt } from '../../src/execution/index.ts';
@@ -7,7 +8,7 @@ import type { ExternalRequest, HumanApproval } from '../../src/orchestration/ind
 import { buildPacket, FakeTransport, MAX_ACTION_MS, Outbox, render } from '../../src/review/index.ts';
 import type { ActionRequest, PacketInput, Proposal } from '../../src/review/index.ts';
 import { recordDigest, sha256 } from '../../src/policy/index.ts';
-import { load, SKIP } from '../admission/helpers.ts';
+import { load, scene, SKIP } from '../admission/helpers.ts';
 import { kit } from '../ci/helpers.ts';
 import { shop, SRC as REAL_SRC, TEST as REAL_TEST } from '../execution/helpers.ts';
 import { bench, GEO, HUMAN, MINUTE } from '../orchestration/helpers.ts';
@@ -189,10 +190,20 @@ describe('the whole path', { skip: SKIP || (isolated ? false : 'no strict sandbo
     const { receipt, patch } = await shop1.engineering.submit(shop1.submission({ writer: GEO }));
     assert.equal(receipt.outcome, 'verified');
     const ci = await kit(shop1.repo.head);
-    const delivery = await ci.deliver(ci.good());
-    const baseCi = buildBundle(ci.ci, ci.input(delivery.digests, [delivery.root], { synthetic: true }));
-    assert.equal(baseCi.conclusion, 'synthetic');
-    const trusted = { ...TRUST, receipt: (x: string) => shop1.engineering.issued(x), ci: (x: string) => x === baseCi.digest };
+    const evidence = ci.good();
+    const delivery = await ci.deliver(evidence);
+    const authority = await scene();
+    const rights = { retrieval: 'denied', evaluation: 'granted', 'repair-guidance': 'denied', training: 'denied' } as const;
+    const members = evidence.flatMap(({ members }) => Object.values(members)) as Parameters<typeof authority.admit>[1][];
+    const decisions = members.map((m) => authority.admit(m.schema.includes('browser') ? 'browser-receipt' : 'test-events', m, rights).decision);
+    const reader = new DecisionReader(authority.options);
+    const ciInput = ci.input(delivery.digests, [delivery.root], {}, {
+      admission: (kind, record) => reader.checkRecord(kind, record, authority.scope({ purpose: 'evaluation', testedSha: shop1.repo.head })),
+    });
+    const baseCi = buildBundle(ci.ci, ciInput);
+    assert.equal(baseCi.conclusion, 'independently-verified');
+    let currentCi = baseCi;
+    const trusted = { ...TRUST, receipt: (x: string) => shop1.engineering.issued(x), ci: (x: string) => x === currentCi.digest };
     const d = await desk(patch!.toString(), () => receipt, shop1.repo.head, { baseCi, trusted });
     const { digest: _, ...body } = receipt;
     const copy = { ...body, taskId: 'units-9' };
@@ -200,6 +211,17 @@ describe('the whole path', { skip: SKIP || (isolated ? false : 'no strict sandbo
     assert.deepEqual([d.packet.state, d.packet.blockers, d.packet.files.map((f) => f.path)], ['ready-for-owner', [], [REAL_SRC, REAL_TEST]]);
     const p = d.propose();
     assert.equal(reasonOf(d.outbox.send(d.lease, p, d.patch, d.approve(p))), 'sent');
+
+    const withdrawn = await desk(patch!.toString(), () => receipt, shop1.repo.head, { baseCi, trusted });
+    const held = withdrawn.propose(), approval = withdrawn.approve(held);
+    assert.equal(reasonOf(withdrawn.outbox.send(withdrawn.lease, held, withdrawn.patch, withdrawn.approve(held, { approver: GEO }))), 'approver-not-separate');
+    authority.revoke(decisions[0]!);
+    currentCi = buildBundle(ci.ci, ciInput);
+    assert.ok(currentCi.checks.some(({ problems }) => problems.includes('admission-revoked')));
+    withdrawn.s.input = { ...withdrawn.s.input, baseCi: currentCi };
+    assert.ok(buildPacket(withdrawn.s.input).blockers.includes('ci-incomplete'));
+    assert.equal(reasonOf(withdrawn.outbox.send(withdrawn.lease, held, withdrawn.patch, approval)), 'evidence-changed');
+    assert.deepEqual(withdrawn.transport.sent, []);
 
     const without = await shop({ jobs: NO_JOBS });
     const refused = await without.engineering.submit(without.submission({ writer: GEO }));
