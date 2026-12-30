@@ -403,3 +403,14 @@ def test_sixty_cases_written_without_the_rules() -> None:
     # Both hold back something that could go ahead. x27 wants sound before film, which the product's plan has the other
     # way round. x45 gives its length in minutes, and the rules read seconds.
     assert wrong == {"x27": ("PROCEED", "REFUSE"), "x45": ("PROCEED", "ASK")}
+
+
+def test_parity_metric_reports_the_replayed_product_instead_of_the_old_merge_status() -> None:
+    scenes = rp.read_scenes()
+    mine = {"schema": rp.READER, "reader": "model", "scenes": {}, "plans": {}}
+    candidate = rp.parity(mine, {**mine, "reader": "product-fixture"})
+    metric = rp.capabilities(scenes, candidate)[-1]
+    assert metric == {"metric": "parity with the product", "status": "computed", "reader": "product-fixture", "result": "same"}
+    blocked = rp.parity(mine, {**mine, "plans": None})
+    assert rp.capabilities(scenes, blocked)[-1]["missing"] == "this product has no plan format"
+    assert rp.parity(mine, None)["missing"] == "an immutable Product reader replay"

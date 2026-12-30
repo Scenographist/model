@@ -32,9 +32,9 @@ Hidden and reachable are computed with fractions, not written down. The body is 
 
 ## The plan belongs to the product
 
-The plan format is the one of the open pull request Scenographist/scenographist#1480 (`shared/generation-plan.ts`, `scenographist.generation-plan/v1`). It is read here and not defined here. The formats `sceno.model.request-plan-*` hold scenes, cases, labels, answers and reports of this evaluation. The product should not take them over.
+The plan format comes from merged Product pull request Scenographist/scenographist#1480 (`shared/generation-plan.ts`, `scenographist.generation-plan/v1`). It is read here and not defined here. The formats `sceno.model.request-plan-*` hold scenes, cases, labels, answers and reports of this evaluation. The product should not take them over.
 
-That pull request is not merged. The pinned product and its main branch have no plan format, so **parity is `blocked`**. The comparison is ready:
+Product main at `17b573409847dc2ae2caa032d9b2bea22985da61` matched both frozen scenes and 49 plan digests, step seeds and quotable lists. The supported pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f` matched the scene bytes and lacks the plan module. Parity at the supported pin remains blocked. Reproduce the comparison with:
 
 ```bash
 cd ml && uv run --locked python -m scenographist_ml.evaluation.request_plan --plans > ../plans.json
@@ -48,7 +48,7 @@ node bin/run.mjs scripts/plan-parity.ts <clone> <commit> plans.json > product.js
 cd ml && uv run --locked python -m scenographist_ml.evaluation.request_plan --reader ../product.json
 ```
 
-The script reads the product's code from Git objects at that commit and gives it the same scene bytes. Other bytes are refused, not compared. Tried on 27 December 2026 with the unmerged head `f8fcf37`: both scenes and all 49 plans have the same digests, seeds and steps that may be priced. That is a first sign, not parity: the code can still change.
+The script reads the product's code from Git objects at that commit and gives it the same scene bytes. Other bytes are refused, not compared. Use a separate receipt for each Product revision. These checks cover structured, public development inputs and retain the existing independent-review requirement.
 
 ## Results
 
@@ -118,7 +118,7 @@ It starts nothing itself. The files in a replay are made-up digests. "Started wr
 | Room reconstruction | blocked: nothing is admitted, and real images need approved rights (scenographist#1252) |
 | Geometry of a conditioned image | blocked: needs registered depth and object images (#292) |
 | Moves checked again after the choice | blocked: needs stable operation IDs (#290) |
-| Parity with the product | blocked: #1480 is not merged |
+| Parity with the product | matches on current Product main; supported pin lacks the plan module |
 
 The plan format has no step for an interaction or a cue. So a request for either is refused as `unsupported-output`, even though the scene can store cues.
 
