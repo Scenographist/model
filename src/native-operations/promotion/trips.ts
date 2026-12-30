@@ -51,6 +51,7 @@ export class Trips implements TripStore {
   readonly #serving = new Map<string, Promise<void>>();
   /** The write of each trip of this process. Whoever comes second waits for the same one, and learns of the same failure. */
   readonly #written = new Map<string, Promise<void>>();
+  readonly #resetting = new Set<string>();
   #latest: number;
   private constructor(log: ChainedLog<Event> | null, clock: Clock, state: ReturnType<typeof read>) { this.#log = log; this.#clock = clock; this.#trips = state.trips; this.#latest = state.latest; }
 
@@ -93,11 +94,15 @@ export class Trips implements TripStore {
     if (!trip) throw new Refusal('RESET_REFUSED', 'there is no such trip');
     const denials = by.resetDenials(signed, capability, trip.id);
     if (denials.length) throw new Refusal('RESET_REFUSED', denials.map((d) => d.code));
-    await this.#write({ event: 'reset', capability, trip: trip.id, resetSha256: digestJson(signed.document) });
-    // The next native answer has to be announced again.
-    this.#serving.delete(capability);
-    this.#trips.delete(capability);
-    this.#written.delete(capability);
+    if (this.#resetting.has(capability)) throw new Refusal('RESET_REFUSED', 'a reset for this capability is already being recorded');
+    this.#resetting.add(capability);
+    try {
+      await this.#write({ event: 'reset', capability, trip: trip.id, resetSha256: digestJson(signed.document) });
+      // The next native answer has to be announced again.
+      this.#serving.delete(capability);
+      this.#trips.delete(capability);
+      this.#written.delete(capability);
+    } finally { this.#resetting.delete(capability); }
   }
   /** Only an end like this one says that nothing was found and lost. */
   async close(): Promise<void> {

@@ -761,6 +761,22 @@
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
+   "file": "tests/native/layout-coverage.test.ts",
+   "tests": [
+    "no layout breaks a rule, no proof denies a place, and two passes give the scores of one"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 341,
+   "status": "ran and passed with everything there, on the branch of #341, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/layout-roundtrip.test.ts",
    "tests": [
     "the solver finds what a count by hand finds, and says what it did not prove"
@@ -780,22 +796,6 @@
    "issue": 290,
    "status": "ran and passed with everything there, at pin 0c37690 and at the product's main 5fd3f6a, 27 December 2026",
    "remedy": "build native/ in the job that runs the tests with the product (#220)"
-  },
-  {
-   "file": "tests/native/layout-coverage.test.ts",
-   "tests": [
-    "no layout breaks a rule, no proof denies a place, and two passes give the scores of one"
-   ],
-   "groups": [],
-   "reasons": [
-    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
-   ],
-   "needs": [
-    "native/target/release/sceno-native, or the one in native/target/debug"
-   ],
-   "issue": 341,
-   "status": "ran and passed with everything there, on the branch of #341, 28 December 2026",
-   "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
    "file": "tests/native/layouts.test.ts",
@@ -820,6 +820,39 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/learned-shadow.test.ts",
+   "tests": [
+    "weights written by hand answer over the real channel, and a revoked grant ends them while they are warm"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/"
+   ],
+   "issue": 339,
+   "status": "ran and passed with everything there, 28 December 2026",
+   "remedy": "none for the code; the workflow Product tests has the interpreter"
+  },
+  {
+   "file": "tests/native/operations.test.ts",
+   "tests": [
+    "Rust and TypeScript find the same boxes",
+    "Rust and TypeScript say the same about chosen layouts, and a changed move has no answer"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native"
+   ],
+   "issue": 248,
+   "status": "ran and passed with the program built, 27 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
    "file": "tests/native/plan-facts.test.ts",
    "tests": [
     "a yes or no about a route is never the opposite of what the exact judge says",
@@ -837,23 +870,6 @@
    ],
    "issue": 224,
    "status": "ran and passed with the program built, 28 December 2026",
-   "remedy": "build it with cargo; the workflow Native does that"
-  },
-  {
-   "file": "tests/native/operations.test.ts",
-   "tests": [
-    "Rust and TypeScript find the same boxes",
-    "Rust and TypeScript say the same about chosen layouts, and a changed move has no answer"
-   ],
-   "groups": [],
-   "reasons": [
-    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
-   ],
-   "needs": [
-    "native/target/release/sceno-native"
-   ],
-   "issue": 248,
-   "status": "ran and passed with the program built, 27 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
