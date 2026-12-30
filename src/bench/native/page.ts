@@ -31,16 +31,18 @@ export function page(kept: readonly Kept[]): string {
     const [low, high] = [Math.min(...seen.map((e) => e.value)), Math.max(...seen.map((e) => e.value))].map((v) => Number(v.toPrecision(3)));
     return `${show(seen[0]!.p50, ' ms')} at ${from(seen[0]!.k)}${seen.length > 1 ? `<br><small>${low} to ${high} in ${seen.length} receipts</small>` : ''}`;
   };
-  const section = (kind: string): string => `<h3>${escape(kind)}</h3>${table(['Workload', 'Verdict', 'p50', 'p95', 'Limit', 'Outside the kernel', 'Times faster', 'Memory', 'First answer', 'Earlier p50', 'Why'], now.rows.filter((r) => r.class === kind).map((r) => {
+  const section = (kind: string): string => `<h3>${escape(kind)}</h3>${table(['Workload', 'Timing verdict', 'Evidence', 'p50', 'p95', 'Limit', 'Outside the kernel', 'Times faster', 'Memory', 'First answer', 'Earlier p50', 'Why'], now.rows.filter((r) => r.class === kind).map((r) => {
     const w = now.workloads.find((x) => x.id === r.workload)!, l = w.limits;
-    return [escape(r.workload), badge(TONE[r.verdict], r.verdict), show(r.time.p50, ' ms'), show(r.time.p95, ' ms'), [l.p95Ms && `p95 ${l.p95Ms.value} ms`, l.speedup && `${l.speedup.value} times faster`, l.peakBytes && `${Number((l.peakBytes.value / 1e6).toPrecision(3))} MB`].filter(Boolean).map(escape).join('<br>') || '–',
+    const result = now.receipt.results.find((x) => x.workload === r.workload);
+    const evidence = result?.status === 'ran' && r.verdict !== 'invalid' ? escape(result.evidence) : '–';
+    return [escape(r.workload), badge(TONE[r.verdict], r.verdict), evidence, show(r.time.p50, ' ms'), show(r.time.p95, ' ms'), [l.p95Ms && `p95 ${l.p95Ms.value} ms`, l.speedup && `${l.speedup.value} times faster`, l.peakBytes && `${Number((l.peakBytes.value / 1e6).toPrecision(3))} MB`].filter(Boolean).map(escape).join('<br>') || '–',
       show(r.outsideMs, ' ms'), show(r.speedup, '×'), show(r.peakBytes, ' MB', 1e6), show(r.cold, ' ms'), earlier(r.workload), r.reasons.map(escape).join('<br>') || '–'];
   }), 'Nothing.')}`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Native work, measured</title><style>${CSS}</style></head><body><main>
 <h1>Native work, measured</h1>
 <p class="soft">Newest receipt: ${escape(now.receipt.at.slice(0, 16).replace('T', ' '))} UTC, commit ${from(now)}, ${escape(cpu.state === 'available' ? `${cpu.value.model} with ${cpu.value.logicalCores} cores` : cpu.reason)}. Every number comes from single runs in that file.</p>
-<p>Kinds of work are never added together. “Not met” was fixed before the run and is not softened here. Blocked work has no number. A time says nothing about whether an answer is good.</p>
+<p>Each workload has its own limits. The evidence column identifies fixture timings, which cannot qualify a workload. Blocked work has no number.</p>
 <h2>By kind of work</h2>
 ${[...new Set(now.rows.map((r) => r.class))].map(section).join('\n')}
 <h2>Receipts</h2>

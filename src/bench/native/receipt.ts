@@ -126,13 +126,12 @@ export function manifestOf(receipt: Receipt, manifests: readonly unknown[]): unk
   return manifests.find((m) => checkManifest(m).digest === receipt.manifestSha256) ?? manifests.at(-1);
 }
 
-/** Why a receipt cannot carry the approval of one program for one task, or null. An approval names a receipt by the digest of its file. */
+/** Check the task's benchmark limits and program digest. Eligibility also checks the kind of evidence. */
 export function approvalProblem(manifest: unknown, receipt: Receipt, task: string, programSha256: string): string | null {
   const rows = readReceipt(manifest, receipt), tasks = checkManifest(manifest).manifest.workloads.filter((w) => w.task === task);
   if (!tasks.length) return `no workload measures ${task}`;
   for (const w of tasks) {
     const row = rows.find((r) => r.workload === w.id), result = receipt.results.find((r) => r.workload === w.id);
-    if (result?.status === 'ran' && result.evidence === 'fixture') return `${w.id} was measured with a fixture`;
     if (row?.verdict !== 'met') return `${w.id}: ${row?.verdict ?? 'blocked'}`;
     if (result?.status !== 'ran' || result.program.sha256 !== programSha256) return `${w.id} was measured with another program`;
   }

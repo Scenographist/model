@@ -198,11 +198,12 @@ test('the page keeps kinds apart, compares only the same work, and runs nothing'
   assert.throws(() => page([]), /no receipt/);
 });
 
-test('a fulfilled channel fixture stays out of approval evidence', () => {
-  const task = 'channel.echo', rows = manifest.workloads.filter((w) => w.task === task);
-  assert.ok(rows.length > 0);
-  const proof = receipt(...rows.map((w) => ran(w, { evidence: 'fixture' })));
-  assert.match(approvalProblem(value, proof, task, 'a'.repeat(64)) ?? '', /fixture/);
+test('a fulfilled channel fixture remains visible as fixture evidence', () => {
+  const workload = manifest.workloads.find((w) => w.task === 'channel.echo')!;
+  const proof = receipt(ran(workload, { evidence: 'fixture' }));
+  const html = page([{ file: 'channel.json', receipt: proof, manifest: value }]);
+  const row = html.split('<tr>').find((candidate) => candidate.includes(`>${workload.id}<`))!;
+  assert.match(row, />met<.*<td>fixture<\/td>/);
 });
 
 test('missing memory does not conceal an observed limit miss', () => {
