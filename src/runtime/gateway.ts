@@ -12,6 +12,7 @@ import { activationDenials } from './activation.ts';
 import { type Backend, BACKEND_FAILURES, BackendError, type GenerateRequest, type StopReason, type StreamEvent } from './backend.ts';
 import { type Output, outputSchema, type OutputSpec, parseOutput } from './output.ts';
 import { freeze, IDENTITY_JSON_SCHEMA, type ModelIdentity, type RuntimeProfile, sealProfile } from './profile.ts';
+import { checkObservedInput, checkPromptCount } from './prompt-budget.ts';
 import { type RunRecord, RUN_RECORD_SCHEMA } from './record.ts';
 
 /**
@@ -255,12 +256,13 @@ export class Gateway {
     const startedAt = isoTime(clock);
     let outputText: string | null = null;
     let end: Extract<StreamEvent, { type: 'end' }> | null = null;
+    let verifiedUsage: RunRecord['usage'] = null;
     const record = (outcome: string): RunRecord => ({
       schema: RUN_RECORD_SCHEMA, evidence: this.profile.format === 'fixture' ? 'synthetic' : 'model', run: ++this.#runs, profileDigest: this.profileDigest, productSha: PRODUCT_SHA, identity,
       runtime: { name: runtime.name, version: runtime.version }, seed: sampling.seed, startedAt, wallMs: clock.now() - started,
       budgets: { maxOutputTokens, maxWallMs }, promptDigest: sha256(prompt), promptBytes: Buffer.byteLength(prompt),
       outputSchemaDigest: schemaDigest, outputDigest: outputText === null ? null : sha256(outputText),
-      outputBytes: outputText === null ? 0 : Buffer.byteLength(outputText), stopReason: end?.stopReason ?? null, usage: end?.usage ?? null, outcome,
+      outputBytes: outputText === null ? 0 : Buffer.byteLength(outputText), stopReason: end?.stopReason ?? null, usage: verifiedUsage, outcome,
     });
 
     this.#enter('generating');
@@ -274,9 +276,7 @@ export class Gateway {
     try {
       await this.#bounded(async (signal) => {
         const inputTokens = await this.#call(() => backend.countTokens(prompt, signal), 'BACKEND_FAILED');
-        if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || (inputTokens === 0 && prompt !== '')) throw new Refusal('PROTOCOL_ERROR', 'the backend returned an unusable token count');
-        if (maxInputTokens !== undefined && inputTokens > maxInputTokens) throw new Refusal('INPUT_BUDGET_EXCEEDED', `${inputTokens} input tokens; the budget is ${maxInputTokens}`);
-        if (inputTokens + maxOutputTokens > identity.contextTokens) throw new Refusal('CONTEXT_EXCEEDED', `${inputTokens} input and ${maxOutputTokens} output tokens exceed the ${identity.contextTokens} token context`);
+        checkPromptCount(inputTokens, prompt === '', { contextTokens: identity.contextTokens, maxInputTokens, maxOutputTokens });
         signal.throwIfAborted();
         this.#requireAuthority(); // counting took time, and the grant may have been revoked meanwhile
         if (this.#options.grant instanceof NativeAdmission) this.#options.grant.spend();
@@ -311,6 +311,8 @@ export class Gateway {
         if (usage.inputTokens === 0 && prompt !== '') throw new Refusal('PROTOCOL_ERROR', 'the backend reported no tokens for a non-empty prompt');
         if (sampling.stop.some((s) => text.includes(s))) throw new Refusal('PROTOCOL_ERROR', 'the backend ran past a stop string');
         if (usage.inputTokens + usage.outputTokens > identity.contextTokens) throw new Refusal('CONTEXT_EXCEEDED', 'the reported usage is over the context limit');
+        checkObservedInput(inputTokens, usage.inputTokens);
+        verifiedUsage = usage;
         outputText = text;
       }, maxWallMs, 'WALL_BUDGET_EXCEEDED', controller);
 
