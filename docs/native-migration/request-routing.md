@@ -71,6 +71,7 @@ Both ask back for much that a person finds clear, such as "Take the red chair 1 
 A request may go on to the [offline preview](design-replay.md) only if all of this holds:
 
 - Both read a change, and it is the same one.
+- Both edits match the independently authored expectation for the fixture. The harness stops a shared wrong amount before it calls Product's preview validation.
 - It names only what is in the scene and isn't locked, and the selection is still there.
 - The planner would be given exactly this change, and no rule gets lost on the way.
 - The product's own rules for scenes take the change, and take it back.
@@ -113,3 +114,9 @@ node bin/run-tests.mjs tests/integration/request-routing/parity.test.ts
 Exit code 3 means that something is missing. A disagreement is a finding and ends with 0. A change to the reader makes the report old, and its tests say so: run it again and look at what is different.
 
 To go back, revert the commits. Nothing else uses any of this.
+
+## Current Product replay
+
+At Product `17b573409847dc2ae2caa032d9b2bea22985da61`, the same 54 frozen written briefs had 22 exact Product outcomes and 17 exact Model outcomes. The Product router returned five false proceeds (`r15`, `r21`, `r24`, `r26`, `r36`). Two are new relative to the separately recorded candidate. `r15` offers a material change to the locked arch. `r26` offers the throne move and omits the requested table turn. The first requires honoring the lock before offering an edit. The second requires preserving both operations or asking a question. Neither is eligible for preview.
+
+Four of the twelve plain controls were eligible for offline preview. Zero of the 54 written briefs were eligible. The replay stopped 69/69 changed inputs and the added joint-disagreement control stops before Product validation. Provider and environment calls remained at zero. Measured routing p95 was 0.53 ms for Product and 1.62 ms for Model on this shared Linux CPU. The supported pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f` still lacked the router. For reproduction, use the same command above with `--product 17b573409847dc2ae2caa032d9b2bea22985da61 --out <receipt>`.

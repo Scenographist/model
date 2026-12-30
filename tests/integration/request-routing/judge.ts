@@ -50,6 +50,9 @@ export async function stops(p: Pair, product: Pick<Product, 'tried' | 'planDiges
   if (m.outcome !== 'edit') out.push(`the model reader says ${m.outcome}`);
   if (a.edit && m.edit) {
     if (!sameEdit(a.edit, m.edit)) out.push('the edits differ');
+    if (c.expect.outcome !== 'edit' || !c.expect.edit || !sameEdit(c.expect.edit, a.edit) || !sameEdit(c.expect.edit, m.edit)) {
+      out.push('the edit does not satisfy the authored expectation');
+    }
     if (unknownIds(a, world).length || unknownIds(m, world).length) out.push('a target is not in the scene');
     if ([...targets(a.edit), ...targets(m.edit)].some((i) => world?.objects.find((o) => o.id === i)?.locked)) out.push('a target is locked');
     if (m.rules.length || p.model.edit?.unsaid?.length) out.push('the model reader also read a rule that the edit does not carry');

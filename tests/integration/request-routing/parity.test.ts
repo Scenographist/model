@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { digestJson } from '../../../src/core/digest.ts';
 import { SyntheticRepo } from '../../product/support.ts';
 import { bound, changes, falseProceed, fields, type Pair, right, stops } from './judge.ts';
-import { type Case, type ModelAnswer, OUTCOMES, type Seen, seenModel, seenProduct, topic } from './observe.ts';
+import { type Case, type ModelAnswer, type Op, OUTCOMES, type Seen, seenModel, seenProduct, topic } from './observe.ts';
 import { FILES, missingAt, openProduct, type Plan, type Product, type ProductAnswer } from './product.ts';
 import { cases, casesOf, pairsOf, problems, RECORDED, type Report, stable, worldOf } from './report.ts';
 
@@ -46,6 +46,21 @@ test('only the same edit from both goes on', async () => {
   for (const id of on) assert.equal(find(id).case.expect.outcome, 'edit');
   // Nothing that needs a question, is refused or can't be made goes on, whoever of the two noticed it.
   for (const p of pairs.filter((x) => x.case.expect.outcome !== 'edit')) assert.ok((await stops(p, own)).length, p.case.id);
+});
+test('agreement on a different amount does not pass the authored preview check', async () => {
+  const good = find('p02');
+  const product = good.product.result;
+  assert.equal(product.kind, 'edit');
+  if (product.kind !== 'edit') throw new Error('fixture needs a written edit');
+  const wrong = { type: 'move', id: 'o-throne', position: { x: 0.6, y: 0.75, z: -3 } } satisfies Op;
+  const pair = rebound({
+    ...good,
+    product: { ...good.product, result: { ...product, call: { ...product.call, input: { id: wrong.id, position: wrong.position } } } },
+    model: { ...good.model, meaning: { moves: { 'o-throne': [0.6, 0, 0] } }, edit: { ...good.model.edit, ops: [wrong] } },
+  });
+  let previews = 0;
+  assert.match((await stops(pair, { ...own, tried: () => { previews += 1; return null; } })).join(), /authored expectation/);
+  assert.equal(previews, 0);
 });
 test('every later change is noticed', async () => {
   const all = await changes(pairs, own as Product), kinds = new Set(all.map((c) => c.what));
