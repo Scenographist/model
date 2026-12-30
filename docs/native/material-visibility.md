@@ -41,7 +41,7 @@ What leaves the answer open is named in `why`:
 | `shape-not-known` | its box is no measurement, or sheared |
 | `withheld` | its material may not be seen by this reader |
 
-If anything was left out for the reader, `complete` is false and the best answer is `unknown`. The two `ends` are who looks and what is looked at; their own boxes hide nothing. Objects that are not shown or have no size are not on a line, as in `on-line`.
+If anything was left out for the reader, `complete` is false. A confirmed opaque blocker can still establish `occluded`. Otherwise the result is `unknown`. The two `ends` are who looks and what is looked at; their own boxes hide nothing. Objects that are not shown or have no size are not on a line, as in `on-line`.
 
 ## Limits
 
@@ -69,3 +69,48 @@ Xeon 2.10 GHz, one thread, release build, 28 December 2026.
 | 100,000 | not measured | not measured | 167 ms | 229 ms |
 
 The first two columns are 5,000 random lines through rows of panes, 9.7 and 17.2 boxes named per line, each asked alone. They come from a small program with a counting allocator that is not in the repository, because `unsafe` is forbidden here. The last two come from `cargo run --release --example measure_scene -- <objects>`, with one statement per object.
+
+### Session 12 replay
+
+On an AMD EPYC 9V74 cloud host, a single process measured 1,000 individual rays after 100 warm-ups through a grid of rotated panes. Each ray was asked of both kernels over the same fixture. Optical statements used one shared material, with a different policy for the question from the one measured in the historical table. A counting allocator in the isolated benchmark recorded allocation and reallocation calls and requested bytes during each query. The count excludes fixture setup. Process peak RSS includes fixture setup. These observations of both profiles include cloud scheduling noise.
+
+| Build and objects | `on-line` p50 / p95 (µs) | `scene.sight` p50 / p95 (µs) | `on-line` calls / bytes per ray | `scene.sight` calls / bytes per ray | Peak RSS (KiB), old / new |
+|---|---:|---:|---:|---:|---:|
+| Debug, 500 | 137.06 / 728.46 | 130.70 / 634.74 | 10.18 / 389 | 7.65 / 832 | 3,004 / 2,908 |
+| Debug, 10,000 | 3,499.91 / 30,738.94 | 5,242.73 / 29,591.77 | 15.71 / 680 | 12.86 / 1,202 | 10,292 / 10,288 |
+| Release, 500 | 4.97 / 14.42 | 5.34 / 15.46 | 10.18 / 389 | 7.65 / 832 | 2,248 / 2,244 |
+| Release, 10,000 | 64.18 / 274.01 | 78.15 / 307.49 | 15.71 / 680 | 12.86 / 1,202 | 9,504 / 9,516 |
+
+The optical witness requested fewer allocations and more total allocated bytes per ray on this fixture. The test binary source hash was `282e0a2e2eb7caeb1a33801842e3e75a2b978ef4b8493fcfe762618505dfcbe8`, linked against the Rust crates at the optical feature revision. The tracked `measure_scene` example above reproduces the separate batch timing.
+
+
+## The curriculum
+
+The rooms of `contracts/evaluation/domain-curriculum` (#331) say "clear glass" and mean it, and say of everything else that it hides. `curriculum/glass.py` turns that into statements and asks again about every line of sight of every edit. Its generator is the author there. **In a product scene the same words would prove nothing.**
+
+Of 5,922 edits:
+
+| Hard rules | Label | Rules with the native answer | Edits |
+|---|---|---|---|
+| refused | refused | refused | 4,220 |
+| allowed | allowed | allowed | 1,627 |
+| refused | allowed | **allowed** | **68** |
+| allowed | allowed | unknown | 4 |
+| refused | refused | unknown | 3 |
+
+- All 68 differences have one reason: fractions show nothing but clear things on the line. The hard rules were wrong, the labels right.
+- In all 48 glass twins the right edit was refused and is allowed now.
+- The 4: the line runs exactly along a side. The 3: the far end is inside something solid. Unknown is not allowed.
+- Nothing is allowed that the labels forbid.
+- Without statements, all 2,334 lines with something on them are unknown, and none is certified.
+- Each of the 168 clear things on a line stops a body of 10 cm that is sent the same way.
+
+The planner's hard rules in `data/scene.py` are not changed here, and neither are the labels. To let the planner use this answer is a decision of its own: a scene has to say what is clear first.
+
+```sh
+cd ml
+SCENO_NATIVE=../native/target/release/sceno-native uv run --locked pytest tests/curriculum
+uv run --locked sceno-ml glass-ledger --root .. --solver ../native/target/release/sceno-native --solver-sha256 <digest of it> --check
+```
+
+The second takes 35 s with four processes. The tests that need the program are skipped without `SCENO_NATIVE`.
