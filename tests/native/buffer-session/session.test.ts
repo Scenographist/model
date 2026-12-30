@@ -46,6 +46,11 @@ const raw = (name: string, version: number, input: unknown, change: Partial<Scop
   return { caller: { accountId: s.accountId, projectId: s.projectId }, scene: s.scene, capability: { name, version }, profile: { id: 'kernel', revision: '1', sha256: '0'.repeat(64) }, budget: { maxWallMs: 5000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 26 }, input: { ...schema, text: JSON.stringify(input) }, output: schema };
 };
 const things = async (w: NativeWorker, change: Partial<Scope> = {}): Promise<number> => (JSON.parse((await w.ask(raw('buffers.held', 1, {}, change))).response.output!.text) as { things: number }).things;
+const latch = () => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  return { wait, release };
+};
 
 test('a mesh is sent once, and every answer is the counted one', native, async () => {
   const { session } = made(), buffer = session.freeze(scope(), 'mesh', mesh());
@@ -158,6 +163,38 @@ test('a new process knows no old handle, and gets the geometry once more', nativ
   assert.deepEqual(counted(await session.ask(buffer, 'mesh.topology')), right());
   assert.deepEqual([now.starts, session.counts.sentAgain, session.counts.asked], [2, 1, 2], 'the old handle is not even tried');
   assert.notEqual(now.worker, old);
+
+  const worker = now.worker!, ask = worker.ask;
+  const accepted = latch(), proceed = latch();
+  worker.ask = async (input) => {
+    const reply = await ask.call(worker, input);
+    if (input.capability.name === 'buffers.hold') {
+      accepted.release();
+      await proceed.wait;
+    }
+    return reply;
+  };
+  const pending = session.freeze(scope(), 'mesh', mesh(7, 1));
+  const refused = assert.rejects(session.ask(pending, 'mesh.topology'), { code: 'NOT_AUTHORIZED' });
+  await accepted.wait;
+  const released = session.release(pending);
+  proceed.release();
+  await Promise.all([refused, released]);
+  assert.equal(await things(worker), 1, 'release waits for the in-flight intake and frees its geometry only');
+
+  const starting = latch(), started = latch();
+  const fresh = made({ start: async (spec) => {
+    starting.release();
+    await started.wait;
+    return NativeWorker.start(spec);
+  } }).session;
+  const queued = fresh.freeze(scope(), 'mesh', mesh());
+  const declined = assert.rejects(fresh.ask(queued, 'mesh.topology'), { code: 'NOT_AUTHORIZED' });
+  await starting.wait;
+  await fresh.release(queued);
+  started.release();
+  await declined;
+  assert.equal(fresh.counts.geometryBytes, 0, 'a release during startup prevents intake');
 });
 
 test('rights that go back are no rights: neither here, nor in a new process, nor after a withdrawal', native, async () => {

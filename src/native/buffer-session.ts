@@ -76,6 +76,7 @@ export class BufferSession {
   readonly #epochs = new Map<string, number>();
   #bytes = 0;
   #worker: NativeWorker | null = null;
+  #intake: HeldBuffer | null = null;
   #last: Promise<unknown> = Promise.resolve();
   #waiting = 0;
   #closed = false;
@@ -94,14 +95,14 @@ export class BufferSession {
     if (this.#closed) throw new Refusal('SESSION_CLOSED', 'the session was closed');
     const known: readonly string[] = HELD[kind], own = [...new Set(capabilities)].sort();
     if (!own.length || own.some((c) => !known.includes(c))) throw new Refusal('CAPABILITY_MISSING', `${kind} can be asked with ${known.join(', ')}`);
+    if (tensors.length > LIMITS.buffers || tensors.some((t) => t.name.length > 64 || t.shape.length !== 1)) {
+      throw new Refusal('BUFFER_MISMATCH', 'held geometry requires bounded native columns');
+    }
     const bytes = size(tensors);
     const maxBuffers = Math.min(this.#o.maxBuffers ?? MAX_SOURCE_BUFFERS, MAX_SOURCE_BUFFERS);
     const maxBytes = Math.min(this.#o.maxBytes ?? MAX_SOURCE_BYTES, MAX_SOURCE_BYTES);
     if (!(this.#kept.size < maxBuffers && this.#bytes + bytes <= maxBytes)) {
       throw new Refusal('LIMIT_EXCEEDED', 'the session keeps no more geometry; release some first');
-    }
-    if (tensors.length > LIMITS.buffers || tensors.some((t) => t.name.length > 64 || t.shape.length !== 1)) {
-      throw new Refusal('BUFFER_MISMATCH', 'held geometry requires bounded native columns');
     }
     const buffer = new HeldBuffer(scope, kind, own, bytes);
     // Memory changes hands only when a tensor has all of it for itself. Otherwise somebody else would lose theirs.
@@ -128,8 +129,12 @@ export class BufferSession {
 
   /** Lets one geometry go, here and in the process. */
   async release(buffer: HeldBuffer): Promise<void> {
-    const at = this.#forget(buffer);
-    if (at) await this.#tell(buffer.scope, 'buffers.release', { handle: at.handle }, at.worker);
+    const kept = this.#forget(buffer);
+    if (!kept || (!kept.at && this.#intake !== buffer)) return;
+    await this.#tell(buffer.scope, 'buffers.release', () => {
+      const { at } = kept;
+      return at && { worker: at.worker, input: { handle: at.handle } };
+    });
   }
   /**
    * Ends everything of a project at once, also when its epoch did not change: what is kept here, what runs, and what the process holds.
@@ -142,7 +147,8 @@ export class BufferSession {
     for (const b of [...this.#kept.keys()]) if (its(b.scope)) this.#forget(b);
     for (const r of this.#running) if (its(r.scope)) r.stop.abort(new Refusal('NOT_AUTHORIZED', 'the right to this answer was withdrawn'));
     // Also when nothing is kept here: a question that was cancelled may have left something in the process.
-    if (this.#worker) await this.#tell({ accountId, projectId, scene: null }, 'buffers.withdraw', { epoch }, this.#worker);
+    const worker = this.#worker;
+    if (worker) await this.#tell({ accountId, projectId, scene: null }, 'buffers.withdraw', () => ({ worker, input: { epoch } }));
   }
   async close(): Promise<void> {
     this.#closed = true;
@@ -152,23 +158,28 @@ export class BufferSession {
     await this.#worker?.close();
   }
 
-  #forget(buffer: HeldBuffer): Kept['at'] {
+  #forget(buffer: HeldBuffer): Kept | undefined {
     const kept = this.#kept.get(buffer);
-    if (!kept) return null;
+    if (!kept) return;
     this.#kept.delete(buffer);
     this.#bytes -= buffer.bytes;
-    return kept.at;
+    return kept;
   }
   /** After whatever runs. A process that has ended holds nothing, so there is nobody to tell. */
-  async #tell(scope: Whose, name: string, input: unknown, worker: NativeWorker): Promise<void> {
+  async #tell(scope: Whose, name: string, target: () => { worker: NativeWorker; input: unknown } | null): Promise<void> {
     const told = this.#last.then(async () => {
-      if (worker.problem) return;
-      const { response, tensors } = await worker.ask(this.#request(scope, { name, version: 1 }, input, []));
-      const released: unknown = response.output && JSON.parse(response.output.text)?.released;
-      if (response.status !== 'completed' || tensors.length || typeof released !== 'number' || !Number.isSafeInteger(released) || released < 0) {
-        throw new Refusal('WORKER_PROTOCOL', 'the process did not confirm the release or withdrawal');
-      }
-    }).catch(() => worker.close());
+      const to = target();
+      if (!to) return;
+      const { worker, input } = to;
+      if (worker.problem) return worker.close();
+      try {
+        const { response, tensors } = await worker.ask(this.#request(scope, { name, version: 1 }, input, []));
+        const released: unknown = response.output && JSON.parse(response.output.text)?.released;
+        if (response.status !== 'completed' || tensors.length || typeof released !== 'number' || !Number.isSafeInteger(released) || released < 0) {
+          throw new Refusal('WORKER_PROTOCOL', 'the process did not confirm the release or withdrawal');
+        }
+      } catch { await worker.close(); }
+    });
     // Later requests also wait for a worker that failed to confirm to end.
     this.#last = told.catch(() => undefined);
     await told;
@@ -213,7 +224,10 @@ export class BufferSession {
     const epoch = this.#epoch(buffer, capability), worker = await this.#process();
     // The process may have thrown it out for something else. Then it is sent once more, and no third time.
     for (const last of [false, true]) {
+      signal.throwIfAborted();
       const at = await this.#hold(buffer, epoch, worker, signal);
+      signal.throwIfAborted();
+      if (!this.#kept.has(buffer)) throw new Refusal('NOT_AUTHORIZED', 'this caller may not have an answer about this');
       const input = { digest: at.digest, epoch, handle: at.handle, purpose: buffer.scope.purpose, steps: 0 };
       this.#counts.asked += 1;
       this.#counts.questionBytes += size(question);
@@ -228,17 +242,23 @@ export class BufferSession {
     throw new Refusal('BUFFER_NOT_HELD', 'the process does not keep it');
   }
   async #hold(buffer: HeldBuffer, epoch: number, worker: NativeWorker, signal: AbortSignal): Promise<NonNullable<Kept['at']>> {
-    const kept = this.#kept.get(buffer) as Kept, { scope, kind, capabilities, bytes } = buffer;
+    const kept = this.#kept.get(buffer), { scope, kind, capabilities, bytes } = buffer;
+    if (!kept) throw new Refusal('NOT_AUTHORIZED', 'this caller may not have an answer about this');
     if (kept.at?.worker === worker && kept.at.epoch === epoch) return kept.at;
     this.#counts[kept.sent ? 'sentAgain' : 'sent'] += 1;
     kept.sent = true;
     this.#counts.geometryBytes += bytes;
-    const { response: r } = await worker.ask(this.#request(scope, { name: 'buffers.hold', version: 1 }, { capabilities, epoch, kind, purpose: scope.purpose, steps: 0 }, kept.tensors, signal));
-    signal.throwIfAborted();
-    if (r.status !== 'completed' || !r.output) throw new Refusal(r.error?.code ?? 'FAILED', r.error?.message ?? 'the process did not keep it');
-    const said = JSON.parse(r.output.text) as { digest?: unknown; handle?: unknown };
-    if (typeof said.digest !== 'string' || typeof said.handle !== 'string') throw new Refusal('WORKER_PROTOCOL', 'the process gave no handle');
-    kept.at = { worker, epoch, handle: said.handle, digest: said.digest };
-    return kept.at;
+    this.#intake = buffer;
+    try {
+      const { response: r } = await worker.ask(this.#request(scope, { name: 'buffers.hold', version: 1 }, { capabilities, epoch, kind, purpose: scope.purpose, steps: 0 }, kept.tensors, signal));
+      if (r.status !== 'completed' || !r.output) {
+        signal.throwIfAborted();
+        throw new Refusal(r.error?.code ?? 'FAILED', r.error?.message ?? 'the process did not keep it');
+      }
+      const said = JSON.parse(r.output.text) as { digest?: unknown; handle?: unknown };
+      if (typeof said.digest !== 'string' || typeof said.handle !== 'string') throw new Refusal('WORKER_PROTOCOL', 'the process gave no handle');
+      kept.at = { worker, epoch, handle: said.handle, digest: said.digest };
+      return kept.at;
+    } finally { this.#intake = null; }
   }
 }
