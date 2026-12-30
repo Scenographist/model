@@ -217,7 +217,10 @@ def propose(
                 if any(w.kind not in {"move", "turn", "protect"} for w in reading.wants):
                     return Decision("manual", "unsupported-step", authored.clauses, c.id)
                 protected.update(name for w in reading.wants if w.kind == "protect" for name in w.ids)
-                request = read_request(reading, world, scope.project, scope.world, 0)
+                changes = tuple(w for w in reading.wants if w.kind != "protect")
+                if not changes:
+                    continue
+                request = read_request(replace(reading, wants=changes), world, scope.project, scope.world, 0)
                 operations.extend(op for candidate in request.task.candidates for op in candidate.ops)
             need(len(operations) <= scope.operation_limit, "DRAFT_BUDGET", "this alternative exceeds the authorized operation count")
             preview = _preview(world, authored.text, operations, protected_walls=walls, protected=protected, label=label)

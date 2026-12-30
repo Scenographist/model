@@ -84,3 +84,15 @@ def test_an_unavailable_alternative_keeps_the_whole_draft() -> None:
     d = draft("creative", "Move the case 1 m along +x.", "en", bound)
     result = propose(d, w, lambda: bound, lambda *_: True, (Alternative("short film", d.clauses[0].id, "Make a video."),))
     assert result.status == "manual" and not result.previews and result.clauses == d.clauses
+
+
+def test_no_other_object_to_protect_preserves_the_single_move() -> None:
+    gallery = geometry("gallery retrofit")
+    case = gallery.scene.by_id()["o-case"]
+    w = replace(gallery, scene=replace(gallery.scene, objects=(case,)), names={}, viewpoints=(), may_change={case.id: gallery.may_change[case.id]},
+                timing=replace(gallery.timing, cues={}))  # fmt: skip
+    bound = scope(w)
+    authored = draft("one-object", "Move the display case 1 m along +x. Change nothing else.", "en", bound)
+    got = propose(authored, w, lambda: bound, lambda *_: True)
+    assert got.status == "preview"
+    assert len(got.previews[0].candidate.ops) == 1
