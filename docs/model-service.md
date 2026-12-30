@@ -36,7 +36,7 @@ No field says "apply". The service has no address, key or binding for the produc
 
 - **Signature.** HMAC-SHA256 over the contract, direction, path, key id, time, nonce and body digest. A bad key, time, nonce or signature all give the same `401`. The response is signed with the request's nonce.
 - **Replay.** A nonce works once. The same request with a new nonce returns the first answer without running again, as long as the same process lives. The same id with other bytes is `REQUEST_ID_REUSED`.
-- **Cancelling.** Only the account that asked can cancel. A cancellation that arrives before its request still counts. When every caller has hung up, the run stops, and the request may be sent again.
+- **Cancelling.** Only the account that asked can cancel. A cancellation that arrives before its request still counts. When every caller has hung up, the service asks the runtime to stop. With a durable claim, reconcile the outcome before submitting new work.
 - **One at a time.** A second request gets `BUSY`. Queues belong to the product.
 - **No fallback.** Another model or revision is `MODEL_NOT_SERVED`. After a protocol error or a timeout the runtime stays down until it is started again: `RUNTIME_DOWN`.
 - **Text is data.** The prompt is one canonical JSON document. Text in a scene cannot add a tool, change the schema or raise a budget, because the service enforces those itself.
@@ -59,9 +59,9 @@ The product then gets one of these, signed, with status 409. Its adapter treats 
 | `ALREADY_COMPLETED` | It was answered. The answer is not kept | If the product has no result, send a new request |
 | `ALREADY_FAILED`, `ALREADY_CANCELLED` | It ended without a result | The same |
 
-A caller that hung up is different: that run is known to have stopped, so the same request may run again, also after a restart.
+A durable claim survives caller disconnect. If the run was cancelled after the caller left, a retry with a fresh nonce returns `OUTCOME_UNKNOWN` and the operator can reconcile it. A completed outcome stays completed if settlement succeeded. The in-memory development fixture still allows a disconnected request to be sent again.
 
-`503 STORE_DOWN` means that a line could not be written, for example because the disk is full. From then on the service takes no work and its health is `down`. An answer that was already made is still given, because it is true.
+`503 STORE_DOWN` means that a line could not be written, for example because the disk is full. From then on the service takes no work and its health is `down`. If settlement could not be confirmed, the service withholds the answer. Reopen the store and reconcile the recorded claim before submitting new work.
 
 **What is in the file.** SHA-256 digests of ids and requests, times and states. No account, id, prompt, scene, answer or key. A digest of an account with a request id can be looked up by somebody who knows both.
 
