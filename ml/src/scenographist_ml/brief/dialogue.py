@@ -209,6 +209,35 @@ def _splice(text: str, edits: tuple[Edit, ...]) -> str:
     return "".join((*out, text[end:]))
 
 
+def _linked_turns(view: Compacted, links: Mapping[str, Link], binding: Binding, mode: Mode) -> list[tuple[str, Link, str]]:
+    """Read the exact authorized user chain for either offline reader, starting with the original brief."""
+    last, users = _user_lines(view)
+    chain: list[tuple[str, Link, str]] = []
+    previous, seq = last, 2**63
+    while True:
+        need(len(chain) < 5, "CHAIN_TOO_LONG", "restate the current draft")
+        link, row = links.get(previous), users.get(previous)
+        if link is None or row is None:
+            need(chain, "UNVERIFIED_TURN", "the current user line is missing")
+            if mode == "compressed" and any(
+                item.get("id") == previous and item.get("part") == "turns" and item.get("reason") == "budget"
+                for item in view.manifest["leftOut"]
+                if isinstance(item, dict)
+            ):
+                raise Refusal("SESSION_BUDGET", "the earlier user line did not fit")
+            raise Refusal("MISSING_ANCHOR", "restate the draft this follow-up refers to")
+        text, sha, number = row
+        need(sha == link.sha256 and number < seq, "UNVERIFIED_TURN", "the link does not name this user line")
+        need(link.binding == binding, "STALE_BINDING", "the current authority differs from the original draft")
+        chain.append((previous, link, text))
+        if link.action == "brief":
+            need(link.previous is None, "UNVERIFIED_TURN", "a new brief has no predecessor")
+            return list(reversed(chain))
+        if link.previous is None:
+            raise Refusal("MISSING_ANCHOR", "restate the draft this follow-up refers to")
+        previous, seq = link.previous, number
+
+
 def resolve(
     projection: Projection,
     links: Mapping[str, Link],
@@ -242,38 +271,12 @@ def resolve(
             allowed=allowed, origin=projection.origin, corrected=projection.corrected,
         )  # fmt: skip
         used = view.tokens
-        last, users = _user_lines(view)
-        chain: list[tuple[str, Link, str]] = []
-        previous, seq = last, 2**63
-        while previous is not None:
-            need(len(chain) < 5, "CHAIN_TOO_LONG", "restate the current draft")
-            link, row = links.get(previous), users.get(previous)
-            if link is None or row is None:
-                if not chain:
-                    return Result("refuse", "UNVERIFIED_TURN", tokens=used)
-                if mode == "compressed" and any(
-                    item.get("id") == previous and item.get("part") == "turns" and item.get("reason") == "budget"
-                    for item in view.manifest["leftOut"]
-                    if isinstance(item, dict)
-                ):
-                    return Result("refuse", "SESSION_BUDGET", tokens=used)
-                return Result("ask", "MISSING_ANCHOR", tokens=used)
-            text, sha, number = row
-            need(sha == link.sha256 and number < seq, "UNVERIFIED_TURN", "the link does not name this user line")
-            need(link.binding == binding, "STALE_BINDING", "the current authority differs from the original draft")
-            chain.append((previous, link, text))
-            if link.action == "brief":
-                need(link.previous is None, "UNVERIFIED_TURN", "a new brief has no predecessor")
-                break
-            if link.previous is None:
-                return Result("ask", "MISSING_ANCHOR", tokens=used)
-            previous, seq = link.previous, number
-
-        start, first, text = chain.pop()
+        (start, first, text), *chain = _linked_turns(view, links, binding, mode)
+        last = chain[-1][0] if chain else start
         reading = ground(text, binding.locale, world)
         steps = [Step(start, first.sha256)]
         restored: Reading | None = None
-        for turn, link, words in reversed(chain):
+        for turn, link, words in chain:
             if link.action == "undo":
                 if fold(words.strip().rstrip(".")) not in _UNDO or restored is None or turn != last:
                     return Result("ask", "UNDO_ANCHOR", tokens=used)
@@ -301,4 +304,4 @@ def resolve(
         fresh()
         return Result(reading.status, reading=reading, binding=binding, steps=tuple(steps), tokens=used)
     except Refusal as exc:
-        return Result("refuse", exc.code, tokens=used)
+        return Result("ask" if exc.code == "MISSING_ANCHOR" else "refuse", exc.code, tokens=used)

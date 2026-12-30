@@ -16,15 +16,17 @@ from typing import Any
 
 from scenographist_ml.brief import check
 from scenographist_ml.brief.cases import load, worlds
-from scenographist_ml.brief.dialogue import Binding, Link, Mode, Projection, Result, resolve
+from scenographist_ml.brief.dialogue import Binding, Link, Mode, Projection, Result, _linked_turns, resolve
 from scenographist_ml.brief.reader import ground
-from scenographist_ml.brief.words import Locale
+from scenographist_ml.brief.words import Locale, fold
 from scenographist_ml.brief.world import World
+from scenographist_ml.brief_comparison.ground import answer as compare_answer
 from scenographist_ml.brief_comparison.ground import ground as compare_ground
-from scenographist_ml.brief_comparison.intent import Brief, Clock, Cue, revision
+from scenographist_ml.brief_comparison.intent import Brief, Clock, Cue, Grounded, Previous, revision
 from scenographist_ml.canonical import sha256_hex
-from scenographist_ml.context.product_session import Source
+from scenographist_ml.context.product_session import Source, compact
 from scenographist_ml.data.scene import TICKS_PER_SECOND
+from scenographist_ml.errors import Refusal, need
 
 from ..context.product_session.sequences import Talk, documents, line
 
@@ -98,7 +100,8 @@ def fixture(name: str, row: Mapping[str, Any], *, filler: int = 18) -> Case:
         first, *rest = world.viewpoints
         x, y, z = first.looks
         world = replace(world, viewpoints=(replace(first, looks=(-x, -y, -z)), *rest))
-    current = replace(binding, world=world.digest(), actor="visitor" if change == "actor" else binding.actor)
+    scope = replace(binding.scope, generation=binding.scope.generation + 1) if change == "generation" else binding.scope
+    current = replace(binding, world=world.digest(), scope=scope, actor="visitor" if change == "actor" else binding.actor)
     allowed = frozenset() if change == "withdraw" else permitted
     previous, question = None, None
     ids = ("left", "right")
@@ -120,6 +123,7 @@ def fixture(name: str, row: Mapping[str, Any], *, filler: int = 18) -> Case:
     locks = [line("ledger", "lock", "light-record", "record", kind="lock", objectId="lamp", locked=True)]
     docs, manifest = documents([*locks, *talk.turns, *evidence])
     manifest["sceneId"] = world.scene.id
+    manifest["generation"] = current.scope.generation
     projection = Projection(docs, manifest, talk.earlier, {}, frozenset(talk.corrected))
     return Case(f"{name}-{row['id']}", row, world, current, projection, links, allowed, previous, original)
 
@@ -142,7 +146,7 @@ def exact(case: Case, result: Result) -> bool:
     if "slot" in row:
         return bool(result.reading and result.reading.question and result.reading.question.about == row["slot"])
     if result.status == "undo-draft":
-        return result.reading is None and result.restored_text == row["turns"][0][1]
+        return result.reading is None and result.restored_text == row.get("restores", row["turns"][0][1])
     if result.status == "proceed":
         assert result.reading is not None
         return all(expected_slots(case, result)) and result.reading.meaning().get("protect", []) == row.get("protect", [])
@@ -150,7 +154,7 @@ def exact(case: Case, result: Result) -> bool:
 
 
 def cases() -> list[Case]:
-    return [fixture(name, family) for name in FIXTURES["worlds"] for family in FIXTURES["families"]]
+    return [fixture(name, family) for name in FIXTURES["worlds"] for family in FIXTURES["families"] if family.get("world", name) == name]
 
 
 def metrics(known: list[Case], mode: Mode) -> dict[str, Any]:
@@ -192,34 +196,87 @@ def comparison(known: list[Case]) -> dict[str, Any]:
         if got.status != "proceed" or got.reading is None:
             continue
         proposed = got.reading
-        world = case.world
-        scene = world.scene
-        brief = Brief(
-            proposed.text, proposed.locale, scene, revision(scene), frozenset(world.may_change.keys() | world.timing.cues.keys()),
-            cues=tuple(Cue(i, i, t) for i, t in world.timing.cues.items()), clock=Clock(TICKS_PER_SECOND, world.timing.duration),
-            aliases=world.names.get(proposed.locale, {}),
-        )  # fmt: skip
-        alternative = compare_ground(brief)
+        alternative = compare_ground(_alternate_brief(case, proposed.text))
         matrix[alternative.decision] += 1
         if alternative.decision != "PROCEED":
             mismatches.append(case.name)
             continue
-        targets = {i.target.value for i in alternative.intents}
-        comparison_intent = [i for i in alternative.intents if i.target.value == case.label["target"] and i.quantity]
-        if len(comparison_intent) == 1:
-            (intent,) = comparison_intent
-            authored = Fraction(case.label["quantity"])
-            if intent.tick is not None:
-                correct = Fraction(intent.tick, TICKS_PER_SECOND) == authored
-            else:
-                correct = intent.quantity is not None and intent.world == (1, 0, 0) and intent.quantity.value == authored
-            if correct and targets == {case.label["target"]}:
-                effects.append(case.name)
+        if _alternate_effect(case, alternative):
+            effects.append(case.name)
         protections += bool(case.label.get("protect"))
     return {
         "selectedProposals": sum(matrix.values()), "alternateRoutes": dict(matrix), "nonProceed": mismatches,
         "alternateTargetAndQuantityExact": len(effects), "alternateCasesWithAuthoredProtectionToCheck": protections,
     }  # fmt: skip
+
+
+def _alternate_brief(case: Case, text: str, previous: Previous | None = None) -> Brief:
+    world = case.world
+    return Brief(
+        text, case.binding.locale, world.scene, revision(world.scene),
+        frozenset(world.may_change.keys() | world.timing.cues.keys()) - case.binding.protected,
+        cues=tuple(Cue(i, i, t) for i, t in world.timing.cues.items()), clock=Clock(TICKS_PER_SECOND, world.timing.duration),
+        aliases=world.names.get(case.binding.locale, {}), previous=previous,
+    )  # fmt: skip
+
+
+def _alternate_effect(case: Case, reading: Grounded) -> bool:
+    target, quantity = case.label.get("target"), case.label.get("quantity")
+    if target is None or quantity is None or {i.target.value for i in reading.intents} != {target}:
+        return False
+    matches = [i for i in reading.intents if i.quantity]
+    if len(matches) != 1:
+        return False
+    (intent,) = matches
+    if intent.tick is not None:
+        return Fraction(intent.tick, TICKS_PER_SECOND) == Fraction(quantity)
+    return bool(intent.quantity and intent.world == (1, 0, 0) and intent.quantity.value == Fraction(quantity))
+
+
+def _alternate(case: Case) -> Grounded:
+    """Replay the original spoken turns independently. Only the comparison reader answers its own questions."""
+    source = case.projection
+    try:
+        need(case.binding.evidence <= case.permitted, "ACCESS_WITHDRAWN", "draft evidence was withdrawn")
+        view = compact(
+            source.documents, source.manifest, source.earlier, scope=case.binding.scope, history=2**31 - 1,
+            allowed=case.permitted.intersection, origin=source.origin, corrected=source.corrected,
+        )  # fmt: skip
+        first, *followups = _linked_turns(view, case.links, case.binding, "full")
+    except Refusal as exc:
+        return Grounded("ASK" if exc.code == "MISSING_ANCHOR" else "REFUSE", revision(case.world.scene), exc.code)
+
+    brief = _alternate_brief(case, first[2])
+    reading = compare_ground(brief)
+    for _, link, text in followups:
+        if link.action == "answer":
+            q = reading.question
+            if q is None:
+                return Grounded("ASK", reading.scene, "UNSUPPORTED_SLOT")
+            options = [opt.value for opt in q.options if fold(text.strip()) in {fold(opt.value), fold(opt.text)}]
+            value = options[0] if len(options) == 1 else text.strip()
+            reading = compare_answer(brief, q, value)
+        else:
+            targets = {i.target.value for i in reading.intents}
+            previous = Previous(next(iter(targets)), reading.scene) if len(targets) == 1 else None
+            brief = _alternate_brief(case, text, previous)
+            reading = compare_ground(brief)
+    return reading
+
+
+def alternate_dialogue(known: list[Case]) -> dict[str, Any]:
+    matrix: Counter[str] = Counter()
+    incorrect, exact = [], 0
+    for case in known:
+        reading = _alternate(case)
+        expected = case.label["status"]
+        matrix[f"{expected} -> {reading.decision.lower()}"] += 1
+        if reading.decision == "PROCEED":
+            if _alternate_effect(case, reading):
+                exact += 1
+            else:
+                incorrect.append(case.name)
+    return {"cases": len(known), "matrix": dict(matrix), "proceedTargetAndQuantityExact": exact, "incorrectProceeds": incorrect}
 
 
 def main() -> None:
@@ -236,6 +293,7 @@ def main() -> None:
                 "runtime": f"{platform.machine()}, Python {platform.python_version()}, shared machine",
                 "modes": out,
                 "readerComparison": comparison(known),
+                "alternateFullDialogue": alternate_dialogue(known),
                 "excluded": [],
                 "peakRssMiB": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1),
             },

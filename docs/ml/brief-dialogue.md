@@ -14,24 +14,24 @@ The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The ses
 
 ## Public development replay
 
-The fixture at `contracts/evaluation/design-dialogue/development.v1.json` has SHA-256 `5aade1d800f6353809ce801f65aaba4084a95de5fe9399d48366b2adc45ad9ac`. There are 75 authored conversations across three synthetic gallery, stage and film scenes, in English and French. Each conversation has two or three linked user turns and 18 unrelated history lines. The labels specify status, exact object, quantity, protected targets and the required clarification where applicable. No cases were excluded from the three context modes.
+The fixture at `contracts/evaluation/design-dialogue/development.v1.json` has SHA-256 `8a385a7276f9e384e162b504df00d1de5bd8e40dc17d849103be220de700552d`. It includes 37 distinct authored scripts and 87 conversations across three synthetic gallery, stage and film scenes, in English and French. Each conversation has two to five linked user turns and 18 unrelated history lines. The labels specify status, exact object, quantity, protected targets and the required clarification where applicable. No cases were excluded from the three context modes.
 
 | Metric | Full authorized context | Compressed | Last turn |
 | --- | ---: | ---: | ---: |
-| Exact decisions and slots | 75/75 | 75/75 | 12/75 |
-| Exact object | 27/27 | 27/27 | 0/27 |
-| Exact quantity or cue time | 27/27 | 27/27 | 0/27 |
+| Exact decisions and slots | 87/87 | 87/87 | 12/87 |
+| Exact object | 33/33 | 33/33 | 0/33 |
+| Exact quantity or cue time | 33/33 | 33/33 | 0/33 |
 | Incorrect edits | 0 | 0 | 0 |
-| Necessary questions | 30 | 30 | 30 |
-| Unnecessary questions on editable cases | 0 | 0 | 27 |
-| Other questions after loss of context | 0 | 0 | 15 |
-| Edits completed in two / three turns | 24 / 3 | 24 / 3 | 0 / 0 |
-| Estimated mean input tokens | 1664 | 423 | 99 |
-| p50 / p95 milliseconds | 2.46 / 3.94 | 2.14 / 3.41 | 1.00 / 1.51 |
+| Necessary questions | 34 | 34 | 34 |
+| Unnecessary questions on editable cases | 0 | 0 | 33 |
+| Other questions after loss of context | 0 | 0 | 17 |
+| Edits completed in two / three / five turns | 29 / 3 / 1 | 29 / 3 / 1 | 0 / 0 / 0 |
+| Estimated mean input tokens | 1677 | 427 | 100 |
+| p50 / p95 milliseconds | 2.38 / 3.32 | 2.13 / 3.02 | 0.86 / 0.97 |
 
-Full and compressed each returned 27 proceeds, 30 questions, 15 refusals and three restored drafts. Last-turn returned 72 questions and three refusals. The mean estimates include three withdrawals refused before forming any projection in each mode. Peak replay process RSS was 22.6 MiB on shared x86-64 Linux, Python 3.13.5. These are CPU replay timings, not Model time to first token.
+Both full and compressed context returned 33 proceeds, 34 questions, 16 refusals and four restored drafts. Last-turn returned 84 questions and three refusals. The mean estimates include three withdrawals refused before forming any projection in each mode. Peak replay process RSS was 23.2 MiB on shared x86-64 Linux, Python 3.13.5. These timings measure the offline resolver. Time to first token requires live inference.
 
-As a separate one-turn comparison, #369 replayed the same 27 authorized, resolved proposal texts and matched the primary target and quantity in all 27. Nine proposals include separately checked author protections. The alternate reader was measured only at the reading boundary. Its results are neither a dialogue benchmark nor authority for edits.
+For the #369 comparison, the same authorized user chains replay independently from original text against its reader and native question and prior-target interfaces. It produced three exact targets and quantities of the 33 expected edits, 20 questions and 64 refusals across the 87 conversations, with zero incorrect proceeds. A separate one-turn comparison on the 33 resolved texts matched the primary target and quantity in every case. Nine of those proposals include author protections checked by the selected adapter. The comparison results are offline evidence and grant no edit authority.
 
 From `ml/`:
 
