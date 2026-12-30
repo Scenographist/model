@@ -12,6 +12,8 @@ The current scope covers rectangular single-level shells with two rectangular ro
 
 The gallery, black-box stage, film set and exhibition stand each have three valid layout graphs on the authored catalogue. Tests exhaust the finite fixture catalogue separately, check the forced single solution, reproduce fixed width and height conflicts, preserve a locked object, check missing dimensions, compare mirrored graph sets and reject a strongly preferred placement that blocks a required route. The pinned product previewed and reversed 12 changed candidates and refused their 12 stale versions. Geometry and untouched fields matched exactly. [Product replay](product-replay.v1.json) [Native answers](native-witnesses.v1.json)
 
+A matched [#233 replay](baseline-comparison.v1.json) gave its existing `wishes/2` planner the same three native-confirmed candidates for each programme and the same position targets expressed as distances to reference markers. Each catalogue used at most 16 placement probes. Both rankings chose the same first option on all four programmes and each first option reached both targets. The #233 baseline applies its own distance and movement weights after candidate generation. This compares ranking on a common legal set and leaves learned ranking and other architectural wishes for separate evaluation.
+
 ## Reproduce
 
 ```sh
@@ -20,6 +22,7 @@ The gallery, black-box stage, film set and exhibition stand each have three vali
 (cd ml && SCENO_NATIVE="$PWD/../native/target/release/sceno-native" uv run --locked pytest tests/design/layouts)
 (cd ml && uv run --locked python -m tests.design.layouts.measure --program ../native/target/release/sceno-native) > /tmp/scene-layout-studies.json
 node bin/run.mjs scripts/architecture-layout-replay.ts /tmp/scene-layout-studies.json
+(cd ml && uv run --locked python -m tests.design.layouts.compare --program ../native/target/release/sceno-native)
 ```
 
 Run the product script with `SCENO_PRODUCT_PATH` and `SCENO_PRODUCT_MODULES` for the supported pin, `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The test suite also has a recorded-native mode for runners without the binary. The recorded mode compares the recorded native responses for exactly the same questions and is separate from the live verification.
@@ -34,6 +37,6 @@ Twenty seeded gallery studies at each size, cap 16. The timed path includes conf
 | 16 | 49.30 / 79.30 ms | 460.00 / 647.22 ms | 28,196 KiB | 28,196 KiB |
 | 64 | 82.07 / 99.94 ms | 671.85 / 778.24 ms | 28,700 KiB | 28,700 KiB |
 
-The baseline worker came from `91258d963e884ae5ed9e6bb8f06328c527a7667f` and had SHA-256 `aca6ca6e8c8c80e1aa1aaf7fde256bdeaba6a424ac421d866439c6087f2f36f4`. The [measurement receipt](measurements.v1.json) records programme digests and seeds. A broader comparison with #233 on representative architectural programmes, geometry imports and asset-aware proposals awaits compatible reviewed inputs. The operating surface here is original, measured synthetic shells.
+The timing worker came from `91258d963e884ae5ed9e6bb8f06328c527a7667f` and had SHA-256 `aca6ca6e8c8c80e1aa1aaf7fde256bdeaba6a424ac421d866439c6087f2f36f4`. The [measurement receipt](measurements.v1.json) records programme digests and seeds. Broader architectural programmes, geometry imports and asset-aware proposals await compatible reviewed inputs. The operating surface here is original, measured synthetic shells.
 
 To roll back, remove the layout-study package, replay script and fixtures. The existing native solver contract and product operation schema are reused directly.
