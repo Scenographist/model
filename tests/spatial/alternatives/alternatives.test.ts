@@ -62,6 +62,19 @@ test('nondominated: hand-made candidates, ties by id, weights only reorder', () 
   assert.deepEqual(rank([goals[0]!, { ...goals[1]!, weight: 10 }], [...all].reverse()).map((x) => x.id), ['r', 's', 'p', 'u']);
 });
 
+test('three near-tied objectives keep their feasible trade-offs in every input order', () => {
+  const goals = ['a', 'b', 'c'].map((id) => ({ ...MOVE, id }));
+  const c = (id: string, a: number, b: number, c: number): Checked => ({ id, moves: [], failures: [], witnesses: [], values: { a, b, c } });
+  // Each feasible candidate is best on one goal and third on another. Their weighted losses tie.
+  const a = c('a', 0, 0.75e-9, 1.5e-9), b = c('b', 1.5e-9, 0, 0.75e-9), c2 = c('c', 0.75e-9, 1.5e-9, 0);
+  const forbidden = { ...c('forbidden', 0, 0, 0), failures: check(problem(), scene(), []).failures };
+  assert.ok(forbidden.failures.length);
+  assert.deepEqual(rank(goals, [a, b, c2]).map((layout) => layout.id), ['a', 'b', 'c']);
+  for (const order of [[a, b, c2, forbidden], [forbidden, c2, a, b], [c2, b, a, forbidden]]) {
+    assert.deepEqual(rank(goals, order).map((layout) => layout.id), ['a', 'b', 'c']);
+  }
+});
+
 test('changed weights reorder the same candidates in a real problem', () => {
   // Two spots pull in opposite directions; both are feasible.
   const goals = (near: number): Goal[] => [{ id: 'west', kind: 'placement', object: 'plinth', at: [1, 3.4], weight: near, scale: 1 }, { ...MOVE, weight: 1 }];
@@ -126,6 +139,23 @@ test('when the original grid misses, the search concentrates on the requested zo
   const p = problem({ budget: 5, limits: [{ id: 'spot', kind: 'zone', object: 'plinth', zone: rect(0.4, 2.7, 1.401, 3.701) }] }), r = findAlternatives(p);
   assert.equal(r.status, 'alternatives');
   for (const a of r.alternatives) assert.deepEqual(check(p, p.scene, a.moves).failures, []);
+});
+
+test('a contact at the requested zone recovers a missed layout', () => {
+  const floor = rect(0, 0, 11, 9), zone = rect(3.25, 5, 6.75, 8.25);
+  const p = problem({
+    scene: scene({ rooms: [{ id: 'room', outline: floor }], portals: [], solids: [
+      solid('box', rect(8.25, 2, 9.25, 3.25)), solid('column', rect(6.25, 3.5, 8, 6), { locked: true }),
+    ] }),
+    freedoms: [{ object: 'box', zone: floor, maxMoveM: 4.25 }], limits: [{ id: 'in', kind: 'zone', object: 'box', zone }], goals: [MOVE], budget: 2000,
+  });
+  const witness = [{ object: 'box', by: [-3, 3] as const }];
+  assert.deepEqual(check(p, p.scene, witness).failures, []);
+  const result = findAlternatives(p);
+  assert.equal(result.status, 'alternatives');
+  assert.deepEqual(result.alternatives[0]?.moves, witness);
+  assert.equal(result.effort!.baseline.feasible, 0);
+  assert.ok(result.effort!.baseline.tried <= p.budget && result.effort!.search.tried <= p.budget);
 });
 
 test('missing scale, stale revision and unknown sizes are not filled in', () => {

@@ -484,12 +484,16 @@ def lists():
                 row[name]['first'] += got[0] == want[0]
                 row[name]['regret'].append(direct[want[0]] - direct[got[0]])
         tracemalloc.start()
-        two_passes(ranker, about, lambda: pieces(rows, spec['chunk']), look)  # noqa: B023
-        peak = tracemalloc.get_traced_memory()[1]
-        tracemalloc.stop()
+        try:
+            measured = two_passes(ranker, about, lambda: pieces(rows, spec['chunk']), look)  # noqa: B023
+            peak = tracemalloc.get_traced_memory()[1]
+            live_allocations = len(tracemalloc.take_snapshot().traces)
+            assert ordered(measured) == ordered(twice)
+        finally:
+            tracemalloc.stop()
         for name in ('chunkWinners', 'shortlist'):
             row[name]['regret'] = {'p50': round(at(row[name]['regret'], 0.5), 6), 'max': round(max(row[name]['regret']), 6)}
-        row.update(onePassMs={'p50': round(at(once, 0.5), 2), 'p95': round(at(once, 0.95), 2)}, twoPassesMs={'p50': round(at(ms, 0.5), 2), 'p95': round(at(ms, 0.95), 2)}, twoPassesPeakBytes=peak, listBytes=len(canonical([c.to_json() for c in edits]).encode()))
+        row.update(onePassMs={'p50': round(at(once, 0.5), 2), 'p95': round(at(once, 0.95), 2)}, twoPassesMs={'p50': round(at(ms, 0.5), 2), 'p95': round(at(ms, 0.95), 2)}, twoPassesPeakBytes=peak, twoPassesLiveAllocations=live_allocations, listBytes=len(canonical([c.to_json() for c in edits]).encode()))
         out.append(row)
     return out, edge_cases(task)
 

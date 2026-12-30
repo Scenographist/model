@@ -55,6 +55,20 @@ fn rooms(door: f64) -> PlanInput {
     }
 }
 const BODY: Footprint = Footprint { diameter: 0.9, margin: 0.0, height: Some(1.8) };
+
+#[test]
+fn near_tied_tradeoffs_do_not_form_a_cycle() {
+    let goals = ["a", "b", "c"].map(|id| Goal { id: id.into(), weight: 1.0, scale: 1.0, kind: GoalKind::Movement });
+    let a = [Some(0.0), Some(0.75e-9), Some(1.5e-9)];
+    let b = [Some(1.5e-9), Some(0.0), Some(0.75e-9)];
+    let c = [Some(0.75e-9), Some(1.5e-9), Some(0.0)];
+    for (first, second) in [(&a, &b), (&b, &c), (&c, &a)] {
+        assert!(!dominates(&goals, first, second));
+        assert!(!dominates(&goals, second, first));
+    }
+    assert!(dominates(&goals, &[Some(0.0); 3], &a));
+}
+
 const WAY: LimitKind = LimitKind::Passage { from: [1.0, 2.0], to: [7.0, 2.0], body: BODY };
 fn problem(input: PlanInput, freedoms: Vec<Freedom>, limits: Vec<LimitKind>) -> Problem {
     Problem {

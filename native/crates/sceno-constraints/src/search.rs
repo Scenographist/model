@@ -1,5 +1,5 @@
 use crate::check::{Checked, Checker, Failure, Of, TOLERANCE_M, Why};
-use crate::plan::Name;
+use crate::plan::{Name, Plan};
 use crate::problem::{Freedom, Goal, GoalKind, LimitKind, Move, Problem, id_of, round, tidy};
 use crate::prove::{Conflict, conflicts};
 use sceno_geometry::polygon::distance;
@@ -76,6 +76,8 @@ pub struct Outcome {
     pub failing: BTreeMap<Of, u32>,
     pub baseline: Effort,
     pub search: Effort,
+    /// Contact proposals consume unused grid allowance. They do not form part of the lattice evidence.
+    pub contacts: Effort,
 }
 
 fn loss_of(g: &Goal, v: f64) -> f64 {
@@ -92,16 +94,19 @@ fn better(g: &Goal, from: f64, to: f64) -> f64 {
     loss_of(g, from) - loss_of(g, to)
 }
 const TIE: f64 = 1e-9;
+const MAX_CONTACT_BODIES: usize = 64;
+const MAX_CONTACT_AXIS: usize = 8;
+const MAX_CONTACT_TRIES: u32 = 16;
 /// `a` is as good as `b` on every goal and better on one.
 pub fn dominates(goals: &[Goal], a: &[Option<f64>], b: &[Option<f64>]) -> bool {
     let mut more = false;
     for ((g, a), b) in goals.iter().zip(a).zip(b) {
         let (Some(a), Some(b)) = (a, b) else { return false };
         let d = better(g, *b, *a);
-        if d < -TIE {
+        if d < 0.0 {
             return false;
         }
-        more |= d > TIE;
+        more |= d > 0.0;
     }
     more
 }
@@ -210,6 +215,51 @@ impl Range {
             }
         }
     }
+
+    /// Points on the clipped zone boundary and against fixed bodies. These are proposals for the checker.
+    fn contacts(&self, plan: &Plan, work: &mut Work) -> Result<Vec<Move>> {
+        let Self::Slide { object, lo, hi, from, reach } = *self else { return Ok(Vec::new()) };
+        let outline = &plan.bodies[object as usize].outline;
+        work.take((plan.bodies.len() * 4 + MAX_CONTACT_AXIS * MAX_CONTACT_AXIS) as u64)?;
+        let along = |axis: usize| {
+            let near = lo[axis] - from[axis];
+            let far = hi[axis] - from[axis];
+            let mut values = vec![near, far];
+            if near <= 0.0 && 0.0 <= far {
+                values.push(0.0);
+            }
+            let mut edges = plan
+                .bodies
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| *index != object as usize)
+                .flat_map(|(_, body)| {
+                    [body.outline.min[axis] - outline.max[axis], body.outline.max[axis] - outline.min[axis]]
+                })
+                .filter(|value| near - TOLERANCE_M <= *value && *value <= far + TOLERANCE_M)
+                .collect::<Vec<_>>();
+            edges.sort_by(|a, b| a.abs().total_cmp(&b.abs()).then(a.total_cmp(b)));
+            edges.dedup();
+            values.extend(
+                edges
+                    .into_iter()
+                    .filter(|value| ![near, far, 0.0].contains(value))
+                    .take(MAX_CONTACT_AXIS - values.len()),
+            );
+            values
+        };
+        let (xs, zs) = (along(0), along(1));
+        let mut points = xs
+            .iter()
+            .flat_map(|x| zs.iter().map(|z| [*x, *z]))
+            .filter_map(|by| {
+                let d = distance(by, [0.0; 2]);
+                (d > TIE && d <= reach + TOLERANCE_M).then_some((d, by))
+            })
+            .collect::<Vec<_>>();
+        points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1[0].total_cmp(&b.1[0])).then(a.1[1].total_cmp(&b.1[1])));
+        Ok(points.into_iter().map(|(_, by)| Move::Slide { object, by }).collect())
+    }
 }
 /// All combinations of the lists, those with small numbers first.
 struct Grid {
@@ -304,6 +354,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         failing: BTreeMap::new(),
         baseline: Effort::default(),
         search: Effort::default(),
+        contacts: Effort::default(),
     };
     if !out.conflicts.is_empty() {
         return Ok(out);
@@ -322,10 +373,14 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         work.take(if matches!(r, Range::Slide { .. }) { n * n } else { n })?;
     }
     // Each method pays for its own tries, though a layout that both propose is checked once.
-    let mut run = |propose: &mut dyn FnMut(u32, &Best) -> Option<Vec<Move>>| -> Result<Effort> {
+    let mut run = |tried: &mut Tried,
+                   allowance: u32,
+                   propose: &mut dyn FnMut(u32, &Best) -> Option<Vec<Move>>,
+                   work: &mut Work|
+     -> Result<Effort> {
         let (mut e, mut best, mut misses) = (Effort::default(), start(), 0);
         let mut own = HashSet::new();
-        while e.tried < budget && misses < 200 {
+        while e.tried < allowance && misses < 200 {
             work.tick()?;
             let Some(moves) = propose(e.tried, &best) else {
                 e.complete = true;
@@ -361,7 +416,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         // Four long lists have more places than the budget can reach, so the ends of the lists are not needed.
         let lists: Vec<Vec<Move>> = ranges.iter().map(|r| r.grid(problem.search.grid)).collect();
         let mut grid = Grid { at: vec![0; lists.len()], lists, sum: 0 };
-        out.baseline = run(&mut |_, _| grid.next())?;
+        out.baseline = run(&mut tried, budget, &mut |_, _| grid.next(), work)?;
         // Keep the original lattice and the original search when it already found a permitted layout.
         // If neither the unchanged layout nor the lattice works, focus the same random-search budget on the requested zones.
         let search_ranges: Vec<Range> = if out.baseline.permitted == 0 && !out.unchanged.permitted() {
@@ -370,12 +425,40 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
             ranges
         };
         let mut next = Stream(problem.search.seed);
-        out.search = run(&mut |tried, best| {
-            // Half looks anywhere. Half looks near the best so far, closer and closer.
-            let spread = 0.5 * libm::pow(0.05, f64::from(tried) / f64::from(budget));
-            let near = (tried % 2 == 1).then_some((best.moves.as_slice(), spread));
-            Some(search_ranges.iter().map(|r| r.pick(near, &mut next)).collect())
-        })?;
+        out.search = run(
+            &mut tried,
+            budget,
+            &mut |tried, best| {
+                // Half looks anywhere. Half looks near the best so far, closer and closer.
+                let spread = 0.5 * libm::pow(0.05, f64::from(tried) / f64::from(budget));
+                let near = (tried % 2 == 1).then_some((best.moves.as_slice(), spread));
+                Some(search_ranges.iter().map(|r| r.pick(near, &mut next)).collect())
+            },
+            work,
+        )?;
+
+        // After an exhausted one-object search, spend unused grid checks on bounded contact proposals.
+        // This leaves every previously feasible answer and the random-search budget intact.
+        let remaining = (budget - out.baseline.tried).min(MAX_CONTACT_TRIES);
+        if tried.layouts.is_empty()
+            && out.baseline.complete
+            && remaining != 0
+            && plan.bodies.len() <= MAX_CONTACT_BODIES
+            && let [r @ Range::Slide { object, .. }] = search_ranges.as_slice()
+            && problem
+                .limits
+                .iter()
+                .any(|limit| matches!(limit.kind, LimitKind::Zone { object: id, .. } if id == *object))
+        {
+            let mut proposals = r
+                .contacts(plan, work)?
+                .into_iter()
+                .map(|m| vec![m])
+                .filter(|moves| !tried.ids.contains_key(&id_of(plan, &tidy(plan, moves))))
+                .collect::<Vec<_>>()
+                .into_iter();
+            out.contacts = run(&mut tried, remaining, &mut |_, _| proposals.next(), work)?;
+        }
     }
     if tried.layouts.is_empty() {
         (out.status, out.failing) = (Status::Exhausted, tried.failing);
