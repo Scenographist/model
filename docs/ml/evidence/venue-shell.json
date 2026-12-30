@@ -1,0 +1,404 @@
+{
+  "evidence": "original synthetic files, typed vectors, and independent authored coordinates",
+  "modelBase": "e0468a31979646708df6bd526796991e26bd75fd",
+  "supportedProduct": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "vectorSha256": "0dad19671e526db4c3503a2426ded97cc5ae280f8f0c2d1d08d405e1f1e0f2d2",
+  "fixtureSha256": "68ce115531913d3129ecb1feee1f4ea0bd9722a767a83387e92f2bdebba03dc6",
+  "replaySha256": "021b10d7c5c5257ae914ebbe9d7407ddf7c1b9d53087d1e0c0b3671dff8ee57e",
+  "contractSha256": "6b029850ee7062bbd31d29636e75c533bb608134c1aee69c6e82afaccaf29b04",
+  "isolatedPdf": {
+    "sha256": "1f459eb7cbf8bd8ffb066d11da874878309d570bc4cdce41545397f45675da94",
+    "bytes": 629,
+    "runs": 12,
+    "p50Ms": 602.881956998317,
+    "p95Ms": 818.4583047011984,
+    "largestChildRssKiB": 76680
+  },
+  "shell": {
+    "runs": 30,
+    "p50Ms": 1.420141001290176,
+    "p95Ms": 4.665723203288508,
+    "processRssKiB": 27864
+  },
+  "exactLoops": 2,
+  "expectedLoops": 2,
+  "unanswered": 2,
+  "dimensionQueries": 7,
+  "proposal": {
+    "schema": "scenographist-model.venue-shell/v1",
+    "authoritative": false,
+    "authorization": {
+      "project": "synthetic-venue",
+      "scene": "fixture",
+      "revision": "venue-fixture:7",
+      "purpose": "venue-reconstruction",
+      "grant": "0cfb5d41a14467fdddb435da902e5a93d1955fd472b59875b66fd4a3eba4f651",
+      "sources": [
+        {
+          "id": "plan",
+          "sha256": "04565918fd16d520d6063ec53bfd532983151c700f33c4757bdf68834b87aa1c",
+          "page": 0,
+          "kind": "plan",
+          "supported": true
+        },
+        {
+          "id": "section-a",
+          "sha256": "d05e4900fa67fcfa848d635e5db82580eb6367b96d671a98566fde694ece40d6",
+          "page": 0,
+          "kind": "section",
+          "supported": true
+        },
+        {
+          "id": "section-b",
+          "sha256": "5676f6b1aad45f43535fb2867d2e06ffe360ba850dc250175f1524267d9ed9d6",
+          "page": 0,
+          "kind": "section",
+          "supported": true
+        }
+      ],
+      "vectors_sha256": "0dad19671e526db4c3503a2426ded97cc5ae280f8f0c2d1d08d405e1f1e0f2d2"
+    },
+    "rooms": [
+      {
+        "id": "hall",
+        "level": "ground",
+        "plan": {
+          "id": "plan",
+          "sha256": "04565918fd16d520d6063ec53bfd532983151c700f33c4757bdf68834b87aa1c",
+          "page": 0,
+          "kind": "plan",
+          "supported": true
+        },
+        "registration_sha256": "e08c4b9fa6055dbd1a1bf0f86a2423a55deae99eb4f941b676f1f3551fae0caa",
+        "checkpoint_residuals_m": [
+          [
+            "hall-check",
+            0.0
+          ]
+        ],
+        "loop_m": [
+          [
+            2.0,
+            4.0
+          ],
+          [
+            6.0,
+            4.0
+          ],
+          [
+            6.0,
+            7.0
+          ],
+          [
+            2.0,
+            7.0
+          ],
+          [
+            2.0,
+            4.0
+          ]
+        ],
+        "signed_area_m2": 12.0,
+        "area_status": "assumed",
+        "floor": {
+          "status": "measured",
+          "metres": 0,
+          "residual_m": 0,
+          "sources": [
+            "section-a"
+          ],
+          "reason": null
+        },
+        "height": {
+          "status": "measured",
+          "metres": 3.25,
+          "residual_m": 0.0,
+          "sources": [
+            "section-a"
+          ],
+          "reason": null
+        },
+        "walls": [
+          {
+            "id": "hall-0",
+            "status": "measured",
+            "span_m": [
+              [
+                2.0,
+                4.0
+              ],
+              [
+                6.0,
+                4.0
+              ]
+            ],
+            "registration_sha256": "e08c4b9fa6055dbd1a1bf0f86a2423a55deae99eb4f941b676f1f3551fae0caa",
+            "max_error_m": 0.002,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          },
+          {
+            "id": "hall-1",
+            "status": "measured",
+            "span_m": [
+              [
+                6.0,
+                4.0
+              ],
+              [
+                6.0,
+                7.0
+              ]
+            ],
+            "registration_sha256": "e08c4b9fa6055dbd1a1bf0f86a2423a55deae99eb4f941b676f1f3551fae0caa",
+            "max_error_m": 0.004,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          },
+          {
+            "id": "hall-2",
+            "status": "measured",
+            "span_m": [
+              [
+                6.0,
+                7.0
+              ],
+              [
+                2.0,
+                7.0
+              ]
+            ],
+            "registration_sha256": "e08c4b9fa6055dbd1a1bf0f86a2423a55deae99eb4f941b676f1f3551fae0caa",
+            "max_error_m": 0.004,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          },
+          {
+            "id": "hall-3",
+            "status": "assumed",
+            "span_m": [
+              [
+                2.0,
+                7.0
+              ],
+              [
+                2.0,
+                4.0
+              ]
+            ],
+            "registration_sha256": "e08c4b9fa6055dbd1a1bf0f86a2423a55deae99eb4f941b676f1f3551fae0caa",
+            "max_error_m": 0.004,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          }
+        ],
+        "openings": [
+          {
+            "id": "main-door",
+            "host": "hall-0",
+            "kind": "door",
+            "status": "measured",
+            "width_m": 0.9000000000000004,
+            "span_m": [
+              [
+                3.05,
+                4.0
+              ],
+              [
+                3.95,
+                4.0
+              ]
+            ],
+            "host_stations_m": [
+              1.0499999999999998,
+              1.9500000000000002
+            ],
+            "residual_m": 0.0,
+            "reason": null
+          },
+          {
+            "id": "behind-screen",
+            "host": "hall-1",
+            "kind": "door",
+            "status": "missing",
+            "width_m": null,
+            "span_m": null,
+            "host_stations_m": null,
+            "residual_m": null,
+            "reason": "OPENING_OCCLUDED"
+          },
+          {
+            "id": "east-window",
+            "host": "hall-1",
+            "kind": "window",
+            "status": "measured",
+            "width_m": 0.5999999999999996,
+            "span_m": [
+              [
+                6.0,
+                6.25
+              ],
+              [
+                6.0,
+                6.85
+              ]
+            ],
+            "host_stations_m": [
+              2.25,
+              2.8499999999999996
+            ],
+            "residual_m": 0.0,
+            "reason": null
+          }
+        ],
+        "reason": null
+      },
+      {
+        "id": "gallery",
+        "level": "raised",
+        "plan": {
+          "id": "plan",
+          "sha256": "04565918fd16d520d6063ec53bfd532983151c700f33c4757bdf68834b87aa1c",
+          "page": 0,
+          "kind": "plan",
+          "supported": true
+        },
+        "registration_sha256": "26893ddd692cfc534cbd67b6a3dfea4e8e4376f13d3efc3eb158970e769510d9",
+        "checkpoint_residuals_m": [
+          [
+            "gallery-check",
+            0.0
+          ]
+        ],
+        "loop_m": [
+          [
+            7.0,
+            4.0
+          ],
+          [
+            10.0,
+            4.0
+          ],
+          [
+            10.0,
+            6.0
+          ],
+          [
+            7.0,
+            6.0
+          ],
+          [
+            7.0,
+            4.0
+          ]
+        ],
+        "signed_area_m2": 6.0,
+        "area_status": "measured",
+        "floor": {
+          "status": "measured",
+          "metres": 0.6,
+          "residual_m": 0.0,
+          "sources": [
+            "section-a"
+          ],
+          "reason": null
+        },
+        "height": {
+          "status": "disputed",
+          "metres": null,
+          "residual_m": 0.3999999999999999,
+          "sources": [
+            "section-a",
+            "section-b"
+          ],
+          "reason": "SECTION_CONFLICT"
+        },
+        "walls": [
+          {
+            "id": "gallery-0",
+            "status": "measured",
+            "span_m": [
+              [
+                7.0,
+                4.0
+              ],
+              [
+                10.0,
+                4.0
+              ]
+            ],
+            "registration_sha256": "26893ddd692cfc534cbd67b6a3dfea4e8e4376f13d3efc3eb158970e769510d9",
+            "max_error_m": 0.002,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          },
+          {
+            "id": "gallery-1",
+            "status": "measured",
+            "span_m": [
+              [
+                10.0,
+                4.0
+              ],
+              [
+                10.0,
+                6.0
+              ]
+            ],
+            "registration_sha256": "26893ddd692cfc534cbd67b6a3dfea4e8e4376f13d3efc3eb158970e769510d9",
+            "max_error_m": 0.00373703418364266,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          },
+          {
+            "id": "gallery-2",
+            "status": "measured",
+            "span_m": [
+              [
+                10.0,
+                6.0
+              ],
+              [
+                7.0,
+                6.0
+              ]
+            ],
+            "registration_sha256": "26893ddd692cfc534cbd67b6a3dfea4e8e4376f13d3efc3eb158970e769510d9",
+            "max_error_m": 0.00373703418364266,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          },
+          {
+            "id": "gallery-3",
+            "status": "measured",
+            "span_m": [
+              [
+                7.0,
+                6.0
+              ],
+              [
+                7.0,
+                4.0
+              ]
+            ],
+            "registration_sha256": "26893ddd692cfc534cbd67b6a3dfea4e8e4376f13d3efc3eb158970e769510d9",
+            "max_error_m": 0.00373703418364266,
+            "drawing_residual_m": 0.0,
+            "correction": null,
+            "correction_residual_m": null
+          }
+        ],
+        "openings": [],
+        "reason": null
+      }
+    ],
+    "sha256": "c0cfe7112fdf58074b19d6e029a2f63ef267c2b79062652b210aab5780169720"
+  }
+}
