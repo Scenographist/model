@@ -26,6 +26,19 @@ export const viewDigest = (view: View): string => digestJson({
 });
 export const askedOf = (view: View): SceneAsked => ({ projectId: view.graph.projectId, sceneId: view.graph.sceneId, revision: view.graph.revision, sceneDigest: view.graph.sceneDigest, viewDigest: viewDigest(view) });
 
+const u32 = (tag: number, xs: readonly number[]): NativeSection => ({ tag, kind: "u32", data: Uint32Array.from(xs) });
+const asRows = (questions: readonly SceneQuestion[], text: (s: string) => number): number[] => questions.flatMap((q) => [QUESTIONS.indexOf(q.ask) + 1, text(q.of), q.to === undefined ? NONE : text(q.to)]);
+function asText(texts: Iterable<string>): NativeSection[] {
+  const encoded = [...texts].map((s) => { if (!s.isWellFormed()) throw new Refusal("invalid-text", "an id is no well-formed text"); return Buffer.from(s, "utf8"); });
+  let end = 0;
+  return [{ tag: 10, kind: "text", data: Buffer.concat(encoded) }, u32(11, encoded.map((b) => (end += b.length)))];
+}
+/** Only the questions, for a scene that the process holds already (src/native/buffer-session.ts). They bring the names they use. */
+export function sceneQuestions(questions: readonly SceneQuestion[]): NativeSection[] {
+  const texts = new Map<string, number>(), rows = asRows(questions, (s) => { let i = texts.get(s); if (i === undefined) texts.set(s, (i = texts.size)); return i; });
+  return [...asText(texts.keys()), u32(23, rows)];
+}
+
 /** The columns of a view and the questions about it. `asked` is what the reader is looking at; it can be older than the view. */
 export function nativeScene(view: View, questions: readonly SceneQuestion[], asked: SceneAsked = askedOf(view)): NativeSection[] {
   const texts = new Map<string, number>(), text = (s: string) => { let i = texts.get(s); if (i === undefined) texts.set(s, (i = texts.size)); return i; };
@@ -79,13 +92,11 @@ export function nativeScene(view: View, questions: readonly SceneQuestion[], ask
     if (kind < 0 || all.length !== 2 - kind) throw new Refusal("unsupported-rule", `${p.rule} is no rule that the native scene knows`);
     rules.push(text(r.nativeKey), kind, all[0]!, all[1] ?? NONE); needed.push(p.required);
   }
-  const rows = questions.flatMap((q) => [QUESTIONS.indexOf(q.ask) + 1, text(q.of), q.to === undefined ? NONE : text(q.to)]);
+  const rows = asRows(questions, text);
 
-  const encoded = [...texts.keys()].map((s) => { if (!s.isWellFormed()) throw new Refusal("invalid-text", "an id is no well-formed text"); return Buffer.from(s, "utf8"); });
-  let end = 0;
-  const u32 = (tag: number, xs: readonly number[]): NativeSection => ({ tag, kind: "u32", data: Uint32Array.from(xs) }), f64 = (tag: number, xs: readonly number[]): NativeSection => ({ tag, kind: "f64", data: Float64Array.from(xs) });
+  const f64 = (tag: number, xs: readonly number[]): NativeSection => ({ tag, kind: "f64", data: Float64Array.from(xs) });
   return [
-    { tag: 10, kind: "text", data: Buffer.concat(encoded) }, u32(11, encoded.map((b) => (end += b.length))), u32(12, names),
+    ...asText(texts.keys()), u32(12, names),
     { tag: 13, kind: "u64", data: BigUint64Array.from([now.revision, asked.revision, view.partial ? 1 : 0, 0].map(BigInt)) },
     u32(14, objects), f64(15, places), u32(16, lights), f64(17, beams), u32(18, cameras), f64(19, optics), u32(20, cues), { tag: 21, kind: "u64", data: BigUint64Array.from(ticks) }, u32(22, targets), u32(23, rows), u32(24, rules), f64(25, needed),
   ];

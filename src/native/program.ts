@@ -27,8 +27,13 @@ export function sectionsOf(tensors: readonly Tensor[]): Map<number, { readonly k
   }));
 }
 
+/**
+ * The memory of one request stays for the next one, up to 64 MB. Otherwise a mesh of 100,000 faces spends a sixth of its time on
+ * asking the system for pages again. Only glibc reads this; elsewhere it does nothing.
+ */
+const KEEP = { GLIBC_TUNABLES: 'glibc.malloc.trim_threshold=67108864:glibc.malloc.mmap_threshold=67108864' };
 export const nativeSpec = (command: string, cwd: string, operations: readonly OperationName[] = OPERATIONS): WorkerSpec => ({
-  command, args: [], cwd, runtime: { name: 'sceno-native', version: '0.1.0' }, evidence: ['computed'], capabilities: operations.map((name) => ({ name, version: 1 })),
+  command, args: [], cwd, env: KEEP, runtime: { name: 'sceno-native', version: '0.1.0' }, evidence: ['computed'], capabilities: operations.map((name) => ({ name, version: 1 })),
 });
 
 const ref = (schemaId: string): SchemaRef => ({ schemaId, schemaSha256: createHash('sha256').update(schemaId).digest('hex') });

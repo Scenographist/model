@@ -22,9 +22,17 @@ MUTANTS = [
     ('sceno-geometry', 'topology.rs', 'if near[0] == near[1] && near[1] == near[2] {', 'if false {'),
     ('sceno-geometry', 'topology.rs', 'if corners != 3 * faces.len() {', 'if false {'),
     ('sceno-geometry', 'topology.rs', '|| side.len() != 3 * faces.len() {', '{'),
-    ('sceno-geometry', 'topology.rs', '                    root[next as usize] = f;\n', '                    root[next as usize] = next;\n'),
+    ('sceno-geometry', 'topology.rs', '            sets.join(f as u32, g);\n', ''),
+    ('sceno-geometry', 'topology.rs', 'groups += usize::from(self.0[i] == i as u32);', 'groups += 1;'),
+    ('sceno-geometry', 'topology.rs', 'self.0[i] = self.0[self.0[i] as usize];', ''),
+    ('sceno-geometry', 'topology.rs', '(t.degenerate_faces, t.first.degenerate_face, t.coincident_vertices) = flat;', '(t.degenerate_faces, _, t.coincident_vertices) = flat;'),
+    ('sceno-types', 'limits.rs', 'Work::new(u64::MAX, self.cancel.clone())', 'Work::new(u64::MAX, Cancel::default())'),
+    ('sceno-types', 'buffer.rs', 'ok & (x.abs() <= MAX_COORDINATE_M)', 'ok & !(x.abs() > MAX_COORDINATE_M)'),
+    ('sceno-types', 'buffer.rs', 'ok & ((*i as usize) < vertices)', 'ok & ((*i as usize) <= vertices)'),
+    ('sceno-types', 'buffer.rs', '(kind, layout.endian, step == 24)', '(kind, Endian::Little, step == 24)'),
+    ('sceno-types', 'buffer.rs', '(kind, layout.endian, step == 24)', '(kind, layout.endian, true)'),
     ('sceno-geometry', 'topology.rs', '[a, b] => again += usize::from(key(*a) == key(*b)),', '[_, _] => {}'),
-    ('sceno-geometry', 'topology.rs', 'filter(|v| !spare || uses[*v as usize])', 'filter(|v| !spare || !uses[*v as usize])'),
+    ('sceno-geometry', 'topology.rs', 'filter(|v| uses[*v as usize])', 'filter(|v| !uses[*v as usize])'),
     ('sceno-geometry', 'predicates.rs', '    !clear && normal(a, b, c) == [Sign::Zero; 3]', '    !clear'),
     ('sceno-geometry', 'predicates.rs', '.abs() > CCW_BOUND_A * (left.abs() + right.abs()) + UNDERFLOW\n    });', '.abs() > 0.0\n    });'),
     ('sceno-geometry', 'topology.rs', 'if *n > 1 || crowded[v] {', 'if *n > 1 {'),
@@ -159,7 +167,8 @@ MUTANTS = [
     ('sceno-constraints', 'search.rs', 'if *asked != problem.digest {', 'if false {'),
     ('sceno-constraints', 'search.rs', 'if !c.permitted() {', 'if false {'),
     ('sceno-constraints', 'search.rs', 'if twice(moves) || ', 'if '),
-    ('sceno-constraints', 'search.rs', 'if d < -TIE {', 'if d < TIE {'),
+    ('sceno-constraints', 'search.rs', 'if d < 0.0 {', 'if d < TIE {'),
+    ('sceno-constraints', 'search.rs', 'if d < 0.0 {', 'if d < -TIE {'),
     ('sceno-constraints', 'search.rs', 'self.unmeasured |= c.failures.iter().all(|f| f.why == Why::Unknown);', 'self.unmeasured |= c.failures.iter().any(|f| f.why == Why::Unknown);'),
     ('sceno-constraints', 'search.rs', 'self.unmeasured |= c.failures.iter().all(|f| f.why == Why::Unknown);', ''),
     ('sceno-constraints', 'search.rs', '} else if out.baseline.complete {', '} else if !out.baseline.complete {'),
@@ -293,7 +302,7 @@ MUTANTS = [
     ('sceno-scene', 'visibility_material.rs', '*a >= last - LINE', '*a > last + LINE'),
 ]
 # Files whose tests are in another crate.
-TESTED_BY = {'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene', 'sceno-spatial'], 'scene.rs': ['sceno-scene', 'sceno-spatial'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene']}
+TESTED_BY = {'limits.rs': ['sceno-types', 'sceno-geometry'], 'polygon.rs': ['sceno-constraints'], 'obb.rs': ['sceno-scene', 'sceno-spatial'], 'sweep.rs': ['sceno-spatial'], 'tree.rs': ['sceno-geometry', 'sceno-spatial'], 'bounds.rs': ['sceno-geometry', 'sceno-spatial'], 'cache.rs': ['sceno-scene'], 'scene.rs': ['sceno-scene', 'sceno-spatial']}
 def run(job):
     (crate, file, old, new), home = job
     path = home / 'native/crates' / crate / 'src' / file

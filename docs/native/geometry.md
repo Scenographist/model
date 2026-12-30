@@ -46,7 +46,7 @@ No expected value comes from the Rust code.
 
 Plain `f64` arithmetic gets more than 100 of the 900 signs in space wrong, so the cases do test the exact part. 30,000 random meshes with odd numbers give an answer or a refusal and never a stop.
 
-`python3 scripts/native-mutants.py` damages the crates for #221 in 67 ways, one at a time. The tests notice all of them. Each change that went unnoticed at first led to a new test, with one exception: leaving out the check on opposite directions in the quick way for closed surfaces changes no answer in any test, because the walk around the vertices refuses the same meshes. That is seen and not proven, so the check stays.
+`python3 scripts/native-mutants.py` damages the crates for #221 in 75 ways, one at a time. The tests notice all of them. Each change that went unnoticed at first led to a new test, with one exception: leaving out the check on opposite directions in the quick way for closed surfaces changes no answer in any test, because the walk around the vertices refuses the same meshes. That is seen and not proven, so the check stays.
 
 The TypeScript reference and this kernel were written with the same definitions in mind. A wrong definition would show only in the hand counts, the formulas and `mesh-oracle-exact.py`, which uses other mathematics.
 
@@ -91,8 +91,9 @@ The TypeScript version answers less. It does not look for faces on a line, verti
 
 - **The goal of that pull request is not met**, so TypeScript stays the default: over the channel the kernel is slower at 10,000 faces, where it should be as fast, and 1.5 times as fast at 100,000, where it should be 3 times.
 - The rest is not the kernel. A question costs about 1.2 ms whatever its size. At 100,000 faces both sides together spend about 4 ms on SHA-256 and 1.5 ms on reading the buffers.
-- What made the kernel faster: the profile showed a third of the time in filling 12-byte sides and a quarter in sorting them. A side is now one 64-bit number. A closed surface needs no union-find: walking around each vertex once shows that it is whole. Positions go into buckets instead of a sort. A triangle that clearly has an area in one view is not looked at in the other two. The general way stays for every other mesh, and a test compares the two on 3,000 damaged tori and on all orientations of three small surfaces.
-- Not done: threads, because the kernel is a third of the time over the channel, so even four times as fast would not reach the goal. SIMD: walking through indices leaves little for it. Checking only what changed: no caller keeps a mesh between two questions yet.
+- What made the kernel faster: the profile showed a third of the time in filling 12-byte sides and a quarter in sorting them. A side is now one 64-bit number. For a closed surface, walking around each vertex once shows that it is whole. Positions go into buckets instead of a sort. A triangle that clearly has an area in one view is not looked at in the other two. The general way stays for every other mesh, and a test compares the two on 3,000 damaged tori and on all orientations of three small surfaces.
+- Since then it is faster again: see [The rest of the way](#the-rest-of-the-way).
+- Not done: SIMD, because walking through indices leaves little for it. Checking only what changed: no caller keeps a mesh between two questions yet.
 
 ```bash
 cd native && cargo build --release --locked --all-targets
@@ -125,6 +126,38 @@ One topology question about a torus, whose 12 counts are known on paper. 20 samp
 - The largest single cost is on the TypeScript side: a mesh as a list of lists has to become flat. A caller that keeps typed arrays does not pay it.
 - The search for crossings is another question, about 30 times as dear as the topology. It must not be in a comparison of topology.
 - The reference here is the exact one, which nobody asks for speed. The fair opponent is the fast TypeScript above.
+
+### The rest of the way
+
+The benchmark of [pull request 308](https://github.com/Scenographist/model/pull/308) measured 1.57 times the speed of fast TypeScript at 101,376 faces. The limit is 3. So each part of the way was timed on its mesh, and four things were changed. No answer changed.
+
+| Change | Before | Now |
+|---|---|---|
+| Faces are joined to parts along their sides, in place of a walk over all neighbours. That walk had been 2 of the 5 ms | topology 4.5 ms | 3.0 ms |
+| What only positions decide is looked at in a second thread, from 20,000 faces on | (in the line above) | |
+| Plain little-endian buffers are read in one pass. If a number is wrong, the old loop says which one | copy 1.7 ms | 0.6 ms |
+| The process keeps up to 64 MB between two questions, in place of asking the system for the same pages again | | 1 ms less for a question |
+
+With the benchmark itself, 20 questions each, p50 / p95. The receipts are in `benchmarks/native/receipts`:
+
+| Faces | Before | Now | Times as fast as TypeScript | Limit |
+|---|---|---|---|---|
+| 10,416 | 2.5 / 2.8 ms | 1.8 / 2.1 ms | 0.78, now 0.85 | 1 |
+| 101,376 | 16.2 / 17.7 ms | 8.9 / 10.4 ms | 1.57, now **1.99** | 3 |
+
+**Both limits are still not met, and TypeScript stays the default.** The two runs were at different times of day, so the machine is part of the difference. Old and new in turn, 40 questions each, three rounds: 1.6 times before, 2.1 to 2.3 now.
+
+Why 3 is far away: at 101,376 faces it leaves about 6 ms. SHA-256 on both sides takes 3.3 of them, and about 2 go to the pipe and the checks of the message. The kernel would have to answer in less than 1 ms. At 10,416 faces a question costs 0.8 ms before the mesh is looked at, and TypeScript needs 1.3 for everything. The next step would be to check the digest of one buffer while the next one arrives, which saves about 0.9 ms. That is in the shared protocol.
+
+The gain depends on the order of the mesh. The kernel alone, on a torus, p50:
+
+| Faces | In order, before | Now | Mixed at random, before | Now |
+|---|---|---|---|---|
+| 10,000 | 0.37 ms | 0.39 ms | 0.55 ms | 0.65 ms |
+| 100,000 | 8.5 ms | 3.7 ms | 8.8 ms | 7.9 ms |
+| 1,000,000 | 149 ms | 50 ms | 205 ms | 162 ms |
+
+So small meshes are a little slower than before. Mixed: `cargo run --release --locked --example measure -- 250 200 topology 60 mixed`.
 
 ## Changes that have a known effect
 
