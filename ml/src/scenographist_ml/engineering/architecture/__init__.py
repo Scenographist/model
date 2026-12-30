@@ -26,6 +26,7 @@ class Step:
     test: str
     undo: str
     undo_precondition: str
+    cutover: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class Plan:
 @dataclass(frozen=True)
 class Decision:
     revisions: Revisions
+    requirements: tuple[Requirement, ...]
     plans: tuple[Plan, ...]
     preferred: str | None
     reviewable: bool
@@ -108,11 +110,14 @@ def _plan(option: Option, requirements: tuple[Requirement, ...], packet: Packet)
     steps = {step.name: step for step in option.steps}
     if consumer_edges != consumers.keys() or len(consumers) != len(option.consumers):
         blockers.add("missing-consumer")
+    paired_steps: set[str] = set()
     for consumer in option.consumers:
         if not consumer.compatible:
             step = steps.get(consumer.paired_step or "")
             if step is None or step.witness != consumer.witness:
                 blockers.add("unpaired-consumer")
+            else:
+                paired_steps.add(step.name)
     if option.steps and not option.stop_conditions:
         blockers.add("missing-stop-condition")
     if any(
@@ -131,6 +136,11 @@ def _plan(option: Option, requirements: tuple[Requirement, ...], packet: Packet)
     except (CycleError, ValueError):
         blockers.add("invalid-migration-order")
         ordered = ()
+    predecessors: dict[str, set[str]] = {}
+    for step in ordered:
+        predecessors[step.name] = set(step.after).union(*(predecessors[name] for name in step.after))
+        if step.cutover and paired_steps - predecessors[step.name]:
+            blockers.add("cutover-before-paired-consumer")
     return Plan(option, ordered, tuple(sorted(blockers)))
 
 
@@ -144,4 +154,4 @@ def compare(*, packet: Packet, requirements: tuple[Requirement, ...], options: t
     preferred = tuple(
         option.name for option, plan in zip(options, plans, strict=True) if option.incumbent and option.deterministic and not plan.blockers
     )
-    return Decision(packet.revisions, plans, preferred[0] if preferred and reviewable else None, reviewable)
+    return Decision(packet.revisions, requirements, plans, preferred[0] if preferred and reviewable else None, reviewable)

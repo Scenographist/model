@@ -72,7 +72,7 @@ def evidence(case: str) -> tuple[Packet, tuple[Requirement, ...], tuple[Option, 
     old_reader = Consumer("consumer", compatible=True)
     split = Step("isolate", (), "contract", "feature-off parity", "remove disabled feature", "existing reader still enabled")
     pair = Step("pair", ("isolate",), "consumer", "mixed-reader parity", "restore old reader", "old format retained")
-    switch = Step("switch", ("pair",), "contract", "partial-state recovery", "disable new reader", "previous reader still live")
+    switch = Step("switch", ("pair",), "contract", "partial-state recovery", "disable new reader", "previous reader still live", cutover=True)
     stop = Requirement("reader parity failure", "stop")
     options = (
         Option("A", approaches[0], True, True, requirements, ("contract",), (old_reader,), (), ()),
@@ -163,3 +163,12 @@ def test_record_disagreement_with_a_cost_only_single_pass(case: str) -> None:
     decision = compare(packet=packet, requirements=requirements, options=options, author="author", reviewer="fixture-reviewer")
     assert (single_pass, decision.preferred) == ("B", "A")
     assert decision.plans[1].blockers == ("unmet-requirements",)
+
+
+def test_cutover_must_depend_on_the_paired_consumer() -> None:
+    packet, requirements, (incumbent, isolated, paired) = evidence("cue edits")
+    cutover, pair, isolate = paired.steps
+    paired = replace(paired, steps=(replace(cutover, after=("isolate",)), pair, isolate))
+    decision = compare(packet=packet, requirements=requirements, options=(incumbent, isolated, paired), author="author", reviewer="reviewer")
+    assert decision.requirements == requirements
+    assert decision.plans[-1].blockers == ("cutover-before-paired-consumer",)

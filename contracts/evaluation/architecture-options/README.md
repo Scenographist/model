@@ -2,7 +2,7 @@
 
 Use a scoped, revision-bound [impact packet](../architecture-impact/README.md) to compare anonymous options before preparing a patch. Name the incumbent and include at least two alternatives. Each requirement, assumption, stop condition, compatibility entry and migration step references a bound edge. Contract, call and IPC edges establish interfaces. Measurements need a witnessed test, value and unit. Absent costs, latencies and resource observations remain unknown.
 
-The comparison requires tenant isolation, exact time and reversibility. Every known consumer needs a compatibility entry. An incompatible consumer needs a paired step bound to that consumer. Plans list dependencies, tests, a stop condition and an undo operation with its precondition. After a partial failure, pass the recorded completed prefix to see its undo sequence in reverse order. Stop before any undo whose precondition cannot be verified. The API returns advisory options. It cannot grant permissions or execute a migration.
+The comparison requires tenant isolation, exact time and reversibility. Every known consumer needs a compatibility entry. An incompatible consumer needs a paired step bound to that consumer. Each cutover must depend on every paired step. Plans list dependencies, tests, a stop condition and an undo operation with its precondition. After a partial failure, pass the recorded completed prefix to see its undo sequence in reverse order. Stop before any undo whose precondition cannot be verified. The API returns advisory options. It cannot grant permissions or execute a migration.
 
 ## Replay
 
