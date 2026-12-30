@@ -228,8 +228,14 @@ export function reportTrials(i: TrialInput): TrialReport {
     const s = paired(...cell, p.z);
     if (!s.n) return [];
     // Variants of one task would inflate n, so they block the comparison too.
-    const usable = p.maxInterventionRate !== null
-      && [ra, rb].every((r) => r.score.comparable && !r.score.repeated.length && !r.blockers.length && r.interventions !== null)
+    const limit = p.maxInterventionRate;
+    const withinInterventionLimit = (r: Scored): boolean => {
+      if (limit === null || r.interventions === null) return false;
+      const tasks = r.score.tasks.filter((t) => t.taskClass === taskClass);
+      const intervened = tasks.filter((t) => r.interventions![t.taskId]! > 0).length;
+      return tasks.length > 0 && intervened / tasks.length <= limit;
+    };
+    const usable = [ra, rb].every((r) => r.score.comparable && !r.score.repeated.length && !r.blockers.length && withinInterventionLimit(r))
       && ra.score.evidenceClass === rb.score.evidenceClass && ra.score.oracleDigest === rb.score.oracleDigest;
     const near = Math.abs(wilson(s.both + s.onlyA, s.n, p.z).lower - wilson(s.both + s.onlyB, s.n, p.z).lower) < p.tieMargin, clear = s.interval!.lower > 0 || s.interval!.upper < 0;
     return [{ ...s, taskClass, a: { candidateId: a.candidateId, arm: a.arm }, b: { candidateId: b.candidateId, arm: b.arm }, verdict: !usable ? 'blocked' : s.n < p.minTrials ? 'too-few-trials' : near || !clear ? 'no-clear-difference' : s.difference! > 0 ? 'a-higher' : 'b-higher' }];
