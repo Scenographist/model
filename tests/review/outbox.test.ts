@@ -39,6 +39,15 @@ async function desk(patch = PATCH, receiptOf: (base: string) => EngineeringRecei
 const reasonOf = (r: ReturnType<Outbox['send']>): string => (r.sent ? 'sent' : r.reason);
 
 describe('outbox', { skip: SKIP }, () => {
+  it('records a simulation without calling a replacement delivery method', async () => {
+    const d = await desk(), proposal = d.propose();
+    let replaced = false;
+    d.transport.deliver = () => { replaced = true; };
+    assert.equal(reasonOf(d.outbox.send(d.lease, proposal, d.patch, d.approve(proposal))), 'sent');
+    assert.equal(replaced, false);
+    assert.deepEqual(d.transport.sent, [proposal.request]);
+  });
+
   it('simulates one approved draft, once', async () => {
     const d = await desk();
     const p = d.propose();
