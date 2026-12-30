@@ -193,3 +193,20 @@ def test_only_arms_with_the_same_tasks_and_budget_are_compared() -> None:
     other["cases"][0]["scene"]["objects"][1]["at"][0] = 1.6
     with pytest.raises(Refusal, match="CASES_DIFFER"):
         so.compare(a, so.report(other, arm(RIGHT)))
+
+
+@pytest.mark.parametrize(("key", "value"), [("wallMs", float("nan")), ("wallMs", -1), ("toolCalls", -1), ("toolCalls", True), ("peakBytes", 0)])
+def test_invalid_resource_measurements_cannot_turn_into_success(key: str, value: object) -> None:
+    run = arm(RIGHT)
+    run["rows"][0][key] = value
+    with pytest.raises(Refusal, match="MEASUREMENT_REFUSED"):
+        so.report(CASES, run)
+
+
+def test_paired_results_use_the_same_case_id_even_when_reordered() -> None:
+    primary, control = so.report(CASES, arm(RIGHT)), so.report(CASES, arm(POOR))
+    expected = so.compare(primary, control)
+    assert so.compare(primary, {**control, "rows": control["rows"][::-1]}) == expected
+    for changed in ([*control["rows"][:-1], control["rows"][0]], [*control["rows"][:-1], {**control["rows"][-1], "case": "unregistered"}]):
+        with pytest.raises(Refusal, match="CASES_DIFFER"):
+            so.compare(primary, {**control, "rows": changed})

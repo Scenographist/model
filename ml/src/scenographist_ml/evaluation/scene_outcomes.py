@@ -440,14 +440,31 @@ def _numbers(rows: Sequence[Mapping[str, Any]], cases: Sequence[Mapping[str, Any
     }
 
 
+def _wall_time(value: object) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value) and value >= 0
+    return type(value) is int and value >= 0
+
+
 def report(cases: Mapping[str, Any], run: Mapping[str, Any]) -> dict[str, Any]:
     """One arm. `run` has the arm, its budget and one row for each case. A missing or late answer counts as none."""
     need(run["arm"]["kind"] in ("deterministic", "retrieval", "learned"), "ARM_UNKNOWN", str(run["arm"]["kind"]))
     need(run["arm"]["kind"] != "learned", "ARM_BLOCKED", "a learned arm needs a model that the owner has admitted, and there is none")
     budget, given = run["budget"], {r["case"]: r for r in run["rows"]}
-    need(budget["wallMs"] > 0 and budget["toolCalls"] >= 0, "BUDGET_REFUSED", "no time")
+    need(
+        _wall_time(budget["wallMs"]) and budget["wallMs"] > 0 and type(budget["toolCalls"]) is int and budget["toolCalls"] >= 0,
+        "BUDGET_REFUSED",
+        "expected a positive finite wall budget and a nonnegative tool allowance",
+    )
     need(len(given) == len(run["rows"]), "ROW_TWICE", "a case has two answers, and choosing one would be cheating")
     need(set(given) <= {c["id"] for c in cases["cases"]}, "CASE_UNKNOWN", "an answer to no case")
+    for case_id, r in given.items():
+        peak = r["peakBytes"]
+        need(
+            _wall_time(r["wallMs"]) and type(r["toolCalls"]) is int and r["toolCalls"] >= 0 and (peak is None or (type(peak) is int and peak > 0)),
+            "MEASUREMENT_REFUSED",
+            case_id,
+        )
     rows = []
     for case in cases["cases"]:
         r = given.get(case["id"])
@@ -480,7 +497,14 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> dict[str, Any]:
     """Two arms on the same tasks with the same budget, case by case. Anything else is not a comparison."""
     for key, code in (("casesSha256", "CASES_DIFFER"), ("tasksSha256", "INPUTS_DIFFER"), ("budget", "BUDGETS_DIFFER")):
         need(a[key] == b[key], code, "the two arms did not have the same")
-    pairs = [(x, y) for x, y in zip(a["rows"], b["rows"], strict=True) if x["verdict"] != "unmeasured" and y["verdict"] != "unmeasured"]
+    first = {row["case"]: row for row in a["rows"]}
+    second = {row["case"]: row for row in b["rows"]}
+    need(
+        len(first) == len(a["rows"]) and len(second) == len(b["rows"]) and first.keys() == second.keys(),
+        "CASES_DIFFER",
+        "each report needs exactly one verdict per paired case",
+    )
+    pairs = [(x, second[case_id]) for case_id, x in first.items() if x["verdict"] != "unmeasured" and second[case_id]["verdict"] != "unmeasured"]
 
     def cell(first: bool, second: bool) -> list[str]:
         return [x["case"] for x, y in pairs if (x["verdict"] == "right", y["verdict"] == "right") == (first, second)]

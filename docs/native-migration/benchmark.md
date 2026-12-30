@@ -98,3 +98,9 @@ One machine with 4 cores and no GPU, commit `babde84b`. `benchmarks/native/recei
 | `render-still` | The pinned Blender |
 
 Their limits are set already. Those without an input or an expected answer need a new version of the manifest before their first run.
+
+Historical timing compares the same frozen workload, toolchain, host
+fingerprint, device and evidence class. An observed limit miss stays visible
+when a separate observation is missing. A timed channel fixture exercises
+the harness but grants no approval for a workload. Use a fresh receipt from
+the measured program and an independent reviewer for that decision.
