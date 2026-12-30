@@ -12,7 +12,7 @@ import { Refusal } from '../../../src/core/refusal.ts';
 import type { Entry } from '../../../src/native/route.ts';
 import { openProposer, REQUEST_CONTRACT } from '../../../src/scene/proposals/index.ts';
 import { HEADERS, readRequest, readResponse, sign, signatureMatches } from '../../../src/service/contract.ts';
-import type { MoveOp } from '../../../src/service/edit-planner.ts';
+import type { Handoff, MoveOp } from '../../../src/service/edit-planner.ts';
 import { PATHS } from '../../../src/service/service.ts';
 import { accepted, contract } from '../../scene/support.ts';
 import { KEY, request } from '../../service/support.ts';
@@ -68,7 +68,7 @@ export const message = (body: string, path: string = PATHS.request): Message => 
 };
 const closed = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 const text = { type: 'string', maxLength: 100 }, number = { type: 'number' }, maybe = { oneOf: [{ type: 'null' }, text] };
-const SCHEMA = JSON.stringify({ oneOf: [closed({ refused: text }), closed({
+const SCHEMA = JSON.stringify({ oneOf: [closed({ refused: text }), closed({ refused: { const: 'CUE_NEEDS_A_PERSON' }, handoff: { type: 'string', maxLength: 8000 } }), closed({
   candidateId: text, plan: text, link: closed({ project: text, scene: text, revision: { type: 'integer' }, documentSha256: text, opsSha256: maybe, witnesses: maybe }),
   ops: { type: 'array', minItems: 1, maxItems: 9, items: closed({ type: { const: 'move' }, id: text, position: closed({ x: number, y: number, z: number }) }) },
 })] });
@@ -88,7 +88,7 @@ export const content = ({ revision: _, ...scene }: GalleryScene): string => dige
 
 export class Desk {
   scene: GalleryScene = gallery(); epoch = EPOCH; permission: string | null = GRANT; withdrawn = false;
-  readonly previews: Shown[] = [];
+  readonly previews: Shown[] = []; readonly byHand: { readonly asked: Asked; readonly handoff: Handoff }[] = [];
   digest = async (): Promise<string> => { const c = await contract(); return c.digest(accepted(c.readScene(this.scene))); };
   edit(change: (s: GalleryScene) => void): void { this.scene = structuredClone(this.scene); change(this.scene); }
   async publish(host: Host): Promise<void> { host.publish({ revision: this.scene.revision, documentSha256: await this.digest(), epoch: this.epoch, permission: this.permission, withdrawn: this.withdrawn }, this.scene); }
@@ -117,7 +117,9 @@ export class Desk {
       if (answer.status !== 'completed') throw new Refusal(answer.error!.code, answer.error!.message);
       // A real model would need another decision. Here only the script may have answered.
       if (answer.evidence.kind !== 'fixture') throw new Refusal('EVIDENCE_KIND', 'something else answered');
-      const said = JSON.parse(answer.output!.text) as Answer | { refused: string };
+      const said = JSON.parse(answer.output!.text) as Answer | { refused: string; handoff?: string };
+      // Work for a person, not a preview. It is shown as what it is.
+      if ('refused' in said && said.handoff !== undefined) this.byHand.push({ asked, handoff: JSON.parse(said.handoff) as Handoff });
       if ('refused' in said) throw new Refusal(said.refused, 'the planner gave a reason');
       at = 'preview';
       const c = await contract(), ids = await c.modules.load<Ids>('shared/ranker/spec.ts'), rules = await c.modules.load<Rules>('shared/ranker/proposal.ts');

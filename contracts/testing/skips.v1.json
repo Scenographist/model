@@ -438,6 +438,7 @@
    "tests": [
     "a planner that is stopped gives no plan, and a new one gives the same plan as before",
     "a request becomes a preview: the expected move, checked four times, reversible, and applied by nobody",
+    "an answer whose edit stands beside a cue is no plan, because applying it would lose the cue",
     "what changes on the way ends in a refusal with a code, and nothing is shown"
    ],
    "groups": [],

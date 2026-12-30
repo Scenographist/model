@@ -9,6 +9,7 @@ import { digestJson } from '../../../src/core/digest.ts';
 import { git } from '../../../src/product/git.ts';
 import { PRODUCT_SHA } from '../../../src/product/pin.ts';
 import { plannerDigest } from '../../../src/native-operations/planner.ts';
+import type { MoveOp } from '../../../src/service/edit-planner.ts';
 import { content, Desk, Host, message, type Outcome, type Programs, type Shown } from './desk.ts';
 import { fixture, FIXTURE_FILE, gallery, type GalleryScene } from './gallery.ts';
 import { judgeEdit, type Outcome as SceneOutcome, outcomeProblems, sameScene } from './outcome.ts';
@@ -91,7 +92,14 @@ async function refusals(programs: Programs, host: Host): Promise<CaseResult[]> {
   const own = (more: Parameters<Host['start']>[0]): Act => async (d) => withHost(programs, async (h) => { await h.start(more); const o = await plainly()(d, h); asked = h.asked(); return o; });
   let asked: number | null = null;
   const acts: Record<string, Act> = {
-    cue: plainly({ cue: { id: 'storm', start: 705_600_000, want: 2 * 705_600_000 } }), 'no-dimension': plainly({ metres: null, wish: 3 }), foreign: plainly({ project: 'project-2' }),
+    // The case has to move as well. Neither half may get lost, and neither may be applied alone (#342).
+    cue: async (d, h) => {
+      const cue = { id: 'storm', start: 705_600_000, want: 2 * 705_600_000 }, o = await plainly({ cue })(d, h), [first, ...more] = d.byHand, c = first?.handoff.cues, held = first?.handoff.heldEdit?.body.actions.map((a) => a.op as MoveOp);
+      need(first && !more.length && c?.length === 1 && c[0]!.cueId === cue.id && c[0]!.fromTick === cue.start && c[0]!.wishedTicks.join() === String(cue.want) && c[0]!.plannedTick === cue.want && first.handoff.brief === fixture.request.text, 'the wish for the cue did not reach the person');
+      need(held?.length === 1 && held[0]!.id === fixture.expected.object, 'the move that belongs to the cue did not reach the person');
+      return o;
+    },
+    'no-dimension': plainly({ metres: null, wish: 3 }), foreign: plainly({ project: 'project-2' }),
     stale: before((d) => { d.scene = gallery(4); }), 'stale-content': before((d) => { d.edit((s) => { s.title = 'Another'; }); }), 'stale-preview': after((d) => { d.scene = gallery(4); }),
     'locked-before': before((d) => { d.edit(lock); }), 'locked-after': after((d) => { d.edit((s) => { lock(s); s.revision++; }); }), 'locked-silently': after((d) => { d.edit(lock); }),
     'rights-changed': before((d) => { d.epoch++; }), 'rights-gone': after((d) => { d.permission = null; }), 'withdrawn-after': after((d) => { d.withdrawn = true; }),

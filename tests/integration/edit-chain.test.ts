@@ -187,6 +187,21 @@ test('what changes on the way ends in a refusal with a code, and nothing is show
   assert.deepEqual(found, wanted);
 });
 
+test('an answer whose edit stands beside a cue is no plan, because applying it would lose the cue', needs, async () => {
+  const real = await start(), says = (change: (plan: Record<string, unknown>) => void): NativeWorker => ({
+    ask: async (q: Parameters<NativeWorker['ask']>[0]) => {
+      const out = await real.ask(q), { sha256: _, ...plan } = JSON.parse(out.response.output!.text) as Record<string, unknown>;
+      change(plan);
+      return { ...out, response: { ...out.response, output: { ...out.response.output!, text: JSON.stringify({ ...plan, sha256: digestOf(plan) }) } } };
+    },
+  }) as unknown as NativeWorker;
+  const at = async (change: (plan: Record<string, unknown>) => void) => { const p = new Product(), o = await run(p, { worker: says(change) }); return 'refused' in o ? `${o.at} ${o.refused} ${p.shown.length}` : 'a preview'; };
+  assert.equal(await at(() => undefined), 'a preview');
+  assert.equal(await at((plan) => { plan['cues'] = [{ cueId: 'dusk', fromTick: 0, toTick: 9 }]; }), 'plan PLAN_INVALID 0');
+  assert.equal(await at((plan) => { plan['handoff'] = { action: 'set-cue-times-by-hand' }; }), 'plan PLAN_INVALID 0');
+  assert.equal(await at((plan) => { delete plan['handoff']; }), 'plan PLAN_INVALID 0');
+});
+
 test('a planner that is stopped gives no plan, and a new one gives the same plan as before', needs, async () => {
   const p = new Product(), first = preview(await run(p)).plan;
   const dies = await start(), lost = run(p, { worker: dies, beforePlan: () => { setImmediate(() => process.kill(dies.pid!, 'SIGKILL')); } });
