@@ -23,5 +23,10 @@
     "file": "src/cloudflare/mcp/server/main.ts",
     "rule": "environment",
     "reason": "The start of the MCP server (#94). It hands the arguments, the environment and the standard streams to the launcher, which only looks for credentials in the environment and refuses to start if it finds one."
+  },
+  {
+    "file": "tests/integration/design-request/journey.worker.ts",
+    "rule": "provider-package",
+    "reason": "A test of the product (#345). It is copied into a throwaway checkout of the product and runs there in its local test Worker, where cloudflare:test gives the test database. Nothing in this repository imports it, and it reaches no account."
   }
 ]

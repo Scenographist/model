@@ -12,6 +12,7 @@ import { type Approval, type Entry, NativeRoute, type Operation, readStages, typ
 import { type Section, sectionTensor, text } from '../../src/native/program.ts';
 import { NativeWorker, type Reply, type WorkerSpec } from '../../src/native/worker.ts';
 import type { Mesh } from '../../src/spatial/geometry/mesh.ts';
+import { promote } from '../../src/testing/stage-decisions.ts';
 import { TOPOLOGY_CASES } from '../../src/spatial/geometry/topology-cases.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), PROGRAM = 'a'.repeat(64), OTHER = 'b'.repeat(64);
@@ -24,7 +25,8 @@ let presentRuns = 0;
 const op = (native: () => number, name = 'test.echo'): Operation<null, number> => ({ capability: { name, version: 1 }, check: () => undefined, present: () => { presentRuns++; return 1; }, tensors: () => [], read: native, same: (a, b) => a === b });
 const open: NativeRoute[] = [];
 function route(settings: readonly Setting[], more: Partial<RouteOptions> = {}): { r: NativeRoute; log: Entry[] } {
-  const log: Entry[] = [], r = new NativeRoute({ settings, spec: python, programSha256: PROGRAM, digestOf: () => more.programSha256 ?? PROGRAM, log: (e) => log.push(e), ...more });
+  const { settings: signed, eligibility, trips } = promote({ settings, spec: more.spec ?? python, programSha256: settings.find((x) => x.approval)?.approval?.programSha256 ?? PROGRAM });
+  const log: Entry[] = [], r = new NativeRoute({ settings: signed, spec: python, programSha256: PROGRAM, digestOf: () => more.programSha256 ?? PROGRAM, log: (e) => log.push(e), eligibility, trips, ...more });
   open.push(r);
   return { r, log };
 }
@@ -157,7 +159,8 @@ test('a program that was replaced after the approval does not start', async () =
   const path = join(mkdtempSync(join(tmpdir(), 'sceno-route-')), 'program'), sha = (): string => createHash('sha256').update(readFileSync(path)).digest('hex');
   writeFileSync(path, `#!/bin/sh\nexec ${python.command} ${python.args.join(' ')}\n`, { mode: 0o755 });
   const log: Entry[] = [], approved = sha(), workers: NativeWorker[] = [];
-  const r = new NativeRoute({ settings: [setting('active', { approval: { ...approval, programSha256: approved } })], spec: { ...python, command: path, args: [] }, programSha256: approved, log: (e) => log.push(e), start: async (s) => { const w = await NativeWorker.start(s); workers.push(w); return w; } });
+  const about = { settings: [setting('active', { approval: { ...approval, programSha256: approved } })], spec: { ...python, command: path, args: [] }, programSha256: approved }, { settings, eligibility, trips } = promote(about);
+  const r = new NativeRoute({ ...about, settings, eligibility, trips, log: (e) => log.push(e), start: async (s) => { const w = await NativeWorker.start(s); workers.push(w); return w; } });
   open.push(r);
   await r.ask(op(() => 1), null, caller);
   writeFileSync(path, `${readFileSync(path, 'utf8')}# another build\n`);

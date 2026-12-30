@@ -252,6 +252,9 @@ export class ModelService {
           if (signal.aborted) return stop('cancelled', 'CANCELLED', 'the account cancelled');
           if (objection) return stop('failed', objection.code, objection.message);
         }
+        // The review took time as well. Nothing is signed after the permission has ended.
+        const withheld = gateway.withheld();
+        if (withheld) { await gateway.unload(); return stop('failed', withheld, 'the permission ended before the answer was signed'); }
         const done = usage();
         if (done.inputTokens > budget.maxInputTokens || done.wallMs > budget.maxWallMs) return stop('failed', 'BUDGET_EXCEEDED', 'the answer came over its budget');
         return this.#reply(request, digest, { status: 'completed', output: canonicalJson(answer), usage: done, tools: receipts });

@@ -14,6 +14,7 @@ import { NativeWorker } from '../../src/native/worker.ts';
 import { readRequest, readResponse, type ServiceResponse } from '../../src/service/contract.ts';
 import { meshReview } from '../../src/service/mesh-review.ts';
 import { ModelService, PATHS, type Review } from '../../src/service/service.ts';
+import { promote } from '../../src/testing/stage-decisions.ts';
 import { code, fresh, KEY, setup } from './support.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), program = `${root}native/target/release/sceno-native`;
@@ -31,7 +32,8 @@ const body = (): string => fresh([{ path: '/tools', value: [] }, { path: '/outpu
 const approval = { by: 'a person in a test', at: '2026-12-26', programSha256: digest, receiptSha256: 'c'.repeat(64), percent: 100 };
 function route(stage: Setting['stage'], more: Partial<RouteOptions> = {}): { r: NativeRoute; log: Entry[] } {
   const log: Entry[] = [], one = (capability: string, s: Setting['stage']): Setting => ({ capability, version: 1, stage: s, approval: s === 'canary' || s === 'active' ? approval : null, blockedBy: null });
-  const r = new NativeRoute({ settings: [one('mesh.topology', stage), one('mesh.solid', stage === 'off' ? 'off' : 'shadow')], spec: computeSpec(program, root), programSha256: digest, log: (e) => log.push(e), ...more });
+  const about = { settings: [one('mesh.topology', stage), one('mesh.solid', stage === 'off' ? 'off' : 'shadow')], spec: computeSpec(program, root), programSha256: digest }, { settings, eligibility, trips } = promote({ ...about, ...more });
+  const r = new NativeRoute({ ...about, settings, eligibility, trips, log: (e) => log.push(e), ...more });
   open.push(r);
   return { r, log };
 }

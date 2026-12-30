@@ -32,6 +32,14 @@ export interface Planned {
   /** `scenographist-model.edit-request/v1`, which `openProposer` reads. */
   readonly edit: { readonly body: { readonly actions: readonly { readonly op: { readonly type: string } }[] }; readonly [field: string]: unknown } | null;
   readonly cues: readonly unknown[]; readonly sha256: string;
+  /** What a person has to do by hand, because the product can't move a cue (#342). Then `edit` is null: half a plan is not applied. */
+  readonly handoff: Handoff | null;
+}
+export interface Handoff {
+  readonly action: 'set-cue-times-by-hand'; readonly because: 'CUE_HAS_NO_OPERATION'; readonly brief: string; readonly candidateId: string | null;
+  readonly cues: readonly { readonly cueId: string; readonly fromTick: number; readonly wishedTicks: readonly number[]; readonly plannedTick: number | null; readonly muted: boolean; readonly mayMove: boolean }[];
+  /** The move that goes with it. Nothing may apply it alone. */
+  readonly heldEdit: Planned['edit'];
 }
 /**
  * What this file reads of a scene context (`src/scene/context`). It is named here, because the service imports
@@ -68,6 +76,8 @@ export async function planEdit(worker: NativeWorker, planner: Planner, q: PlanQu
   const { sha256: digest, ...body } = parseJson(r.output.text) as Planned & { proposalOnly: boolean; epoch: number; permission: string | null; scene: Record<string, unknown> };
   // An answer that was made for something else is worth nothing, even when it is a good one.
   if (digest !== digestJson(body) || body.proposalOnly !== true || body.epoch !== q.epoch || body.scene['projectId'] !== q.projectId || body.scene['sceneId'] !== q.scene.id || body.scene['revision'] !== q.scene.revision || body.scene['documentSha256'] !== q.documentSha256 || (body.status === 'proposed') !== (body.candidateId !== null)) no('PLAN_INVALID', 'an answer to another question');
+  // An edit that stands beside a cue would be applied without it.
+  if (body.handoff === undefined || (body.edit !== null && (body.handoff !== null || body.cues.length > 0))) no('PLAN_INVALID', 'an edit that leaves a cue out');
   still(q, context, o.now());
-  return { status: body.status, reason: body.reason, candidateId: body.candidateId, edit: body.edit, cues: body.cues, sha256: digest };
+  return { status: body.status, reason: body.reason, candidateId: body.candidateId, edit: body.edit, cues: body.cues, handoff: body.handoff, sha256: digest };
 }

@@ -40,7 +40,7 @@ from scenographist_ml.ranker.config import Recipe, read_recipe
 from scenographist_ml.ranker.grant import Grant, Request, permitted
 from scenographist_ml.ranker.loop import Outcome, Progress, copy_state, fit, make_optimizer
 from scenographist_ml.ranker.model import build
-from scenographist_ml.ranker.scorer import LearnedScorer, open_scorer, promotion
+from scenographist_ml.ranker.scorer import LearnedScorer, diagnose, open_scorer
 from scenographist_ml.runtime.artifacts import write_new
 
 from .helpers import random_batch
@@ -218,15 +218,15 @@ def test_any_network_passes_the_same_gate() -> None:
     assert plan(task, revision_of(task), scorer, "random").digest() == plan(task, revision_of(task), scorer, "random").digest()
 
 
-def test_nothing_is_promoted_today() -> None:
+def test_the_order_alone_never_releases() -> None:
     samples, labels, manifest = frozen()
     entries: Any = manifest["entries"]
     split = {e["id"]: e["split"] for e in entries}
     pairs = [(s, labels[s.id]) for s in samples if split[s.id] == "validation"]
     scorer = LearnedScorer(build("compact-set/1", 9), "random")
     report = compare(pairs, {"wishes/2": run(pairs, wishes, "wishes/2"), "random": run(pairs, scorer, "random")}, "wishes/2")
-    found = promotion(report, "wishes/2", "random", 1.0, 0)
-    assert found["state"] == "blocked" and isinstance(found["reasons"], list) and len(found["reasons"]) == 3
+    found = diagnose(report, "wishes/2", "random", 1.0, 0)
+    assert found["state"] == "objections" and isinstance(found["reasons"], list) and len(found["reasons"]) == 3
     best = {
         "ndcgMinusReference": {"low95": 0.06}, "acceptedHardViolations": 0, "answeredFamilies": 40, "samples": 100,
         "abstention": {"expected": 20, "wrong": 8},
@@ -236,17 +236,17 @@ def test_nothing_is_promoted_today() -> None:
         "reference": "wishes/2",
         "scorers": {"m": best, "wishes/2": {"abstention": {"wrong": 0}}},
     }
-    assert promotion(ideal, "wishes/2", "m", 5.0, 30) == {"state": "ready-for-owner-decision", "reasons": []}
+    assert diagnose(ideal, "wishes/2", "m", 5.0, 30) == {"state": "no-objections", "reasons": [], "advisory": True, "countsForRelease": False}
     picky = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "answeredFamilies": 3, "abstention": {"expected": 20, "wrong": 77}}}}
-    reasons = promotion(picky, "wishes/2", "m", 5.0, 30)["reasons"]
+    reasons = diagnose(picky, "wishes/2", "m", 5.0, 30)["reasons"]
     assert reasons == ["3 of 30 unseen families", "no answer in 77 of 80 tasks that have one"]
     silent = {**ideal, "scorers": {"m": best, "wishes/2": {"abstention": {"wrong": 1}}}}
-    assert promotion(silent, "wishes/2", "m", 5.0, 30)["reasons"] == ["wishes/2 was held back from 1 tasks"]
-    assert promotion({**ideal, "scorers": {"m": best}}, "wishes/2", "m", 5.0, 30)["state"] == "blocked"
+    assert diagnose(silent, "wishes/2", "m", 5.0, 30)["reasons"] == ["wishes/2 was held back from 1 tasks"]
+    assert diagnose({**ideal, "scorers": {"m": best}}, "wishes/2", "m", 5.0, 30)["state"] == "objections"
     nan = {**ideal, "scorers": {**ideal["scorers"], "m": {**best, "ndcgMinusReference": {"low95": math.nan}}}}
-    assert promotion(nan, "wishes/2", "m", 5.0, 30)["state"] == "blocked"
+    assert diagnose(nan, "wishes/2", "m", 5.0, 30)["state"] == "objections"
     for time in (math.nan, math.inf, -1.0):
-        assert promotion(ideal, "wishes/2", "m", time, 30)["reasons"] == ["too slow, or not measured"]
+        assert diagnose(ideal, "wishes/2", "m", time, 30)["reasons"] == ["too slow, or not measured"]
 
 
 def test_temperature() -> None:

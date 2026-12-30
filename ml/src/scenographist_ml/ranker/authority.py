@@ -15,12 +15,15 @@ import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..canonical import Json, canonical, digest_of, sha256_hex
 from ..errors import Refusal, need
-from .config import Recipe
 from .grant import Grant, Request, Verifier
+
+if TYPE_CHECKING:
+    # Checking a signature alone does not require PyTorch.
+    from .config import Recipe
 
 GRANT_SCHEMA = "sceno.model.training-grant/v1"
 SIGNED_SCHEMA = "sceno.model.signed-training-grant/v1"
@@ -98,8 +101,8 @@ def _hex(value: object, length: int = 64) -> bool:
     return isinstance(value, str) and len(value) == length and set(value) <= set("0123456789abcdef")
 
 
-def _person(value: object) -> str:
-    need(isinstance(value, str) and 0 < len(value) <= 128, "TRAINING_NOT_AUTHORIZED", "a person is not named")
+def person(value: object, code: str = "TRAINING_NOT_AUTHORIZED") -> str:
+    need(isinstance(value, str) and 0 < len(value) <= 128, code, "a person is not named")
     return unicodedata.normalize("NFKC", str(value)).lower()
 
 
@@ -110,7 +113,7 @@ def request_json(request: Request) -> dict[str, Json]:
     }  # fmt: skip
 
 
-def draft(request: Request, recipe: Recipe) -> dict[str, Json]:
+def draft(request: Request, recipe: "Recipe") -> dict[str, Json]:
     """Everything of a grant that the run decides. What people decide is null, so this can't be signed by mistake."""
     return {
         "schema": GRANT_SCHEMA, "subject": "training-run", "purpose": request.purpose, "request": request_json(request),
@@ -121,16 +124,18 @@ def draft(request: Request, recipe: Recipe) -> dict[str, Json]:
     }  # fmt: skip
 
 
-def grant_message(grant: Mapping[str, Any]) -> bytes:
+def grant_message(grant: Mapping[str, Any], schema: str = GRANT_SCHEMA) -> bytes:
     """The exact bytes that are signed. The first line keeps a signature from counting for another kind of document."""
-    return f"{GRANT_SCHEMA}\n{canonical(grant)}".encode()
+    return f"{schema}\n{canonical(grant)}".encode()
 
 
 def key_id(spki_der: bytes) -> str:
     return sha256_hex(spki_der)
 
 
-def _genuine(authority: Authority, key: object, grant: Mapping[str, Any], signature: object) -> bool:
+def genuine(authority: Authority, key: object, grant: Mapping[str, Any], signature: object, schema: str = GRANT_SCHEMA) -> bool:
+    if schema not in (GRANT_SCHEMA, "sceno.model.ranker-shadow-grant/v1"):
+        return False
     der = authority.keys.get(key) if isinstance(key, str) else None
     verifier = authority.native_verifier
     if verifier is None or der is None or key_id(der) != key or not isinstance(signature, str) or len(signature) != 88:
@@ -139,14 +144,14 @@ def _genuine(authority: Authority, key: object, grant: Mapping[str, Any], signat
         decoded = base64.b64decode(signature, validate=True)
         if len(decoded) != 64 or base64.b64encode(decoded).decode("ascii") != signature:
             return False
-        message = grant_message(grant)
+        message = grant_message(grant, schema)
     except (ValueError, TypeError, UnicodeError):
         return False
     return verifier.verify(der, decoded, message)
 
 
 def signed(
-    document: object, recipe: Recipe, authority: Authority | None, *,
+    document: object, recipe: "Recipe", authority: Authority | None, *,
     parameters: int, fingerprint: str | None = None, now_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000,
 ) -> Verifier:  # fmt: skip
     """A verifier for `train`. It checks everything again each time it is asked, so a withdrawal counts at once."""
@@ -165,7 +170,7 @@ def signed(
             "notBefore", "expiresAt",
         ))  # fmt: skip
         # Nothing in it means anything before this.
-        if d["schema"] != SIGNED_SCHEMA or not _genuine(authority, d["keyId"], g, d["signature"]):
+        if d["schema"] != SIGNED_SCHEMA or not genuine(authority, d["keyId"], g, d["signature"]):
             raise no("the authority did not sign this grant")
         kind = (g["schema"], g["subject"], g["purpose"], g["egress"])
         if kind != (GRANT_SCHEMA, "training-run", "training", "none") or request.purpose != "training":
@@ -175,8 +180,8 @@ def signed(
         rights = _closed(g["dataRights"], ("basis", "permits", "reviewedBy"))
         if rights["basis"] != "authored-synthetic" or rights["permits"] != ["training"]:
             raise no("the data may not be used for training")
-        asked = _person(g["requestedBy"])
-        if asked in (_person(g["approvedBy"]), _person(rights["reviewedBy"])):
+        asked = person(g["requestedBy"])
+        if asked in (person(g["approvedBy"]), person(rights["reviewedBy"])):
             raise no("whoever asked cannot approve or review")
         here = {"fingerprint": fingerprint or machine_fingerprint(), "device": "cpu"}
         if g["machine"] != here:

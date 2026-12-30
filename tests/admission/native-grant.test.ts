@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, test } from 'node:test';
-import { type AdmissionOptions, type ArtifactFile, fileFloor, filesDigest, grantMessage, keyIdOf, memoryFloor, NativeAdmission, type NativeGrant, SIGNED_GRANT_SCHEMA } from '../../src/admission/native-grant.ts';
+import { type AdmissionOptions, type ArtifactFile, fileFloor, fileLedger, filesDigest, grantMessage, keyIdOf, memoryFloor, NativeAdmission, type NativeGrant, processLedger, SIGNED_GRANT_SCHEMA } from '../../src/admission/native-grant.ts';
 import { FIXTURE_EPOCH, ManualClock } from '../../src/core/clock.ts';
 import { PRODUCT_ADMISSION_SCHEMA, type ProductAdmission, productDevice, productEndpoint, productFingerprint, readProductAdmission } from '../../src/admission/product-admission.ts';
 import { digestJson, sha256 } from '../../src/core/digest.ts';
@@ -123,6 +124,21 @@ describe('authority is read again for every request', () => {
     assert.deepEqual([r.ok, !r.ok && r.code, backend.calls.includes('generate'), admission.spent], [false, 'ADMISSION_REVOKED', false, 0]);
   });
 
+  for (const [name, code, change] of changes) it(`${name} while the answer is made: nobody gets it`, async () => {
+    const made: { s?: ReturnType<typeof setup> } = {}, profile = fixtureProfile(), clock = new ManualClock(FIXTURE_EPOCH), authority = syntheticAuthority(), grant = nativeGrant(profile);
+    const admission = new NativeAdmission({ signed: authority.issue(grant), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock });
+    // The profile allows a second, and this answer takes none of it: only the permission ends.
+    const backend = fixtureBackend(profile, { clock, respond: () => { if (name === 'expired') return 'canary'; change(made.s!); return 'canary'; } });
+    const gateway = new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes: 1_000_000, clock });
+    made.s = { profile, grant, authority, admission, backend, gateway, clock, codes: () => [] };
+    if (name === 'expired') clock.advance(86_400_000 - 1);
+    await gateway.load();
+    const r = await gateway.generate({ prompt: 'p', output: text, onFirstText: () => { if (name === 'expired') clock.advance(1); } });
+    assert.deepEqual([r.ok, !r.ok && r.code, r.record.outcome, gateway.state, backend.calls.at(-1)], [false, code, code, 'closed', 'unload']);
+    assert.ok(!JSON.stringify(r).includes('canary'));
+    assert.deepEqual([admission.spent, r.record.usage?.outputTokens], [1, 1], 'it was paid for, and the record says so');
+  });
+
   it('an authority that cannot answer refuses', () => {
     const fail = (): never => { throw new Error('/secret/path'); };
     for (const [part, code] of [['epoch', 'ADMISSION_REVOKED'], ['approved', 'ADMISSION_UNAPPROVED'], ['stopped', 'KILL_SWITCH']] as const) {
@@ -164,6 +180,57 @@ test('the request budget is spent once per prompt and then ends', async () => {
   assert.deepEqual([s.admission.redeem(), s.admission.redeem(), s.admission.redeem(), other.redeem()], [true, true, false, false]);
 });
 
+describe('a budget in a file', () => {
+  const folder = (t: { after(fn: () => void): void }): string => { const dir = mkdtempSync(join(tmpdir(), 'sceno-spent-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
+  const three = { budgets: { ...nativeGrant(fixtureProfile()).budgets, requests: 3 } };
+
+  it('a restart does not start it again, and the last answer still comes', async (t) => {
+    const dir = folder(t), authority = syntheticAuthority(), run = () => setup({ authority, grant: three, options: { ledger: fileLedger(dir) } });
+    for (const left of [2, 1, 0]) {
+      const s = run();
+      await s.gateway.load();
+      assert.equal((await s.gateway.generate({ prompt: 'p', output: text })).ok, true);
+      assert.equal(s.admission.spent, 3 - left);
+    }
+    const s = run();
+    assert.equal(await refusal(s.gateway.load()), 'BUDGET_EXHAUSTED');
+    assert.throws(() => s.admission.spend(), { code: 'BUDGET_EXHAUSTED' });
+    assert.equal(s.admission.redeem(), false);
+    // Another grant has its own count, and the names in the folder say nothing.
+    const other = setup({ authority, grant: { ...three, requestedBy: 'somebody' }, options: { ledger: fileLedger(dir) } });
+    other.admission.spend();
+    assert.deepEqual([other.admission.spent, readdirSync(dir).length, readdirSync(dir).every((n) => /^[0-9a-f]{64}$/.test(n))], [1, 2, true]);
+  });
+
+  it('processes that spend at once never pass it together', async (t) => {
+    const dir = folder(t), code = `import { fileLedger } from ${JSON.stringify(new URL('../../src/admission/native-grant.ts', import.meta.url).href)}; let n = 0; for (let i = 0; i < 40; i++) if (fileLedger(process.argv[1]).take('g', 50)) n++; console.log(n);`;
+    const got = await Promise.all([1, 2, 3].map(() => new Promise<number>((resolve, reject) => {
+      let out = '';
+      const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', code, dir], { stdio: ['ignore', 'pipe', 'inherit'] });
+      child.stdout.on('data', (d: Buffer) => { out += d; });
+      child.once('error', reject).once('exit', () => resolve(Number(out)));
+    })));
+    // Two that add at the very end can both get a no. Never can both get a yes.
+    const all = got.reduce((a, b) => a + b, 0);
+    assert.ok(all <= 50 && all >= 47, `${all} of 50`);
+    assert.ok(fileLedger(dir).spent('g') >= 50);
+  });
+
+  it('what cannot be read refuses, and is never zero', (t) => {
+    const dir = folder(t), s = setup({ grant: three, options: { ledger: fileLedger(dir) } });
+    s.admission.spend();
+    const [file] = readdirSync(dir), path = join(dir, file!);
+    chmodSync(path, 0o644);
+    assert.deepEqual(s.codes(), ['BUDGET_UNREADABLE']);
+    assert.throws(() => s.admission.spend(), { code: 'BUDGET_UNREADABLE' });
+    rmSync(path); symlinkSync('/dev/null', path);
+    assert.deepEqual(s.codes(), ['BUDGET_UNREADABLE']);
+    rmSync(path); chmodSync(dir, 0o755);
+    assert.deepEqual(s.codes(), ['BUDGET_UNREADABLE']);
+    assert.deepEqual(setup({ options: { ledger: fileLedger(join(dir, 'gone')) } }).codes(), ['BUDGET_UNREADABLE']);
+  });
+});
+
 test('after a restart an old copy of the authority cannot bring a revoked grant back', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sceno-floor-'));
   try {
@@ -178,6 +245,49 @@ test('after a restart an old copy of the authority cannot bring a revoked grant 
     writeFileSync(path, 'nonsense');
     assert.deepEqual(codes(), ['ADMISSION_REVOKED']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the epoch journal keeps the largest value even when an older observation arrived later', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sceno-floor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'epoch');
+  assert.equal(fileFloor(path).read(), 0);
+  writeFileSync(path, '3\n9\n7\n', { mode: 0o600 });
+  assert.equal(fileFloor(path).read(), 9);
+  fileFloor(path).raise(8);
+  assert.equal(fileFloor(path).read(), 9);
+  fileFloor(path).raise(10);
+  assert.equal(readFileSync(path, 'utf8'), '3\n9\n7\n10\n');
+  for (const damaged of ['3\n10', '3\n\n', '9007199254740992\n']) {
+    writeFileSync(path, damaged);
+    assert.throws(() => fileFloor(path).read(), { code: 'ADMISSION_STALE' });
+  }
+  writeFileSync(path, '10\n');
+  chmodSync(path, 0o644);
+  assert.throws(() => fileFloor(path).read(), { code: 'ADMISSION_STALE' });
+});
+
+test('an admission checks the floor again after recording the epoch', () => {
+  let observed = 0;
+  const floor = { read: () => observed, raise(epoch: number) { observed = epoch + 1; } };
+  assert.deepEqual(setup({ options: { floor } }).codes(), ['ADMISSION_STALE']);
+});
+
+test('processes can record epochs in the same journal before reopening it', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sceno-floor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'epoch');
+  fileFloor(path).raise(1);
+  const code = `import { fileFloor } from ${JSON.stringify(new URL('../../src/admission/native-grant.ts', import.meta.url).href)};
+    const floor = fileFloor(process.argv[1]);
+    const start = Number(process.argv[2]);
+    for (let epoch = start; epoch <= 100; epoch += 3) floor.raise(epoch);`;
+  const run = (start: number): Promise<number | null> => new Promise((resolve, reject) => {
+    const worker = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', code, path, String(start)], { stdio: 'inherit' });
+    worker.once('error', reject).once('exit', resolve);
+  });
+  assert.deepEqual(await Promise.all([run(1), run(2), run(3)]), [0, 0, 0]);
+  assert.equal(fileFloor(path).read(), 100);
 });
 
 test('the record of decisions holds digests and codes only', () => {
@@ -205,11 +315,15 @@ describe('real models', () => {
   const supervised = (): Backend => registerNativeBackend({ ...fixtureBackend(profile) });
   const input = (admission: NativeAdmission, backend = supervised()) => ({ profile, profileDigest: digest, backend, grant: admission, epoch: 1, now: FIXTURE_EPOCH, deviceBytes: 1_000_000 });
   const codes = (d: readonly { code: string }[]): string[] => d.map((x) => x.code);
+  /** Counts here and says that it survives a restart, which is what a real one has to say. */
+  const ledger = { ...processLedger, durable: true };
+  /** Stand-in stores for the activation check. The file stores are exercised separately. */
+  const stores = () => ({ ledger, floor: { ...memoryFloor(), durable: true } });
   /** A grant that names the product's document, which the owner has approved as well. */
   const papers = (authority: SyntheticAuthority, over: Partial<NativeGrant> = {}, files = [file], change: Partial<ProductAdmission> = {}) => {
     const document = productAdmission(profile, nativeGrant(profile, over, files), change), named = digestJson(document);
     authority.approve(named);
-    return setup({ profile, files, authority, grant: { productAdmissionDigest: named, ...over }, options: { productAdmission: document } });
+    return setup({ profile, files, authority, grant: { productAdmissionDigest: named, ...over }, options: { productAdmission: document, ...stores() } });
   };
 
   const here = () => ({ fingerprint: MACHINE.fingerprint, productFingerprint: PRODUCT_MACHINE });
@@ -247,6 +361,27 @@ describe('real models', () => {
     const lineage = { kind: 'converted', sourceDigest: sha256('s'), sourceRevision: 'd'.repeat(40), converter: 'convert', converterDigest: sha256('c'), argumentsDigest: sha256('a') } as const;
     assert.deepEqual(g({ lineage: { ...lineage, reviewedBy: 'reviewer' } }), []);
     assert.deepEqual(g({ lineage: { ...lineage, reviewedBy: 'agent' } }), ['SELF_APPROVAL']);
+    const forgetful = new NativeAdmission({ signed: authority.issue(s.grant), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: s.clock, productAdmission: s.admission.productAdmission });
+    assert.deepEqual(ask(reviewed, forgetful), ['BUDGET_NOT_DURABLE', 'EPOCH_NOT_DURABLE']);
+    const budgetOnly = new NativeAdmission({ signed: authority.issue(s.grant), authority, scope: SCOPE, purpose: 'evaluation', machine: MACHINE, clock: s.clock, productAdmission: s.admission.productAdmission, ledger });
+    assert.deepEqual(ask(reviewed, budgetOnly), ['EPOCH_NOT_DURABLE']);
+
+    // Weights that we trained name their data, their recipe and the training, and the owner stands behind both.
+    const [data, training] = [sha256('data'), sha256('training grant')], ours = { kind: 'trained', baseDigest: null, datasetDigest: data, recipeDigest: sha256('recipe'), trainingGrantDigest: training, checkpointDigest: file.sha256, conversion: null, reviewedBy: 'reviewer' } as const;
+    assert.deepEqual(g({ lineage: ours }), ['ADMISSION_UNAPPROVED', 'ADMISSION_UNAPPROVED']);
+    authority.approve(data); authority.approve(training);
+    assert.deepEqual(g({ lineage: ours }), []);
+    const conversion = { converter: 'convert', converterDigest: sha256('c'), argumentsDigest: sha256('a') };
+    assert.deepEqual(g({ lineage: { ...ours, checkpointDigest: sha256('before'), conversion } }), []);
+    assert.deepEqual(g({ lineage: { ...ours, checkpointDigest: sha256('before') } }), ['ADMISSION_INVALID']);
+    assert.deepEqual(g({ lineage: { ...ours, conversion } }), ['ADMISSION_INVALID']);
+    assert.deepEqual(g({ lineage: { ...ours, reviewedBy: 'agent' } }), ['SELF_APPROVAL']);
+    const { datasetDigest: _, ...nameless } = ours;
+    assert.deepEqual(g({ lineage: nameless as never }), ['ADMISSION_INVALID']);
+    const trained = papers(authority, { lineage: ours }).admission;
+    assert.deepEqual(ask(reviewed, trained), []);
+    authority.disown(data);
+    assert.deepEqual(ask(reviewed, trained), ['ADMISSION_UNAPPROVED'], 'data that was taken back takes the model with it');
   });
 
   it('the product document must be there, approved and about the same thing', () => {
@@ -265,7 +400,7 @@ describe('real models', () => {
       ['another purpose', { purpose: 'serving' }, 'ADMISSION_INVALID'], ['another host', { runtime: { ...own.runtime, endpoint: 'http://10.0.0.1:80' } }, 'ADMISSION_INVALID'], ['too long', { expiresAt: iso(FIXTURE_EPOCH + 91 * day) }, 'ADMISSION_INVALID'], ['one more field', { note: 'x' } as never, 'ADMISSION_INVALID'],
     ] as const) assert.ok(ask(papers(authority, {}, [file], change)).includes(code), what);
 
-    const named = digestJson(own), given = (productAdmissionDocument: unknown) => setup({ profile, files: [file], authority, grant: { productAdmissionDigest: named }, options: { productAdmission: productAdmissionDocument } });
+    const named = digestJson(own), given = (productAdmissionDocument: unknown) => setup({ profile, files: [file], authority, grant: { productAdmissionDigest: named }, options: { productAdmission: productAdmissionDocument, ...stores() } });
     assert.deepEqual(ask(given(undefined)), ['ADMISSION_MISSING']);
     assert.deepEqual(ask(given(() => own)), ['ADMISSION_INVALID']);
     // Any other document than the named one, also when the owner approved it for something else.
@@ -282,7 +417,7 @@ describe('real models', () => {
   it('the product cannot speak of serving, of Metal or of a runtime with a folder', () => {
     const authority = syntheticAuthority({ registered: false }), reviewed: ReviewedAuthority = { productSha: PRODUCT_SHA, keyIds: [authority.keyId], purposes: { evaluation: 'qualification', serving: 'serving' } };
     const license = { ...nativeGrant(profile).license, permits: ['serving'] } as const, serving = papers(authority, { purpose: 'serving', license });
-    const admission = new NativeAdmission({ signed: authority.issue(serving.grant), authority, scope: SCOPE, purpose: 'serving', machine: MACHINE, clock: serving.clock, productAdmission: serving.admission.productAdmission });
+    const admission = new NativeAdmission({ signed: authority.issue(serving.grant), authority, scope: SCOPE, purpose: 'serving', machine: MACHINE, clock: serving.clock, ...stores(), productAdmission: serving.admission.productAdmission });
     assert.deepEqual(codes(nativeDenials(input(admission), admission, reviewed, here)), ['PURPOSE_MISMATCH']);
     assert.deepEqual([productDevice('metal'), productDevice('cuda:3'), productDevice('cpu'), productEndpoint('owned:llama'), productEndpoint('http://127.0.0.1:1')], [null, 'gpu:3', 'cpu', 'unix:/owned/llama', null]);
   });
