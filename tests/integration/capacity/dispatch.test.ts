@@ -67,7 +67,7 @@ function signRequest(body: string) {
 }
 
 test('signed service, confined inference and a built Rust worker share one physical-memory ledger', {
-  timeout: 120_000, skip: required ? false : NEEDS_SANDBOX || (!existsSync(compute) && 'build sceno-compute, or set SCENO_COMPUTE'),
+  timeout: 120_000, skip: required ? false : existsSync(compute) ? NEEDS_SANDBOX : 'build sceno-compute, or set SCENO_COMPUTE',
 }, async (t) => {
   assert.ok(existsSync(compute), 'required integration needs the built sceno-compute');
   assert.equal(NEEDS_SANDBOX, false, 'required integration needs Bubblewrap');
