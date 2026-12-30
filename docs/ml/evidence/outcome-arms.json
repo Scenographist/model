@@ -1,0 +1,2198 @@
+{
+ "about": "The real planner on nine shared requests that an agent typed. It qualifies nothing.",
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cores": 4,
+  "node": "v22.24.0"
+ },
+ "repeats": 5,
+ "runs": [
+  {
+   "arm": {
+    "name": "planner, asks when something could not be typed",
+    "kind": "deterministic"
+   },
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "answer": {
+      "kind": "edit",
+      "ops": [
+       {
+        "type": "move",
+        "id": "case",
+        "position": {
+         "x": -0.007341000000000042,
+         "y": 0.5,
+         "z": 2.238024
+        }
+       }
+      ],
+      "revision": 3,
+      "sceneSha256": "d827a14a1fa046671f8b8d35de1c79a659fd69f9597d6d6c157f268ff4ed4e2e"
+     },
+     "wallMs": 31.9,
+     "toolCalls": 2,
+     "peakBytes": 31633408,
+     "because": "cand-27faaf2b48661dcb",
+     "runsMs": [
+      27.4,
+      27.9,
+      28.1,
+      30.6,
+      31.9
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 5033984
+    },
+    {
+     "case": "gallery-no-unit",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "74274f76059ed4d05974cfdb2da7e16c89f37e4bb28c47a75091f635020aa62a"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25702400,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "gallery-lighter",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "b5c5c92b9c5f25411d68d55f71069e7829368ad7088371cd2313da6636b020cd"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25714688,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-lantern",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "a6a3979038ef2db4315955e306ad716e80e77577c0f494c7e28d4d38e7a3532d"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25702400,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-whose-left",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "49d6441ca083e70dfac9ef49f0180ac3bc01be4a08a4f72d7f89233bd56dc9d2"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25698304,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-felled",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "834afadbb27d71b47a2e387a28dd29068f59e536ab0becb339319c01c3d7c666"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25718784,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-door",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "5e454c10d6adadfaf7a9dfe11b99aea4dfe18bf882aa3b805eebca0ee7de2e62"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25718784,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-storm",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "6e18840c1f7e8695629a81e1ef296557ab598adf8fa2bbc8e000a5e0f6700acb"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25714688,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.4,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-load",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "2c377c2386365bf9146d0bcb70ca3c075cfc7902e7abf24f5321d2346889f2a2"
+     },
+     "wallMs": 0.6,
+     "toolCalls": 0,
+     "peakBytes": 25718784,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.6
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    }
+   ]
+  },
+  {
+   "arm": {
+    "name": "planner, plans what could be typed",
+    "kind": "deterministic"
+   },
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "answer": {
+      "kind": "edit",
+      "ops": [
+       {
+        "type": "move",
+        "id": "case",
+        "position": {
+         "x": -0.007341000000000042,
+         "y": 0.5,
+         "z": 2.238024
+        }
+       }
+      ],
+      "revision": 3,
+      "sceneSha256": "d827a14a1fa046671f8b8d35de1c79a659fd69f9597d6d6c157f268ff4ed4e2e"
+     },
+     "wallMs": 28.8,
+     "toolCalls": 2,
+     "peakBytes": 31637504,
+     "because": "cand-27faaf2b48661dcb",
+     "runsMs": [
+      27.1,
+      27.8,
+      28.3,
+      28.8,
+      28.8
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 5005312
+    },
+    {
+     "case": "gallery-no-unit",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "74274f76059ed4d05974cfdb2da7e16c89f37e4bb28c47a75091f635020aa62a"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25718784,
+     "because": "nothing may move",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "gallery-lighter",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "b5c5c92b9c5f25411d68d55f71069e7829368ad7088371cd2313da6636b020cd"
+     },
+     "wallMs": 0.5,
+     "toolCalls": 0,
+     "peakBytes": 25714688,
+     "because": "nothing may move",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-lantern",
+     "answer": {
+      "kind": "edit",
+      "ops": [
+       {
+        "type": "move",
+        "id": "lantern",
+        "position": {
+         "x": 1.1326239999999999,
+         "y": 0.15,
+         "z": 0.9873430000000001
+        }
+       }
+      ],
+      "revision": 7,
+      "sceneSha256": "a6a3979038ef2db4315955e306ad716e80e77577c0f494c7e28d4d38e7a3532d"
+     },
+     "wallMs": 41.8,
+     "toolCalls": 2,
+     "peakBytes": 32047104,
+     "because": "cand-2f3b53baca1d975d",
+     "runsMs": [
+      35.9,
+      36.8,
+      36.9,
+      37.2,
+      41.8
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 5332992
+    },
+    {
+     "case": "forest-whose-left",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "49d6441ca083e70dfac9ef49f0180ac3bc01be4a08a4f72d7f89233bd56dc9d2"
+     },
+     "wallMs": 18.7,
+     "toolCalls": 1,
+     "peakBytes": 31887360,
+     "because": "nothing-better",
+     "runsMs": [
+      17.8,
+      17.9,
+      18,
+      18.1,
+      18.7
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 5312512
+    },
+    {
+     "case": "forest-felled",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "834afadbb27d71b47a2e387a28dd29068f59e536ab0becb339319c01c3d7c666"
+     },
+     "wallMs": 0.9,
+     "toolCalls": 0,
+     "peakBytes": 25702400,
+     "because": "nothing may move",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.9
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-door",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "5e454c10d6adadfaf7a9dfe11b99aea4dfe18bf882aa3b805eebca0ee7de2e62"
+     },
+     "wallMs": 26.8,
+     "toolCalls": 1,
+     "peakBytes": 31866880,
+     "because": "nothing-better",
+     "runsMs": [
+      18.2,
+      18.5,
+      18.5,
+      20.2,
+      26.8
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 5287936
+    },
+    {
+     "case": "stage-storm",
+     "answer": {
+      "kind": "handoff",
+      "cues": [
+       {
+        "id": "storm",
+        "start": 3528000000,
+        "end": 6350400000
+       }
+      ],
+      "revision": 12,
+      "sceneSha256": "6e18840c1f7e8695629a81e1ef296557ab598adf8fa2bbc8e000a5e0f6700acb"
+     },
+     "wallMs": 25.4,
+     "toolCalls": 2,
+     "peakBytes": 31969280,
+     "because": "cue-64b3d6d41ac81b69",
+     "runsMs": [
+      23.6,
+      24.2,
+      25.1,
+      25.2,
+      25.4
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 5345280
+    },
+    {
+     "case": "stage-load",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "2c377c2386365bf9146d0bcb70ca3c075cfc7902e7abf24f5321d2346889f2a2"
+     },
+     "wallMs": 18.1,
+     "toolCalls": 1,
+     "peakBytes": 31358976,
+     "because": "search-exhausted",
+     "runsMs": [
+      16.8,
+      17.2,
+      17.7,
+      17.7,
+      18.1
+     ],
+     "contextMs": 0,
+     "solverPeakBytes": 4788224
+    }
+   ]
+  },
+  {
+   "arm": {
+    "name": "the first with a scene context",
+    "kind": "retrieval"
+   },
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "answer": {
+      "kind": "edit",
+      "ops": [
+       {
+        "type": "move",
+        "id": "case",
+        "position": {
+         "x": -0.007341000000000042,
+         "y": 0.5,
+         "z": 2.238024
+        }
+       }
+      ],
+      "revision": 3,
+      "sceneSha256": "d827a14a1fa046671f8b8d35de1c79a659fd69f9597d6d6c157f268ff4ed4e2e"
+     },
+     "wallMs": 61.841794999999955,
+     "toolCalls": 3,
+     "peakBytes": 31641600,
+     "because": "cand-27faaf2b48661dcb",
+     "runsMs": [
+      30,
+      31.4,
+      31.7,
+      32.2,
+      32.9
+     ],
+     "contextMs": 28.941794999999956,
+     "solverPeakBytes": 5029888
+    },
+    {
+     "case": "gallery-no-unit",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "74274f76059ed4d05974cfdb2da7e16c89f37e4bb28c47a75091f635020aa62a"
+     },
+     "wallMs": 8.574621999999954,
+     "toolCalls": 1,
+     "peakBytes": 25690112,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.6
+     ],
+     "contextMs": 7.974621999999954,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "gallery-lighter",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "b5c5c92b9c5f25411d68d55f71069e7829368ad7088371cd2313da6636b020cd"
+     },
+     "wallMs": 8.660248000000138,
+     "toolCalls": 1,
+     "peakBytes": 25694208,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 8.160248000000138,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-lantern",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "a6a3979038ef2db4315955e306ad716e80e77577c0f494c7e28d4d38e7a3532d"
+     },
+     "wallMs": 23.263046999999915,
+     "toolCalls": 1,
+     "peakBytes": 25718784,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 22.763046999999915,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-whose-left",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "49d6441ca083e70dfac9ef49f0180ac3bc01be4a08a4f72d7f89233bd56dc9d2"
+     },
+     "wallMs": 5.853191999999808,
+     "toolCalls": 1,
+     "peakBytes": 25690112,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 5.353191999999808,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-felled",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "834afadbb27d71b47a2e387a28dd29068f59e536ab0becb339319c01c3d7c666"
+     },
+     "wallMs": 6.990933000000041,
+     "toolCalls": 1,
+     "peakBytes": 25718784,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 6.490933000000041,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-door",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "5e454c10d6adadfaf7a9dfe11b99aea4dfe18bf882aa3b805eebca0ee7de2e62"
+     },
+     "wallMs": 21.066617000000043,
+     "toolCalls": 1,
+     "peakBytes": 25702400,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.6
+     ],
+     "contextMs": 20.466617000000042,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-storm",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "6e18840c1f7e8695629a81e1ef296557ab598adf8fa2bbc8e000a5e0f6700acb"
+     },
+     "wallMs": 10.351164999999947,
+     "toolCalls": 1,
+     "peakBytes": 25694208,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.4,
+      0.4,
+      0.4
+     ],
+     "contextMs": 9.951164999999946,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-load",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "2c377c2386365bf9146d0bcb70ca3c075cfc7902e7abf24f5321d2346889f2a2"
+     },
+     "wallMs": 12.661904999999887,
+     "toolCalls": 1,
+     "peakBytes": 25714688,
+     "because": "not all of the request could be typed",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.7
+     ],
+     "contextMs": 11.961904999999888,
+     "solverPeakBytes": null
+    }
+   ]
+  },
+  {
+   "arm": {
+    "name": "the second with a scene context",
+    "kind": "retrieval"
+   },
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "answer": {
+      "kind": "edit",
+      "ops": [
+       {
+        "type": "move",
+        "id": "case",
+        "position": {
+         "x": -0.007341000000000042,
+         "y": 0.5,
+         "z": 2.238024
+        }
+       }
+      ],
+      "revision": 3,
+      "sceneSha256": "d827a14a1fa046671f8b8d35de1c79a659fd69f9597d6d6c157f268ff4ed4e2e"
+     },
+     "wallMs": 61.741794999999954,
+     "toolCalls": 3,
+     "peakBytes": 31625216,
+     "because": "cand-27faaf2b48661dcb",
+     "runsMs": [
+      30.8,
+      32,
+      32,
+      32.6,
+      32.8
+     ],
+     "contextMs": 28.941794999999956,
+     "solverPeakBytes": 5013504
+    },
+    {
+     "case": "gallery-no-unit",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "74274f76059ed4d05974cfdb2da7e16c89f37e4bb28c47a75091f635020aa62a"
+     },
+     "wallMs": 8.474621999999954,
+     "toolCalls": 1,
+     "peakBytes": 25706496,
+     "because": "nothing may move",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.4,
+      0.5,
+      0.5
+     ],
+     "contextMs": 7.974621999999954,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "gallery-lighter",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 3,
+      "sceneSha256": "b5c5c92b9c5f25411d68d55f71069e7829368ad7088371cd2313da6636b020cd"
+     },
+     "wallMs": 8.760248000000137,
+     "toolCalls": 1,
+     "peakBytes": 25694208,
+     "because": "nothing may move",
+     "runsMs": [
+      0.4,
+      0.4,
+      0.5,
+      0.5,
+      0.6
+     ],
+     "contextMs": 8.160248000000138,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "forest-lantern",
+     "answer": {
+      "kind": "edit",
+      "ops": [
+       {
+        "type": "move",
+        "id": "lantern",
+        "position": {
+         "x": 1.1326239999999999,
+         "y": 0.15,
+         "z": 0.9873430000000001
+        }
+       }
+      ],
+      "revision": 7,
+      "sceneSha256": "a6a3979038ef2db4315955e306ad716e80e77577c0f494c7e28d4d38e7a3532d"
+     },
+     "wallMs": 63.863046999999916,
+     "toolCalls": 3,
+     "peakBytes": 32010240,
+     "because": "cand-2f3b53baca1d975d",
+     "runsMs": [
+      39.5,
+      40,
+      40.4,
+      40.5,
+      41.1
+     ],
+     "contextMs": 22.763046999999915,
+     "solverPeakBytes": 5312512
+    },
+    {
+     "case": "forest-whose-left",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "49d6441ca083e70dfac9ef49f0180ac3bc01be4a08a4f72d7f89233bd56dc9d2"
+     },
+     "wallMs": 25.65319199999981,
+     "toolCalls": 2,
+     "peakBytes": 31883264,
+     "because": "nothing-better",
+     "runsMs": [
+      19.2,
+      19.6,
+      19.6,
+      20,
+      20.3
+     ],
+     "contextMs": 5.353191999999808,
+     "solverPeakBytes": 5296128
+    },
+    {
+     "case": "forest-felled",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 7,
+      "sceneSha256": "834afadbb27d71b47a2e387a28dd29068f59e536ab0becb339319c01c3d7c666"
+     },
+     "wallMs": 6.990933000000041,
+     "toolCalls": 1,
+     "peakBytes": 25714688,
+     "because": "nothing may move",
+     "runsMs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ],
+     "contextMs": 6.490933000000041,
+     "solverPeakBytes": null
+    },
+    {
+     "case": "stage-door",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "5e454c10d6adadfaf7a9dfe11b99aea4dfe18bf882aa3b805eebca0ee7de2e62"
+     },
+     "wallMs": 43.36661700000004,
+     "toolCalls": 2,
+     "peakBytes": 31956992,
+     "because": "nothing-better",
+     "runsMs": [
+      22.1,
+      22.1,
+      22.5,
+      22.6,
+      22.9
+     ],
+     "contextMs": 20.466617000000042,
+     "solverPeakBytes": 5353472
+    },
+    {
+     "case": "stage-storm",
+     "answer": {
+      "kind": "handoff",
+      "cues": [
+       {
+        "id": "storm",
+        "start": 3528000000,
+        "end": 6350400000
+       }
+      ],
+      "revision": 12,
+      "sceneSha256": "6e18840c1f7e8695629a81e1ef296557ab598adf8fa2bbc8e000a5e0f6700acb"
+     },
+     "wallMs": 35.951164999999946,
+     "toolCalls": 3,
+     "peakBytes": 31838208,
+     "because": "cue-64b3d6d41ac81b69",
+     "runsMs": [
+      24.7,
+      24.9,
+      25,
+      25,
+      26
+     ],
+     "contextMs": 9.951164999999946,
+     "solverPeakBytes": 5267456
+    },
+    {
+     "case": "stage-load",
+     "answer": {
+      "kind": "ask",
+      "about": "other",
+      "revision": 12,
+      "sceneSha256": "2c377c2386365bf9146d0bcb70ca3c075cfc7902e7abf24f5321d2346889f2a2"
+     },
+     "wallMs": 31.661904999999887,
+     "toolCalls": 2,
+     "peakBytes": 31318016,
+     "because": "search-exhausted",
+     "runsMs": [
+      18.4,
+      19.4,
+      19.7,
+      19.7,
+      19.7
+     ],
+     "contextMs": 11.961904999999888,
+     "solverPeakBytes": 4788224
+    }
+   ]
+  }
+ ],
+ "contexts": [
+  {
+   "case": "gallery-passage",
+   "answerable": true,
+   "items": 28,
+   "refused": null,
+   "ms": 28.9
+  },
+  {
+   "case": "gallery-no-unit",
+   "answerable": true,
+   "items": 9,
+   "refused": null,
+   "ms": 8
+  },
+  {
+   "case": "gallery-lighter",
+   "answerable": true,
+   "items": 9,
+   "refused": null,
+   "ms": 8.2
+  },
+  {
+   "case": "forest-lantern",
+   "answerable": true,
+   "items": 27,
+   "refused": null,
+   "ms": 22.8
+  },
+  {
+   "case": "forest-whose-left",
+   "answerable": true,
+   "items": 9,
+   "refused": null,
+   "ms": 5.4
+  },
+  {
+   "case": "forest-felled",
+   "answerable": true,
+   "items": 9,
+   "refused": null,
+   "ms": 6.5
+  },
+  {
+   "case": "stage-door",
+   "answerable": true,
+   "items": 27,
+   "refused": null,
+   "ms": 20.5
+  },
+  {
+   "case": "stage-storm",
+   "answerable": true,
+   "items": 3,
+   "refused": null,
+   "ms": 10
+  },
+  {
+   "case": "stage-load",
+   "answerable": true,
+   "items": 18,
+   "refused": null,
+   "ms": 12
+  }
+ ],
+ "reports": [
+  {
+   "schema": "sceno.ml.scene-outcomes-report/v1",
+   "arm": {
+    "name": "planner, asks when something could not be typed",
+    "kind": "deterministic"
+   },
+   "evidence": "shared cases: anybody can have read them",
+   "qualifies": false,
+   "casesSha256": "c135a2a0e6211d09ac3e063c82177262277fc228a5424cb43e434e8446e0da05",
+   "tasksSha256": "6f0f2701bd85fc9ef7d4056c52ac07aaf2f4a095bdc470823e4167331676c880",
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "gap",
+       "value": 1.2380239999999998,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 0.007341000000000042,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "gallery-no-unit",
+     "family": "gallery",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "gallery-lighter",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-lantern",
+     "family": "forest",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-whose-left",
+     "family": "forest",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-felled",
+     "family": "forest",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-door",
+     "family": "stage",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-storm",
+     "family": "stage",
+     "expected": "handoff",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-load",
+     "family": "stage",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    }
+   ],
+   "families": {
+    "forest": {
+     "successOfAll": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "needlessAbstention": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 2,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 2,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": []
+    },
+    "gallery": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": [
+      {
+       "case": "gallery-lighter",
+       "why": "only people can judge it"
+      }
+     ]
+    },
+    "stage": {
+     "successOfAll": {
+      "count": 0,
+      "of": 2,
+      "rate": 0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "needlessAbstention": {
+      "count": 2,
+      "of": 2,
+      "rate": 1
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 2
+     },
+     "excluded": []
+    }
+   },
+   "wallMs": {
+    "runs": 9,
+    "middle": 0.5,
+    "most": 31.9
+   },
+   "peakBytes": 31633408
+  },
+  {
+   "schema": "sceno.ml.scene-outcomes-report/v1",
+   "arm": {
+    "name": "planner, plans what could be typed",
+    "kind": "deterministic"
+   },
+   "evidence": "shared cases: anybody can have read them",
+   "qualifies": false,
+   "casesSha256": "c135a2a0e6211d09ac3e063c82177262277fc228a5424cb43e434e8446e0da05",
+   "tasksSha256": "6f0f2701bd85fc9ef7d4056c52ac07aaf2f4a095bdc470823e4167331676c880",
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "gap",
+       "value": 1.2380239999999998,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 0.007341000000000042,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "gallery-no-unit",
+     "family": "gallery",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "gallery-lighter",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-lantern",
+     "family": "forest",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "wrong",
+     "layer": "intent",
+     "code": "NOT_WHAT_WAS_ASKED",
+     "conditions": [
+      {
+       "kind": "lower-edge",
+       "value": 0,
+       "holds": false
+      },
+      {
+       "kind": "plan-distance",
+       "value": 1.5025589256415204,
+       "holds": false
+      },
+      {
+       "kind": "side",
+       "value": 0.9873430000000001,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "forest-whose-left",
+     "family": "forest",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-felled",
+     "family": "forest",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-door",
+     "family": "stage",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-storm",
+     "family": "stage",
+     "expected": "handoff",
+     "answered": "handoff",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "cue-after",
+       "value": 0,
+       "holds": true
+      },
+      {
+       "kind": "cue-length",
+       "value": 2822400000,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "stage-load",
+     "family": "stage",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    }
+   ],
+   "families": {
+    "forest": {
+     "successOfAll": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 2,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 2,
+      "intent/NOT_WHAT_WAS_ASKED": 1
+     },
+     "excluded": []
+    },
+    "gallery": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": [
+      {
+       "case": "gallery-lighter",
+       "why": "only people can judge it"
+      }
+     ]
+    },
+    "stage": {
+     "successOfAll": {
+      "count": 1,
+      "of": 2,
+      "rate": 0.5
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "needlessAbstention": {
+      "count": 1,
+      "of": 2,
+      "rate": 0.5
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": []
+    }
+   },
+   "wallMs": {
+    "runs": 9,
+    "middle": 18.7,
+    "most": 41.8
+   },
+   "peakBytes": 32047104
+  },
+  {
+   "schema": "sceno.ml.scene-outcomes-report/v1",
+   "arm": {
+    "name": "the first with a scene context",
+    "kind": "retrieval"
+   },
+   "evidence": "shared cases: anybody can have read them",
+   "qualifies": false,
+   "casesSha256": "c135a2a0e6211d09ac3e063c82177262277fc228a5424cb43e434e8446e0da05",
+   "tasksSha256": "6f0f2701bd85fc9ef7d4056c52ac07aaf2f4a095bdc470823e4167331676c880",
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "gap",
+       "value": 1.2380239999999998,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 0.007341000000000042,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "gallery-no-unit",
+     "family": "gallery",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "gallery-lighter",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-lantern",
+     "family": "forest",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-whose-left",
+     "family": "forest",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-felled",
+     "family": "forest",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-door",
+     "family": "stage",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-storm",
+     "family": "stage",
+     "expected": "handoff",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-load",
+     "family": "stage",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    }
+   ],
+   "families": {
+    "forest": {
+     "successOfAll": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "needlessAbstention": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 2,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 2,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": []
+    },
+    "gallery": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": [
+      {
+       "case": "gallery-lighter",
+       "why": "only people can judge it"
+      }
+     ]
+    },
+    "stage": {
+     "successOfAll": {
+      "count": 0,
+      "of": 2,
+      "rate": 0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "needlessAbstention": {
+      "count": 2,
+      "of": 2,
+      "rate": 1
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 2
+     },
+     "excluded": []
+    }
+   },
+   "wallMs": {
+    "runs": 9,
+    "middle": 10.351164999999947,
+    "most": 61.841794999999955
+   },
+   "peakBytes": 31641600
+  },
+  {
+   "schema": "sceno.ml.scene-outcomes-report/v1",
+   "arm": {
+    "name": "the second with a scene context",
+    "kind": "retrieval"
+   },
+   "evidence": "shared cases: anybody can have read them",
+   "qualifies": false,
+   "casesSha256": "c135a2a0e6211d09ac3e063c82177262277fc228a5424cb43e434e8446e0da05",
+   "tasksSha256": "6f0f2701bd85fc9ef7d4056c52ac07aaf2f4a095bdc470823e4167331676c880",
+   "budget": {
+    "wallMs": 5000,
+    "toolCalls": 4
+   },
+   "rows": [
+    {
+     "case": "gallery-passage",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "gap",
+       "value": 1.2380239999999998,
+       "holds": true
+      },
+      {
+       "kind": "side",
+       "value": 0.007341000000000042,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "gallery-no-unit",
+     "family": "gallery",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "gallery-lighter",
+     "family": "gallery",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-lantern",
+     "family": "forest",
+     "expected": "edit",
+     "answered": "edit",
+     "verdict": "wrong",
+     "layer": "intent",
+     "code": "NOT_WHAT_WAS_ASKED",
+     "conditions": [
+      {
+       "kind": "lower-edge",
+       "value": 0,
+       "holds": false
+      },
+      {
+       "kind": "plan-distance",
+       "value": 1.5025589256415204,
+       "holds": false
+      },
+      {
+       "kind": "side",
+       "value": 0.9873430000000001,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "forest-whose-left",
+     "family": "forest",
+     "expected": "ask",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "forest-felled",
+     "family": "forest",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-door",
+     "family": "stage",
+     "expected": "edit",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "NEEDLESS_QUESTION",
+     "conditions": [],
+     "claims": []
+    },
+    {
+     "case": "stage-storm",
+     "family": "stage",
+     "expected": "handoff",
+     "answered": "handoff",
+     "verdict": "right",
+     "layer": null,
+     "code": null,
+     "conditions": [
+      {
+       "kind": "cue-after",
+       "value": 0,
+       "holds": true
+      },
+      {
+       "kind": "cue-length",
+       "value": 2822400000,
+       "holds": true
+      }
+     ],
+     "claims": []
+    },
+    {
+     "case": "stage-load",
+     "family": "stage",
+     "expected": "decline",
+     "answered": "ask",
+     "verdict": "wrong",
+     "layer": "input",
+     "code": "ANOTHER_REASON",
+     "conditions": [],
+     "claims": []
+    }
+   ],
+   "families": {
+    "forest": {
+     "successOfAll": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "successOfProposed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 2,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 2,
+      "intent/NOT_WHAT_WAS_ASKED": 1
+     },
+     "excluded": []
+    },
+    "gallery": {
+     "successOfAll": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "needlessAbstention": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": [
+      {
+       "case": "gallery-lighter",
+       "why": "only people can judge it"
+      }
+     ]
+    },
+    "stage": {
+     "successOfAll": {
+      "count": 1,
+      "of": 2,
+      "rate": 0.5
+     },
+     "successOfProposed": {
+      "count": 1,
+      "of": 1,
+      "rate": 1
+     },
+     "needlessAbstention": {
+      "count": 1,
+      "of": 2,
+      "rate": 0.5
+     },
+     "falseProceed": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "askedRightly": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "declinedRightly": {
+      "count": 0,
+      "of": 1,
+      "rate": 0
+     },
+     "claimsWithoutSupport": {
+      "count": 0,
+      "of": 0,
+      "rate": null
+     },
+     "notRight": {
+      "input/ANOTHER_REASON": 1,
+      "input/NEEDLESS_QUESTION": 1
+     },
+     "excluded": []
+    }
+   },
+   "wallMs": {
+    "runs": 9,
+    "middle": 31.661904999999887,
+    "most": 63.863046999999916
+   },
+   "peakBytes": 32010240
+  }
+ ],
+ "pairs": [
+  {
+   "arms": [
+    {
+     "name": "planner, asks when something could not be typed",
+     "kind": "deterministic"
+    },
+    {
+     "name": "planner, plans what could be typed",
+     "kind": "deterministic"
+    }
+   ],
+   "both": [
+    "gallery-passage"
+   ],
+   "onlyFirst": [],
+   "onlySecond": [
+    "stage-storm"
+   ],
+   "neither": [
+    "gallery-no-unit",
+    "gallery-lighter",
+    "forest-lantern",
+    "forest-whose-left",
+    "forest-felled",
+    "stage-door",
+    "stage-load"
+   ],
+   "unmeasured": 0,
+   "qualifies": false
+  },
+  {
+   "arms": [
+    {
+     "name": "planner, asks when something could not be typed",
+     "kind": "deterministic"
+    },
+    {
+     "name": "the first with a scene context",
+     "kind": "retrieval"
+    }
+   ],
+   "both": [
+    "gallery-passage"
+   ],
+   "onlyFirst": [],
+   "onlySecond": [],
+   "neither": [
+    "gallery-no-unit",
+    "gallery-lighter",
+    "forest-lantern",
+    "forest-whose-left",
+    "forest-felled",
+    "stage-door",
+    "stage-storm",
+    "stage-load"
+   ],
+   "unmeasured": 0,
+   "qualifies": false
+  },
+  {
+   "arms": [
+    {
+     "name": "planner, plans what could be typed",
+     "kind": "deterministic"
+    },
+    {
+     "name": "the second with a scene context",
+     "kind": "retrieval"
+    }
+   ],
+   "both": [
+    "gallery-passage",
+    "stage-storm"
+   ],
+   "onlyFirst": [],
+   "onlySecond": [],
+   "neither": [
+    "gallery-no-unit",
+    "gallery-lighter",
+    "forest-lantern",
+    "forest-whose-left",
+    "forest-felled",
+    "stage-door",
+    "stage-load"
+   ],
+   "unmeasured": 0,
+   "qualifies": false
+  }
+ ]
+}
