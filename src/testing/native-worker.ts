@@ -44,7 +44,7 @@ export function workerRig({ mode = 'good', name = 'no-weight', clock = systemClo
   const base = fixtureProfile();
   const launch: Launch = {
     program: node, support: [{ name: 'worker.mjs', path: WORKER, sha256: sha256(readFileSync(WORKER)) }], trees: [], env: {}, devices: [],
-    args: ['--max-old-space-size=128', '{support:worker.mjs}', '{socket}', canonicalJson(base.identity), mode], ...options.launch,
+    args: ['--max-old-space-size=128', '{support:worker.mjs}', '{socket}', canonicalJson(options.profile?.identity ?? base.identity), mode], ...options.launch,
     limits: { memoryBytes: 512 * MB, tasks: 64, startMs: 20_000, lifetimeMs: 60_000, strictMemory: false, ...options.limits },
   };
   const profile = fixtureProfile({
