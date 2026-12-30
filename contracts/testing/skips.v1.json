@@ -726,6 +726,22 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/learned-shadow.test.ts",
+   "tests": [
+    "weights written by hand answer over the real channel, and a revoked grant ends them while they are warm"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/"
+   ],
+   "issue": 339,
+   "status": "ran and passed with everything there, 28 December 2026",
+   "remedy": "none for the code; the workflow Product tests has the interpreter"
+  },
+  {
    "file": "tests/native/operations.test.ts",
    "tests": [
     "Rust and TypeScript find the same boxes",

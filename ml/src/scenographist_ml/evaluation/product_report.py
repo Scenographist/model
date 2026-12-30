@@ -350,3 +350,16 @@ def _families(candidate: Sequence[Observation], rules: Sequence[Observation]) ->
         "count": len(count), "largest": max(count.values(), default=0), "missing": sum(r.status != "scored" for r in candidate),
         "coverageGainOverRules": None if found is None else {"mean": found[0], "low95": found[1], "high95": found[2]},
     }  # fmt: skip
+
+
+def beside_ranking(product: Mapping[str, Any], ranking: Mapping[str, Any], learned: str) -> dict[str, Json]:
+    """The product's verdict and how well the order was, in one record and apart.
+
+    `ranking` is from `compare`. Its gain in NDCG changes no field of the verdict, and no gain in coverage is read from it."""
+    own, reference = ranking["scorers"][learned], ranking["reference"]
+    need(product["schema"] == REPORT and learned != reference, "PLAN_REFUSED", "a verdict and an order of two scorers")
+    return {
+        "schema": "scenographist-model.ranking-beside-release/v1", "product": dict(product),
+        "ranking": {"metric": "ndcgAt3", "reference": reference, "learned": learned, "value": own["ndcg"], "gain": own["ndcgMinusReference"],
+                    "advisory": True, "countsForRelease": False},
+    }  # fmt: skip

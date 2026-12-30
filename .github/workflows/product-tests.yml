@@ -33,6 +33,13 @@ jobs:
         run: |
           rustup toolchain install
           cargo build --locked --release
+      - if: hashFiles('native/grant-verifier/Cargo.toml') != ''
+        working-directory: native/grant-verifier
+        run: |
+          rustup toolchain install
+          cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-product-metadata.json"
+          python3 check_licences.py < "$RUNNER_TEMP/grant-product-metadata.json"
+          cargo build --release --locked
       # The planner and the readers in Python, for the tests that start them beside the product and the programs.
       - if: hashFiles('ml/uv.lock') != ''
         run: |

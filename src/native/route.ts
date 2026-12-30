@@ -51,6 +51,10 @@ export function readStages(value: unknown): readonly Setting[] {
 /** One question with two ways to an answer. The present one decides what is right as long as both run. */
 export interface Operation<I, O> {
   readonly capability: Capability;
+  /** Compared and never shown: `canary` and `active` are `shadow`, whoever approved them. */
+  readonly shadowOnly?: true;
+  /** The scene that the question is about, as it is now, where the native program has to check that. */
+  scene?(input: I): Ask['scene'];
   /** Throws for an input that the present path refuses. Runs before a native answer may count, so both paths refuse the same. */
   check(input: I): void;
   present(input: I): O;
@@ -88,6 +92,7 @@ export interface RouteOptions {
   readonly start?: (spec: WorkerSpec) => Promise<NativeWorker>;
 }
 type Request = Ask;
+interface Asked { readonly tensors: readonly Tensor[]; readonly scene: Ask['scene'] }
 type Native<O> = { readonly value: O; readonly ms: number } | { readonly code: string };
 /** What the caller got from the present path although nothing was wrong with the native one. */
 const SKIPPED = ['BUSY', 'SWITCHED_OFF', 'NO_LONGER_APPROVED', 'TRIP_STORE_DOWN'];
@@ -149,7 +154,7 @@ export class NativeRoute {
   /** The caller may change `input` as soon as this has returned its promise in `shadow`, and otherwise only after the answer. */
   async ask<I, O>(op: Operation<I, O>, input: I, caller: Caller, signal?: AbortSignal): Promise<O> {
     signal?.throwIfAborted();
-    const { stage, setting } = this.#stage(op.capability), native = stage === 'active' || (stage === 'canary' && setting !== null && inCanary(setting, caller)), { name } = op.capability;
+    const found = this.#stage(op.capability), { setting } = found, stage: Stage = op.shadowOnly && found.stage !== 'off' ? 'shadow' : found.stage, native = stage === 'active' || (stage === 'canary' && setting !== null && inCanary(setting, caller)), { name } = op.capability;
     const entry = { capability: name, stage, programSha256: this.#o.programSha256 };
     const present = (): { value: O; presentMs: number } => {
       const from = performance.now();
@@ -169,7 +174,7 @@ export class NativeRoute {
     const first = stage === 'canary' ? present() : null;
     const turn = this.#turns.get(name), answer = await orAborted((async (): Promise<Native<O>> => {
       try { await this.#o.trips!.serve(name, this.#o.programSha256); } catch { return { code: 'TRIP_STORE_DOWN' }; }
-      return this.#native(op, input, caller, () => op.tensors(input), signal);
+      return this.#native(op, input, caller, () => ({ tensors: op.tensors(input), scene: op.scene?.(input) ?? null }), signal);
     })(), signal);
     // What was switched off, revoked or reset meanwhile holds at once, also for an answer that was already on its way.
     const code = this.#turns.get(name) !== turn || this.tripped(name) !== null ? 'SWITCHED_OFF' : this.#stage(op.capability).stage !== stage && !this.#closed ? 'NO_LONGER_APPROVED' : null;
@@ -183,9 +188,9 @@ export class NativeRoute {
   #shadow<I, O>(op: Operation<I, O>, input: I, caller: Caller, value: O, entry: Omit<Entry, 'outcome' | 'code' | 'nativeMs'>): void {
     // Comparisons run one after the other, so that no capability is always the one left out.
     const before = this.#last, full = this.#shadows.size >= QUEUE;
-    let copy: readonly Tensor[] | null = null;
+    let copy: Asked | null = null;
     // Copied now: the caller may change its input while this waits.
-    if (!full) try { copy = op.tensors(input).map((t) => ({ ...t, data: t.data.slice() })); } catch { /* counted as a failure below */ }
+    if (!full) try { copy = { tensors: op.tensors(input).map((t) => ({ ...t, data: t.data.slice() })), scene: op.scene?.(input) ?? null }; } catch { /* counted as a failure below */ }
     const run = async (): Promise<Native<O>> => {
       if (full) return { code: 'BUSY' };
       await before;
@@ -220,18 +225,18 @@ export class NativeRoute {
     return same;
   }
 
-  #native<I, O>(op: Operation<I, O>, input: I, caller: Caller, tensors: () => readonly Tensor[], signal?: AbortSignal): Promise<Native<O>> {
+  #native<I, O>(op: Operation<I, O>, input: I, caller: Caller, asked: () => Asked, signal?: AbortSignal): Promise<Native<O>> {
     // One process, one question. Whoever comes second takes the present path instead of waiting.
     if (this.#busy) return Promise.resolve({ code: 'BUSY' });
     this.#busy = true;
-    return this.#asked(op, input, caller, tensors, signal).finally(() => { this.#busy = false; });
+    return this.#asked(op, input, caller, asked, signal).finally(() => { this.#busy = false; });
   }
-  async #asked<I, O>(op: Operation<I, O>, input: I, caller: Caller, tensors: () => readonly Tensor[], signal?: AbortSignal): Promise<Native<O>> {
+  async #asked<I, O>(op: Operation<I, O>, input: I, caller: Caller, asked: () => Asked, signal?: AbortSignal): Promise<Native<O>> {
     const { name } = op.capability, from = performance.now();
     try {
-      const data = tensors(), worker = await this.#running(), schemaId = `${name}.v${op.capability.version}`;
+      const { tensors: data, scene } = asked(), worker = await this.#running(), schemaId = `${name}.v${op.capability.version}`;
       const reply = await worker.ask({
-        caller: { accountId: caller.accountId, projectId: caller.projectId }, scene: null, capability: op.capability, profile: { id: 'kernel', revision: '1', sha256: NOTHING }, budget: this.#o.budget ?? BUDGET,
+        caller: { accountId: caller.accountId, projectId: caller.projectId }, scene, capability: op.capability, profile: { id: 'kernel', revision: '1', sha256: NOTHING }, budget: this.#o.budget ?? BUDGET,
         input: { schemaId, schemaSha256: NOTHING, text: '{}' }, output: { schemaId, schemaSha256: NOTHING }, tensors: data, ...(signal ? { signal } : {}),
       });
       const { status, error } = reply.response, said = status === 'refused' && error ? op.refused?.(error.code, input) ?? null : null;
