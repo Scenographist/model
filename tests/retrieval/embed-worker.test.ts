@@ -30,13 +30,13 @@ test("rights are asked for before the texts are read, before they are sent and b
   const { p, state, work } = setup();
   const made = await p.embed(work());
   assert.equal(made.vectors.size, 3);
-  assert.deepEqual(state.log, ["allowed?", "read", "start", "allowed?", "ask", "allowed?", "allowed?"]);
+  assert.deepEqual(state.log, ["allowed?", "allowed?", "read", "start", "allowed?", "ask", "allowed?", "allowed?"]);
   // Without the right nothing is read and nothing is started.
   const none = setup();
   await assert.rejects(none.p.embed(none.work(() => false)), code("access-withdrawn"));
   assert.deepEqual(none.state.log, ["allowed?"]);
   // It is lost after the texts were read: they are not sent, and the process ends.
-  for (const [no, sent] of [[2, 0], [3, 1], [4, 1]] as const) {
+  for (const [no, sent] of [[3, 0], [4, 1], [5, 1]] as const) {
     const lost = setup();
     let n = 0;
     await assert.rejects(lost.p.embed(lost.work(() => ++n < no)), code("access-withdrawn"));
@@ -108,5 +108,22 @@ test("requests wait for each other", async () => {
   const { p, work } = setup(async () => { most = Math.max(most, ++running); await new Promise((r) => { setImmediate(r); }); running--; return reply(); });
   await Promise.all([p.embed(work()), p.embed(work()), p.embed(work())]);
   assert.equal(most, 1);
+  await p.close();
+});
+
+test("withdrawal cancels work already queued even if a new request is later allowed", async () => {
+  let release!: () => void, entered!: () => void;
+  const ready = new Promise<void>((done) => { entered = done; });
+  const parked = new Promise<void>((done) => { release = done; });
+  const { p, state, work } = setup(async (n) => { if (n === 1) { entered(); await parked; } return reply(); });
+  const running = p.embed(work());
+  await ready;
+  const queued = p.embed(work());
+  const refused = Promise.all([assert.rejects(running, code("access-withdrawn")), assert.rejects(queued, code("access-withdrawn"))]);
+  await p.withdraw();
+  release();
+  await refused;
+  assert.equal(state.log.filter((event) => event === "read").length, 1);
+  assert.equal((await p.embed(work())).vectors.size, 3);
   await p.close();
 });

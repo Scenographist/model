@@ -197,3 +197,30 @@ test('the page keeps kinds apart, compares only the same work, and runs nothing'
   assert.equal(html.match(/<h3>/g)!.length, 12);
   assert.throws(() => page([]), /no receipt/);
 });
+
+test('a fulfilled channel fixture identifies its evidence and sample count', () => {
+  const workload = manifest.workloads.find((w) => w.task === 'channel.echo')!;
+  const proof = receipt(ran(workload, { evidence: 'fixture' }));
+  const html = page([{ file: 'channel.json', receipt: proof, manifest: value }]);
+  const row = html.split('<tr>').find((candidate) => candidate.includes(`>${workload.id}<`))!;
+  assert.match(row, />met<.*<td>fixture<\/td>/);
+  assert.ok(row.includes(`<td>${workload.samples} of ${workload.samples} timed</td>`));
+});
+
+test('missing memory does not conceal an observed limit miss', () => {
+  const slow = ran(mesh).runs.map(() => ({ ms: 1000, failure: null }));
+  assert.match(verdict({ runs: slow, peakBytes: null }), /^not met:.*peak memory/);
+});
+
+test('historical timing never pools hosts, toolchains, or evidence classes', () => {
+  const same = ran(mesh), current = receipt(same), olderAt = '2026-12-25T00:00:00.000Z';
+  const keep = (file: string, r: Receipt) => ({ file, receipt: r, manifest: value });
+  const html = page([
+    keep('current.json', current),
+    keep('host.json', { ...current, at: olderAt, commit: 'd'.repeat(40), host: { ...current.host, fingerprint: 'f'.repeat(64) } }),
+    keep('toolchain.json', { ...current, at: olderAt, commit: 'e'.repeat(40), toolchain: { node: 'other' } }),
+    keep('fixture.json', { ...receipt({ ...same, evidence: 'fixture' }), at: olderAt, commit: 'a'.repeat(40) }),
+  ]);
+  const measured = html.split('<tr>').find((row) => row.includes('>mesh-topology-100k<'))!;
+  assert.doesNotMatch(measured, /dddddddd|eeeeeeee|aaaaaaaa/);
+});

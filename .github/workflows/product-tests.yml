@@ -33,6 +33,13 @@ jobs:
         run: |
           rustup toolchain install
           cargo build --locked --release
+      - if: hashFiles('native/grant-verifier/Cargo.toml') != ''
+        working-directory: native/grant-verifier
+        run: |
+          rustup toolchain install
+          cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-product-metadata.json"
+          python3 check_licences.py < "$RUNNER_TEMP/grant-product-metadata.json"
+          cargo build --release --locked
       # The planner and the readers in Python, for the tests that start them beside the product and the programs.
       - if: hashFiles('ml/uv.lock') != ''
         run: |
@@ -43,7 +50,7 @@ jobs:
       # The workflow Native runs these with recorded answers. Here the solver itself answers, and has to say the same.
       - if: hashFiles('native/crates/sceno-ffi/Cargo.toml') != '' && hashFiles('ml/src/scenographist_ml/planner/solver.py') != ''
         working-directory: ml
-        run: SCENO_NATIVE="$PWD/../native/target/release/sceno-native" .venv/bin/python -m pytest tests/planner tests/brief tests/brief_comparison
+        run: SCENO_NATIVE="$PWD/../native/target/release/sceno-native" .venv/bin/python -m pytest tests/planner tests/brief tests/brief_comparison tests/curriculum/test_glass_visibility.py
       # Ubuntu 24.04 keeps ordinary users from making the namespaces that Bubblewrap needs.
       - run: |
           sudo apt-get update -q

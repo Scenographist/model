@@ -1,0 +1,629 @@
+{
+ "schema": "scenographist-model.native-stack/v1",
+ "repository": "Scenographist/model",
+ "capturedAt": "2026-12-29T21:24:44+00:00",
+ "model": {
+  "base": "13c412411b4db3b34c678cb6600a85e8e80a36af"
+ },
+ "product": {
+  "pinned": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "candidate": "28ebcd458898b29541e7664aa067c63a6173ecb6"
+ },
+ "pullRequests": [
+  {
+   "number": 260,
+   "branch": "s06/native-ci",
+   "head": "b668e0016fd5f7757c62f3aee3f227f4d09d8a2e",
+   "baseBranch": "main",
+   "base": "8e4d807c6f6ca694a6a9e51a7add69df7b6b1e4d",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-compute",
+    "cargo:sceno-constraints",
+    "cargo:sceno-ffi",
+    "cargo:sceno-geometry",
+    "cargo:sceno-gpu",
+    "cargo:sceno-index",
+    "cargo:sceno-interop",
+    "cargo:sceno-job",
+    "cargo:sceno-protocol",
+    "cargo:sceno-retrieval",
+    "cargo:sceno-scene",
+    "cargo:sceno-simulation",
+    "cargo:sceno-spatial",
+    "cargo:sceno-temporal",
+    "cargo:sceno-types",
+    "python:scenographist-ml",
+    "python:scenographist-ml-cuda"
+   ]
+  },
+  {
+   "number": 437,
+   "branch": "fix/386-native-ed25519-verifier",
+   "head": "2a1e4eb91af7307ad006848d555592ddffe58522",
+   "baseBranch": "main",
+   "base": "8f6bbc690fa94b20d12cb7929b2dd67b3f813bbd",
+   "dependsOn": [],
+   "packages": [
+    "cargo:sceno-grant-verifier"
+   ]
+  },
+  {
+   "number": 406,
+   "branch": "s06/dependency-review",
+   "head": "f22662180b167fd0a803d57d427a2ea5e389806f",
+   "baseBranch": "main",
+   "base": "13c412411b4db3b34c678cb6600a85e8e80a36af",
+   "dependsOn": [
+    260,
+    437
+   ],
+   "packages": []
+  },
+  {
+   "number": 478,
+   "branch": "s02/445-timeline",
+   "head": "0001e2f50fffee789710fe3d76b5e27a84b08e4d",
+   "baseBranch": "main",
+   "base": "89499d95118339ad76c41e6752458a86ec37d133",
+   "dependsOn": [],
+   "packages": []
+  }
+ ],
+ "stages": [
+  {
+   "id": "node-packages",
+   "needs": [],
+   "command": [
+    "npm",
+    "ci",
+    "--ignore-scripts",
+    "--offline",
+    "--no-audit",
+    "--no-fund"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "node-check",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "npm",
+    "run",
+    "check"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "node-doctor",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "npm",
+    "run",
+    "--silent",
+    "cli",
+    "--",
+    "doctor",
+    "--offline",
+    "--fixture"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "rust-workspace-debug",
+   "needs": [],
+   "folder": "native",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-workspace-release",
+   "needs": [],
+   "folder": "native",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-job-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-job",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-job-release",
+   "needs": [],
+   "folder": "native/crates/sceno-job",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-simulation-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-simulation",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-simulation-release",
+   "needs": [],
+   "folder": "native/crates/sceno-simulation",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-temporal-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-temporal",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-temporal-release",
+   "needs": [],
+   "folder": "native/crates/sceno-temporal",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo build --locked --release; cargo test --locked --release"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-gpu-debug",
+   "needs": [],
+   "folder": "native/crates/sceno-gpu",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "rust-gpu-release-software",
+   "needs": [],
+   "folder": "native/crates/sceno-gpu",
+   "command": [
+    "sh",
+    "-ec",
+    "cargo test --locked --release --features device-tests; cargo run --locked --release --quiet --bin sceno-gpu -- probe"
+   ],
+   "device": "software",
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "python-packages",
+   "needs": [],
+   "folder": "ml",
+   "command": [
+    "uv",
+    "sync",
+    "--locked",
+    "--offline"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "python-lint",
+   "needs": [
+    "python-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "sh",
+    "-ec",
+    "uv run --locked --offline ruff check .; uv run --locked --offline ruff format --check ."
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "python-types",
+   "needs": [
+    "python-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "uv",
+    "run",
+    "--locked",
+    "--offline",
+    "mypy"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "grant-verifier-release",
+   "needs": [],
+   "folder": "native/grant-verifier",
+   "command": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked"
+   ],
+   "timeoutMs": 300000
+  },
+  {
+   "id": "python-tests",
+   "needs": [
+    "python-packages",
+    "grant-verifier-release"
+   ],
+   "folder": "ml",
+   "command": [
+    "uv",
+    "run",
+    "--locked",
+    "--offline",
+    "pytest"
+   ],
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "supply-rust",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "supply",
+    "rust",
+    "native-reports"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "rust-repeat",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "repeat",
+    "rust",
+    "native-reports"
+   ],
+   "env": {
+    "CARGO_NET_OFFLINE": "true"
+   },
+   "timeoutMs": 1200000
+  },
+  {
+   "id": "supply-software-gpu",
+   "needs": [
+    "node-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "supply",
+    "software-gpu",
+    "native-reports"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "supply-python",
+   "needs": [
+    "node-packages",
+    "python-packages"
+   ],
+   "command": [
+    "node",
+    "bin/run.mjs",
+    "scripts/native-ci.ts",
+    "supply",
+    "python",
+    "native-reports"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "protocol-python",
+   "needs": [
+    "node-packages"
+   ],
+   "folder": "ml",
+   "command": [
+    "sh",
+    "-ec",
+    "PYTHONPATH=src python3 -W error -m unittest tests.protocol.test_vectors tests.protocol.test_serve"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "protocol-rust",
+   "needs": [
+    "node-packages",
+    "rust-workspace-debug"
+   ],
+   "command": [
+    "sh",
+    "-ec",
+    "(cd native; cargo build --locked -p sceno-protocol --example fixture); node bin/run.mjs scripts/native-vectors.ts; SCENO_NATIVE_FIXTURE=\"$PWD/native/target/debug/examples/fixture\" node bin/run-tests.mjs tests/native/worker.test.ts"
+   ],
+   "timeoutMs": 600000
+  },
+  {
+   "id": "node-tests",
+   "needs": [
+    "node-packages",
+    "rust-workspace-release"
+   ],
+   "command": [
+    "node",
+    "bin/run-tests.mjs"
+   ],
+   "timeoutMs": 1800000
+  },
+  {
+   "id": "product-tests",
+   "needs": [
+    "node-packages",
+    "rust-workspace-release"
+   ],
+   "command": [
+    "node",
+    "bin/run-tests.mjs"
+   ],
+   "env": {
+    "CLOUDFLARE_ALL_BRANCHES": "1"
+   },
+   "product": "pinned",
+   "timeoutMs": 1800000
+  },
+  {
+   "id": "design-request",
+   "needs": [
+    "node-packages",
+    "rust-workspace-release",
+    "python-packages"
+   ],
+   "command": [
+    "sh",
+    "-ec",
+    "SCENO_ML_PYTHON=\"$PWD/ml/.venv/bin/python\" SCENO_NATIVE=\"$PWD/native/target/release/sceno-native\" node scripts/replay-design-request.mjs --offline --product pinned --clone \"$SCENO_PRODUCT_PATH\""
+   ],
+   "product": "pinned",
+   "timeoutMs": 600000
+  }
+ ],
+ "inventory": [
+  {
+   "number": 260,
+   "branch": "s06/native-ci",
+   "head": "b668e0016fd5f7757c62f3aee3f227f4d09d8a2e",
+   "baseBranch": "main",
+   "base": "8e4d807c6f6ca694a6a9e51a7add69df7b6b1e4d",
+   "disposition": "already-on-main",
+   "reason": "Exact original pull request head is an ancestor of the pinned model main."
+  },
+  {
+   "number": 296,
+   "branch": "s06/integration",
+   "head": "68213c3725552b9b07d15c59f55b4f068bef832a",
+   "baseBranch": "main",
+   "base": "8e4d807c6f6ca694a6a9e51a7add69df7b6b1e4d",
+   "disposition": "integration-only",
+   "reason": "Disposable integration reference. Its tree is excluded from release replay."
+  },
+  {
+   "number": 301,
+   "branch": "s06/service-wiring",
+   "head": "7b9d1182fe4ed2172cf9e546bef4fdbe4b9c7698",
+   "baseBranch": "s06/integration",
+   "base": "68213c3725552b9b07d15c59f55b4f068bef832a",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 308,
+   "branch": "s06/bench-classes",
+   "head": "466c4e0cc923473afed845db3e5889c2608e3ef3",
+   "baseBranch": "s06/service-wiring",
+   "base": "cca87656b24031245b784767b8b7cba39a5b90b8",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 319,
+   "branch": "native/294-eligibility",
+   "head": "a61f2bfe0c2173f0ed5faab4700fd92ac813b3e8",
+   "baseBranch": "s06/bench-classes",
+   "base": "c8af022d133287b8f28e6590c9c53457139a55bb",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 320,
+   "branch": "native/221-cost",
+   "head": "858aa72f558c613913e316db825606d739f484b6",
+   "baseBranch": "s06/bench-classes",
+   "base": "c8af022d133287b8f28e6590c9c53457139a55bb",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 321,
+   "branch": "native/230-short-moves",
+   "head": "91258d963e884ae5ed9e6bb8f06328c527a7667f",
+   "baseBranch": "s06/service-wiring",
+   "base": "7b9d1182fe4ed2172cf9e546bef4fdbe4b9c7698",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 324,
+   "branch": "native/211-together",
+   "head": "68a7f1b7ac0ab8f6c39f711a98b0f004a7533e7d",
+   "baseBranch": "native/230-short-moves",
+   "base": "13298b548097b2498c132f08682169b75db4d4b8",
+   "disposition": "integration-only",
+   "reason": "Disposable integration reference. Its tree is excluded from release replay."
+  },
+  {
+   "number": 348,
+   "branch": "s06/design-request",
+   "head": "4c8bb72a010caca5c5795c1465c8ad7e74bfa8a8",
+   "baseBranch": "native/294-eligibility",
+   "base": "fd0609b4f256b85e7c1405a39628bfa32a40aaef",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 350,
+   "branch": "s06/342-service-handoff",
+   "head": "3841a2a8a1b302aa9fdd8eb79868f46642379639",
+   "baseBranch": "s06/design-request",
+   "base": "7aaa351efb28c752f46019fef466d80a56fd4895",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 353,
+   "branch": "s02/326-buffers",
+   "head": "334e774c182498991f2ee1e0069e5a2d61b1e111",
+   "baseBranch": "native/221-cost",
+   "base": "4dbcf48fc86d46aaf537ecbd080f73129a0ca01c",
+   "disposition": "blocked",
+   "reason": "Competes with #356, which is already in #320. The base also contains the disposable integration history."
+  },
+  {
+   "number": 363,
+   "branch": "native/339-learned-shadow",
+   "head": "b8f90ff0aa3c8c73dd525a1ee5e50000e9f158c3",
+   "baseBranch": "native/294-eligibility",
+   "base": "a61f2bfe0c2173f0ed5faab4700fd92ac813b3e8",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 375,
+   "branch": "native/341-coverage",
+   "head": "b2784425a9156bdae86e346be577b20be07d8a6e",
+   "baseBranch": "native/230-short-moves",
+   "base": "13298b548097b2498c132f08682169b75db4d4b8",
+   "disposition": "blocked",
+   "reason": "Alternative to #372, which is already in #321. The base also contains the disposable integration history."
+  },
+  {
+   "number": 406,
+   "branch": "s06/dependency-review",
+   "head": "f22662180b167fd0a803d57d427a2ea5e389806f",
+   "baseBranch": "main",
+   "base": "13c412411b4db3b34c678cb6600a85e8e80a36af",
+   "disposition": "selected",
+   "reason": "Version-bound review branch based directly on main."
+  },
+  {
+   "number": 408,
+   "branch": "s06/request-routing",
+   "head": "944bbc556130ad56ab3d2981d9f9b45dafe1e317",
+   "baseBranch": "s06/design-request",
+   "base": "f97e48cff68bc493a0a908b733acbf98c1a581bb",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 413,
+   "branch": "s02/326-epochs",
+   "head": "55030246d48211a56baa7ae96bc6f456fa7251c2",
+   "baseBranch": "native/221-cost",
+   "base": "858aa72f558c613913e316db825606d739f484b6",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 418,
+   "branch": "claude/219-admission-gaps",
+   "head": "adf5163426f9a499983b9cb3b1ec80fb3fc25778",
+   "baseBranch": "s06/design-request",
+   "base": "12f44c0f17af62a3b840c520c0f5aaf1667b9081",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 419,
+   "branch": "claude/1170-client-check",
+   "head": "b43a2086012c6d17ddfd6708c719fbdfc6a9cb4a",
+   "baseBranch": "claude/219-admission-gaps",
+   "base": "df5dfad18c26cf35007f81fef763b92cb7c38d84",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 434,
+   "branch": "s06/348-takes-300",
+   "head": "c455b038a99b6ad6f22e15d6e38047089cac136f",
+   "baseBranch": "s06/design-request",
+   "base": "f97e48cff68bc493a0a908b733acbf98c1a581bb",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  },
+  {
+   "number": 437,
+   "branch": "fix/386-native-ed25519-verifier",
+   "head": "2a1e4eb91af7307ad006848d555592ddffe58522",
+   "baseBranch": "main",
+   "base": "8f6bbc690fa94b20d12cb7929b2dd67b3f813bbd",
+   "disposition": "already-on-main",
+   "reason": "Exact original pull request head is an ancestor of the pinned model main."
+  },
+  {
+   "number": 478,
+   "branch": "s02/445-timeline",
+   "head": "0001e2f50fffee789710fe3d76b5e27a84b08e4d",
+   "baseBranch": "main",
+   "base": "89499d95118339ad76c41e6752458a86ec37d133",
+   "disposition": "selected",
+   "reason": "Independent Python timeline branch. Included to check it alongside the review candidate without taking ownership of its paths."
+  },
+  {
+   "number": 479,
+   "branch": "s02/388-to-trunk",
+   "head": "c690024811f663748c4562ea04e7368044a6bc9b",
+   "baseBranch": "native/230-short-moves",
+   "base": "8e49b5259fcba784f6b78d5c32107365361cc91c",
+   "disposition": "blocked",
+   "reason": "Head contains the disposable integration merge 27048b6f085d936270051736f02f682d6096a586. Needs an owner-approved base without that bundle."
+  }
+ ]
+}

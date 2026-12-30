@@ -1,0 +1,11 @@
+{
+  "schema": "sceno.model.capacity-contention-grid/v1",
+  "seeds": [17, 47, 83],
+  "minutes": 12,
+  "burstMs": 45000,
+  "interactiveBurstShare": 0.3,
+  "slowdownRate": 0.65,
+  "slowdownStartMs": 25000,
+  "reservationWindowMs": 2000,
+  "load": [0.25, 1, 2, 4]
+}

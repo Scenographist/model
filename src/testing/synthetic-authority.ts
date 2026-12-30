@@ -23,6 +23,8 @@ export interface SyntheticAuthority extends GrantAuthority {
   /** Takes back every grant issued so far. */
   revoke(): void;
   withdraw(document: object): void;
+  /** The same by its digest. */
+  disown(digest: string): void;
   stop(on: boolean): void;
 }
 
@@ -45,6 +47,7 @@ export function syntheticAuthority({ registered = true, epoch: first = 1 }: { re
     approve: (digest) => { approvals.add(digest); },
     revoke: () => { epoch++; },
     withdraw: (document) => { approvals.delete(digestJson(document)); },
+    disown: (digest) => { approvals.delete(digest); },
     stop: (on) => { stopped = on; },
   };
   return registered ? registerSyntheticAuthority(authority) : authority;

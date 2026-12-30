@@ -52,6 +52,7 @@ export class FakeTransport {
     return [...this.#sent];
   }
 }
+const recordSimulation = FakeTransport.prototype.deliver;
 
 export interface OutboxOptions {
   readonly supervisor: Supervisor;
@@ -75,7 +76,7 @@ export class Outbox {
 
   constructor(options: OutboxOptions) {
     if (!FakeTransport.is(options.transport)) throw new Refusal('transport-not-permitted', 'only the fake transport exists');
-    this.#o = options;
+    this.#o = { ...options, destination: { ...options.destination } };
   }
 
   propose(o: { readonly packet: ReviewPacket; readonly lease: Lease; readonly ttlMs: number }): Proposal {
@@ -124,7 +125,7 @@ export class Outbox {
     const answer = supervisor.external(lease, e, [approval], { simulated: true });
     if (!answer.granted || !answer.approvalDigest) return no(answer.reason);
     // The approval is spent before the delivery. If delivery fails, a person must approve again.
-    transport.deliver(r);
+    recordSimulation.call(transport, r);
     return { sent: true, simulated: true, approvalDigest: answer.approvalDigest };
   }
 }

@@ -1,0 +1,197 @@
+{
+ "contract": "scenographist-model.experience-graph/v1",
+ "projectId": "project-1",
+ "sceneId": "scene-1",
+ "revision": 3,
+ "takeId": null,
+ "digest": "5c6a6825f747857d2157c3f029301756f751f1170365ad6a8d610825835b73a1",
+ "entities": [
+  {
+   "area": "time",
+   "author": null,
+   "derivation": null,
+   "digest": "85b7c35c9b582c7f77ef35faf80ee181ff0df4c3a29785a72d6c826bee8b30d1",
+   "evidence": "stored",
+   "frame": "none",
+   "grant": {
+    "reference": "synthetic",
+    "status": "granted"
+   },
+   "issues": [],
+   "kind": "cue",
+   "label": null,
+   "nativeKey": "cue-1",
+   "projectId": "project-1",
+   "properties": {
+    "at": 96000,
+    "order": 0,
+    "trigger": {
+     "at": 96000,
+     "type": "time"
+    }
+   },
+   "ref": "project-1/scene-1#cue:cue-1",
+   "revision": 3,
+   "sceneId": "scene-1",
+   "source": {
+    "digest": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "id": "scene-1",
+    "pointer": "/settings/playback-score/cues/0",
+    "record": "scene"
+   },
+   "status": "valid",
+   "units": {
+    "at": "tick"
+   },
+   "validator": "shared/playback/score48.ts#versionedScoreSchema"
+  },
+  {
+   "area": "geometry",
+   "author": null,
+   "derivation": null,
+   "digest": "8ec7738a023fc0c101a5c0450575e1c9bae7c577d6fc207d2be46557e7842d40",
+   "evidence": "stored",
+   "frame": "scene-world",
+   "grant": {
+    "reference": "synthetic",
+    "status": "granted"
+   },
+   "issues": [],
+   "kind": "geometry",
+   "label": null,
+   "nativeKey": "lamp-1",
+   "projectId": "project-1",
+   "properties": {
+    "asset": null,
+    "kind": "fixture",
+    "paramsDigest": "e5202c5522030df7f7c0f694b7dd998896e9060f69b66d140d5908308e0433dc",
+    "position": {
+     "x": 1,
+     "y": 4.6,
+     "z": 0
+    },
+    "representation": "parametric",
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "size": {
+     "depth": 0.3,
+     "height": 0.4,
+     "width": 0.3
+    }
+   },
+   "ref": "project-1/scene-1#geometry:lamp-1",
+   "revision": 3,
+   "sceneId": "scene-1",
+   "source": {
+    "digest": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "id": "scene-1",
+    "pointer": "/objects/5",
+    "record": "scene"
+   },
+   "status": "valid",
+   "units": {
+    "position": "m",
+    "rotation": "deg",
+    "size": "m"
+   },
+   "validator": "shared/scene.ts#validateScene"
+  },
+  {
+   "area": "geometry",
+   "author": null,
+   "derivation": null,
+   "digest": "f018b40d0feb8e26b21eb963c1b23c52276ae630ef4ef5a7f125f895c1fb08b6",
+   "evidence": "stored",
+   "frame": "scene-world",
+   "grant": {
+    "reference": "synthetic",
+    "status": "granted"
+   },
+   "issues": [],
+   "kind": "geometry",
+   "label": null,
+   "nativeKey": "plinth-b",
+   "projectId": "project-1",
+   "properties": {
+    "asset": null,
+    "kind": "box",
+    "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "position": {
+     "x": 5,
+     "y": 0.5,
+     "z": 0
+    },
+    "representation": "parametric",
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "size": {
+     "depth": 0.8,
+     "height": 1,
+     "width": 0.8
+    }
+   },
+   "ref": "project-1/scene-1#geometry:plinth-b",
+   "revision": 3,
+   "sceneId": "scene-1",
+   "source": {
+    "digest": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "id": "scene-1",
+    "pointer": "/objects/3",
+    "record": "scene"
+   },
+   "status": "valid",
+   "units": {
+    "position": "m",
+    "rotation": "deg",
+    "size": "m"
+   },
+   "validator": "shared/scene.ts#validateScene"
+  },
+  {
+   "area": "visitor-experience",
+   "author": null,
+   "derivation": null,
+   "digest": "d68758ba2cab64e37c4edbf54169401d04573de7dfa72e6357b4c5f342fba39f",
+   "evidence": "stored",
+   "frame": "scene-floor",
+   "grant": {
+    "reference": "synthetic",
+    "status": "granted"
+   },
+   "issues": [],
+   "kind": "point-of-interest",
+   "label": "Object",
+   "nativeKey": "poi-1",
+   "projectId": "project-1",
+   "properties": {
+    "assumedDwellSeconds": 30,
+    "kind": "display",
+    "position": {
+     "x": 5,
+     "z": 0
+    }
+   },
+   "ref": "project-1/scene-1#point-of-interest:poi-1",
+   "revision": 3,
+   "sceneId": "scene-1",
+   "source": {
+    "digest": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "id": "scene-1",
+    "pointer": "/settings/lens-experience/pointsOfInterest/0",
+    "record": "scene"
+   },
+   "status": "valid",
+   "units": {
+    "assumedDwellSeconds": "s",
+    "position": "m"
+   },
+   "validator": "shared/scene.ts#validateScene"
+  }
+ ]
+}

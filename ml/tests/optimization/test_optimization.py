@@ -29,7 +29,7 @@ from scenographist_ml.planner.baseline import gate, plan, revision_of
 from scenographist_ml.planner.score import BASELINES, WISHES
 from scenographist_ml.ranker.batch import inputs
 from scenographist_ml.ranker.model import build
-from scenographist_ml.ranker.scorer import PROMOTION
+from scenographist_ml.ranker.scorer import DIAGNOSTIC
 
 ROOT = Path(__file__).resolve().parents[3]
 FROZEN: Any = json.loads((ROOT / GATE).read_text())
@@ -137,7 +137,7 @@ def test_wishes_are_not_read_from_another_verifier() -> None:
 
 
 def test_the_gate_was_fixed_and_keeps_the_limit_of_the_ranker() -> None:
-    assert FROZEN["limitP95Ms"] == PROMOTION["maximumP95Ms"] and FROZEN["leastBenefit"] == 0.2
+    assert FROZEN["limitP95Ms"] == DIAGNOSTIC["maximumP95Ms"] and FROZEN["leastBenefit"] == 0.2
     assert FROZEN["otherArithmetic"]["topPickChanged"] == FROZEN["otherArithmetic"]["notAllowedProposed"] == 0
 
 

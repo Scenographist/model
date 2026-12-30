@@ -75,6 +75,9 @@ class WordPiece:
         """Only BERT's own arrangement. Whatever else the file asks for is refused and never left out in silence."""
         value = parse_json(raw)
         _refuse_unless(isinstance(value, dict), "not a tokenizer.json")
+        _refuse_unless(
+            value.get("padding") is None and value.get("truncation") is None, "padding and truncation must come from the embedding batch contract"
+        )
 
         def part(name: str) -> dict[str, Any]:
             return part_of(value, name)
@@ -102,11 +105,17 @@ class WordPiece:
             closed = after.get("cls") == ["[CLS]", around["[CLS]"]] and after.get("sep") == ["[SEP]", around["[SEP]"]]
         else:
             first = {"SpecialToken": {"id": "[CLS]", "type_id": 0}}
-            closed = after.get("type") == "TemplateProcessing" and after.get("single") == [
-                first,
-                {"Sequence": {"id": "A", "type_id": 0}},
-                {"SpecialToken": {"id": "[SEP]", "type_id": 0}},
-            ]
+            special = {token: {"id": token, "ids": [idx], "tokens": [token]} for token, idx in around.items()}
+            closed = (
+                after.get("type") == "TemplateProcessing"
+                and after.get("special_tokens") == special
+                and after.get("single")
+                == [
+                    first,
+                    {"Sequence": {"id": "A", "type_id": 0}},
+                    {"SpecialToken": {"id": "[SEP]", "type_id": 0}},
+                ]
+            )
             pair = after.get("pair")
             closed = closed and pair == [
                 *after["single"],

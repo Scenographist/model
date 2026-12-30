@@ -1,6 +1,6 @@
 // How a process is confined, watched and ended on each system. Nothing here is
 // trusted because it was asked for: process.ts proves it from inside first.
-import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { sweep } from '../../execution/sweep.ts';
@@ -60,6 +60,19 @@ function statOf(pid: number): { start: string; released: boolean } | null {
   return { start: rest[19] ?? '', released: rest[0] === 'X' || (rest[0] === 'Z' && rest[17] === '1') };
 }
 
+/** Read the parent of an unrelated PID without collecting its memory and threads. */
+function parentOf(pid: number, buffer: Buffer): number | null {
+  const path = `/proc/${pid}/stat`;
+  try {
+    const fd = openSync(path, constants.O_RDONLY);
+    let size: number;
+    try { size = readSync(fd, buffer); } finally { closeSync(fd); }
+    const text = buffer[size - 1] === 10 ? buffer.toString('utf8', 0, size) : readFileSync(path, 'utf8');
+    const parent = Number(text.slice(text.lastIndexOf(')') + 2).split(' ', 3)[1]);
+    return Number.isSafeInteger(parent) && parent >= 0 ? parent : null;
+  } catch { return null; }
+}
+
 export const linux: Platform = {
   name: 'bubblewrap',
   missing: () => [BWRAP, PRLIMIT, SETPRIV].filter((t) => !executable(t)),
@@ -88,28 +101,36 @@ export const linux: Platform = {
     };
   },
   usage(root) {
-    const parents = new Map<number, { parent: number; bytes: number; tasks: number }>();
+    const children = new Map<number, number[]>(), buffer = Buffer.alloc(4096);
+    let foundRoot = false;
     try {
       for (const n of readdirSync('/proc')) {
         if (!/^\d+$/.test(n)) continue;
-        let text: string;
-        try { text = readFileSync(`/proc/${n}/status`, 'utf8'); } catch { continue; } // it has ended
-        const field = (name: string): number => Number(new RegExp(`^${name}:\\s*(\\d+)`, 'm').exec(text)?.[1] ?? 0);
-        parents.set(Number(n), { parent: field('PPid'), bytes: field('VmRSS') * 1024, tasks: field('Threads') });
+        const pid = Number(n), parent = parentOf(pid, buffer);
+        if (parent === null) continue;
+        if (pid === root) foundRoot = true;
+        const siblings = children.get(parent);
+        if (siblings) siblings.push(pid);
+        else children.set(parent, [pid]);
       }
     } catch { return null; }
-    if (!parents.has(root)) return null;
-    const children = new Map<number, number[]>();
-    for (const [pid, { parent }] of parents) children.set(parent, [...(children.get(parent) ?? []), pid]);
+    if (!foundRoot) return null;
     let bytes = 0, tasks = 0;
     const members: string[] = [];
-    // Each has one parent, so this visits every descendant once, at any depth.
-    for (const left = [root]; left.length;) {
-      const pid = left.pop()!, p = parents.get(pid)!;
-      bytes += p.bytes; tasks += p.tasks;
+    // Collect resource metrics only from the owned process tree.
+    for (const left: { pid: number; parent: number | null }[] = [{ pid: root, parent: null }]; left.length;) {
+      const { pid, parent } = left.pop()!;
+      for (const child of children.get(pid) ?? []) left.push({ pid: child, parent: pid });
+      let text: string;
+      try { text = readFileSync(`/proc/${pid}/status`, 'utf8'); } catch {
+        if (pid === root || statOf(pid)) return null;
+        continue;
+      }
+      if (parent !== null && Number(/^PPid:\s*(\d+)/m.exec(text)?.[1]) !== parent) return null;
+      bytes += Number(/^VmRSS:\s*(\d+)/m.exec(text)?.[1] ?? 0) * 1024;
+      tasks += Number(/^Threads:\s*(\d+)/m.exec(text)?.[1] ?? 0);
       const start = statOf(pid)?.start;
       if (start) members.push(`${pid}:${start}`);
-      left.push(...(children.get(pid) ?? []));
     }
     return { bytes, tasks, members };
   },

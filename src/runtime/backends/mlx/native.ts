@@ -37,6 +37,7 @@ export function inspectMlx(artifacts: Pick<Artifacts, 'files'>, profile: Runtime
   const { config, facts, tensors } = readFolder(artifacts), { quantization: q } = config;
   if (config.quantization_config !== undefined && config.quantization_config !== null) throw unsupported('a quantization made for another runtime is not supported');
   if (config.quantize_activations) throw unsupported('quantized activations are not supported');
+  const converter = lineage.kind === 'converted' ? lineage.converter : lineage.kind === 'trained' ? lineage.conversion?.converter ?? null : null;
   let quantization: string;
   if (q === undefined || q === null) {
     if (facts.dtype === null) throw unsupported('only 16-bit or quantized weights are supported');
@@ -47,10 +48,10 @@ export function inspectMlx(artifacts: Pick<Artifacts, 'files'>, profile: Runtime
     // Settings by layer make the name say too little.
     if (Object.keys(q).some((k) => !['bits', 'group_size', 'mode'].includes(k))) throw unsupported('a quantization that differs by layer is not supported');
     quantization = `mlx-${q.bits as number}bit-g${q.group_size as number}`;
-    if (lineage.kind !== 'converted') throw mismatch('quantized MLX weights come from a conversion, and the grant names none');
+    if (!converter) throw mismatch('quantized MLX weights come from a conversion, and the grant names none');
     checkMlxTensors(tensors, { bits: q.bits as number, group: q.group_size as number });
   }
-  if (lineage.kind === 'converted' && lineage.converter !== MLX_CONVERTER) throw mismatch(`the conversion was made by ${lineage.converter} and not by ${MLX_CONVERTER}`);
+  if (converter && converter !== MLX_CONVERTER) throw mismatch(`the conversion was made by ${converter} and not by ${MLX_CONVERTER}`);
   checkFolder(facts, quantization, profile);
   return Object.freeze({ ...facts, quantization });
 }

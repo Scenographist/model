@@ -1,0 +1,324 @@
+{
+ "about": "Read against gallery.v1.json, without a permission for any other system. The answers were written down before the reader was run.",
+ "prompts": [
+  {
+   "text": "Make it 5D",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-fifth",
+    "options": [
+     "experience.variant",
+     "effects.sensory",
+     "bim.cost",
+     "math.coordinate"
+    ]
+   }
+  },
+  {
+   "text": "Make the gallery 5D.",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-fifth",
+    "options": [
+     "experience.variant",
+     "effects.sensory",
+     "bim.cost",
+     "math.coordinate"
+    ]
+   }
+  },
+  {
+   "text": "I want five dimensions",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-fifth",
+    "options": [
+     "experience.variant",
+     "effects.sensory",
+     "bim.cost",
+     "math.coordinate"
+    ]
+   }
+  },
+  {
+   "text": "make the room 4-D",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-time",
+    "options": [
+     "clock",
+     "event",
+     "bim.schedule"
+    ]
+   }
+  },
+  {
+   "text": "Show it in 2D",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-flat-view",
+    "options": [
+     "plan",
+     "section",
+     "image"
+    ]
+   }
+  },
+  {
+   "text": "a one-dimensional view",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-line",
+    "options": [
+     "route",
+     "order"
+    ]
+   }
+  },
+  {
+   "text": "3D please",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-space",
+    "options": [
+     "world",
+     "object"
+    ]
+   }
+  },
+  {
+   "text": "Compare quiet and standard at 12 s",
+   "locale": "en",
+   "gives": {
+    "kind": "compare",
+    "variant": "visit",
+    "choices": [
+     "quiet",
+     "standard"
+    ],
+    "at": "12"
+   }
+  },
+  {
+   "text": "Please compare the standard and the quiet visits at 1 min 30 s.",
+   "locale": "en",
+   "gives": {
+    "kind": "compare",
+    "variant": "visit",
+    "choices": [
+     "standard",
+     "quiet"
+    ],
+    "at": "90"
+   }
+  },
+  {
+   "text": "Compare quiet with standard at 12 seconds",
+   "locale": "en",
+   "gives": {
+    "kind": "compare",
+    "variant": "visit",
+    "choices": [
+     "quiet",
+     "standard"
+    ],
+    "at": "12"
+   }
+  },
+  {
+   "text": "Compare quiet and standard",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "when",
+    "options": []
+   }
+  },
+  {
+   "text": "Compare quiet and standard at 12",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "when",
+    "options": []
+   }
+  },
+  {
+   "text": "Compare quiet and standard at 12 m",
+   "locale": "en",
+   "gives": {
+    "kind": "clarify",
+    "reason": "when",
+    "options": []
+   }
+  },
+  {
+   "text": "Compare quiet and loud at 12 s",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Compare quiet and quiet at 12 s",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Compare quiet at 12 s",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Show 5D cost by room",
+   "locale": "en",
+   "gives": {
+    "kind": "elsewhere",
+    "namespace": "bim.cost",
+    "permitted": false
+   }
+  },
+  {
+   "text": "What is the 5D price?",
+   "locale": "en",
+   "gives": {
+    "kind": "elsewhere",
+    "namespace": "bim.cost",
+    "permitted": false
+   }
+  },
+  {
+   "text": "4D construction plan",
+   "locale": "en",
+   "gives": {
+    "kind": "elsewhere",
+    "namespace": "bim.schedule",
+    "permitted": false
+   }
+  },
+  {
+   "text": "5D with wind and scent",
+   "locale": "en",
+   "gives": {
+    "kind": "elsewhere",
+    "namespace": "effects.sensory",
+    "permitted": false
+   }
+  },
+  {
+   "text": "Don't make it 5D",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Make it 6D",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Turn 2D into 3D",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Make it nicer",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "",
+   "locale": "en",
+   "gives": {
+    "kind": "not-understood"
+   }
+  },
+  {
+   "text": "Passe la galerie en 5D",
+   "locale": "fr",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-fifth",
+    "options": [
+     "experience.variant",
+     "effects.sensory",
+     "bim.cost",
+     "math.coordinate"
+    ]
+   }
+  },
+  {
+   "text": "une scène en quatre dimensions",
+   "locale": "fr",
+   "gives": {
+    "kind": "clarify",
+    "reason": "which-time",
+    "options": [
+     "clock",
+     "event",
+     "bim.schedule"
+    ]
+   }
+  },
+  {
+   "text": "Compare standard et quiet à 12 s",
+   "locale": "fr",
+   "gives": {
+    "kind": "compare",
+    "variant": "visit",
+    "choices": [
+     "standard",
+     "quiet"
+    ],
+    "at": "12"
+   }
+  },
+  {
+   "text": "Comparer standard et quiet à 1,5 s",
+   "locale": "fr",
+   "gives": {
+    "kind": "compare",
+    "variant": "visit",
+    "choices": [
+     "standard",
+     "quiet"
+    ],
+    "at": "3/2"
+   }
+  },
+  {
+   "text": "Montre le coût 5D par salle",
+   "locale": "fr",
+   "gives": {
+    "kind": "elsewhere",
+    "namespace": "bim.cost",
+    "permitted": false
+   }
+  },
+  {
+   "text": "Ne passe pas en 5D",
+   "locale": "fr",
+   "gives": {
+    "kind": "not-understood"
+   }
+  }
+ ]
+}

@@ -2,6 +2,11 @@
 
 `src/research/` turns private research exports into one private crosswalk. It reads local files only. It has no Drive client, sends nothing and admits nothing.
 
+Evidence identifiers are compared within their own population. A resource
+reference includes its target population, so the same resource ID in two
+catalogues remains two targets. Conflicting evidence stays in the private
+crosswalk and attaches to neither catalogue entry.
+
 ## Status
 
 | Question | Answer |

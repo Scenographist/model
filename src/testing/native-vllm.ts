@@ -27,7 +27,7 @@ export const cudaStandIn = ({ driver = '580.95.05', compute = '8.9', freeMiB = 2
   tool: () => `0, Stand-in, GPU-00000000-0000-0000-0000-000000000000, ${driver}, 24000, ${freeMiB}, ${compute}\n`,
 });
 
-export interface VllmRig { readonly gateways: readonly Gateway[]; readonly vllm: SupervisedVllm; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly VllmTiming[]; readonly profile: RuntimeProfile; readonly cacheKey: string }
+export interface VllmRig { readonly gateways: readonly Gateway[]; readonly vllm: SupervisedVllm; readonly supervisor: Supervisor; readonly authority: SyntheticAuthority; readonly timings: readonly VllmTiming[]; readonly profile: RuntimeProfile; readonly cacheKey: string; readonly grantDigest: string | null }
 export interface VllmRigOptions { readonly mode?: string; readonly name?: string; readonly host?: HostCapability | (() => HostCapability); readonly batch?: Partial<VllmBatch>; readonly device?: string; readonly profile?: Partial<RuntimeProfile>; readonly folder?: string | null; readonly platform?: Platform; readonly contextTokens?: number }
 
 export function vllmRig({ mode = 'good', name = 'vllm', host = cudaStandIn(), batch: more = {}, device = 'cuda:0', profile: other = {}, folder = null, platform, contextTokens = 4096 }: VllmRigOptions = {}): VllmRig {
@@ -49,5 +49,5 @@ export function vllmRig({ mode = 'good', name = 'vllm', host = cudaStandIn(), ba
   const supervisor = new Supervisor({ clock, ...(platform ? { platform } : {}) }), timings: VllmTiming[] = [];
   const vllm = supervisedVllm({ supervisor, name, launch, batch, host: card, folder, admission, epoch: () => 1, clock, onTiming: (t) => timings.push(t) });
   const gateways = vllm.lanes.map((backend) => new Gateway({ profile, backend, grant: admission, epoch: () => 1, deviceBytes: deviceBytes(card(), device) ?? 2 ** 33, clock }));
-  return { gateways, vllm, supervisor, authority, timings, profile, cacheKey: admission.cacheKey() };
+  return { gateways, vllm, supervisor, authority, timings, profile, cacheKey: admission.cacheKey(), grantDigest: admission.digest };
 }

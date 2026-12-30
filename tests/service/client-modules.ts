@@ -9,7 +9,7 @@ import { product } from '../product/support.ts';
 export const CLIENT = 'worker/services/modelService.ts';
 // The client loads the error log of the worker, and that cleans its text with a module that also belongs to a
 // program which writes files. It may load, with a file system that refuses every call.
-const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie', 'node:crypto', 'node:path', 'node:zlib'];
+const PACKAGES = ['zod', 'hono', 'fflate', 'hono/cookie', 'uuid', 'node:crypto', 'node:path', 'node:zlib'];
 const CLOSED = ['chmodSync', 'closeSync', 'constants', 'existsSync', 'fchmodSync', 'fstatSync', 'fsyncSync', 'linkSync', 'lstatSync', 'mkdirSync', 'openSync', 'readFileSync', 'readSync', 'readdirSync', 'realpathSync', 'renameSync', 'rmSync', 'statSync', 'unlinkSync', 'writeFileSync', 'writeSync'];
 const STAND_INS = { 'cloudflare:workers': 'export class DurableObject {}', 'node:fs': CLOSED.map((f) => `export const ${f} = () => { throw new Error('the client used ${f}'); };`).join('\n') };
 const root = process.env['SCENO_PRODUCT_MODULES'] ?? '';

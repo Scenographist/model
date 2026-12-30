@@ -48,7 +48,9 @@ Unit tests with invented steps: `tests/research/lineage.test.ts`, `tests/memory/
 SCENO_ML_PYTHON=ml/.venv/bin/python SCENO_PRODUCT_PATH=/path/to/product SCENO_PRODUCT_MODULES=/path/to/product node bin/run.mjs scripts/withdrawal-chain.ts
 ```
 
-It takes about a minute and fails if a program is missing. It runs everything twice in clean directories, with two seeds that choose where a withdrawal is interrupted.
+It fails if a program is missing or any case fails, is cancelled, or skips.
+It runs both interruption seeds in clean directories. Whole-chain, product and
+restart checks run in turn so their child processes have the full test deadline.
 
 `contracts/research/withdrawal-cases.v1.json` names twelve moments and four ways, so 48 cases. Among them are the time while vectors are made, while hits are put in order, and between the choice of a specialist and the question to the tool. The file also says at which step, and with which refusal, each run has to stop: the first check after the withdrawal. In each, two projects hold the same bytes, and one of two files is withdrawn in one project. Then:
 

@@ -1,0 +1,65 @@
+{
+ "about": "Worked out by hand. Python: ml/tests/dimensions/projection. The cases under `nested` and `ahead` are also run by the native scene, native/crates/sceno-scene/tests/projection.rs. Metres, right-handed, Y up; page and picture with y down.",
+ "route": {
+  "corners": [[0, 0, 0], [3, 0, 0], [3, 0, 4]], "length": 7,
+  "stations": [
+   {"s": 0, "place": [0, 0, 0], "segment": 0, "fraction": 0},
+   {"s": 1.5, "place": [1.5, 0, 0], "segment": 0, "fraction": 0.5},
+   {"s": 3, "place": [3, 0, 0], "segment": 1, "fraction": 0, "note": "a corner belongs to the segment that begins there"},
+   {"s": 5, "place": [3, 0, 2], "segment": 1, "fraction": 0.5},
+   {"s": 7, "place": [3, 0, 4], "segment": 1, "fraction": 1}
+  ],
+  "printed": {"scale": 50, "millimetres": 140, "corners": [[0, 0], [0.06, 0], [0.06, 0.08]]}
+ },
+ "crossing": {
+  "note": "A loop of sides 8, 3, 6 and 4 m that crosses its own first side at (2, 0, 0): after 2 m, and after 8 + 3 + 6 + 3 = 20 m.",
+  "corners": [[0, 0, 0], [8, 0, 0], [8, 0, 3], [2, 0, 3], [2, 0, -1]], "length": 21,
+  "place": [2, 0, 0], "stations": [{"s": 2, "segment": 0, "occurrence": 1}, {"s": 20, "segment": 3, "occurrence": 2}]
+ },
+ "sheets": [
+  {"note": "turned a quarter: what runs right on the sheet runs along +z", "scale": 50, "axes": [[0, 0, 1], [-1, 0, 0]], "origin": [1, 0, 2],
+   "page": [0.1, 0.04], "room": [-1, 0, 7]},
+  {"note": "mirrored: what runs right on the sheet runs along -x", "scale": 20, "axes": [[-1, 0, 0], [0, 0, 1]], "origin": [4, 0, 0],
+   "page": [0.05, 0.1], "room": [3, 0, 2]},
+  {"note": "a section that is cut at x = 1.5, seen towards +x: right is +z and down is -y; its zero is 3 m up", "scale": 25, "axes": [[0, 0, 1], [0, -1, 0]], "origin": [1.5, 3, -2],
+   "page": [0.2, 0.04], "room": [1.5, 2, 3]},
+  {"note": "a plan that is cut 1.2 m above the floor", "scale": 100, "axes": [[1, 0, 0], [0, 0, 1]], "origin": [0, 1.2, 0],
+   "page": [0.03, 0.02], "room": [3, 1.2, 2]}
+ ],
+ "camera": {
+  "note": "f = 1000 px, centre at (500, 400) of 1000 x 800. x = 500 + 1000 right / ahead, y = 400 - 1000 up / ahead.",
+  "fx": 1000, "fy": 1000, "cx": 500, "cy": 400, "width": 1000, "height": 800,
+  "seen": [
+   {"position": [0, 0, 0], "yaw": 0, "pitch": 0, "place": [1, 0, -10], "pixel": [600, 400]},
+   {"position": [0, 0, 0], "yaw": 0, "pitch": 0, "place": [0, 1, -10], "pixel": [500, 300]},
+   {"position": [0, 5, 0], "yaw": 0, "pitch": 90, "place": [1, 0, 0], "pixel": [700, 400], "note": "straight down from 5 m"},
+   {"position": [2, 1, 2], "yaw": 90, "pitch": 0, "place": [-2, 1, 1], "pixel": [750, 400], "note": "towards -x, so right is -z"}
+  ],
+  "floor": {"position": [0, 3, 0], "yaw": 0, "pitch": 45, "pixel": [500, 400], "place": [0, 0, -3], "ahead": 4.242640687119286, "note": "45 degrees down from 3 m; 3 times the root of 2 ahead"}
+ },
+ "orientations": {
+  "note": "A stored picture of 40 x 30. The stored pixel (10, 5) after each EXIF orientation has turned it upright.",
+  "width": 40, "height": 30, "stored": [10, 5],
+  "upright": {"1": [10, 5], "2": [30, 5], "3": [30, 25], "4": [10, 25], "5": [5, 10], "6": [25, 10], "7": [25, 30], "8": [5, 30]}
+ },
+ "nested": {
+  "note": "A glTF node inside another one. The outer turns a quarter about Y, so its own +x runs along -z, and doubles. (1, 0, 0) inside the inner is (1, 1, 0) + (1, 0, 0) = (2, 1, 0) inside the outer, then (0, 2, -4) turned and doubled, then moved by (10, 0, 5).",
+  "outer": {"translation": [10, 0, 5], "rotation": [0, 0.7071067811865476, 0, 0.7071067811865476], "degreesY": 90, "scale": 2},
+  "inner": {"translation": [1, 1, 0], "rotation": [0, 0, 0, 1], "scale": 1},
+  "inside": [1, 0, 0], "room": [10, 2, 1], "innerZero": [10, 2, 3]
+ },
+ "ahead": {
+  "note": "Metres in front of the lens to the middle of a box, along the axis of the lens.",
+  "cases": [
+   {"position": [0, 0, 0], "yaw": 0, "pitch": 0, "place": [1, 0, -10], "metres": 10},
+   {"position": [2, 1, 2], "yaw": 90, "pitch": 0, "place": [-2, 1, 1], "metres": 4},
+   {"position": [0, 3, 0], "yaw": 0, "pitch": 45, "place": [0, 0, -3], "metres": 4.242640687119286}
+  ]
+ },
+ "survey": {
+  "note": "A drawing in centimetres of a 1:1 site: 100 units are 4 m, turned a quarter. right (1, 0) runs along (0, 1).",
+  "controls": [{"id": "a", "drawing": [0, 0], "site": [10, 20]}, {"id": "b", "drawing": [100, 0], "site": [10, 24]}],
+  "check": {"id": "c", "drawing": [0, 50], "site": [8, 20]}, "conflicting": {"id": "d", "drawing": [50, 50], "site": [8.5, 22]},
+  "conflictMetres": 0.5, "ask": [25, 25], "gives": [9, 21], "metresPerUnit": 0.04
+ }
+}

@@ -1,7 +1,7 @@
 //! Damaged questions about layouts get an answer or a refusal, and never stop the program.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use sceno_ffi::frame::{DONE, Frame, REFUSED, Section};
-use sceno_ffi::ops::{LAYOUT_CONFIRM, LAYOUT_SOLVE, answer};
+use sceno_ffi::ops::{LAYOUT_CONFIRM, LAYOUT_SOLVE, PLAN_FACTS, answer};
 use sceno_types::Limits;
 use serde_json::{Value, json};
 
@@ -52,6 +52,9 @@ fn damaged_questions_never_stop_the_program() {
     let order = json!({ "problem": answered["problem"], "order": [{ "id": answered["alternatives"][0]["id"], "moves": answered["alternatives"][0]["moves"] }] });
     assert_eq!(go(LAYOUT_CONFIRM, &[whole.to_string(), order.to_string()]).what, DONE);
 
+    let plan = json!({ "scene": whole["scene"], "revision": 1, "body": whole["limits"][0]["footprint"] });
+    assert_eq!(go(PLAN_FACTS, &[plan.to_string()]).what, DONE);
+
     let odd = [
         json!(null),
         json!(true),
@@ -79,7 +82,7 @@ fn damaged_questions_never_stop_the_program() {
         json!(["a", "a"]),
     ];
     let (mut refused, mut done) = (0, 0);
-    for (what, tree) in [(LAYOUT_SOLVE, &whole), (LAYOUT_CONFIRM, &order)] {
+    for (what, tree) in [(LAYOUT_SOLVE, &whole), (LAYOUT_CONFIRM, &order), (PLAN_FACTS, &plan)] {
         let mut all = vec![];
         paths(tree, "", &mut all);
         for (i, p) in all.iter().enumerate() {
@@ -88,7 +91,7 @@ fn damaged_questions_never_stop_the_program() {
                 let mut t = tree.clone();
                 *t.pointer_mut(p).unwrap() = v.clone();
                 let texts =
-                    if what == LAYOUT_SOLVE { vec![t.to_string()] } else { vec![whole.to_string(), t.to_string()] };
+                    if what == LAYOUT_CONFIRM { vec![whole.to_string(), t.to_string()] } else { vec![t.to_string()] };
                 let a = go(what, &texts);
                 assert!(a.what == DONE || a.what == REFUSED);
                 *(if a.what == DONE { &mut done } else { &mut refused }) += 1;

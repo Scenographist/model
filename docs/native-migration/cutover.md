@@ -25,7 +25,7 @@ The service has no way to write to a scene, an account or a bill. Without the `r
 | The context of a scene | It goes along with the question to the planner, with the project, revision and rights it has to belong to | An old, changed or foreign one ends the request |
 | A model runtime | The gateway, as before. The supervisor starts the process | Fixtures only |
 | Jobs on a worker | Not through this service. The product's own agent takes them from its queue | `gpu/worker` passes 10 of 10 tests inside the agent of product commit `fe546ba4`. The pin has no such agent |
-| A learned ranker | Not connected. `planner.ts` refuses an answer that says it was learned | Needs approved weights |
+| A learned ranker | `learned-shadow.ts` starts another process, for comparison only. The route shows its answer to nobody in any stage, and `planner.ts` still refuses an answer that says it was learned | Refuses every request until an authority is reviewed: [learned-shadow.md](../ml/learned-shadow.md) |
 
 `tests/native/operations.test.ts` and `tests/service/native-chain.test.ts` hold these.
 
@@ -112,7 +112,7 @@ At the start each decision costs about 2 to 20 ms, to read its receipt and to wo
 | `layout.confirm` | Yes, on every case that was tried. It says yes or no for the whole list | Not measured here | A person approves the canary |
 | `boxes.ask` | Yes, on every case that was tried | Measured in `docs/native/spatial.md`, not under these limits | Nothing in the service asks it yet |
 | `planner.rank` in Python | It loses no edit and invents none. **Whether its order is good, nobody knows:** TypeScript has no planner to compare with | Not measured | Designers judge the order. Until then the stages file blocks it |
-| a learned ranker | Only a fixture exists | Not measured | Needs approved weights, and the runtime of the pull requests about admission and supervision |
+| a learned ranker | Only a fixture exists | Not measured | Needs approved weights and a reviewed authority for the comparison |
 | GPU kernels | Tested on a software renderer only | Not measured | Needs a machine with a GPU |
 
 The exact TypeScript check of `mesh.solid` compares every pair of faces and stops at 200,000 pairs. So a mesh with more than 632 faces is refused with `MESH_TOO_LARGE` when the review is on, and `shadow` gives no evidence for it: the log says `PRESENT_REFUSED`. For larger meshes the only independent check so far is the one mesh of the benchmark, whose volume is known from a formula.
@@ -120,6 +120,8 @@ The exact TypeScript check of `mesh.solid` compares every pair of faces and stop
 The baseline answers fewer questions than the Rust kernel: it does not count vertices at equal positions or faces with three corners in line. So the kernel does more work in its time. The receipts are in `benchmarks/native/receipts`; the newest one is `2026-12-27-geometry-solid-repaired.json`.
 
 ## Going back
+
+A reset for a capability can be recorded by only one caller at a time. A concurrent reset is refused while the trip stays in place. If the journal write fails, the trip stays off. After a successful write, restart reads the reset and any other capabilities' trips from the same journal.
 
 1. Set the capability to `off` in the stages file and start the service again. `NativeRoute.switchOff` does the same at once inside a running service, and is remembered.
 2. Requests without a stored answer are sent again under their old id. The product keeps the request, debits once for each id and commits once for each id.

@@ -30,6 +30,8 @@ export interface ServingSession {
   readonly peakBytes: () => number | null;
   /** The start that was approved and used, with its batch, device and cache. Null when nothing was started. */
   readonly launchDigest: () => string | null;
+  /** The admission used for every lane. */
+  readonly grantDigest: string | null;
 }
 export interface ServingSubject {
   readonly id: string;
@@ -46,6 +48,8 @@ export interface ServingCell {
   readonly device: string;
   readonly contextTokens: number;
   readonly concurrency: number;
+  /** Effective output cap after applying the profile limit. */
+  readonly outputTokens: number | null;
   readonly state: CellState;
   /** A refusal code or a sentence. Null when it completed. */
   readonly reason: string | null;
@@ -53,6 +57,7 @@ export interface ServingCell {
   readonly profileDigest: string | null;
   /** How it was started. The same profile can be started with other batches. */
   readonly launchDigest: string | null;
+  readonly grantDigest: string | null;
   readonly model: { readonly weights: string; readonly tokenizer: string; readonly template: string; readonly quantization: string } | null;
   readonly inputTokens: Observed;
   /** The first start. The files may still have been in the memory of the system, so this is at most as slow as a cold start. */
@@ -115,12 +120,13 @@ async function load({ gateways }: ServingSession): Promise<number> {
 
 export async function measureCell(subject: ServingSubject, contextTokens: number, concurrency: number, plan: ServingPlan): Promise<ServingCell> {
   const base = { id: `${subject.id}/${contextTokens}/c${concurrency}`, subject: subject.id, runtime: subject.runtime, device: subject.device, contextTokens, concurrency };
-  const empty = (state: CellState, reason: string): ServingCell => ({ ...base, state, reason, profileDigest: null, launchDigest: null, model: null, inputTokens: NONE, firstLoadMs: NONE, repeatLoadMs: NONE, metrics: NOTHING, peakBytes: NONE, attempts: 0, failures: {} });
+  const empty = (state: CellState, reason: string): ServingCell => ({ ...base, state, reason, profileDigest: null, launchDigest: null, grantDigest: null, outputTokens: null, model: null, inputTokens: NONE, firstLoadMs: NONE, repeatLoadMs: NONE, metrics: NOTHING, peakBytes: NONE, attempts: 0, failures: {} });
   const session = subject.open(contextTokens, concurrency);
   if ('state' in session) return empty(session.state, session.reason);
   const { gateways } = session, [head] = gateways;
   if (!head || gateways.length !== concurrency || gateways.some((g) => g.profileDigest !== head.profileDigest) || head.profile.identity.contextTokens !== contextTokens) return empty('failed', 'the session is not the one that was asked for');
-  const { identity } = head.profile, known = { profileDigest: head.profileDigest, model: { weights: identity.modelDigest, tokenizer: identity.tokenizerDigest, template: identity.chatTemplateDigest, quantization: identity.quantization } };
+  const output = Math.min(plan.outputTokens, head.profile.limits.maxOutputTokens);
+  const { identity } = head.profile, known = { profileDigest: head.profileDigest, grantDigest: session.grantDigest, outputTokens: output, model: { weights: identity.modelDigest, tokenizer: identity.tokenizerDigest, template: identity.chatTemplateDigest, quantization: identity.quantization } };
 
   let firstLoad: number;
   try { firstLoad = await load(session); } catch (error) { const code = codeOf(error); return { ...empty(stateOf(code), code), ...known }; }
@@ -128,7 +134,7 @@ export async function measureCell(subject: ServingSubject, contextTokens: number
   const failures: Record<string, number> = {}, samples: Sample[] = [], cancels: number[] = [];
   let attempts = 0, next = plan.seed * 1000, synthetic = false, stopped: string | null = null;
   const usable = (): boolean => gateways.every((g) => g.state === 'ready');
-  const output = Math.min(plan.outputTokens, head.profile.limits.maxOutputTokens), target = contextTokens - output;
+  const target = contextTokens - output;
   /** Words for one prompt of the wanted size. Tokens and words differ by a factor that belongs to the tokenizer. */
   let words = Math.max(1, Math.floor(target / 2));
   /** Other words can have more tokens. A prompt that does not fit is refused before it is sent, so it says nothing about the runtime. */
@@ -235,6 +241,7 @@ export function compareRuntimes({ cells }: Pick<ServingReceipt, 'cells'>): Compa
       else for (const k of ['weights', 'tokenizer', 'template', 'quantization'] as const) if (a.model[k] !== b.model[k]) differs.push(k);
       if (a.state !== b.state || (a.state !== 'measured' && a.state !== 'synthetic')) differs.push('state');
       if (a.device !== b.device) differs.push('device');
+      if (!Number.isSafeInteger(a.outputTokens) || a.outputTokens !== b.outputTokens) differs.push('output cap');
       const [x, y] = [a.metrics.decodeTokensPerSecond.p50, b.metrics.decodeTokensPerSecond.p50];
       out.push({ a: a.id, b: b.id, comparable: !differs.length, differs, decodeRatio: differs.length ? unavailable(`not the same: ${differs.join(', ')}`) : x.state === 'unavailable' ? x : y.state === 'unavailable' ? y : available(x.value / y.value) });
     }

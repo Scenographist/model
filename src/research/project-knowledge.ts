@@ -31,6 +31,18 @@ export interface KnowledgePort {
   standing(project: string, evidenceId: string, use: KnowledgeUse): Standing | null;
 }
 
+/** An authorized product determination for this exact dimension and use. */
+export interface DimensionStatus extends Standing {
+  readonly state: "resolved" | "disputed";
+  readonly axis: Size["axis"];
+  readonly metres: number;
+}
+
+export interface PlanningKnowledge {
+  /** Null when the product has no current structured determination for the given scope. */
+  dimensionStatus(project: string, evidenceId: string, use: KnowledgeUse): DimensionStatus | null;
+}
+
 export interface Size {
   readonly axis: "width" | "depth" | "height";
   readonly metres: number;
@@ -47,7 +59,7 @@ export interface Statement {
   readonly place: string; readonly words: string; readonly size: Size | null;
   readonly confidence: "unverified" | "designer-attested"; readonly outputs: readonly string[];
 }
-export const HELD_BACK = ["not-confirmed", "outdated", "corrected", "file-gone", "not-approved", "no-scale", "contradictory"] as const;
+export const HELD_BACK = ["not-confirmed", "outdated", "corrected", "file-gone", "not-approved", "no-scale", "contradictory", "dimension-unsettled"] as const;
 export type HeldBack = (typeof HELD_BACK)[number];
 export interface ProjectKnowledge {
   readonly candidates: readonly Candidate[];
@@ -168,6 +180,8 @@ export function projectKnowledge(answer: unknown, o: {
   readonly project: string; readonly use: KnowledgeUse; readonly port: KnowledgePort; readonly classification: readonly Classification[];
   /** Of a source version, if somebody recorded one. The product doesn't. Without it `project()` allows citing and nothing else. */
   readonly license?: (sourceId: string, version: number) => string | null;
+  /** Required when preparing knowledge for automated planning. Omitted for advisory research citations. */
+  readonly planning?: PlanningKnowledge;
   readonly clock: () => number;
 }): ProjectKnowledge {
   const a = closed(answer, "projectId", "use", "search"), use = readUse(a.use), wanted = readUse(o.use);
@@ -201,8 +215,23 @@ export function projectKnowledge(answer: unknown, o: {
     const all = new Set(pair.flatMap((id) => [id, ...(group.get(id) ?? [])]));
     for (const id of all) group.set(id, all);
   }
-  const here = new Set(kept.map((k) => k.evidenceId)), partly = new Set<string>(), statements = new Map<string, Statement>(), bySubject = new Map<string, Statement>();
-  const candidates = kept.map((k): Candidate => {
+  const canPlan = (k: Statement, now: number): boolean => {
+    if (!o.planning || !k.size) return true;
+    if (group.has(k.evidenceId)) return false;
+    try {
+      const decision = o.planning.dimensionStatus(o.project, k.evidenceId, use);
+      return decision?.state === "resolved" && decision.version === k.version && decision.revision === k.revision && decision.digest === k.digest
+        && decision.axis === k.size.axis && decision.metres === k.size.metres
+        && (decision.until === null || (Number.isSafeInteger(decision.until) && decision.until > now));
+    } catch { return false; }
+  };
+  const cleared = kept.filter((k) => {
+    if (canPlan(k, o.clock())) return true;
+    held.push({ evidenceId: k.evidenceId, reason: "dimension-unsettled" });
+    return false;
+  });
+  const here = new Set(cleared.map((k) => k.evidenceId)), partly = new Set<string>(), statements = new Map<string, Statement>(), bySubject = new Map<string, Statement>();
+  const candidates = cleared.map((k): Candidate => {
     const all = group.get(k.evidenceId);
     // Named after a side that is here: the id of a hidden one would say that it exists.
     const dispute = all ? `knowledge:${[...all].filter((id) => here.has(id)).sort(byText)[0]}` : null;
@@ -220,7 +249,7 @@ export function projectKnowledge(answer: unknown, o: {
     records: (own) => (project, subject) => {
       const statement = bySubject.get(subject);
       if (!statement || project !== o.project) return null;
-      const now = o.clock(), still = stands(statement, now), record = still && own(project, subject);
+      const now = o.clock(), still = stands(statement, now), record = still && canPlan(statement, now) && own(project, subject);
       return record ? { uses: record.uses, expiresAt: Math.min(record.expiresAt, still.until ?? Number.MAX_SAFE_INTEGER) } : null;
     },
   };

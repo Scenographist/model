@@ -65,6 +65,18 @@ describe('without isolation', { skip: SKIP }, () => {
 });
 
 describe('refused before anything runs', { skip: SKIP }, () => {
+  it('rechecks the task profile after a delayed isolation probe', async () => {
+    const calls: string[] = [];
+    const k = await shop({ jobs: { run: async (job) => {
+      calls.push(job.kind);
+      assert.equal(job.kind, 'probe');
+      k.s.profile = undefined;
+      return { value: { environment: ['HOME'], interfaces: [], processes: 2, hostFiles: [], projectWritable: false, networkError: 'ENETUNREACH' } };
+    } } });
+    const { receipt, patch } = await k.engineering.submit(k.submission());
+    assert.deepEqual([receipt.outcome, receipt.reason, patch, calls], ['refused', 'profile-changed', null, ['probe']]);
+  });
+
   it('needs separate identities, the fixed profile, an oracle, and a repository that is not the product', async () => {
     const jobs: JobRunner = { run: () => assert.fail('nothing may run') };
     const k = await shop({ jobs });
@@ -108,6 +120,21 @@ describe('in the sandbox', { skip: NEEDS_SANDBOX, concurrency: 4 }, () => {
     assert.equal((await k.engineering.submit(k.submission())).receipt.reason, 'duplicate-submission');
     const dressed = Buffer.concat([Buffer.from('a line in front\n'), k.fix(FIXED)]);
     assert.equal((await k.engineering.submit(k.submission({ fixPatch: dressed }))).receipt.reason, 'duplicate-submission');
+  });
+
+  it('withholds a successful sealed result if its judging authority changed in flight', async () => {
+    const k = await shop();
+    let sealedRan = false;
+    const jobs: JobRunner = { run: async (job, limits) => {
+      const observed = await k.jobs.run(job, limits);
+      if (job.kind === 'sealed') {
+        sealedRan = true;
+        k.s.oracle = 'a'.repeat(64);
+      }
+      return observed;
+    } };
+    const { receipt, patch } = await new Engineering(jobs, k.authority).submit(k.submission());
+    assert.deepEqual([sealedRan, receipt.outcome, receipt.reason, receipt.sealed, patch], [true, 'refused', 'sealed-oracle-changed', null, null]);
   });
 
   // [name, submission, outcome, reason]

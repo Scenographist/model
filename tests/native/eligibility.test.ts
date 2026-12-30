@@ -217,6 +217,24 @@ test('an answer from before a trip stays out, also when the trip was reset meanw
   assert.equal(why(r), 'active');
 });
 
+test('two simultaneous resets produce one durable reset and a readable journal', async (t) => {
+  const path = place(t), other = 'test.other', p = promote(about(setting('canary'), setting('canary', other)), { trips: await store(path) });
+  const { r } = route(p);
+  await r.switchOff('test.echo', 'review needed');
+  await r.switchOff(other, 'separate review needed');
+  const signed = p.reset('test.echo', p.trips.get('test.echo')!.id);
+  const results = await Promise.allSettled([r.reset(signed), r.reset(signed)]);
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  const rejected = results.find((result) => result.status === 'rejected');
+  assert.equal(rejected?.reason.code, 'RESET_REFUSED');
+  await r.close(); await p.trips.close();
+  const reopened = await store(path);
+  try {
+    assert.equal(reopened.get('test.echo'), null);
+    assert.equal(reopened.get(other)?.reason, 'switched-off');
+  } finally { await reopened.close(); }
+});
+
 test('the trip is on disk before anybody reads that the present path took over', async (t) => {
   const path = place(t), p = promote(about(setting('canary')), { trips: await store(path) }), seen: boolean[] = [], onDisk = (): boolean => readFileSync(path, 'utf8').includes('"event":"tripped"');
   const { r } = route(p, { log: () => seen.push(onDisk()) });

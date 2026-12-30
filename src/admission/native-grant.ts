@@ -7,7 +7,8 @@
 // read and compared as well (./product-admission.ts), and binds the rest. This repository can check a grant. It can never issue a real one:
 // see REVIEWED_AUTHORITY in ../runtime/activation.ts.
 import { createHash, type KeyObject, verify } from 'node:crypto';
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, writeSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { Clock } from '../core/clock.ts';
 import { isoTime } from '../core/clock.ts';
 import { digestJson, GIT_SHA, HEX64 } from '../core/digest.ts';
@@ -48,7 +49,9 @@ export interface NativeGrant {
   };
   readonly lineage:
     | { readonly kind: 'original' }
-    | { readonly kind: 'converted'; readonly sourceDigest: string; readonly sourceRevision: string; readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string; readonly reviewedBy: string };
+    | { readonly kind: 'converted'; readonly sourceDigest: string; readonly sourceRevision: string; readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string; readonly reviewedBy: string }
+    /** Weights that were trained by us. The weights are the checkpoint itself, unless it was converted afterwards. */
+    | { readonly kind: 'trained'; readonly baseDigest: string | null; readonly datasetDigest: string; readonly recipeDigest: string; readonly trainingGrantDigest: string; readonly checkpointDigest: string; readonly conversion: { readonly converter: string; readonly converterDigest: string; readonly argumentsDigest: string } | null; readonly reviewedBy: string };
   readonly runtime: { readonly name: string; readonly version: string; readonly buildDigest: string; readonly launchDigest: string };
   readonly license: { readonly spdx: string; readonly textDigest: string; readonly reviewedBy: string; readonly permits: readonly NativePurpose[] };
   readonly purpose: NativePurpose;
@@ -82,7 +85,8 @@ const GRANT_JSON_SCHEMA = closed({
     files: { type: 'array', maxItems: 512, items: closed({ path: { type: 'string', pattern: ARTIFACT_NAME.source }, role: { enum: ['weights', 'config', 'tokenizer', 'template'] }, bytes: count(2 ** 50), sha256: sha }) },
   }),
   lineage: {
-    oneOf: [closed({ kind: { const: 'original' } }), closed({ kind: { const: 'converted' }, sourceDigest: sha, sourceRevision: { type: 'string', pattern: GIT_SHA.source }, converter: name, converterDigest: sha, argumentsDigest: sha, reviewedBy: name })],
+    oneOf: [closed({ kind: { const: 'original' } }), closed({ kind: { const: 'converted' }, sourceDigest: sha, sourceRevision: { type: 'string', pattern: GIT_SHA.source }, converter: name, converterDigest: sha, argumentsDigest: sha, reviewedBy: name }),
+      closed({ kind: { const: 'trained' }, baseDigest: { oneOf: [{ type: 'null' }, sha] }, datasetDigest: sha, recipeDigest: sha, trainingGrantDigest: sha, checkpointDigest: sha, conversion: { oneOf: [{ type: 'null' }, closed({ converter: name, converterDigest: sha, argumentsDigest: sha })] }, reviewedBy: name })],
   },
   runtime: closed({ name, version: name, buildDigest: sha, launchDigest: sha }),
   license: closed({ spdx: name, textDigest: sha, reviewedBy: name, permits: { type: 'array', maxItems: 3, uniqueItems: true, items: { enum: NATIVE_PURPOSES } } }),
@@ -125,28 +129,104 @@ export function registerSyntheticAuthority<T extends GrantAuthority>(authority: 
 export const isSyntheticAuthority = (authority: GrantAuthority): boolean => synthetic.has(authority);
 
 /** The highest epoch ever seen, so that a restart next to an old copy of the authority cannot bring a revoked grant back. */
-export interface EpochFloor { read(): number; raise(epoch: number): void }
+export interface EpochFloor { readonly durable?: boolean; read(): number; raise(epoch: number): void }
 
 export function memoryFloor(): EpochFloor {
   let floor = 0;
   return { read: () => floor, raise: (n) => { floor = Math.max(floor, n); } };
 }
 
-/** Kept in a private local file. A damaged file throws, which refuses. Only a missing one means zero. */
+const MAX_EPOCH_BYTES = 64 * 1024;
+
+/** Each writer appends one epoch. An older observation can arrive later without lowering the floor. */
 export function fileFloor(path: string): EpochFloor {
+  const damaged = (): Refusal => new Refusal('ADMISSION_STALE', 'the epoch record is damaged');
+  const open = (flags: number): number => openSync(path, flags | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+  const sizeOf = (fd: number): number => {
+    const s = fstatSync(fd);
+    if (!s.isFile() || (s.mode & 0o077) || s.size > MAX_EPOCH_BYTES) throw damaged();
+    return s.size;
+  };
   const read = (): number => {
-    let text: string;
-    try { text = readFileSync(path, 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0; throw error; }
-    if (!/^[1-9]\d{0,15}\n$/.test(text)) throw new Refusal('ADMISSION_STALE', 'the epoch record is damaged');
-    return Number(text);
+    let fd: number;
+    try { fd = open(constants.O_RDONLY); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0; throw error; }
+    try {
+      const size = sizeOf(fd), bytes = Buffer.alloc(size);
+      if (readSync(fd, bytes) !== size) throw damaged();
+      const text = bytes.toString('utf8');
+      if (!/^(?:[1-9]\d{0,15}\n)+$/.test(text)) throw damaged();
+      let highest = 0;
+      for (const value of text.slice(0, -1).split('\n')) {
+        const epoch = Number(value);
+        if (!Number.isSafeInteger(epoch)) throw damaged();
+        highest = Math.max(highest, epoch);
+      }
+      return highest;
+    } finally { closeSync(fd); }
   };
   return {
+    durable: true,
     read,
     raise(epoch) {
+      if (!Number.isSafeInteger(epoch) || epoch < 1) throw damaged();
       if (epoch <= read()) return;
-      const next = `${path}.${process.pid}`, fd = openSync(next, 'w', 0o600);
-      try { writeSync(fd, `${epoch}\n`); fsyncSync(fd); } finally { closeSync(fd); }
-      renameSync(next, path);
+      const line = `${epoch}\n`, fd = open(constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT);
+      try {
+        if (sizeOf(fd) + line.length > MAX_EPOCH_BYTES || writeSync(fd, line) !== line.length) throw damaged();
+        fsyncSync(fd);
+        const dir = openSync(dirname(path), constants.O_RDONLY | constants.O_DIRECTORY);
+        try { fsyncSync(dir); } finally { closeSync(dir); }
+      } finally { closeSync(fd); }
+    },
+  };
+}
+
+/** Requests taken from each grant. `take` counts before the prompt leaves, and says no when the count would pass `limit`. */
+export interface SpendLedger {
+  /** Whether a restart keeps the count. */
+  readonly durable: boolean;
+  spent(account: string): number;
+  take(account: string, limit: number): boolean;
+}
+/** Requests taken in this process, whoever holds the grant. */
+const taken = new Map<string, number>();
+export const processLedger: SpendLedger = {
+  durable: false,
+  spent: (account) => taken.get(account) ?? 0,
+  take(account, limit) { const n = taken.get(account) ?? 0; if (n >= limit) return false; taken.set(account, n + 1); return true; },
+};
+
+/**
+ * One file for each grant in a private folder, one byte for each request. Bytes are only added, so a crash can lose no
+ * request that was sent. Two processes that take the last one at once may both get a no, never both a yes. What cannot
+ * be read refuses.
+ */
+export function fileLedger(folder: string): SpendLedger {
+  const pathOf = (account: string): string => join(folder, createHash('sha256').update(account).digest('hex'));
+  const damaged = (): Refusal => new Refusal('BUDGET_UNREADABLE', 'the count of requests cannot be read');
+  const open = (account: string, flags: number): number => {
+    try {
+      const dir = lstatSync(folder);
+      if (!dir.isDirectory() || (dir.mode & 0o077) !== 0) throw damaged();
+      const fd = openSync(pathOf(account), flags | constants.O_NOFOLLOW, 0o600), s = fstatSync(fd);
+      if (!s.isFile() || (s.mode & 0o077) !== 0) { closeSync(fd); throw damaged(); }
+      return fd;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT' && existsSync(folder)) return -1; throw damaged(); }
+  };
+  return {
+    durable: true,
+    spent(account) { const fd = open(account, constants.O_RDONLY); if (fd < 0) return 0; try { return fstatSync(fd).size; } finally { closeSync(fd); } },
+    take(account, limit) {
+      if (this.spent(account) >= limit) return false;
+      const { O_WRONLY, O_APPEND, O_CREAT } = constants, fresh = !existsSync(pathOf(account)), fd = open(account, O_WRONLY | O_APPEND | O_CREAT);
+      if (fd < 0) throw damaged();
+      try {
+        if (writeSync(fd, '.') !== 1) throw damaged();
+        fsyncSync(fd);
+        if (fresh) { const d = openSync(dirname(pathOf(account)), 'r'); try { fsyncSync(d); } finally { closeSync(d); } }
+        // Another process may have added its own in between. The place counts, and a byte too many stays.
+        return fstatSync(fd).size <= limit;
+      } finally { closeSync(fd); }
     },
   };
 }
@@ -164,6 +244,8 @@ export interface AdmissionOptions {
   readonly machine: { readonly fingerprint: string; readonly device: string };
   readonly clock: Clock;
   readonly floor?: EpochFloor;
+  /** Where the budget is counted. Without one it starts again with every process, and then no real model may run. */
+  readonly ledger?: SpendLedger;
   /** The product's model-admission/v1 document. A real model needs it; a fixture has none. */
   readonly productAdmission?: unknown;
 }
@@ -191,8 +273,9 @@ function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: {
   try {
     const epoch = authority.epoch(), floor = epochFloor.read();
     if (!Number.isSafeInteger(epoch) || epoch < 1) throw new Error('unusable epoch');
-    if (epoch < floor) deny('ADMISSION_STALE', `the authority went back from epoch ${floor} to ${epoch}`);
-    else if (epoch > floor) epochFloor.raise(epoch);
+    if (epoch > floor) epochFloor.raise(epoch);
+    const highest = epoch > floor ? epochFloor.read() : floor;
+    if (epoch < highest) deny('ADMISSION_STALE', `the authority went back from epoch ${highest} to ${epoch}`);
     if (g.epoch !== epoch) deny('ADMISSION_REVOKED', `the grant is from epoch ${g.epoch}; the current epoch is ${epoch}`);
   } catch { deny('ADMISSION_REVOKED', 'the revocation epoch cannot be read'); }
   return out;
@@ -200,13 +283,12 @@ function standingDenials(authority: GrantAuthority, epochFloor: EpochFloor, g: {
 
 export const samePerson = (a: string, b: string): boolean => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 const AUDIT_ENTRIES = 256;
-/** Requests taken from each grant in this process, whoever holds it. */
-const taken = new Map<string, number>();
 
 /** One signed grant in the hands of one caller. It holds no permission: ask `denials` every time. */
 export class NativeAdmission {
   readonly #options: AdmissionOptions;
   readonly #floor: EpochFloor;
+  readonly #ledger: SpendLedger;
   readonly #signed: SignedGrant | null;
   readonly #product: unknown;
   readonly #events: AdmissionEvent[] = [];
@@ -218,6 +300,7 @@ export class NativeAdmission {
   constructor(options: AdmissionOptions) {
     this.#options = { ...options, scope: { ...options.scope }, machine: { ...options.machine } };
     this.#floor = options.floor ?? memoryFloor();
+    this.#ledger = options.ledger ?? processLedger;
     let copy: SignedGrant | null = null;
     try { if (validate(SIGNED_JSON_SCHEMA, options.signed).valid) copy = freeze(structuredClone(options.signed) as SignedGrant); } catch { /* not plain data */ }
     this.#signed = copy;
@@ -231,8 +314,10 @@ export class NativeAdmission {
   get authority(): GrantAuthority { return this.#options.authority; }
   get grant(): NativeGrant | null { return this.#signed?.grant ?? null; }
   get productAdmission(): unknown { return structuredClone(this.#product); }
-  /** By everybody who holds this grant here. */
-  get spent(): number { return taken.get(this.#account) ?? 0; }
+  /** By everybody who holds this grant and counts in the same place. */
+  get spent(): number { return this.#ledger.spent(this.#account); }
+  get budgetSurvivesRestart(): boolean { return this.#ledger.durable; }
+  get epochSurvivesRestart(): boolean { return this.#floor.durable === true; }
   get audit(): readonly AdmissionEvent[] { return this.#events; }
 
   /** Names everything a cached result or a warm model may be shared within. Another project always gets another key. */
@@ -280,15 +365,27 @@ export class NativeAdmission {
     if (g.purpose === 'training') deny('PURPOSE_UNSUPPORTED', 'an inference runtime cannot train');
     if (!g.license.permits.includes(g.purpose)) deny('LICENSE_REFUSED', `the licence review does not permit ${g.purpose}`);
     if (g.machine.fingerprint !== machine.fingerprint || g.machine.device !== machine.device) deny('MACHINE_MISMATCH', 'the grant is for other hardware');
-    if ([g.approvedBy, g.license.reviewedBy, ...(g.lineage.kind === 'converted' ? [g.lineage.reviewedBy] : [])].some((p) => samePerson(p, g.requestedBy))) deny('SELF_APPROVAL', 'whoever asked cannot approve or review');
+    if ([g.approvedBy, g.license.reviewedBy, ...(g.lineage.kind === 'original' ? [] : [g.lineage.reviewedBy])].some((p) => samePerson(p, g.requestedBy))) deny('SELF_APPROVAL', 'whoever asked cannot approve or review');
 
     const b = g.budgets;
     const over = [['memory', memory.limitBytes, b.memoryBytes], ['context', identity.contextTokens, b.contextTokens], ['output', limits.maxOutputTokens, b.outputTokens], ['time', limits.maxWallMs, b.wallMs]] as const;
     for (const [what, asked, allowed] of over) if (asked > allowed) deny('BUDGET_REFUSED', `the profile allows more ${what} than the grant`);
-    if (this.spent >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`);
+    try { if (this.spent >= b.requests) deny('BUDGET_EXHAUSTED', `all ${b.requests} requests of this grant are spent`); } catch { deny('BUDGET_UNREADABLE', 'the count of requests cannot be read'); }
+    this.#checkTraining(g, deny);
 
     out.push(...standingDenials(authority, this.#floor, g, this.digest!, clock.now()));
     return out;
+  }
+
+  /** Withdrawing the data or the training takes back every model that was made with it. */
+  #checkTraining({ lineage: l, model }: NativeGrant, deny: (code: string, reason: string) => void): void {
+    if (l.kind !== 'trained') return;
+    if ((l.conversion === null) !== (l.checkpointDigest === model.weightsDigest)) deny('ADMISSION_INVALID', 'the weights are the checkpoint, or the conversion between them is named');
+    for (const [what, digest] of [['data', l.datasetDigest], ['training', l.trainingGrantDigest]] as const) {
+      let yes = false;
+      try { yes = this.#options.authority.approved(digest) === true; } catch { /* an approval that cannot be read is none */ }
+      if (!yes) deny('ADMISSION_UNAPPROVED', `the owner has not approved the ${what} behind these weights, or took it back`);
+    }
   }
 
   #checkFiles(g: NativeGrant, deny: (code: string, reason: string) => void): void {
@@ -317,8 +414,8 @@ export class NativeAdmission {
   /** Takes one request from the budget, at the last moment before a prompt leaves. */
   spend(): void {
     const limit = this.grant?.budgets.requests ?? 0;
-    const refused = this.spent >= limit;
-    if (!refused) { taken.set(this.#account, this.spent + 1); this.#paid++; }
+    const refused = !this.#ledger.take(this.#account, limit);
+    if (!refused) this.#paid++;
     this.#log('spend', this.grant?.profileDigest ?? null, refused ? ['BUDGET_EXHAUSTED'] : []);
     if (refused) throw new Refusal('BUDGET_EXHAUSTED', `all ${limit} requests of this grant are spent`);
   }

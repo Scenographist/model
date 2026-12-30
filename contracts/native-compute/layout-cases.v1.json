@@ -1,0 +1,602 @@
+{
+ "schema": "sceno.native.layout-cases/v1",
+ "note": "A gallery made up for #290. The places, distances and counts were worked out by hand before the code ran. One expectation was corrected afterwards: the solver names a witness for the route only and none for a distance that is kept. For short-move the solver could not prove at first what paper says. Now it can, and route-only is a case that it still cannot prove. Metres, degrees, Y up. The product keeps all places in the coordinates of the scene, also below a parent.",
+ "timebase": {
+  "ticksPerSecond": 705600000
+ },
+ "byHand": [
+  "The wing stands at x 1, z 2 and is turned by 90 degrees. The product turns so that a step (a, b) on the floor of the wing is the step (b, -a) in the scene.",
+  "The route goes along the middle of the wing, from (-3, 0) to (3, 0). A visitor is 0.9 m wide. The plinth of 1 m stands in the middle, so the route is blocked.",
+  "The plinth may slide across the wing only. The route is free if it moves by more than 0.5 + 0.45 = 0.95 m.",
+  "The lamp of 0.2 m hangs above the middle, from 2.6 m on, so a visitor of 2.1 m passes below it. The plinth has to keep 0.9 m from it: 0.5 + 0.1 + 0.9 = 1.5 m. That is the smallest move, to either side.",
+  "So two layouts move the plinth least: (0, 1.5) and (0, -1.5) in the wing, which are (1.5, 0) and (-1.5, 0) in the scene. The plinth stands at x 1, so it goes to x 2.5 or to x -0.5. Its z and its height stay.",
+  "Places on the grid of 0.5 m that keep the limits: 1.5 and 2 m to each side, so 4. The walls begin at 2.9 m, and the plinth ends at 2.5 m.",
+  "The desk is at x 3.4, z -0.4. From x 2.5 it is sqrt(0.81 + 5.76) = 2.563 m away, and from x -0.5 sqrt(15.21 + 5.76) = 4.579 m. Somebody wishes 2.5 m, so x 2.5 comes first."
+ ],
+ "scene": {
+  "id": "gallery",
+  "projectId": "project-1",
+  "title": "Gallery",
+  "discipline": "architecture",
+  "bounds": {
+   "width": 16,
+   "depth": 14,
+   "height": 4
+  },
+  "revision": 7,
+  "settings": {},
+  "objects": [
+   {
+    "id": "wing",
+    "parentId": null,
+    "name": "wing",
+    "group": "set",
+    "role": "",
+    "kind": "volume",
+    "params": {},
+    "position": {
+     "x": 1,
+     "y": 1.5,
+     "z": 2
+    },
+    "size": {
+     "width": 6.2,
+     "depth": 6.2,
+     "height": 3
+    },
+    "rotation": {
+     "x": 0,
+     "y": 90,
+     "z": 0
+    },
+    "status": "blockout",
+    "asset": null,
+    "material": null,
+    "notes": null,
+    "visible": true,
+    "locked": false,
+    "provenance": "exact"
+   },
+   {
+    "id": "wall-far",
+    "parentId": "wing",
+    "name": "wall-far",
+    "group": "set",
+    "role": "",
+    "kind": "wall",
+    "params": {},
+    "position": {
+     "x": 4,
+     "y": 1.5,
+     "z": 2
+    },
+    "size": {
+     "width": 6,
+     "depth": 0.2,
+     "height": 3
+    },
+    "rotation": {
+     "x": 0,
+     "y": 90,
+     "z": 0
+    },
+    "status": "blockout",
+    "asset": null,
+    "material": null,
+    "notes": null,
+    "visible": true,
+    "locked": true,
+    "provenance": "exact"
+   },
+   {
+    "id": "wall-near",
+    "parentId": "wing",
+    "name": "wall-near",
+    "group": "set",
+    "role": "",
+    "kind": "wall",
+    "params": {},
+    "position": {
+     "x": -2,
+     "y": 1.5,
+     "z": 2
+    },
+    "size": {
+     "width": 6,
+     "depth": 0.2,
+     "height": 3
+    },
+    "rotation": {
+     "x": 0,
+     "y": 90,
+     "z": 0
+    },
+    "status": "blockout",
+    "asset": null,
+    "material": null,
+    "notes": null,
+    "visible": true,
+    "locked": true,
+    "provenance": "exact"
+   },
+   {
+    "id": "plinth",
+    "parentId": "wing",
+    "name": "plinth",
+    "group": "set",
+    "role": "",
+    "kind": "box",
+    "params": {},
+    "position": {
+     "x": 1,
+     "y": 0.5,
+     "z": 2
+    },
+    "size": {
+     "width": 1,
+     "depth": 1,
+     "height": 1
+    },
+    "rotation": {
+     "x": 0,
+     "y": 90,
+     "z": 0
+    },
+    "status": "blockout",
+    "asset": null,
+    "material": null,
+    "notes": null,
+    "visible": true,
+    "locked": false,
+    "provenance": "exact"
+   },
+   {
+    "id": "lamp",
+    "parentId": "wing",
+    "name": "lamp",
+    "group": "lights",
+    "role": "spot",
+    "kind": "box",
+    "params": {},
+    "position": {
+     "x": 1,
+     "y": 2.8,
+     "z": 2
+    },
+    "size": {
+     "width": 0.2,
+     "depth": 0.2,
+     "height": 0.4
+    },
+    "rotation": {
+     "x": 0,
+     "y": 90,
+     "z": 0
+    },
+    "status": "blockout",
+    "asset": null,
+    "material": null,
+    "notes": null,
+    "visible": true,
+    "locked": true,
+    "provenance": "exact"
+   },
+   {
+    "id": "desk",
+    "parentId": "wing",
+    "name": "desk",
+    "group": "set",
+    "role": "",
+    "kind": "box",
+    "params": {},
+    "position": {
+     "x": 3.4,
+     "y": 0.5,
+     "z": -0.4
+    },
+    "size": {
+     "width": 0.6,
+     "depth": 0.6,
+     "height": 1
+    },
+    "rotation": {
+     "x": 0,
+     "y": 90,
+     "z": 0
+    },
+    "status": "blockout",
+    "asset": null,
+    "material": null,
+    "notes": null,
+    "visible": true,
+    "locked": true,
+    "provenance": "exact"
+   }
+  ]
+ },
+ "brief": {
+  "frame": "wing",
+  "scale": "authored",
+  "routes": [
+   {
+    "id": "visit",
+    "name": "Visit",
+    "points": [
+     [
+      -3,
+      0
+     ],
+     [
+      3,
+      0
+     ]
+    ]
+   }
+  ],
+  "cues": [
+   {
+    "id": "lamp-up",
+    "startTick": 7056000000,
+    "ticks": 3528000000,
+    "tracks": [
+     "lamp"
+    ]
+   }
+  ],
+  "unmeasured": [],
+  "constraints": [
+   {
+    "kind": "min-clearance",
+    "between": [
+     "plinth",
+     "lamp"
+    ],
+    "metres": 0.9
+   }
+  ],
+  "freedoms": [
+   {
+    "object": "plinth",
+    "zone": [
+     [
+      -0.5,
+      -2.5
+     ],
+     [
+      0.5,
+      -2.5
+     ],
+     [
+      0.5,
+      2.5
+     ],
+     [
+      -0.5,
+      2.5
+     ]
+    ],
+    "maxMoveM": 3
+   }
+  ],
+  "limits": [
+   {
+    "id": "visit-free",
+    "kind": "route",
+    "routeId": "visit",
+    "footprint": {
+     "diameterM": 0.9,
+     "marginM": 0,
+     "heightM": 2.1
+    }
+   },
+   {
+    "id": "lamp-heat",
+    "kind": "separation",
+    "objects": [
+     "plinth",
+     "lamp"
+    ],
+    "minM": 0.9
+   }
+  ],
+  "goals": [
+   {
+    "id": "still",
+    "kind": "movement",
+    "weight": 1,
+    "scale": 1
+   }
+  ],
+  "seed": 1,
+  "budget": 200,
+  "grid": 9,
+  "keep": 20
+ },
+ "wish": {
+  "kind": "distance",
+  "refs": [
+   "plinth",
+   "desk"
+  ],
+  "value": 2.5
+ },
+ "expect": {
+  "status": "alternatives",
+  "gridFeasible": 4,
+  "witnesses": [
+   "plinth"
+  ],
+  "order": [
+   {
+    "by": [
+     0,
+     1.5
+    ],
+    "position": {
+     "x": 2.5,
+     "y": 0.5,
+     "z": 2
+    }
+   },
+   {
+    "by": [
+     0,
+     -1.5
+    ],
+    "position": {
+     "x": -0.5,
+     "y": 0.5,
+     "z": 2
+    }
+   }
+  ]
+ },
+ "variants": [
+  {
+   "id": "impossible",
+   "why": "3 m from the lamp are asked. The corner of the zone that is farthest from it is sqrt(0.16 + 5.76) = 2.433 m away, so no place in the zone is far enough.",
+   "brief": {
+    "limits": [
+     {
+      "id": "visit-free",
+      "kind": "route",
+      "routeId": "visit",
+      "footprint": {
+       "diameterM": 0.9,
+       "marginM": 0,
+       "heightM": 2.1
+      }
+     },
+     {
+      "id": "lamp-heat",
+      "kind": "separation",
+      "objects": [
+       "plinth",
+       "lamp"
+      ],
+      "minM": 3
+     }
+    ]
+   },
+   "expect": {
+    "status": "infeasible",
+    "open": null
+   }
+  },
+  {
+   "id": "short-move",
+   "why": "The plinth may move by 1.4 m, and 1.5 m are needed. It spends 0.6 m on getting out from under the lamp, so 0.8 m is the most, and 0.9 m are asked.",
+   "brief": {
+    "freedoms": [
+     {
+      "object": "plinth",
+      "zone": [
+       [
+        -0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        2.5
+       ],
+       [
+        -0.5,
+        2.5
+       ]
+      ],
+      "maxMoveM": 1.4
+     }
+    ]
+   },
+   "expect": {
+    "status": "infeasible",
+    "open": null
+   }
+  },
+  {
+   "id": "route-only",
+   "why": "Only the route counts, and the plinth may move by 0.7 m. It needs 0.95 m, so no place is permitted. But 0.7 m is more than half of the plinth, so no part of it stays covered at every place, and the solver has no proof. It says that it tried its grid.",
+   "brief": {
+    "freedoms": [
+     {
+      "object": "plinth",
+      "zone": [
+       [
+        -0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        2.5
+       ],
+       [
+        -0.5,
+        2.5
+       ]
+      ],
+      "maxMoveM": 0.7
+     }
+    ],
+    "limits": [
+     {
+      "id": "visit-free",
+      "kind": "route",
+      "routeId": "visit",
+      "footprint": {
+       "diameterM": 0.9,
+       "marginM": 0,
+       "heightM": 2.1
+      }
+     }
+    ]
+   },
+   "expect": {
+    "status": "exhausted",
+    "open": "grid-tried"
+   }
+  },
+  {
+   "id": "unknown-height",
+   "why": "Nobody said how tall the visitor is. The lamp hangs over the route, and nobody may move it.",
+   "brief": {
+    "limits": [
+     {
+      "id": "visit-free",
+      "kind": "route",
+      "routeId": "visit",
+      "footprint": {
+       "diameterM": 0.9,
+       "marginM": 0,
+       "heightM": null
+      }
+     },
+     {
+      "id": "lamp-heat",
+      "kind": "separation",
+      "objects": [
+       "plinth",
+       "lamp"
+      ],
+      "minM": 0.9
+     }
+    ]
+   },
+   "expect": {
+    "status": "exhausted",
+    "open": "unmeasured"
+   }
+  },
+  {
+   "id": "unknown-scale",
+   "why": "Nobody vouches for the metres.",
+   "brief": {
+    "scale": null
+   },
+   "expect": {
+    "status": "cannot-measure",
+    "open": null
+   }
+  },
+  {
+   "id": "cue",
+   "why": "The lamp has to come 2 s later, at 12 s. The product has no operation for the time of a cue, so a person has to do it, also the part that moves the plinth.",
+   "brief": {
+    "freedoms": [
+     {
+      "object": "plinth",
+      "zone": [
+       [
+        -0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        -2.5
+       ],
+       [
+        0.5,
+        2.5
+       ],
+       [
+        -0.5,
+        2.5
+       ]
+      ],
+      "maxMoveM": 3
+     },
+     {
+      "cue": "lamp-up",
+      "earliestTick": 7056000000,
+      "latestTick": 9878400000
+     }
+    ],
+    "limits": [
+     {
+      "id": "visit-free",
+      "kind": "route",
+      "routeId": "visit",
+      "footprint": {
+       "diameterM": 0.9,
+       "marginM": 0,
+       "heightM": 2.1
+      }
+     },
+     {
+      "id": "lamp-heat",
+      "kind": "separation",
+      "objects": [
+       "plinth",
+       "lamp"
+      ],
+      "minM": 0.9
+     },
+     {
+      "id": "later",
+      "kind": "window",
+      "cue": "lamp-up",
+      "fromTick": 8467200000,
+      "toTick": 13406400000
+     }
+    ],
+    "goals": [
+     {
+      "id": "still",
+      "kind": "movement",
+      "weight": 1,
+      "scale": 1
+     },
+     {
+      "id": "steady",
+      "kind": "retiming",
+      "weight": 1,
+      "scale": 705600000
+     }
+    ],
+    "budget": 2000
+   },
+   "expect": {
+    "status": "alternatives",
+    "open": null,
+    "manual": "CUE_SHIFT_HAS_NO_OPERATION"
+   }
+  }
+ ],
+ "later": {
+  "why": "Revision 8: somebody moved the desk. The plinth, the walls and the lamp are as before, and the old layouts may not be used all the same.",
+  "revision": 8,
+  "object": "desk",
+  "position": {
+   "x": 3.4,
+   "y": 0.5,
+   "z": 0.4
+  }
+ }
+}
