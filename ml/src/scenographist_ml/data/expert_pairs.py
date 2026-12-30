@@ -11,6 +11,7 @@ trains nothing, and `train` does not read what it writes.
 import math
 import os
 import shutil
+import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -86,6 +87,8 @@ class Source:
     after: str
     #: A case that must never be learned from, whatever else is cleared.
     sealed: bool
+    #: Opaque originating contributor, independent of the holder of rights.
+    contributor: str | None = None
 
 
 _SOURCE = (
@@ -104,7 +107,11 @@ def _name(value: object) -> bool:
 
 
 def _source(value: object) -> Source:
-    v = closed(value, _SOURCE, "a source")
+    fields = (*_SOURCE, "contributor") if isinstance(value, Mapping) and "contributor" in value else _SOURCE
+    v = closed(value, fields, "a source")
+    contributor = v.get("contributor")
+    if "contributor" in v:
+        need(_name(contributor), "INTAKE_REFUSED", "invalid contributor identity")
     names = all(_name(v[k]) for k in ("id", "holder", "domain", "family", "world"))
     lists = all(isinstance(v[k], list) and all(map(_name, v[k])) and len(set(v[k])) == len(v[k]) for k in ("purposes", "assets"))
     need(
@@ -114,7 +121,7 @@ def _source(value: object) -> Source:
     need(set(v["purposes"]) <= PURPOSES, "INTAKE_REFUSED", "a purpose that nobody defined")
     return Source(
         v["id"], v["sha256"], v["bytes"], frozenset(v["purposes"]), v["consentSha256"], v["holder"], v["domain"], v["family"], v["world"],
-        tuple(v["assets"]), v["beforeSha256"], v["afterSha256"], v["sealed"],
+        tuple(v["assets"]), v["beforeSha256"], v["afterSha256"], v["sealed"], contributor,
     )  # fmt: skip
 
 
@@ -133,6 +140,7 @@ def read_intake(raw: bytes, sha256: str) -> Intake:
     need(v["schema"] == INTAKE and _name(v["seed"]) and type(v["synthetic"]) is bool, "INTAKE_REFUSED", "another version")
     need(isinstance(v["sources"], list) and 0 < len(v["sources"]) <= MAX_SOURCES, "INTAKE_REFUSED", "no source, or too many")
     sources = tuple(sorted(map(_source, v["sources"]), key=lambda s: s.id))
+    need(v["synthetic"] or all(s.contributor is not None for s in sources), "INTAKE_REFUSED", "real sources require contributor lineage")
     for what in ("id", "sha256"):
         need(len({getattr(s, what) for s in sources}) == len(sources), "DUPLICATE_SOURCE", f"one {what} appears twice")
     need(sum(s.size for s in sources) <= MAX_BYTES, "INTAKE_REFUSED", "more than one compilation holds; split it by group")
@@ -347,7 +355,7 @@ def judged(edit: Edit, source: Source, *, negatives: bool = True) -> Judged:
 
 
 def together(sources: Sequence[Source]) -> dict[str, str]:
-    """Source id to the name of its group. Sources belong together when they share a world, a family, an asset or a
+    """Source id to the name of its group. Sources belong together when they share a world, family, asset, contributor or
     scene, also through others. A group goes to one split as a whole."""
     parent = {s.id: s.id for s in sources}
 
@@ -360,6 +368,8 @@ def together(sources: Sequence[Source]) -> dict[str, str]:
     first: dict[tuple[str, str], str] = {}
     for s in sources:
         keys = [("world", s.world), ("family", s.family), ("scene", s.before), ("scene", s.after), *(("asset", a) for a in s.assets)]
+        if s.contributor is not None:
+            keys.append(("contributor", s.contributor))
         for key in keys:
             a, b = sorted((find(first.setdefault(key, s.id)), find(s.id)))
             # The smallest id names the group, so the order of the list doesn't matter.
@@ -402,6 +412,8 @@ def gather(folder: Path, intake: Intake, rights: Rights, *, negatives: bool = Tr
     out = Compiled(groups=together(intake.sources))
     #: A world with a sealed or an evaluation-only case teaches nothing, also not through its other scenes.
     held_out = {out.groups[s.id] for s in intake.sources if s.sealed or "training" not in s.purposes}
+    checked: dict[str, str] = {}
+    denied: set[str] = set()
     for s in intake.sources:
         if why := _may(s, out.groups, held_out):
             out.refused[s.id] = why
@@ -409,7 +421,17 @@ def gather(folder: Path, intake: Intake, rights: Rights, *, negatives: bool = Tr
         reference = rights.reference(s.id, s.sha256, "training")
         if not reference:
             out.refused[s.id] = "not-permitted"
+            denied.add(out.groups[s.id])
             continue
+        checked[s.id] = reference
+    for s in intake.sources:
+        if s.id not in checked:
+            continue
+        if out.groups[s.id] in denied:
+            out.refused[s.id] = "related-to-withdrawn"
+            continue
+        reference = checked[s.id]
+        need(rights.reference(s.id, s.sha256, "training") == reference, "RIGHTS_WITHDRAWN", "before a source was read")
         try:
             one = judged(read_edit(parse_json(_bytes(folder, s)), s), s, negatives=negatives)
         except FileNotFoundError:
@@ -510,8 +532,8 @@ def export(folder: Path, out: Path, intake: Intake, rights: Rights, *, negatives
     start = rights.epoch()
     made = gather(folder, intake, rights, negatives=negatives)
     need(made.lists, "NOTHING_TO_LEARN", f"no source gave a list: {dict(sorted(Counter(made.refused.values()).items()))}")
-    staging = out.with_name(f".{out.name}.staging")
-    shutil.rmtree(staging, ignore_errors=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{out.name}.", suffix=".staging", dir=out.parent))
     try:
         (staging / "shards").mkdir(parents=True)
         shards: list[Json] = []
@@ -531,11 +553,13 @@ def export(folder: Path, out: Path, intake: Intake, rights: Rights, *, negatives
                         } for one in part
                     ],
                 })  # fmt: skip
+        published = {group for group, _ in made.lists}
+        origins = {sha256_hex(source): group for source, group in made.groups.items() if group in published}
         body: dict[str, Json] = {
             "schema": MANIFEST, "synthetic": intake.synthetic, "purpose": "training", "intakeSha256": intake.sha256, "seed": intake.seed,
             "epoch": start,
             "generatedAlternatives": {"perEdit": NEGATIVES if negatives else 0, "seed": NEGATIVE_SEED}, "shards": shards,
-            "withdrawn": [], "replaces": None,
+            "withdrawn": [], "replaces": None, "sourceGroups": origins,
         }  # fmt: skip
         manifest: dict[str, Json] = {**body, "sha256": digest_of(body)}
         receipt = _receipt(intake, made, str(manifest["sha256"]))
@@ -605,42 +629,86 @@ def _read_list(value: object) -> List:
 def read_lists(root: Path, split: str, manifest_sha256: str, rights: Rights) -> Iterator[List]:
     """The lists of one split. Every source of a shard has to be permitted now, or the shard is not opened.
 
-    The source of a list is asked for once more right before the list is given, because time passes between two lists."""
+    All published descendants in the same group must still have permission. The authority epoch invalidates cached
+    group checks, including during iteration. Each exported source is also checked immediately before its list is given."""
 
     def still(own: Mapping[str, Any]) -> None:
         found = rights.reference(own["source"], own["sourceSha256"], "training")
         need(found == own["permission"], "RIGHTS_WITHDRAWN", "a source of this shard may not be used any more")
 
     need(split in ("train", "validation"), "PURPOSE_REFUSED", "train or validation")
+    path = root / "manifest.json"
+    revision = path.stat()
     manifest = read_manifest(root)
+
+    def same_manifest() -> None:
+        try:
+            current = path.stat()
+        except FileNotFoundError as error:
+            raise Refusal("DATASET_CHANGED", "the named set was removed") from error
+        need(
+            (current.st_dev, current.st_ino, current.st_mtime_ns, current.st_ctime_ns)
+            == (revision.st_dev, revision.st_ino, revision.st_mtime_ns, revision.st_ctime_ns),
+            "DATASET_CHANGED",
+            "the named set was replaced during iteration",
+        )
+
+    same_manifest()
     need(manifest["sha256"] == manifest_sha256, "DATASET_CHANGED", "not the set that was named")
+    groups: defaultdict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for shard in manifest["shards"]:
+        for own in shard["lists"]:
+            groups[own["group"]].append(own)
+    checked: dict[str, int] = {}
+
+    def check_group(group: str) -> None:
+        epoch = rights.epoch()
+        if checked.get(group) != epoch:
+            for origin in groups[group]:
+                still(origin)
+            need(rights.epoch() == epoch, "RIGHTS_WITHDRAWN", "rights changed while checking a source group")
+            checked[group] = epoch
+
     for shard in manifest["shards"]:
         if shard["split"] != split:
             continue
         for own in shard["lists"]:
-            still(own)
-        raw = (root / "shards" / f"{shard['sha256']}.jsonl").read_bytes()
+            check_group(own["group"])
+        same_manifest()
+        try:
+            raw = (root / "shards" / f"{shard['sha256']}.jsonl").read_bytes()
+        except FileNotFoundError as error:
+            raise Refusal("DATASET_CHANGED", "a named shard disappeared") from error
         need(sha256_hex(raw) == shard["sha256"], "DATASET_CHANGED", "a shard was changed")
         rows = [_read_list(parse_json(line)) for line in raw.splitlines()]
         need([r.id for r in rows] == [own["list"] for own in shard["lists"]], "DATASET_CHANGED", "other lists than the manifest names")
         for own, row in zip(shard["lists"], rows, strict=True):
+            check_group(own["group"])
             still(own)
+            same_manifest()
             yield row
 
 
 def withdraw(root: Path, sources: Sequence[str]) -> dict[str, Json]:
-    """Removes every shard that holds one of these sources, and gives the set another digest.
+    """Removes every shard with a descendant in a withdrawn source group, then changes the dataset digest.
 
     Whatever names the old digest, such as a permission, a paused run or a finished ranker, no longer names a set that
     exists. The other lists of a removed shard come back with a new export.
     """
     manifest, gone = read_manifest(root), set(sources)
     need(gone and all(map(_name, gone)), "INTAKE_REFUSED", "name the sources")
-    lost = [s for s in manifest["shards"] if any(own["source"] in gone for own in s["lists"])]
+    aliases = manifest.get("sourceGroups", {})
+    hashes = {sha256_hex(source) for source in gone}
+    groups = {aliases[key] for key in hashes if key in aliases}
+    groups.update(own["group"] for shard in manifest["shards"] for own in shard["lists"] if own["source"] in gone)
+    lost = [s for s in manifest["shards"] if any(own["group"] in groups for own in s["lists"])]
     kept = [s for s in manifest["shards"] if s not in lost]
     # The manifest goes first. If the rest fails, no reader finds the shards any more.
     body = {k: v for k, v in manifest.items() if k != "sha256"}
-    body |= {"shards": kept, "withdrawn": sorted({*manifest["withdrawn"], *(sha256_hex(g) for g in gone)}), "replaces": manifest["sha256"]}
+    body |= {"shards": kept, "withdrawn": sorted({*manifest["withdrawn"], *hashes}), "replaces": manifest["sha256"]}
+    if "sourceGroups" in body:
+        remaining = {own["group"] for shard in kept for own in shard["lists"]}
+        body["sourceGroups"] = {key: group for key, group in aliases.items() if group in remaining}
     new = {**body, "sha256": digest_of(body)}
     fresh = root / ".manifest.json.new"
     fresh.write_text(canonical(new) + "\n", "utf-8")

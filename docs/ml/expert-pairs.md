@@ -10,11 +10,12 @@ trained with it.** `sceno-ml train` doesn't read what it writes.
 
 1. **The intake is read.** It holds names, digests, purposes, a digest of the consent and the lineage of each source,
    and nothing of a scene. Its own digest comes from the owner, separately.
-2. **What belongs together is found.** Sources that share a world, a family, an asset or a scene are one group, also
-   through others.
+2. **What belongs together is found.** Sources that share a world, family, asset, scene revision or originating
+   contributor form one group, including indirect links. Real intake requires an opaque contributor ID. The rights
+   holder may represent multiple contributors, so its ID does not define the split.
 3. **Who may be read.** A sealed source, one without the purpose `training`, and every source in a group with one of
-   those are never opened and never asked for. For each of the others the authority is asked right before its file is
-   opened.
+   those are never opened and never asked for. A permission preflight excludes the whole group if any otherwise
+   eligible member lacks a training grant. The authority is asked again immediately before opening each source.
 4. **The bytes** have to be those that were cleared.
 5. **The edit is replayed** on a copy of the scene before. The result has to be the approved scene in every field, and
    the cue times those of the approved state. A difference where the edit changed nothing has a refusal of its own:
@@ -72,11 +73,16 @@ uv run --locked sceno-ml expert-pairs --root .. --check
 
 ## When somebody withdraws
 
-`read_lists` asks for every source of a shard before it opens the shard, and once more for the source of each list right
-before it gives that list. So a withdrawal works from the next list on. `withdraw`
-then removes each shard with one of the sources (at most 32 lists each) and gives the set another digest. Whatever
-named the old one, such as a grant, a paused run or a finished ranker, now names a set that does not exist, and
-`eligible` says so. The other lists of a removed shard come back with a new export.
+`read_lists` checks permissions across shards for the whole group before opening a shard. An authority epoch change
+invalidates cached checks. The reader rechecks each list's source and verifies that the named manifest still exists
+before returning a list.
+
+`withdraw` resolves source IDs to groups, invalidates the dataset digest and removes every shard containing a list
+from any affected group. The manifest includes digests of related source IDs whose own edits yielded no list, so
+those IDs can also identify the group. Older manifests support removal through the source and group fields already
+present on published lists. Unrelated lists that shared a removed shard can be exported again if eligible.
+The previous dataset digest and checkpoints referring to it lose eligibility. Contributor IDs and group membership
+stay in intake and manifest metadata, outside ranker inputs.
 
 What this can't do: remove the influence of a source from weights that already learned from it. Such a checkpoint is
 no longer eligible and has to be replaced by one that never saw the source.
