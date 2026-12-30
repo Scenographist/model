@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { judge, quantile, type ReuseManifest, type ReuseReceipt, type ReuseWorkload } from '../src/bench/native/buffer-reuse.ts';
 import { fastBoxes, flat, lattice, latticeBoxes, latticeHits } from '../src/bench/native/exercises.ts';
 import { fastTopology, frameAnswer, frameMesh, type MeshBuffers } from '../src/bench/native/workloads.ts';
+import { grid } from '../src/bench/native/buffer-grid.ts';
 import { digestJson } from '../src/core/digest.ts';
 import { BufferSession, type HeldBuffer, type Scope } from '../src/native/buffer-session.ts';
 import { describe, encodeFrame, KEY_BYTES, type Tensor, tensor } from '../src/native/frame.ts';
@@ -44,17 +45,6 @@ function mixed(m: MeshBuffers): MeshBuffers {
   name.forEach((to, from) => positions.set(m.positions.subarray(3 * from, 3 * from + 3), 3 * to));
   faces.forEach((from, to) => { const turn = r(3); for (let k = 0; k < 3; k++) triangles[3 * to + k] = name[m.triangles[3 * from + ((k + turn) % 3)]!]!; });
   return { positions, triangles };
-}
-/** Boxes by the cells of 4 m that they touch, for a caller who keeps an index in TypeScript too. */
-function grid(boxes: Float64Array): (asked: Float64Array) => number[][] {
-  const CELL = 4, cells = new Map<number, number[]>(), at = (x: number) => Math.floor(x / CELL) + 1, key = (x: number, y: number, z: number) => (x * 1024 + y) * 1024 + z;
-  const each = (b: Float64Array, i: number, f: (k: number) => void) => { for (let x = at(b[i]!); x <= at(b[i + 3]!); x++) for (let y = at(b[i + 1]!); y <= at(b[i + 4]!); y++) for (let z = at(b[i + 2]!); z <= at(b[i + 5]!); z++) f(key(x, y, z)); };
-  for (let i = 0; i < boxes.length; i += 6) each(boxes, i, (k) => { const c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); });
-  return (asked) => Array.from({ length: asked.length / 6 }, (_, q) => {
-    const hits = new Set<number>(), o = 6 * q;
-    each(asked, o, (k) => { for (const i of cells.get(k) ?? []) if (boxes[i]! <= asked[o + 3]! && boxes[i + 3]! >= asked[o]! && boxes[i + 1]! <= asked[o + 4]! && boxes[i + 4]! >= asked[o + 1]! && boxes[i + 2]! <= asked[o + 5]! && boxes[i + 5]! >= asked[o + 2]!) hits.add(i / 6); });
-    return [...hits].sort((a, b) => a - b);
-  });
 }
 interface Case { readonly geometry: readonly Tensor[]; /** The questions of round `i`. */ question(i: number): readonly Tensor[]; right(tensors: readonly Tensor[], i: number): boolean; incumbent(i: number): boolean; /** Not judged: a TypeScript index that is kept as well. */ keptIndex?(i: number): boolean }
 function made(w: ReuseWorkload): Case {
