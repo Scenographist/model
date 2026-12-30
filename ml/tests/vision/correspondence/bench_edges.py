@@ -13,12 +13,13 @@ import numpy as np
 
 from scenographist_ml.canonical import sha256_hex
 from scenographist_ml.evaluation import registered_scene as r
+from scenographist_ml.vision.correspondence.changes import changes
 from scenographist_ml.vision.correspondence.footprint import TILE_QUERIES, refine
 from scenographist_ml.vision.correspondence.match import ANSWERS, STATES, N, carry
 from scenographist_ml.vision.correspondence.views import Array, View
 
 from .bench import CIRCLES, NOISE, pairs, shaken
-from .scenes import ROOT, SCENES, camera, look, middles, places, scene, seen_by, truth
+from .scenes import ROOT, SCENES, camera, edited, look, middles, places, scene, seen_by, truth
 
 MODES = ("baseline", "coherent", "multi-sample")
 
@@ -60,17 +61,64 @@ def metrics(total: Counter[str]) -> dict[str, int | float]:
     }
 
 
-def score(mode: str, cases: list[tuple[Any, View, Any, View]]) -> dict[str, Any]:
+def moving_panel(displaced: list[tuple[Any, View, Any, View]]) -> list[tuple[Any, View, Any, View]]:
+    """One view before the authored 35 cm slide and another after it."""
+    s, _, t, b = displaced[0]
+
+    def original(panel: dict[str, Any]) -> dict[str, Any]:
+        box = panel["boxes"][0]
+        _, y, z = box["center"]
+        return {**panel, "boxes": [{**box, "center": [0.01, y, z]}]}
+
+    prior = edited(s, 2, original)
+    return [(prior, look(prior), t, b)]
+
+
+def edge_partition(b: View, baseline_landing: Array, wrong_edge: Array) -> dict[str, int]:
+    """Describe wrong answers by visible four-neighbour owner and local depth contrast."""
+    xy = baseline_landing[wrong_edge]
+    if b.depth is None or not len(xy):
+        return {}
+    cell = np.floor(xy).astype(int)
+    cols, rows = cell[:, 0], cell[:, 1]
+    nearer_owner, nearest, jump = np.zeros(len(xy), bool), np.full(len(xy), np.inf), np.zeros(len(xy))
+    sample_id, sample_depth = b.object[rows, cols], b.depth[rows, cols]
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        x, y = cols + dx, rows + dy
+        valid = (x >= 0) & (x < b.width) & (y >= 0) & (y < b.height)
+        x, y = np.clip(x, 0, b.width - 1), np.clip(y, 0, b.height - 1)
+        other, depth = b.object[y, x], b.depth[y, x]
+        boundary = valid & (other != sample_id)
+        across = np.abs(np.where(dx, xy[:, 0] - (cols + int(dx > 0)), xy[:, 1] - (rows + int(dy > 0))))
+        nearest = np.minimum(nearest, np.where(boundary, across, np.inf))
+        nearer_owner |= boundary & (other != 0) & (depth < sample_depth)
+        jump = np.maximum(jump, np.where(boundary & (other != 0), np.abs(depth - sample_depth), 0.0))
+    return {
+        "sampledSilhouetteWithinQuarterPixel": int((nearest <= 0.25).sum()),
+        "sampledSilhouetteGreaterThanQuarterPixel": int(((nearest > 0.25) & np.isfinite(nearest)).sum()),
+        "noFourNeighbourSilhouette": int((~np.isfinite(nearest)).sum()),
+        "nearerOwnerInFourNeighbourhood": int(nearer_owner.sum()),
+        "ownerDepthJumpAtLeast10cm": int((jump >= 0.10).sum()),
+    }
+
+
+def score(mode: str, cases: list[tuple[Any, View, Any, View]], *, moving: bool = False) -> dict[str, Any]:
     times, residuals, identities = [], [], []
     total, reasons, diagnostics = Counter[str](), Counter[str](), Counter[str]()
     for s, a, t, b in cases:
         identities.append((a.sha256, a.camera_sha256(), a.revision, b.sha256, b.camera_sha256(), b.revision))
         q = foreground(a)
-        land, gold = truth(t, places(s, q))
+        world = places(s, q)
+        delta = None
+        if moving:
+            owners = a.object[q[:, 1].astype(int), q[:, 0].astype(int)]
+            world[owners == 2, 0] += 0.35
+            delta = changes({**s, "revision": a.revision}, {**t, "revision": b.revision})
+        land, gold = truth(t, world)
         for start in range(0, len(q), TILE_QUERIES):
             part = slice(start, start + TILE_QUERIES)
             tick = time.perf_counter()
-            base = carry(a, b, q[part])
+            base = carry(a, b, q[part], delta)
             got = base if mode == "baseline" else refine(b, base, support=0.25 if mode == "coherent" else np.nextafter(0.0, 1.0))
             times.append((time.perf_counter() - tick) * 1000)
             g = gold[part]
@@ -91,6 +139,7 @@ def score(mode: str, cases: list[tuple[Any, View, Any, View]]) -> dict[str, Any]
                 "edgeWrongFartherFromCellBoundary": int((near_edge & (dist > 0.25)).sum()),
                 "edgeWrongHiddenByIndependentRayTest": int((near_edge & (g == N["hidden"])).sum()),
             })  # fmt: skip
+            diagnostics.update(edge_partition(b, base.landed.pixel, near_edge))
             reasons.update(STATES[i] for i in got.state[~answered])
             residuals.append(np.linalg.norm((got.landed.pixel - land[part])[seen & actual], axis=1))
     errors = np.concatenate(residuals)
@@ -107,21 +156,27 @@ def score(mode: str, cases: list[tuple[Any, View, Any, View]]) -> dict[str, Any]
     }
 
 
-def calibrate(mode: str, cases: list[tuple[Any, View, Any, View]]) -> dict[str, Any]:
+def calibrate(mode: str, cases: list[tuple[Any, View, Any, View]], *, moving: bool = False) -> dict[str, Any]:
     rng = np.random.default_rng(389)
     noise = NOISE["good"]
     inside, taken, eligible = Counter[str](), 0, 0
     for s, a, t, b in cases:
         q = foreground(a, 16)
-        land, gold = truth(t, places(s, q))
+        world = places(s, q)
+        delta = None
+        if moving:
+            owners = a.object[q[:, 1].astype(int), q[:, 0].astype(int)]
+            world[owners == 2, 0] += 0.35
+            delta = changes({**s, "revision": a.revision}, {**t, "revision": b.revision})
+        land, gold = truth(t, world)
         for _ in range(3):
             x, y = shaken(a, noise, rng), shaken(b, noise, rng)
-            base = carry(x, y, q + rng.normal(0, noise.pixels, q.shape))
+            base = carry(x, y, q + rng.normal(0, noise.pixels, q.shape), delta)
             out = base if mode == "baseline" else refine(y, base, support=0.25 if mode == "coherent" else np.nextafter(0.0, 1.0))
             same = base.object == a.object[q[:, 1].astype(int), q[:, 0].astype(int)]
             use = same & (out.state == N["seen"]) & (gold == N["seen"])
-            delta = (out.landed.pixel - land)[use]
-            square = np.einsum("ni,nij,nj->n", delta, np.linalg.inv(out.landed.covariance[use]), delta)
+            residual = (out.landed.pixel - land)[use]
+            square = np.einsum("ni,nij,nj->n", residual, np.linalg.inv(out.landed.covariance[use]), residual)
             inside.update({k: int((square <= limit).sum()) for k, limit in CIRCLES.items()})
             taken += len(delta)
             eligible += int((same & (gold == N["seen"])).sum())
@@ -131,7 +186,15 @@ def calibrate(mode: str, cases: list[tuple[Any, View, Any, View]]) -> dict[str, 
 def record(mode: str) -> dict[str, Any]:
     cases = [(name, pairs(name)) for name in SCENES]
     frozen = {name: {**score(mode, rows), "calibration": calibrate(mode, rows)} for name, rows in cases}
-    extended = {name: {**score(mode, rows), "calibration": calibrate(mode, rows)} for name, rows in stress()}
+    extended = {}
+    for name, rows in stress():
+        extended[name] = {**score(mode, rows), "calibration": calibrate(mode, rows)}
+        if name == "moving-panel-displaced":
+            motion = moving_panel(rows)
+            extended["moving-panel-between-revisions"] = {
+                **score(mode, motion, moving=True),
+                "calibration": calibrate(mode, motion, moving=True),
+            }
     totals: Counter[str] = Counter()
     for row in frozen.values():
         for key in ("asked", "answered", "wrong", "wrongEdge", "wrongNonEdge", "tp", "fp", "fn", "abstentions"):
