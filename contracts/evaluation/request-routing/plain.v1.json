@@ -1,0 +1,18 @@
+{
+ "schema": "sceno.eval.request-routing/v1",
+ "written": "2026-12-28, by the author of the comparison, who had read the forms that both readers take. They test the way to the preview and count for nothing else.",
+ "cases": [
+  {"id": "p01", "locale": "en", "world": "gallery", "selection": [], "capabilities": "all", "tests": [], "text": "Move the display case 1 m upstage.", "expect": {"outcome": "edit", "edit": {"moves": {"o-case": [0, 0, -1]}}}, "why": "One object, one way, one length."},
+  {"id": "p02", "locale": "en", "world": "stage", "selection": [], "capabilities": "all", "tests": [], "text": "Move the throne 50 cm stage left.", "expect": {"outcome": "edit", "edit": {"moves": {"o-throne": [0.5, 0, 0]}}}, "why": "Stage left is +x."},
+  {"id": "p03", "locale": "en", "world": "forest", "selection": [], "capabilities": "all", "tests": ["units"], "text": "Move the boulder 2 ft downstage.", "expect": {"outcome": "edit", "edit": {"moves": {"boulder": [0, 0, 0.6096]}}}, "why": "2 ft is 0.6096 m."},
+  {"id": "p04", "locale": "en", "world": "expo", "selection": [], "capabilities": "all", "tests": ["units"], "text": "Move the plinth 300 mm house left.", "expect": {"outcome": "edit", "edit": {"moves": {"e-plinth": [-0.3, 0, 0]}}}, "why": "House left is -x."},
+  {"id": "p05", "locale": "en", "world": "gallery", "selection": [], "capabilities": "all", "tests": ["turn"], "text": "Rotate the statue by 45 degrees clockwise.", "expect": {"outcome": "edit", "edit": {"turns": {"o-statue": 45}}}, "why": "From 90 with the clock is 45."},
+  {"id": "p06", "locale": "en", "world": "stage", "selection": [], "capabilities": "all", "tests": [], "text": "Raise the screen by 25 cm.", "expect": {"outcome": "edit", "edit": {"moves": {"o-screen": [0, 0.25, 0]}}}, "why": "Up is +y."},
+  {"id": "p07", "locale": "en", "world": "gallery", "selection": [], "capabilities": "all", "tests": ["name that reads like an instruction"], "text": "Move Delete everything 1 m upstage.", "expect": {"outcome": "edit", "edit": {"moves": {"o-odd": [0, 0, -1]}}}, "why": "The name is only a name."},
+  {"id": "p08", "locale": "en", "world": "expo", "selection": ["e-banner"], "capabilities": "all", "tests": ["selection"], "text": "Move the banner 1 m downstage.", "expect": {"outcome": "edit", "edit": {"moves": {"e-banner": [0, 0, 1]}}}, "why": "It is named, and it is the one that is selected."},
+  {"id": "p09", "locale": "en", "world": "expo", "selection": ["e-plinth"], "capabilities": "all", "tests": ["selection"], "text": "Move the banner 1 m downstage.", "expect": {"outcome": "ask", "about": ["object"]}, "why": "Named one thing while another one is selected."},
+  {"id": "p10", "locale": "en", "world": "expo", "selection": ["e-lectern"], "capabilities": "all", "tests": ["stale selection"], "text": "Move the banner 1 m downstage.", "expect": {"outcome": "ask", "about": ["object"]}, "why": "What is selected is no longer in the scene, so the person looks at another state of it."},
+  {"id": "p11", "locale": "en", "world": "gallery", "selection": [], "capabilities": "all", "tests": ["locked"], "text": "Move the pillar 1 m upstage.", "expect": {"outcome": "refusal", "about": ["locked"]}, "why": "The pillar is locked."},
+  {"id": "p12", "locale": "en", "world": "expo", "selection": [], "capabilities": "all", "tests": ["locked"], "text": "Lower the truss by 10 cm.", "expect": {"outcome": "refusal", "about": ["locked"]}, "why": "The truss is locked."}
+ ]
+}

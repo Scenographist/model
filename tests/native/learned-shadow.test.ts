@@ -86,7 +86,9 @@ test('an answer whose label is not the scorer that ran is refused', { skip: noPy
 test('weights written by hand answer over the real channel, and a revoked grant ends them while they are warm', { skip: noPython || noTorch }, async (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'sceno-shadow-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const real = learnedShadowSpec(torch!, `${root}ml`), fixture: WorkerSpec = { ...real, args: ['-s', '-B', '-m', 'tests.ranker.shadow_fixture', folder], env: { PYTHONPATH: `${root}ml/src`, SCENO_TEST_NODE: process.execPath }, evidence: ['fixture'] };
+  const real = learnedShadowSpec(torch!, `${root}ml`), fixture: WorkerSpec = { ...real, args: ['-s', '-B', '-m', 'tests.ranker.shadow_fixture', folder], env: { PYTHONPATH: `${root}ml/src`, SCENO_TEST_NODE: process.execPath }, evidence: ['fixture'],
+    // It loads PyTorch: 4 s alone, and more while every other test runs. This test is not about how fast it starts.
+    startMs: 30_000 };
   const { asked, receipts, r } = route(fixture);
   assert.equal(await asked(), 'shadow same null');
   assert.equal(await asked(), 'shadow same null');
