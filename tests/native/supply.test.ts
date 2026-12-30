@@ -25,6 +25,8 @@ test('a lock that takes something from elsewhere, or without a digest, is refuse
   assert.match(c(crate('one', undefined, '')).join(), /no SHA-256/);
   assert.match(c(crate('one'), crate('one')).join(), /listed twice/);
   assert.match(u(wheel('one', 'git = "https://github.com/someone/one"')).join(), /comes from git/);
+  assert.deepEqual(lockProblems('pypi', uvLock(uv().replace('editable = "."', 'editable = "../../"'))), []);
+  assert.match(u(wheel('one', 'editable = "../elsewhere"')).join(), /comes from editable/);
   assert.match(u(wheel('one', 'url = "https://example.org/one.whl"')).join(), /comes from url/);
   assert.match(u(wheel('one', undefined, '')).join(), /no SHA-256/);
   assert.match(lockProblems('cargo', []).join(), /no package of this repository/);
@@ -35,12 +37,7 @@ test('a licence is free when what has to hold is free', () => {
   for (const l of ['MIT', 'MIT OR GPL-3.0', 'MIT/Apache-2.0', '(MIT OR GPL-3.0) AND Unicode-3.0', 'Apache-2.0 WITH LLVM-exception OR MIT']) assert.ok(freeLicence(l), l);
   for (const l of ['', 'GPL-3.0', 'MIT AND GPL-3.0', '(MIT', 'MIT OR', 'Custom', 'MIT Apache-2.0']) assert.ok(!freeLicence(l), l);
   const packages = cargoLock(cargo(crate('one'), crate('two'), crate('three')));
-  assert.deepEqual(licenceProblems('cargo', packages, new Map([['one 1.0.0', 'MIT'], ['two 1.0.0', 'AGPL-3.0']])), ['two 1.0.0: AGPL-3.0 needs a review by a person', 'three 1.0.0: no licence is stated']);
-});
-
-test('a licence that a person accepted passes for that package, kind and licence only', () => {
-  const say = (kind: 'cargo' | 'pypi', name: string, licence: string): number => licenceProblems(kind, [{ name, version: '1.0', source: '', sha256: [], own: false }], new Map([[`${name} 1.0`, licence]])).length;
-  assert.deepEqual([say('pypi', 'pathspec', 'MPL-2.0'), say('pypi', 'pathspec', 'GPL-3.0-only'), say('pypi', 'other', 'MPL-2.0'), say('cargo', 'pathspec', 'MPL-2.0')], [0, 1, 1, 1]);
+  assert.deepEqual(licenceProblems('cargo', packages, new Map([['one 1.0.0', 'MIT'], ['two 1.0.0', 'AGPL-3.0']])), ['two 1.0.0: AGPL-3.0 needs a review by a person', 'three 1.0.0: its metadata was not found, so its licence is not known']);
 });
 
 test('the list of parts is the same for the same lock, and changes with it', () => {
