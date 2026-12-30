@@ -91,7 +91,7 @@ def test_refusals_unknown_observations_and_unrelated_knowledge() -> None:
     assert evaluate(case, replace(attempt, snapshot="stale")).rejected == ("snapshot-mismatch",)
     assert evaluate(case, replace(attempt, candidate=None)).rejected == ("missing-result",)
     for disposition in ("timeout", "refused", "abstain", "ask", "reject"):
-        result = evaluate(case, Attempt(case.snapshot, "author", "reviewer", disposition))  # type: ignore[arg-type]
+        result = evaluate(case, Attempt(case.snapshot, "author", "reviewer", disposition))
         assert result.reproduced
         assert result.repaired is None
         assert result.disposition == disposition
