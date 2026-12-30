@@ -124,6 +124,12 @@ def test_mixed_constraints_and_fixed_proof(worker: Solver) -> None:
     unmeasured = replace(programme, openings=(replace(programme.openings[0], width=None), programme.openings[1]))
     result = study(unmeasured, worker, expected_revision=7, seed=14, cap=16, stop=still)
     assert result.status == "exhausted" and result.witness[0].rule == "opening-undecided"
+    low = replace(programme, openings=(replace(programme.openings[0], clear_height=1900), programme.openings[1]))
+    result = study(low, worker, expected_revision=7, seed=14, cap=16, stop=still)
+    assert result.status == "infeasible" and result.witness[0].rule == "opening-too-low"
+    no_height = replace(programme, openings=(replace(programme.openings[0], clear_height=None), programme.openings[1]))
+    result = study(no_height, worker, expected_revision=7, seed=14, cap=16, stop=still)
+    assert result.status == "exhausted" and result.witness[0].rule == "opening-height-undecided"
     assert study(replace(programme, measured=False), worker, expected_revision=7, seed=14, cap=16, stop=still).status == "unmeasured"
     assert study(programme, worker, expected_revision=6, seed=14, cap=16, stop=still).status == "stale"
     assert study(programme, worker, expected_revision=7, seed=14, cap=1, stop=still).bounded
@@ -139,6 +145,19 @@ def test_mirror_preserves_the_topology_set(worker: Solver) -> None:
     assert [(a.topology, a.preference_loss, a.movement_mm2) for a in first.options] == [
         (a.topology, a.preference_loss, a.movement_mm2) for a in second.options
     ]
+
+
+def test_a_strong_preference_cannot_block_a_required_route(worker: Solver) -> None:
+    programme = authored("gallery")
+    blocked = (10000, 3300)
+    focus = programme.blocks[0]
+    preference = replace(programme.preferences[0], at=blocked, weight=1000)
+    programme = replace(
+        programme, blocks=(replace(focus, sites=(*focus.sites, blocked)), *programme.blocks[1:]), preferences=(preference, *programme.preferences[1:])
+    )
+    found = study(programme, worker, expected_revision=7, seed=14, cap=16, stop=still)
+    assert found.status == "alternatives" and found.evaluated == 12
+    assert all(next(b for b in a.blockout if b["id"] == "focus")["boundsMm"] != [9400, 2800, 10600, 3800] for a in found.options)
 
 
 def test_oracle_witnesses_locks_routes_bounds_and_occlusion() -> None:
