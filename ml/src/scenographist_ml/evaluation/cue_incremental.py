@@ -43,6 +43,8 @@ class _Rules:
 
     @classmethod
     def from_scene(cls, scene: Scene) -> _Rules | None:
+        if not _named_zones(scene):
+            return None
         edges: defaultdict[Dependency, list[int]] = defaultdict(list)
         for i, rule in enumerate(scene.rules):
             for end in (rule.first, rule.then):
@@ -92,6 +94,12 @@ def _link(
 
 def _changed(before: Mapping[str, Any], after: Mapping[str, Any]) -> set[str]:
     return {i for i, v in after.items() if v != before.get(i)} | (before.keys() - after.keys())
+
+
+def _named_zones(scene: Scene) -> bool:
+    return all(c.zone is None or isinstance(c.zone, str) for c in scene.cues.values()) and all(
+        a.zone is None or isinstance(a.zone, str) for a in scene.anchors.values()
+    )
 
 
 def _zones(scene: Scene) -> dict[str, str]:
@@ -308,6 +316,10 @@ def _mode(previous: _Snapshot | None, scene: Scene, context: tuple[str, ...]) ->
         return "scope-changed"
     if scene.revision < old.revision:
         return "revision-reversed"
-    if scene.rules != old.rules:
+    if scene.rules != old.rules or any(
+        repr(new.first) != repr(prior.first) or repr(new.then) != repr(prior.then) for new, prior in zip(scene.rules, old.rules, strict=True)
+    ):
         return "rules-changed"
+    if not _named_zones(scene):
+        return "unindexed"
     return "sparse"

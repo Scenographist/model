@@ -186,3 +186,13 @@ def test_dense_request_uses_full_replay_and_leaves_prior_snapshot_intact() -> No
     assert dense_result.mode == "dense"
     assert dense_result.before_rules == dense_result.after_rules == 69
     assert compare(replay, scene, request(scene, shift("c0008", 1, 48_000))).mode == "sparse"
+
+
+def test_revision_with_a_boolean_sample_does_not_reuse_an_integer_rule() -> None:
+    scene, _ = dense(20, 2)
+    scene["rules"][0]["from"].update(sample=1, rate=48_000)
+    replay = incremental.Incremental()
+    assert compare(replay, scene, request(scene)).report["verdict"] != "refused"
+    scene["revision"] += 1
+    scene["rules"][0]["from"]["sample"] = True
+    assert compare(replay, scene, request(scene)).report["verdict"] == "refused"

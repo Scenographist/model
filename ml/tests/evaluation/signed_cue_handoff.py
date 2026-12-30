@@ -15,7 +15,7 @@ from .test_cue_incremental import request, scope
 SIGNED_SOURCES = ("109eb48cdc715f3afd4b18a6bd74eb01312d10c0", "94e4b8bc963f2a704b01c45fa2704c75504472fb")
 
 
-def replay(captured: dict[str, Any]) -> dict[str, Any]:
+def replay(captured: dict[str, Any], expected_verdict: str = "refused") -> dict[str, Any]:
     """The input is a sanitized capture from the already-verifying historical Desk fixture."""
     assert captured["model"] in SIGNED_SOURCES
     assert captured["verdict"] == "CUE_NEEDS_A_PERSON" and captured["previews"] == 0
@@ -44,10 +44,14 @@ def replay(captured: dict[str, Any]) -> dict[str, Any]:
     independent = check(scene, q, proposal)
     assert local == independent
     expected = [entry["op"] for entry in captured["heldEdit"]["body"]["actions"]]
-    assert local["verdict"] == "refused" and local["automaticEditMayContinue"] is False
+    assert local["verdict"] == expected_verdict and local["automaticEditMayContinue"] is False
     assert local["withheld"] == expected
+    if expected_verdict == "manual":
+        manual: Any = local["handoff"]
+        assert manual["withheldOperations"] == expected
+        assert [(cue["cue"], cue["to"]["tick"]) for cue in manual["cues"]] == [(cue["cueId"], cue["plannedTick"]) for cue in handoff]
     return {
-        "evidence": "original synthetic signature checked in #350; offline model refusal after normalization",
+        "evidence": "synthetic signature verified by the #350 desk; offline model report after normalization",
         "source": captured["model"], "product": captured["product"], "signedBodySha256": captured["bodySha256"],
         "inputSha256": digest_of(scene), "report": local,
     }  # fmt: skip
@@ -56,4 +60,6 @@ def replay(captured: dict[str, Any]) -> dict[str, Any]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture", type=Path)
-    print(json.dumps(replay(json.loads(parser.parse_args().fixture.read_bytes())), indent=2))
+    parser.add_argument("--expect", choices=("refused", "manual"), default="refused")
+    args = parser.parse_args()
+    print(json.dumps(replay(json.loads(args.fixture.read_bytes()), args.expect), indent=2))
