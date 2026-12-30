@@ -22,6 +22,7 @@ interface Row {
   }[];
   samples: {
     path: string;
+    ms: number;
     setupMs: number;
     releaseMs: number;
     firstMs: number;
@@ -57,11 +58,17 @@ const observations = (r?: Row): TransferObservation[] => {
   });
 };
 const show = (v: number | null): string => v === null ? '—' : v.toFixed(2);
-const peak = (values: (number | null)[]): number => Math.max(0, ...values.flatMap((n) => n === null ? [] : [n]));
+const peak = (values: (number | null)[]): number | null => {
+  const found = values.flatMap((n) => n === null ? [] : [n]);
+  return found.length ? Math.max(...found) : null;
+};
 const details = rows.flatMap((r) => r.verdicts.map((v) => {
   const spans = r.samples.flatMap((group) => group.filter((x) => x.path === v.path));
+  const ratios = r.samples.map((group) => group.find((x) => x.path === v.path)!.ms / group.find((x) => x.path === 'direct')!.ms);
   return {
     workload: r.workload, size: r.size, count: r.count, split: r.split, ...v,
+    pairRatioP05: ratios.length >= 20 ? quantile(ratios, 0.05) : null,
+    pairRatioP95: ratios.length >= 20 ? quantile(ratios, 0.95) : null,
     setupP50: quantile(spans.map((s) => s.setupMs), 0.5), setupP95: spans.length >= 20 ? quantile(spans.map((s) => s.setupMs), 0.95) : null,
     releaseP50: quantile(spans.map((s) => s.releaseMs), 0.5), releaseP95: spans.length >= 20 ? quantile(spans.map((s) => s.releaseMs), 0.95) : null,
     firstP50: quantile(spans.map((s) => s.firstMs), 0.5), firstP95: spans.length >= 20 ? quantile(spans.map((s) => s.firstMs), 0.95) : null,
