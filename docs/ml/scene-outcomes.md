@@ -108,3 +108,8 @@ Somebody who wrote none of it should:
 - 9 cases show that the judge works. They are too few to measure a planner.
 
 **Rollback.** Revert the commits. Nothing uses it.
+
+Paired reports join verdicts by case ID and reject a missing or repeated ID.
+Each attempt declares a finite nonnegative wall time, a whole nonnegative tool
+count, and either a positive memory measurement or an unavailable value.
+Malformed observations cannot turn a proposal into a successful scored attempt.
