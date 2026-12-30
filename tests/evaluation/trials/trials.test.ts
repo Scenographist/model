@@ -230,3 +230,10 @@ test('reports repeat exactly, and nothing real has been measured', () => {
   const now = currentTrials();
   assert.ok(now.status === 'blocked' && !now.qualified && now.candidates.every((c) => c.status === 'not-measured' && c.needs.length));
 });
+
+test('paired views keep counts but withhold verdicts without intervention authority', () => {
+  const { input } = setup({ arms: ['baseline', 'tools'], policy: PRODUCT_POLICY });
+  const result = reportTrials(input);
+  assert.ok(result.comparisons.length > 0);
+  assert.ok(result.comparisons.every((row) => row.n > 0 && row.verdict === 'blocked'));
+});

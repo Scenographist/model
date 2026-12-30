@@ -228,7 +228,9 @@ export function reportTrials(i: TrialInput): TrialReport {
     const s = paired(...cell, p.z);
     if (!s.n) return [];
     // Variants of one task would inflate n, so they block the comparison too.
-    const usable = [ra, rb].every((r) => r.score.comparable && !r.score.repeated.length) && ra.score.evidenceClass === rb.score.evidenceClass && ra.score.oracleDigest === rb.score.oracleDigest;
+    const usable = p.maxInterventionRate !== null
+      && [ra, rb].every((r) => r.score.comparable && !r.score.repeated.length && !r.blockers.length && r.interventions !== null)
+      && ra.score.evidenceClass === rb.score.evidenceClass && ra.score.oracleDigest === rb.score.oracleDigest;
     const near = Math.abs(wilson(s.both + s.onlyA, s.n, p.z).lower - wilson(s.both + s.onlyB, s.n, p.z).lower) < p.tieMargin, clear = s.interval!.lower > 0 || s.interval!.upper < 0;
     return [{ ...s, taskClass, a: { candidateId: a.candidateId, arm: a.arm }, b: { candidateId: b.candidateId, arm: b.arm }, verdict: !usable ? 'blocked' : s.n < p.minTrials ? 'too-few-trials' : near || !clear ? 'no-clear-difference' : s.difference! > 0 ? 'a-higher' : 'b-higher' }];
   }));
