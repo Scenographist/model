@@ -1,0 +1,1 @@
+"""Synthetic architectural layout qualification."""
