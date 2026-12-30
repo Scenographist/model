@@ -1,0 +1,33 @@
+{
+  "schema": "sceno.model.design-asset-development/v1",
+  "evidence": "synthetic",
+  "catalogue": [
+    {"id":"oak-portrait","modality":"visual","title":"Gallery oak frame","dimensions_mm":[600,900,60],"material":"oak","allow":["preview","derive"]},
+    {"id":"oak-wrong-scale","modality":"visual","title":"Gallery oak frame","dimensions_mm":[900,600,60],"material":"oak","allow":["preview","derive"]},
+    {"id":"oak-held","modality":"visual","title":"Gallery oak frame","dimensions_mm":[600,900,60],"material":"oak","allow":[]},
+    {"id":"oak-private","modality":"visual","title":"Gallery oak frame","dimensions_mm":[600,900,60],"material":"oak","allow":["preview","derive"],"project":"other"},
+    {"id":"cork-panel","modality":"material","title":"Acoustic panel sample","dimensions_mm":[1200,600,24],"material":"cork","allow":["preview","derive"]},
+    {"id":"felt-panel","modality":"material","title":"Acoustic panel sample","dimensions_mm":[1200,600,24],"material":"felt","allow":["preview"]},
+    {"id":"stair-restricted","modality":"spatial","title":"Stage stair","dimensions_mm":[1400,800,400],"material":"wood","allow":["preview"]},
+    {"id":"opening-disputed","modality":"spatial","title":"Wide opening","dimensions_mm":[4200,2400,220],"size_resolved":false,"allow":["preview","derive"]},
+    {"id":"room-reference","modality":"spatial","title":"Rehearsal room","dimensions_mm":[5200,4400,3100],"allow":["preview","derive"]},
+    {"id":"quiet-loop","modality":"sound","title":"Quiet ventilation","duration_ms":8000,"loop":true,"allow":["preview","derive"]},
+    {"id":"quiet-once","modality":"sound","title":"Quiet ventilation","duration_ms":8000,"loop":false,"allow":["preview","derive"]},
+    {"id":"quiet-source-held","modality":"sound","title":"Quiet ventilation","duration_ms":8000,"loop":true,"allow":["preview"],"source_held":true}
+  ],
+  "cases": [
+    {"name":"visual exact size","modality":"visual","words":"gallery frame","dimensions_mm":[600,900,60],"material":"oak","action":"preview","expected":["oak-portrait"]},
+    {"name":"visual rotated dimensions","modality":"visual","words":"gallery frame","dimensions_mm":[900,600,60],"action":"preview","expected":["oak-wrong-scale"]},
+    {"name":"visual impossible size","modality":"visual","words":"gallery frame","dimensions_mm":[700,700,60],"action":"preview","expected":[]},
+    {"name":"visual unsupported name","modality":"visual","words":"hologram","action":"preview","expected":[]},
+    {"name":"material exact substance","modality":"material","words":"acoustic panel","material":"cork","action":"derive","expected":["cork-panel"]},
+    {"name":"material preview only","modality":"material","words":"acoustic panel","material":"felt","action":"derive","expected":[]},
+    {"name":"material wrong substance","modality":"material","words":"acoustic panel","material":"steel","action":"preview","expected":[]},
+    {"name":"spatial exact room","modality":"spatial","words":"rehearsal room","dimensions_mm":[5200,4400,3100],"action":"derive","expected":["room-reference"]},
+    {"name":"spatial disputed opening","modality":"spatial","words":"wide opening","dimensions_mm":[4200,2400,220],"action":"preview","expected":[]},
+    {"name":"spatial separate export","modality":"spatial","words":"stage stair","dimensions_mm":[1400,800,400],"action":"export","expected":[]},
+    {"name":"sound loop","modality":"sound","words":"quiet ventilation","duration_ms":8000,"loop":true,"action":"preview","expected":["quiet-loop"]},
+    {"name":"sound one shot","modality":"sound","words":"quiet ventilation","duration_ms":8000,"loop":false,"action":"preview","expected":["quiet-once"]},
+    {"name":"sound unknown duration","modality":"sound","words":"quiet ventilation","duration_ms":16000,"loop":true,"action":"preview","expected":[]}
+  ]
+}
