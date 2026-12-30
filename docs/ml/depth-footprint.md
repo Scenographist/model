@@ -6,17 +6,17 @@ Use `tiles` only with admitted views inside a bounded worker. It preserves order
 
 ## Replay
 
-The frozen baseline reproduces all 2,911,758 queries and all 2,981 wrong answers from #370. The reference comparator abstains for any positive-weight nearer sample even when support falls below 0.25. It is measured with the same four samples and query order. Each synthetic stress case adds its own two camera views. The moving panel stress case represents its displaced snapshot. Cross-revision transport is separately exercised by the existing correspondence benchmark.
+The frozen baseline reproduces all 2,911,758 queries and all 2,981 wrong answers from #370. The reference comparator abstains for any positive-weight nearer sample even when support falls below 0.25. It is measured with the same four samples and query order. Each synthetic stress case adds its own two camera views. The moving panel is tested after a 35 cm slide and across the revision boundary, with independent translation of the oracle's points.
 
 | Method | Wrong edge | Wrong non-edge | Answered | Precision | Recall | IoU | Peak process RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline | 2,876 | 105 | 98.692% | 99.866% | 99.120% | 98.988% | 84.6 MiB |
-| Coherent footprint | 1,421 | 105 | 98.506% | 99.933% | 98.938% | 98.872% | 84.6 MiB |
-| Multi-sample reference | 1,080 | 105 | 98.252% | 99.949% | 98.615% | 98.565% | 85.2 MiB |
+| Baseline | 2,876 | 105 | 98.692% | 99.866% | 99.120% | 98.988% | 88.2 MiB |
+| Coherent footprint | 1,421 | 105 | 98.506% | 99.933% | 98.938% | 98.872% | 88.1 MiB |
+| Multi-sample reference | 1,080 | 105 | 98.252% | 99.949% | 98.615% | 98.565% | 88.7 MiB |
 
-The coherent footprint reduces wrong edge answers by 50.59% with 0.186 percentage points of coverage loss. The doorway and twins cases individually improve by 44.32% and 42.83%. Conservative sampling saves more wrong answers and costs more correct ones. The worst coherent case has 99.880% precision, 98.538% recall and 98.506% IoU. The highest p95 tile time across the original scenes is 20.83 ms for the coherent footprint and 21.87 ms for its baseline. These are elapsed times on the shared Linux CPU. They include vision projection and the visibility calculation. They exclude capture rendering and the independent oracle. Peak RSS includes the process and oracle. No physical GPU was used.
+The coherent footprint reduces wrong edge answers by 50.59% with 0.186 percentage points of coverage loss. The doorway and twins cases individually improve by 44.32% and 42.83%. Conservative sampling saves more wrong answers and costs more correct ones. The worst coherent case has 99.880% precision, 98.538% recall and 98.506% IoU. The highest p95 tile time across the original scenes is 50.79 ms for the coherent footprint and 54.97 ms for its baseline. These are elapsed times on the shared Linux CPU. They include vision projection and the visibility calculation. They exclude capture rendering and the independent oracle. Peak RSS includes the process and oracle. No physical GPU was used.
 
-The 95% ellipses hold 90.62–96.03% of independently visible answered points across the four scenes in seeded perturbations. The footprint does not change the recorded uncertainty of a surviving match. The exact geometric and seeded-noise samples are reported separately. Cell-boundary distance in the diagnostics is a raster proxy for silhouettes. The benchmark does not identify a subpixel silhouette from observed images.
+The 95% ellipses hold 90.62–96.03% of independently visible answered points across the four scenes in seeded perturbations. The footprint does not change the recorded uncertainty of a surviving match. The exact geometric and seeded-noise samples are reported separately. The diagnostic record partitions wrong edge answers by four-neighbour silhouette distance and nearer owner/depth change. The silhouette distance is a raster proxy. The controlled camera perturbations retain separate calibration counts.
 
 Per-case precision, recall, IoU, calibration, abstention counts, p50/p95, view and camera digests, stress results and exact thresholds are recorded in [the evidence](evidence/depth-footprint.json) and [the contract](../../contracts/vision/depth-footprint.v1.json).
 

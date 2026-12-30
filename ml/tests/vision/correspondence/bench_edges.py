@@ -178,7 +178,7 @@ def calibrate(mode: str, cases: list[tuple[Any, View, Any, View]], *, moving: bo
             residual = (out.landed.pixel - land)[use]
             square = np.einsum("ni,nij,nj->n", residual, np.linalg.inv(out.landed.covariance[use]), residual)
             inside.update({k: int((square <= limit).sum()) for k, limit in CIRCLES.items()})
-            taken += len(delta)
+            taken += len(residual)
             eligible += int((same & (gold == N["seen"])).sum())
     return {"eligibleKnownVisible": eligible, "visibleAnswers": taken, "ellipseHold": {k: v / taken for k, v in inside.items()} if taken else {}}
 
