@@ -1,0 +1,25 @@
+# Review-only second-stage reranking (#403)
+
+The local process consumes a current synthetic evaluation projection through the
+existing native protocol. It independently checks the caller, profile, exact
+projection, epoch, bounds and deadline. Ranked rows use request-local positions.
+Return values contain only the complete permutation, arithmetic scores and the
+request and scorer digests. The caller asks the authority before acquiring the
+shortlist, before dispatch and again before releasing a validated result. A
+withdrawal or cancellation discards the response. The worker keeps no shortlist
+or scores between requests.
+
+The lexical overlap scorer is an offline arithmetic baseline. It has no weights
+or trained interpretation. Existing search order, independent evidence
+sufficiency and production routing remain separate. The #240 gates must pass
+on independent evidence before anyone considers promotion.
+
+With the locked Python environment, set `SCENO_RERANK_PYTHON` to `ml/.venv/bin/python`
+using its absolute path. Set `SCENO_RERANK_CONFINED=1` to exercise the existing
+Bubblewrap boundary. Run
+`node bin/run-tests.mjs tests/retrieval/rerank-worker.test.ts` and
+`cd ml && uv run --locked pytest tests/retrieval`. The fixture covers direct
+Python and process agreement, wrong scope, scorer, overlong rows and cancellation
+at release. It reports latency, worker peak memory, and rank changes on an authored
+development set with complete, absent and unanswerable cases.
+Revert this module and contract to remove the opt-in route.
