@@ -46,19 +46,21 @@ for (const r of receipts) assert.equal(r.manifestSha256, digestJson(manifest), '
 const rows = receipts.flatMap((r) => r.rows), index = new Map(rows.map((r) => [JSON.stringify([r.workload, r.count, r.split]), r]));
 assert.equal(index.size, rows.length, 'the same observation was supplied twice');
 const get = (workload: string, count: number, split: string): Row | undefined => index.get(JSON.stringify([workload, count, split]));
-const observations = (r?: Row): TransferObservation[] => (r?.verdicts ?? []).flatMap((v) =>
-  v.path === 'held' || v.path === 'batch'
-    ? [{ ...v, count: r!.count, medianMs: v.p50, wrongAnswers: r!.wrongAnswers }]
-    : []);
+const observations = (r?: Row): TransferObservation[] => r?.verdicts.flatMap((v) => {
+  const { path } = v;
+  return path === 'held' || path === 'batch'
+    ? [{ ...v, path, count: r.count, medianMs: v.p50, wrongAnswers: r.wrongAnswers }]
+    : [];
+}) ?? [];
 const show = (v: number | null): string => v === null ? '—' : v.toFixed(2);
 const peak = (values: (number | null)[]): number => Math.max(0, ...values.flatMap((n) => n === null ? [] : [n]));
 const details = rows.flatMap((r) => r.verdicts.map((v) => {
   const spans = r.samples.flatMap((group) => group.filter((x) => x.path === v.path));
   return {
     workload: r.workload, size: r.size, count: r.count, split: r.split, ...v,
-    setupP50: quantile(spans.map((s) => s.setupMs), 0.5), setupP95: quantile(spans.map((s) => s.setupMs), 0.95),
-    releaseP50: quantile(spans.map((s) => s.releaseMs), 0.5), releaseP95: quantile(spans.map((s) => s.releaseMs), 0.95),
-    firstP50: quantile(spans.map((s) => s.firstMs), 0.5), firstP95: quantile(spans.map((s) => s.firstMs), 0.95),
+    setupP50: quantile(spans.map((s) => s.setupMs), 0.5), setupP95: spans.length >= 20 ? quantile(spans.map((s) => s.setupMs), 0.95) : null,
+    releaseP50: quantile(spans.map((s) => s.releaseMs), 0.5), releaseP95: spans.length >= 20 ? quantile(spans.map((s) => s.releaseMs), 0.95) : null,
+    firstP50: quantile(spans.map((s) => s.firstMs), 0.5), firstP95: spans.length >= 20 ? quantile(spans.map((s) => s.firstMs), 0.95) : null,
     laterP50: quantile(spans.flatMap((s) => s.laterMs), 0.5), laterP95: spans.length >= 20 ? quantile(spans.flatMap((s) => s.laterMs), 0.95) : null,
     payloadBytes: quantile(spans.map((s) => s.payloadBytes), 0.5), replyBytes: quantile(spans.map((s) => s.replyBytes), 0.5),
     geometryIntakes: quantile(spans.map((s) => s.geometryIntakes), 0.5),
