@@ -42,11 +42,11 @@ for (let i = 0; i < (n > 300_000 ? 5 : 15); i++) {
 const loop = {
   overlap(p: P3) { const out: number[] = []; for (let i = 0, j = 0; i < n; i++, j += 6) if (flat[j]! <= p[0] + 2 && flat[j + 3]! >= p[0] && flat[j + 1]! <= p[1] + 2 && flat[j + 4]! >= p[1] && flat[j + 2]! <= p[2] + 2 && flat[j + 5]! >= p[2]) out.push(i); return out.length; },
   nearest(p: P3) { let best = Infinity, item = -1; for (let i = 0, j = 0; i < n; i++, j += 6) { let d = 0; for (let k = 0; k < 3; k++) { const x = Math.max(0, flat[j + k]! - p[k as 0], p[k as 0] - flat[j + 3 + k]!); d += x * x; } if (d < best) { best = d; item = i; } } return item; },
-  segment(p: P3, q: P3) {
+  segment(p: P3, q: P3, side = 0) {
     let best = Infinity, item = -1;
     for (let i = 0, j = 0; i < n; i++, j += 6) {
       let a = 0, b = 1;
-      for (let k = 0; k < 3; k++) { const v = q[k as 0] - p[k as 0], s = (flat[j + k]! - p[k as 0]) / v, t = (flat[j + 3 + k]! - p[k as 0]) / v; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)); }
+      for (let k = 0; k < 3; k++) { const v = q[k as 0] - p[k as 0], s = (flat[j + k]! - side - p[k as 0]) / v, t = (flat[j + 3 + k]! - p[k as 0]) / v; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)); }
       if (a <= b && a < best) { best = a; item = i; }
     }
     return item;
@@ -71,6 +71,8 @@ const many = n > 300_000 ? 60 : 5000, few = n > 20_000 ? 5 : 20;
 time('loop: overlap of 2 m', many, loop.overlap);
 time('loop: nearest', many, loop.nearest);
 time('loop: first on a segment', many, loop.segment);
+// Moving a 0.5 m box is equivalent to moving its minimum corner against the expanded obstacle.
+time('loop: first for a moving box', many, (p, q) => loop.segment(p, q, 0.5));
 console.log(`packed loop peak ${process.resourceUsage().maxRSS} KiB; checksum ${checksum}`);
 if (!packedOnly && n <= 100_000) {
   time('exact reference: overlap of 2 m', few, (p) => { const b = grown(p, 2); return moved.filter((x) => aabbOverlap(x, b).relation !== 'disjoint').length; });

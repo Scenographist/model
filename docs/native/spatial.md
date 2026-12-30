@@ -110,18 +110,19 @@ The release index and the TypeScript packed scan used the same seeded boxes and 
 
 | Measurement, p50 / p95 | 500 boxes | 10,000 boxes | 100,000 boxes |
 |---|---:|---:|---:|
-| Rust index build (ms) | 0.06 / 0.16 | 2.54 / 20.89 | 128.56 / 382.24 |
-| TS packed build (ms) | 0.01 / 1.85 | 0.43 / 0.70 | 17.15 / 80.45 |
-| Rust refit (ms) | 0.03 / 0.03 | 0.58 / 0.85 | 27.90 / 38.88 |
-| TS packed refresh (ms) | <0.01 / 4.06 | 0.07 / 3.00 | 2.15 / 20.54 |
-| Rust overlap (µs) | 0.43 / 0.74 | 0.66 / 1.10 | 2.16 / 5.53 |
-| TS overlap (µs) | 3.35 / 4.57 | 60.94 / 89.13 | 526.67 / 1,309.53 |
-| Rust nearest (µs) | 0.60 / 1.02 | 0.92 / 1.66 | 2.71 / 6.24 |
-| TS nearest (µs) | 10.36 / 12.96 | 216.53 / 287.28 | 2,142.24 / 11,551.51 |
-| Rust first on segment (µs) | 1.10 / 2.02 | 1.72 / 3.73 | 3.79 / 10.19 |
-| TS first on segment (µs) | 17.10 / 22.24 | 332.39 / 544.64 | 7,393.37 / 27,634.03 |
-| Rust first for a moving box (µs) | 1.10 / 1.95 | 1.60 / 2.95 | 4.55 / 11.31 |
-| Process peak RSS, Rust / TS (KiB) | 1,676 / 102,084 | 5,388 / 112,196 | 40,968 / 203,976 |
+| Rust index build (ms) | 0.10 / 24.66 | 6.27 / 10.82 | 130.21 / 207.04 |
+| TS packed build (ms) | 0.01 / 1.72 | 0.22 / 0.29 | 12.74 / 102.11 |
+| Rust refit (ms) | 0.03 / 0.04 | 0.59 / 25.08 | 24.25 / 43.37 |
+| TS packed refresh (ms) | <0.01 / 6.98 | 0.07 / 0.20 | 3.04 / 42.74 |
+| Rust overlap (µs) | 0.55 / 0.95 | 0.87 / 1.45 | 1.75 / 3.08 |
+| TS overlap (µs) | 2.40 / 3.74 | 64.80 / 97.77 | 563.22 / 4,767.73 |
+| Rust nearest (µs) | 0.78 / 1.29 | 1.28 / 2.42 | 1.95 / 4.15 |
+| TS nearest (µs) | 12.06 / 13.97 | 196.83 / 334.91 | 2,151.57 / 21,154.66 |
+| Rust first on segment (µs) | 1.36 / 2.47 | 2.28 / 4.93 | 3.44 / 8.39 |
+| TS first on segment (µs) | 18.73 / 22.00 | 359.92 / 4,431.62 | 10,486.85 / 40,335.82 |
+| Rust first for a moving box (µs) | 1.40 / 2.42 | 2.08 / 4.02 | 3.33 / 7.04 |
+| TS first for a moving box (µs) | 17.64 / 20.92 | 360.99 / 4,424.72 | 11,625.44 / 42,178.36 |
+| Process peak RSS, Rust / TS (KiB) | 1,684 / 103,748 | 5,384 / 118,600 | 40,968 / 198,596 |
 
 RSS includes the whole process, including the Node runtime for TypeScript. The exact oracle is a separate correctness control. Its costs are excluded from the packed-scan measurements in this table. Index queries reduced latency for these seeded boxes. Index construction, refit, marshaling and scene lifetimes still matter for deciding when to use the index at the product's 500-object limit.
 
