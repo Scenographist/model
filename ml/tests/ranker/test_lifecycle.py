@@ -246,7 +246,7 @@ def test_every_moment_of_publishing(tmp_path: Path, monkeypatch: pytest.MonkeyPa
                         read_tensors(b.out / folder, manifest, part)
                 if "best" in b.folders:
                     # Only a decision that was already made survives. Anything later is a new decision.
-                    assert last in ("publishing", "finished"), (name, n, end)
+                    assert last == "finished", (name, n, end)
                     refuse_unfinished(b.out / "best", read_manifest(b.out / "best")["sha256"])
                 elif end == "revoked":
                     assert last == "revoked" and b.folders == [], (name, n)
@@ -372,7 +372,12 @@ def test_killed_between_the_name_and_the_last_line(whole: bool, bench: Bench) ->
         (bench.out / "best" / "weights.safetensors").write_bytes(b"cut")
     with refused("RUN_ENDED"):
         bench.run()
-    assert bench.states[-1] == ("finished" if whole else "failed")
+    assert bench.states[-1] == "failed"
+    if whole:
+        assert "best" not in bench.folders
+    else:
+        with refused("NOT_FINISHED"):
+            refuse_unfinished(bench.out / "best", "0" * 64)
 
 
 def test_a_changed_record(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -486,3 +491,42 @@ def test_a_run_that_learned_nothing(bench: Bench) -> None:
 def test_names_of_runs(name: str) -> None:
     with refused("CONFIG_REFUSED"):
         lifecycle.run_name(name)
+
+
+@pytest.mark.parametrize("event", ["revoked", "cancelled", "expired", "time"])
+def test_a_named_checkpoint_cannot_score_before_authorized_finish(bench: Bench, event: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = checkpoint._sync
+    observed: list[str] = []
+
+    def sync(directory: Path) -> None:
+        real(directory)
+        best = bench.out / "best"
+        if directory != bench.out or not best.exists():
+            return
+        expected = read_manifest(best)["sha256"]
+        try:
+            refuse_unfinished(best, expected)
+        except Refusal as error:
+            observed.append(error.code)
+        else:
+            observed.append("scoreable")
+        if event == "revoked":
+            bench.revoke()
+        elif event == "cancelled":
+            bench.cancel = True
+        elif event == "expired":
+            bench.now += 2_000
+        else:
+            bench.seconds = 300.0
+
+    monkeypatch.setattr(checkpoint, "_sync", sync)
+    if event in ("revoked", "expired"):
+        with refused("TRAINING_NOT_AUTHORIZED"):
+            bench.run()
+        assert bench.states[-1] == "revoked"
+    else:
+        expected = "cancelled" if event == "cancelled" else "seconds"
+        assert bench.run().stop == expected
+        assert bench.states[-1] == ("cancelled" if event == "cancelled" else "timed-out")
+    assert observed == ["NOT_FINISHED"]
+    assert "best" not in bench.folders

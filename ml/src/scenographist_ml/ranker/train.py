@@ -245,11 +245,16 @@ class Job:
         return self.spent + self.signals.clock() - self.began
 
     def allowed(self) -> None:
-        permitted(self.request, self.verifier)
+        found = permitted(self.request, self.verifier)
+        need(found == self.grant, "TRAINING_NOT_AUTHORIZED", "the grant changed during the attempt")
 
     def not_cancelled(self) -> None:
         self.allowed()
         need(not self.signals.cancelled(), "CANCELLED", "the run was cancelled before its result was written")
+
+    def may_publish(self) -> None:
+        self.not_cancelled()
+        need(self.used() < self.recipe.maxSeconds, "OUT_OF_TIME", "the publication exceeded the time budget")
 
     def may_read(self) -> None:
         """Before every read of the data, also when it is read ahead."""
@@ -304,7 +309,10 @@ def _free(out: Path, resume: Path | None) -> None:
     lines = lifecycle.history(out)
     epochs = sorted(p for p in out.glob("epoch-*"))
     if lines:
-        last = lifecycle.Record(out, lines[-1].run, _NOBODY, _NOBODY).settle(_best_digest(out))
+        previous = lines[-1]
+        if previous.state == "publishing":
+            _discard_best(out, previous.checkpoint)
+        last = lifecycle.Record(out, previous.run, _NOBODY, _NOBODY).settle()
         need(last and last.state in lifecycle.CAN_GO_ON, "RUN_ENDED", f"this run is {last.state if last else 'unknown'}")
         need(
             resume and epochs and resume.resolve() == epochs[-1].resolve(), "RUN_ENDED",
@@ -343,10 +351,8 @@ def _end(job: Job, record: lifecycle.Record, error: BaseException) -> None:
     at = (last.epoch, last.step) if last else (0, 0)
     if last and last.state == "finished":
         return
-    if last and last.state == "publishing" and _best_digest(job.out) == last.checkpoint:
-        # The result has its name already, and only writing that down failed.
-        record.settle(last.checkpoint)
-        return
+    if last and last.state == "publishing":
+        _discard_best(job.out, last.checkpoint)
     code = error.code if isinstance(error, Refusal) else type(error).__name__
     try:
         job.allowed()
@@ -361,6 +367,11 @@ def _end(job: Job, record: lifecycle.Record, error: BaseException) -> None:
         record.add("cancelled", *at, reason=code)
     else:
         record.add("failed", *at, reason=code)
+
+
+def _discard_best(out: Path, expected: str | None) -> None:
+    if expected is not None and _best_digest(out) == expected:
+        shutil.rmtree(out / "best")
 
 
 _ENDS_EARLY: dict[str, lifecycle.State] = {"cancelled": "cancelled", "seconds": "timed-out", "paused": "paused"}
@@ -405,15 +416,20 @@ def _to_the_end(job: Job, record: lifecycle.Record, data: Work, start: Start) ->
         need(checkpoint.code_digest() == request.code_sha256, "CODE_CHANGED", "the code is not the one that was permitted any more")
         record.add("publishing", at.epoch, at.step, sha256)
         # The last word, after everything that takes time.
-        job.not_cancelled()
+        job.may_publish()
 
     try:
         m = checkpoint.save(job.out / "best", "trained", outcome.state, recipe, progress=at, before_publish=decide, **about)
+        # Renaming the files stages a complete artifact. Only the terminal record makes it scoreable.
+        job.may_publish()
     except Refusal as refusal:
-        if refusal.code != "CANCELLED":
+        if refusal.code not in _NEVER_BEGAN:
             raise
-        record.add("cancelled", at.epoch, at.step)
-        return replace(outcome, stop="cancelled", state={})
+        if record.last is not None and record.last.state == "publishing":
+            _discard_best(job.out, record.last.checkpoint)
+        stop, state = _NEVER_BEGAN[refusal.code]
+        record.add(state, at.epoch, at.step)
+        return replace(outcome, stop=stop, state={})
     record.add("finished", at.epoch, at.step, str(m["sha256"]))
     return outcome
 

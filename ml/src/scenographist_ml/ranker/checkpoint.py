@@ -22,6 +22,7 @@ from ..errors import Refusal, need
 from ..runtime.artifacts import from_bytes, pretty, read_file, shapes_of, to_bytes, write_new
 from ..runtime.tensors import environment
 from .config import Recipe, read_recipe
+from .lifecycle import refuse_unfinished
 from .loop import Progress
 from .model import Ranker, build
 
@@ -141,6 +142,8 @@ def load_ranker(directory: Path, expected_sha256: str) -> tuple[Ranker, dict[str
     """`expected_sha256` is the digest of the manifest that somebody approved. A directory cannot vouch for itself."""
     manifest = read_manifest(directory)
     need(manifest["sha256"] == expected_sha256, "CHECKPOINT_REFUSED", "not the checkpoint that was asked for")
+    if manifest["kind"] == "trained":
+        refuse_unfinished(directory, expected_sha256)
     recipe = read_recipe(manifest["recipe"])
     model = build(recipe.architecture, 0)
     state = read_tensors(directory, manifest, "weights")

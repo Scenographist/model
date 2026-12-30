@@ -13,7 +13,6 @@ from ..data.schema import Task
 from ..errors import need
 from .batch import inputs
 from .checkpoint import load_ranker
-from .lifecycle import refuse_unfinished
 from .model import Ranker
 
 
@@ -37,7 +36,6 @@ def open_scorer(directory: Path, manifest_sha256: str) -> LearnedScorer:
     """For trained weights with a permission. Random weights are refused here, whatever they are called."""
     model, manifest = load_ranker(directory, manifest_sha256)
     need(manifest["kind"] == "trained", "NOT_TRAINED", "this checkpoint holds random numbers")
-    refuse_unfinished(directory, manifest["sha256"])
     return LearnedScorer(model, f"{manifest['recipe']['architecture']}:{manifest['sha256'][:12]}")
 
 
