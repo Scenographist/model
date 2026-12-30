@@ -90,16 +90,29 @@ export class Suggestions {
 
   /** `admitted` is the product's decision, passed in by the caller after its admission process. */
   activate(s: Suggestion, verdict: Verdict, admitted: boolean): boolean {
-    if (verdict !== 'offer-for-admission' || admitted !== true || !s.memories.length || this.#history.some((h) => h.id === s.id)) return false;
+    if (verdict !== 'offer-for-admission' || admitted !== true || !s.memories.length || this.#ended.has(s.id) || this.#history.some((h) => h.id === s.id)) return false;
+    if (!this.#canUse(s)) return false;
     this.#history.push(structuredClone(s));
     return this.active()?.id === s.id;
   }
   /** Ends one suggestion for good. */
   end(id: string): void { this.#ended.add(id); }
+  #canUse(s: Suggestion): boolean {
+    let checked = true;
+    for (const memory of s.memories) {
+      try {
+        if (this.#usable(memory) !== true) { this.end(s.id); return false; }
+      } catch { checked = false; }
+    }
+    return checked;
+  }
   active(): Suggestion | null {
     const now = this.#current();
-    for (const s of this.#history) if (s.testedWith.productSha !== now.productSha || s.testedWith.model !== now.model) this.#ended.add(s.id);
-    const works = (m: string): boolean => { try { return this.#usable(m) === true; } catch { return false; } };
-    return structuredClone(this.#history.findLast((s) => !this.#ended.has(s.id) && s.memories.every(works)) ?? null);
+    let latest: Suggestion | null = null;
+    for (const s of this.#history) {
+      if (s.testedWith.productSha !== now.productSha || s.testedWith.model !== now.model) this.end(s.id);
+      if (!this.#ended.has(s.id) && this.#canUse(s)) latest = s;
+    }
+    return structuredClone(latest);
   }
 }

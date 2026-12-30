@@ -40,6 +40,16 @@ describe('offline CI bundle', { skip: SKIP }, () => {
     assert.deepEqual([check(one, 'browser').state, one.conclusion], ['unverified', 'unverified']);
   });
 
+  it('does not combine individually admitted records from different authority epochs', async () => {
+    const k = await kit();
+    const d = await k.deliver(k.good());
+    const admission: NonNullable<BundleInput['admission']> = (kind) => ({ ...admitted(), epoch: kind === 'browser-receipt' ? 3 : 2 });
+    const bundle = buildBundle(k.ci, k.input(d.digests, [d.root], {}, { admission }));
+    assert.deepEqual(states(bundle), ['blocked', 'blocked', 'blocked']);
+    assert.ok(bundle.checks.every((c) => c.problems.includes('admission-epoch-mismatch')));
+    assert.deepEqual([bundle.conclusion, bundle.gate.state, bundle.authorizesExecution], ['incomplete', 'passed', false]);
+  });
+
   it('uses the real authority, and blocks evidence whose admission was revoked', async () => {
     const k = await kit();
     const f = await scene();

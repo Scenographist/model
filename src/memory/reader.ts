@@ -110,7 +110,9 @@ export class MemoryReader {
   records(): readonly MemoryRecord[] { return structuredClone([...this.#records].filter(([id, r]) => this.#stands(r.project, id)).map(([, r]) => r)); }
   get epoch(): number { return this.#epoch; }
 
-  #stands(project: string, id: string): boolean { try { return this.#o.origin?.(project, id) !== false; } catch { return false; } }
+  #stands(project: string, id: string): boolean {
+    try { return this.#o.origin === undefined || this.#o.origin(project, id) === true; } catch { return false; }
+  }
   /** Null when the authority cannot be read, is switched off, has gone back in time, or has no current generation. */
   #authority(): AuthoritySnapshot | null {
     let s: AuthoritySnapshot;

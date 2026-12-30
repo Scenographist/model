@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Mapping
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -151,6 +152,24 @@ def _optimize(root: Path, against: Path | None, turns: int) -> dict[str, object]
     out["threads"] = variants.threads_and_sizes()
     out["oneGradient"] = [handover.handover(threads=n) for n in (1, 4)]
     return out
+
+
+def _glass(root: Path, solver: Path, sha256: str, check: bool) -> dict[str, object]:
+    """Asks the native program about every line of sight of the curriculum, and keeps the ledger or compares."""
+    from .curriculum import build, glass  # noqa: PLC0415
+
+    home = _in_repository(root) / "contracts/evaluation"
+    manifest = json.loads((home / "domain-curriculum/manifest.v1.json").read_text())
+    split = {e["id"]: e["split"] for e in manifest["entries"]}
+    rooms = build.everything()
+    parts = [rooms[i::4] for i in range(4)]
+    with ProcessPoolExecutor(4) as pool:
+        found = [e for part in pool.map(glass.compare, [solver] * 4, [sha256] * 4, parts) for e in part]
+    order = {c.sample.id: n for n, c in enumerate(rooms)}
+    found.sort(key=lambda e: order[e.case.sample.id])
+    ledger = glass.ledger(found, manifest["sha256"], split)
+    done = _kept(home / "glass-visibility", {"ledger.v1.json": ledger}, check)
+    return {done: ["ledger.v1.json"], "sha256": ledger["sha256"], "outcomes": ledger["outcomes"]}
 
 
 def _times() -> dict[str, object]:
@@ -330,6 +349,11 @@ def main(argv: list[str] | None = None) -> int:
     faster.add_argument("--root", type=Path, default=Path(), help="the repository")
     faster.add_argument("--against", type=Path, help="the `ml/src` folder of an older checkout")
     faster.add_argument("--turns", type=int, default=2)
+    glass = sub.add_parser("glass-ledger", help="ask the native program about every line of sight of those rooms, or check the committed ledger")
+    glass.add_argument("--root", type=Path, default=Path(), help="the repository")
+    glass.add_argument("--solver", type=Path, required=True, help="the program sceno-native")
+    glass.add_argument("--solver-sha256", required=True)
+    glass.add_argument("--check", action="store_true")
     sub.add_parser("times", help="measure how long each scorer takes here")
     scores = sub.add_parser("evaluate", help="run the baselines on the frozen data set")
     scores.add_argument("--root", type=Path, default=Path(), help="the repository")
@@ -357,8 +381,6 @@ def main(argv: list[str] | None = None) -> int:
                 out = _doctor()
             case "smoke":
                 out = _smoke()
-            case "review":
-                out = _review(args.root, args.product, args.check, args.times)
             case "expert-pairs":
                 out = _expert(args.root, args.check)
             case "curriculum":
@@ -367,6 +389,10 @@ def main(argv: list[str] | None = None) -> int:
                 out = _relational(args.root)
             case "optimize":
                 out = _optimize(args.root, args.against, args.turns)
+            case "review":
+                out = _review(args.root, args.product, args.check, args.times)
+            case "glass-ledger":
+                out = _glass(args.root, args.solver, args.solver_sha256, args.check)
             case "times":
                 out = _times()
             case "evaluate":

@@ -47,7 +47,7 @@ const SETTLED: Readonly<Record<Outcome, readonly [code: string, why: string]>> =
   completed: ['ALREADY_COMPLETED', 'it was answered before a restart, and answers are not kept'],
   failed: ['ALREADY_FAILED', 'it failed before a restart'],
   cancelled: ['ALREADY_CANCELLED', 'it was cancelled before a restart'],
-  unknown: ['OUTCOME_UNKNOWN', 'the service ended while it ran'],
+  unknown: ['OUTCOME_UNKNOWN', 'the service cannot confirm the outcome'],
 };
 const STATUS: Readonly<Record<string, number>> = { REQUEST_ID_REUSED: 409, ...Object.fromEntries(Object.values(SETTLED).map(([code]) => [code, 409])), BUSY: 503, RUNTIME_DOWN: 503, STORE_DOWN: 503, BODY_TOO_LARGE: 413, CALLER_GONE: 499 };
 
@@ -151,7 +151,7 @@ export class ModelService {
     const known = this.#replay.find(key);
     if (known && known.requestSha256 !== digest) throw new Refusal('REQUEST_ID_REUSED', 'this id already names another request');
     let run = known && this.#runs.get(known);
-    if (known && !run) throw new Refusal(...SETTLED[known.state === 'pending' ? 'unknown' : known.state]);
+    if (known && (!run || known.state === 'unknown')) throw new Refusal(...SETTLED[known.state === 'pending' ? 'unknown' : known.state]);
     if (!run) {
       const refused = this.#refusal(request);
       if (refused) return this.#reply(request, digest, { status: refused.code === 'CANCELLED' ? 'cancelled' : 'refused', error: refused });
@@ -184,10 +184,10 @@ export class ModelService {
     await written;
     let answer: ServiceResponse;
     try { answer = await this.#run(request, digest, signal); } catch (error) { await settle('unknown').catch(() => undefined); throw error; }
-    // Nobody asked for this to stop, so asking again has to start it again.
-    const released = answer.status === 'cancelled' && (signal.reason as Refusal | undefined)?.code === 'CALLER_GONE';
-    // If this cannot be written, the answer is still true. After a restart the request counts as unknown, and does not run again.
-    await settle(released ? 'released' : answer.status === 'refused' ? 'failed' : answer.status).catch(() => undefined);
+    // A disconnected caller cannot establish that the worker did no work.
+    const disconnected = answer.status === 'cancelled' && (signal.reason as Refusal | undefined)?.code === 'CALLER_GONE';
+    const state = disconnected ? (this.#replay.durable ? 'unknown' : 'released') : answer.status === 'refused' ? 'failed' : answer.status;
+    await settle(state);
     return answer;
   }
 
@@ -252,6 +252,9 @@ export class ModelService {
           if (signal.aborted) return stop('cancelled', 'CANCELLED', 'the account cancelled');
           if (objection) return stop('failed', objection.code, objection.message);
         }
+        // The review took time as well. Nothing is signed after the permission has ended.
+        const withheld = gateway.withheld();
+        if (withheld) { await gateway.unload(); return stop('failed', withheld, 'the permission ended before the answer was signed'); }
         const done = usage();
         if (done.inputTokens > budget.maxInputTokens || done.wallMs > budget.maxWallMs) return stop('failed', 'BUDGET_EXCEEDED', 'the answer came over its budget');
         return this.#reply(request, digest, { status: 'completed', output: canonicalJson(answer), usage: done, tools: receipts });

@@ -12,7 +12,7 @@ import { CodeIndex } from "./code-index.ts";
 import { LexicalIndex, VectorIndex, contentWords, exactRanking, fuse, words, type Embedder, type Reranker } from "./adapters.ts";
 import { intact, subjectOf, type Chunk, type Locator } from "./corpus.ts";
 
-/** `code` ranks declarations in place of `lexical`, which then only sees the claims. */
+/** `code` ranks declarations and sections in place of `lexical`, which then only sees the claims. */
 export type Arm = "exact" | "lexical" | "code" | "vector";
 export interface Query {
   principal: string;
@@ -22,7 +22,7 @@ export interface Query {
   /** Code is answered for this exact commit only. */
   commit: string;
   limit?: number;
-  /** Only these. Everything else is left out before ranking, so it moves no score. */
+  /** Only these. Everything else is left out before ranking, so it moves no score. Sections of documents are left out unless `kind` asks for them. */
   filter?: { readonly kind?: Chunk["kind"]; /** Starts of paths, such as `worker/`. */ readonly paths?: readonly string[]; readonly domains?: readonly string[] };
 }
 export interface Hit {
@@ -85,7 +85,7 @@ export function coverage(query: string, chunk: Chunk): number {
 }
 
 const wanted = (c: Chunk, f: Query["filter"]): boolean =>
-  !f || ((!f.kind || c.kind === f.kind) && (!f.paths || f.paths.some((p) => c.locator.source.startsWith(p))) && (!f.domains || f.domains.includes(c.domain)));
+  (f?.kind ? c.kind === f.kind : c.kind !== "section") && (!f || ((!f.paths || f.paths.some((p) => c.locator.source.startsWith(p))) && (!f.domains || f.domains.includes(c.domain))));
 
 export class RetrievalEngine {
   #o: Required<Omit<EngineOptions, "embedder" | "reranker">> & Pick<EngineOptions, "embedder" | "reranker">;
@@ -146,14 +146,14 @@ export class RetrievalEngine {
     if (held) return held;
     const { arms, embedder } = this.#o;
     const code = arms.includes("code");
-    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind !== "symbol") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind === "symbol")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
+    const scope = { chunks, lexical: arms.includes("lexical") ? new LexicalIndex(code ? chunks.filter((c) => c.kind === "claim") : chunks) : null, code: code ? new CodeIndex(chunks.filter((c) => c.kind !== "claim")) : null, vector: arms.includes("vector") ? new VectorIndex(chunks, embedder as Embedder) : null };
     // One goes, not all: a caller who keeps changing the filter may not empty everybody's cache.
     if (this.#scopes.size >= 16) { const [oldest, old] = this.#scopes.entries().next().value as [string, Scope]; old.lexical?.close(); this.#scopes.delete(oldest); }
     this.#scopes.set(key, scope);
     return scope;
   }
 
-  #rank(scope: Scope, query: Query): Ranked {
+  #rank(scope: Scope, query: Query, epoch: number): Ranked | null {
     const { arms, reranker, minimumCoverage, minimumSupport, minimumSimilarity } = this.#o, depth = 50;
     const exact = arms.includes("exact") ? exactRanking(scope.chunks, query.text) : [];
     const near = scope.vector?.search(query.text, depth, minimumSimilarity) ?? [];
@@ -163,7 +163,9 @@ export class RetrievalEngine {
     const fused = fuse([...(exact.length ? [exact] : []), ...others]);
     let rest = fused.filter((id) => !exact.includes(id));
     if (reranker) {
-      const pool = rest.slice(0, 20), order = reranker.order(query.text, pool.map((id) => this.#byId.get(id) as Chunk));
+      const pool = rest.slice(0, 20), rows = pool.map((id) => this.#byId.get(id) as Chunk);
+      if (this.#epochNow() !== epoch || !this.#artifactAllowed(reranker.artifactDigest, query, epoch) || !rows.every((c) => this.#mayUse(c, query, epoch))) return null;
+      const order = reranker.order(query.text, rows);
       requireThat(order.length === pool.length && new Set(order).size === pool.length && order.every((id) => pool.includes(id)), "reranker-changed-the-set");
       rest = [...order, ...rest.slice(20)];
     }
@@ -171,7 +173,7 @@ export class RetrievalEngine {
     const ids = [...exact, ...rest.filter((id) => near.includes(id) || code.includes(id) || coverage(query.text, this.#byId.get(id) as Chunk) >= minimumCoverage)];
     // The other arms have a bar of their own. The code arm returns its best whatever it is worth, so it is asked again,
     // and a claim or a near vector that passed its bar stands without it.
-    const alone = scope.code !== null && ids.every((id) => (this.#byId.get(id) as Chunk).kind === "symbol" && !near.includes(id));
+    const alone = scope.code !== null && ids.every((id) => (this.#byId.get(id) as Chunk).kind !== "claim" && !near.includes(id));
     return { ids, support: !alone || (scope.code as CodeIndex).sufficient(query.text, ids.slice(0, 5)) ? "sufficient" : "weak" };
   }
 
@@ -181,26 +183,26 @@ export class RetrievalEngine {
     const epoch = this.#epochNow();
     if (epoch === null || query.purpose === "training") return NOTHING;
     const { embedder, reranker, arms } = this.#o;
-    if ((arms.includes("vector") && !this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) ||
-        (reranker && !this.#artifactAllowed(reranker.artifactDigest, query, epoch))) return NOTHING;
+    const artifactsLive = (): boolean => (!arms.includes("vector") || this.#artifactAllowed((embedder as Embedder).artifactDigest, query, epoch)) &&
+      (!reranker || this.#artifactAllowed(reranker.artifactDigest, query, epoch));
+    if (!artifactsLive()) return NOTHING;
     const usable = this.#chunks.filter((c) => wanted(c, query.filter) && this.#mayUse(c, query, epoch));
     if (!usable.length) return NOTHING;
     // A filter narrows the search. It never hides that somebody disagrees with a result.
     const versions = this.#chunks.filter((c) => c.conflictGroup !== null && this.#mayUse(c, query, epoch));
     const scopeKey = this.cacheKey(query, epoch, usable.map((c) => c.id)), key = digestOf([scopeKey, query.text, versions.map((c) => c.id).sort(byText)]);
-    let ranked = this.#answers.get(key);
-    if (!ranked) {
-      const { ids, support } = this.#rank(this.#scope(scopeKey, usable), query);
-      ranked = { ids: this.#withDisputes(ids, versions), support };
+    const cached = this.#answers.get(key), calculated = cached ?? this.#rank(this.#scope(scopeKey, usable), query, epoch);
+    if (!calculated) return NOTHING;
+    const ranked = cached ?? { ids: this.#withDisputes(calculated.ids, versions), support: calculated.support };
+    // Even a record that was never returned can affect corpus statistics and the order.
+    if (this.#epochNow() !== epoch || !artifactsLive() || ![...new Set([...usable, ...versions])].every((c) => this.#mayUse(c, query, epoch))) return NOTHING;
+    const hits = this.#present(ranked.ids, limit, epoch);
+    if (this.#epochNow() !== epoch) return NOTHING;
+    if (!cached) {
       if (this.#answers.size >= this.#o.cacheSize) this.#answers.delete(this.#answers.keys().next().value as string);
       this.#answers.set(key, ranked);
     }
-    const { ids, support } = ranked;
-    // Second check, against the epoch as it is now. If anything moved while ranking, nothing is returned:
-    // ranks computed under withdrawn permissions are themselves derived from them.
-    if (this.#epochNow() !== epoch || !ids.every((id) => this.#mayUse(this.#byId.get(id) as Chunk, query, epoch))) return NOTHING;
-    const hits = this.#present(ids, limit, epoch);
-    return this.#epochNow() === epoch && hits.length ? { status: "found", support, hits } : NOTHING;
+    return hits.length ? { status: "found", support: ranked.support, hits } : NOTHING;
   }
 
   /** A disputed claim brings every version the caller may see, directly behind the first one that ranked. */

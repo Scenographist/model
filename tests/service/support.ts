@@ -32,7 +32,7 @@ export const ANSWER = '{"calls":[{"input":{"id":"truss","position":{"x":0,"y":3,
 export const request = (changes: readonly Change[] = []): string => apply(cases.request.text, changes);
 export const fresh = (changes: readonly Change[] = []): string => request([{ path: '/requestId', value: randomUUID() }, { path: '/cancellationId', value: randomUUID() }, ...changes]);
 
-export async function setup(respond: NonNullable<FixtureBackendOptions['respond']>, { memory, backend = {}, now, replay }: { memory?: number; backend?: FixtureBackendOptions; now?: number; replay?: (clock: ManualClock) => Promise<Replay> } = {}) {
+export async function setup(respond: NonNullable<FixtureBackendOptions['respond']>, { memory, backend = {}, now, replay, epoch = () => 1 }: { epoch?: () => number; memory?: number; backend?: FixtureBackendOptions; now?: number; replay?: (clock: ManualClock) => Promise<Replay> } = {}) {
   const base = JSON.parse(cases.request.text) as ServiceRequest;
   const clock = new ManualClock(now ?? base.issuedAtMs);
   const profile = fixtureProfile({
@@ -41,7 +41,7 @@ export async function setup(respond: NonNullable<FixtureBackendOptions['respond'
   });
   const prompts: string[] = [];
   const gateway = new Gateway({
-    profile, clock, epoch: () => 1, deviceBytes: 8192, grant: fixtureGrant(digestJson(profile), clock.now()),
+    profile, clock, epoch, deviceBytes: 8192, grant: fixtureGrant(digestJson(profile), clock.now()),
     backend: fixtureBackend(profile, { clock, ...backend, respond: (r) => { prompts.push(r.prompt); return respond(r); } }),
   });
   await gateway.load();

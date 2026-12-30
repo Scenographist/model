@@ -204,6 +204,38 @@
    "remedy": "none: scripts/product-tests.ts sets it"
   },
   {
+   "file": "tests/commercial/handoff.test.ts",
+   "tests": [
+    "the supported product commit has packages but no receipts"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 425,
+   "status": "ran and passed with everything there, at 525c19b and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/commercial/pilot.test.ts",
+   "tests": [
+    "the supported product commit cannot run the event journey"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 424,
+   "status": "ran and passed with everything there, at b65d340 and pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/evaluation/adaptation/decision.test.ts",
    "tests": [
     "the pinned product still denies training as a constant"
@@ -268,6 +300,24 @@
    "issue": 342,
    "status": "ran and passed at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/evaluation/outcome-arms.test.ts",
+   "tests": [
+    "the planner with and without a context, judged by the scene it leaves"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_ML_PYTHON to an interpreter with the packages of ml/uv.lock"
+   ],
+   "needs": [
+    "SCENO_ML_PYTHON: an interpreter made with \"uv sync --locked\" in ml/",
+    "native/target/release/sceno-native",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 344,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
+   "remedy": "docs/ml/scene-outcomes.md has the command; the workflow Product tests has all of it (#220)"
   },
   {
    "file": "tests/evaluation/readiness/readiness.test.ts",
@@ -422,6 +472,7 @@
    "tests": [
     "a planner that is stopped gives no plan, and a new one gives the same plan as before",
     "a request becomes a preview: the expected move, checked four times, reversible, and applied by nobody",
+    "an answer whose edit stands beside a cue is no plan, because applying it would lose the cue",
     "what changes on the way ends in a refusal with a code, and nothing is shown"
    ],
    "groups": [],
@@ -644,6 +695,27 @@
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
+   "file": "tests/native/changes.test.ts",
+   "tests": [
+    "every kind of change is named, with metres, degrees and ticks worked out by hand",
+    "other revisions, rights and orders are refused",
+    "the same things change as in the whole-graph comparison, for 60 random edits",
+    "who may not see something does not learn whether it was removed, moved or was never there"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 224,
+   "status": "ran and passed with everything there, at 1a55170, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
    "file": "tests/native/corpus.test.ts",
    "tests": [
     "a no beside a door that nobody measured is a no of the exact reference too",
@@ -657,7 +729,7 @@
     "native/target/release/sceno-native, or the one in native/target/debug"
    ],
    "issue": 230,
-   "status": "ran and passed with everything there, at pin 0c37690, 27 December 2026",
+   "status": "ran and passed with the program built, 28 December 2026",
    "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
@@ -705,6 +777,43 @@
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
+   "file": "tests/native/layout-coverage.test.ts",
+   "tests": [
+    "no layout breaks a rule, no proof denies a place, and two passes give the scores of one"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 341,
+   "status": "ran and passed with everything there, on the branch of #341, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
+  },
+  {
+   "file": "tests/native/layout-roundtrip.test.ts",
+   "tests": [
+    "the solver finds what a count by hand finds, and says what it did not prove"
+   ],
+   "groups": [
+    "the gallery with the product"
+   ],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/",
+    "the product was not run: SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 290,
+   "status": "ran and passed with everything there, at pin 0c37690 and at the product's main 5fd3f6a, 27 December 2026",
+   "remedy": "build native/ in the job that runs the tests with the product (#220)"
+  },
+  {
    "file": "tests/native/layouts.test.ts",
    "tests": [
     "a planner in Python finds the same optimum by hand, and orders the layouts",
@@ -712,7 +821,8 @@
     "every layout that is given passes the reference, also for a way through a door",
     "stale, without a scale, misspelt and about nothing",
     "the same layouts, ids, values and proofs as the reference, for 50 random questions without a search for a way",
-    "ways, routes and sight never say the opposite of the exact reference"
+    "ways, routes and sight never say the opposite of the exact reference",
+    "where a short move is proved to be too little, none of many places helps"
    ],
    "groups": [],
    "reasons": [
@@ -756,6 +866,26 @@
    ],
    "issue": 248,
    "status": "ran and passed with the program built, 27 December 2026",
+   "remedy": "build it with cargo; the workflow Native does that"
+  },
+  {
+   "file": "tests/native/plan-facts.test.ts",
+   "tests": [
+    "a yes or no about a route is never the opposite of what the exact judge says",
+    "an older revision, no scale, an invented field and another question give no facts",
+    "another unit, a move and a turn change no fact but the coordinates",
+    "areas, rooms and lengths are those of exact polygons, in 150 random plans",
+    "the three-room plan of the product, by hand"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug"
+   ],
+   "issue": 224,
+   "status": "ran and passed with the program built, 28 December 2026",
    "remedy": "build it with cargo; the workflow Native does that"
   },
   {
@@ -831,6 +961,26 @@
    "issue": 222,
    "status": "ran and passed with the programs built, 27 December 2026",
    "remedy": "build them with cargo; the workflow Native does that"
+  },
+  {
+   "file": "tests/native/sight.test.ts",
+   "tests": [
+    "a pane of the product is seen through only with a statement that counts, and stays in the way",
+    "a statement about a material holds for its objects, and only for the revision that has it",
+    "who may not see something is not told that a line is free"
+   ],
+   "groups": [],
+   "reasons": [
+    "native/target has no sceno-native; run \"cargo build --locked\" in native/"
+   ],
+   "needs": [
+    "native/target/release/sceno-native, or the one in native/target/debug",
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 388,
+   "status": "ran and passed with everything there, 28 December 2026",
+   "remedy": "build it with \"cargo build --locked\" in native/"
   },
   {
    "file": "tests/orchestration/native-tools.test.ts",
@@ -923,6 +1073,25 @@
    ],
    "issue": 16,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/orchestration/workflow-documents.test.ts",
+   "tests": [
+    "a plan that rests on documents alone is declined",
+    "a planner sees what a document says as a document, behind everything else",
+    "documents never crowd out code, and what does not fit or is broken is counted"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "Bubblewrap that can make its namespaces"
+   ],
+   "issue": 16,
+   "status": "ran and passed with everything there, at 7ff0be33 and pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
@@ -1151,6 +1320,23 @@
    ],
    "issue": 29,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/production/receivers/three.test.ts",
+   "tests": [
+    "800 random node trees: every node and vertex is where three.js puts it"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 29,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
@@ -1526,12 +1712,13 @@
    "tests": [
     "a cruel name in the native facts stays a name",
     "a hidden object is one that does not exist, and a list that hides something says so",
-    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "a rule of the author is a fact with what it needs, and rests on the things it is about",
+    "a rule of the scene enters with its state, and not without the objects that it rests on",
     "everything the scene knows about an object comes as background, and what it does not know is named",
     "facts about another state of the scene void the context",
     "the native scene settles what the scene query cannot, with its witnesses",
     "two programs that disagree about a distance leave none of it",
+    "what a camera frames and what a line meets are facts in metres, and a short line says so",
     "without a witness, a program or a finite number there is no fact"
    ],
    "groups": [],
@@ -1635,6 +1822,22 @@
    ],
    "issue": 21,
    "status": "ran and passed with everything there, at 84933b5 and pin 0c37690, 26 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/graph/dimensions.test.ts",
+   "tests": [
+    "the piece of a graph that Python reads is what the graph says"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 443,
+   "status": "ran and passed with everything there, at pin 0c37690, 29 December 2026",
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
@@ -1782,6 +1985,39 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/scene/query/three.test.ts",
+   "tests": [
+    "positions, distances, frames and beams in random scenes agree with three.js"
+   ],
+   "groups": [],
+   "reasons": [
+    "SCENO_PRODUCT_PATH is not set"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin",
+    "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
+   ],
+   "issue": 25,
+   "status": "ran and passed with everything there, at pin 0c37690, 28 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
+   "file": "tests/scene/timeline/product-trace.test.ts",
+   "tests": [
+    "the product's engine plays the same shows in the same way"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 445,
+   "status": "ran and passed with everything there, at pin 0c37690, 29 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/service/native-chain.test.ts",
    "tests": [
     "a broken limit, changed moves, another revision and a missing question are never signed as a result",
@@ -1804,6 +2040,8 @@
    "tests": [
     "a brief becomes the table that the product asks for, and nothing beside it",
     "a caller who stops waiting ends the run in the service",
+    "a permission that ends during the run gives the product nothing, and the next request does not run",
+    "each answer names the exact request, model and work, and the same request again costs nothing",
     "the product takes a signed proposal, also after the model looked at the scene",
     "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script"
    ],
@@ -1816,7 +2054,7 @@
     "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
    ],
    "issue": 214,
-   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
+   "status": "ran and passed at product commit f8e349a0, 28 December 2026. The pin has no such client",
    "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {

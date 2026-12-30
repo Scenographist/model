@@ -31,7 +31,7 @@ The host must handle scope, process confinement, memory limits, revocation deliv
 
 `EmbedProcess` holds one process for one project and is off until somebody makes one. For each request it
 
-1. asks whether the work is allowed, and only then reads the texts;
+1. checks permission at enqueue, remembers the withdrawal generation and rights epoch, then checks them again before reading the texts;
 2. asks again before anything is sent, and twice before a vector is given out;
 3. refuses the result if rights, epoch or time changed meanwhile, or if the answer is not exactly what was asked for.
 

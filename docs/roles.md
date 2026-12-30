@@ -135,6 +135,7 @@ Regression sets, read while the router was changed, so no evidence for new reque
 - **Native tools:** optional. Their results can be cited like code, and have to stand until the end. See [native tools](native-agents.md).
 - **Retries:** only for reasons that speak of the fix alone. A sealed check, the test or the base ends the run.
 - **Ports:** each gets copies, and its answer is checked for shape. A receipt has to come from the engine and name exactly this patch.
+- **Documents:** sections of documents and settings are evidence of their own kind. They come last, are marked as possibly out of date, and a plan that cites nothing else is declined.
 - **Files:** a patch that changes a file the issue names neither under `paths` nor `tests` ends the run, even if it works.
 - **Memory:** the planner sees what was checked apart from the author's words, and is told of disputed records and wrong documents. It is read once for each run, so a record withdrawn meanwhile can still have been used.
 - **Result:** a patch for a person. Nothing is applied, committed or remembered.
@@ -179,3 +180,10 @@ The tests run it on a synthetic repository with scripted models. Retrieval, sand
 | `independent-review`: replay and challenge of a patch | – | – | read_repo, search_repo, read_receipt, run_tests | shared-text | task; patch-and-base | verdict bound to patch and base | strict-sandbox | testing | independent-reviewer | defects found before a person did |
 | `infrastructure-security`: trust boundaries, isolation and dependencies | – | security | read_repo, search_repo, read_receipt | shared-text | task; pinned-commit | findings | no-execution | – | human | confirmed findings over reported findings |
 | `documentation`: evidence records | – | – | read_repo, search_repo, read_receipt | none | task; receipts | redacted packet | no-execution | independent-review | human | claims with a receipt |
+
+The engineering workflow accepts an optional scope supplied by its control plane.
+It specifies the operation, environment, and exact paths. Inspection can use a
+scoped projection. A patch proposal needs the synthetic worktree environment
+and every requested path in scope. An external change or out-of-scope path goes
+to a person before topic scoring. Issue text can only narrow the route. A route
+still requires the existing role qualification, lease, tool and review checks.

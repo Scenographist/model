@@ -103,7 +103,15 @@ test("the consumer works with a confined process, and a withdrawal ends it", asy
 });
 
 test("sizes and times of real round trips", async (t) => {
-  const embed = new EmbedProcess({ start: () => start(true), account: "a", project: "synthetic", profile: { id: "sceno-hash", revision: "1", sha256: identityHere() }, epoch: () => 4, now: () => 1000 });
+  let peakMemoryBytes = 0;
+  const embed = new EmbedProcess({ start: async () => {
+    const worker = await start(true);
+    return { get problem() { return worker.problem; }, close: () => worker.close(), ask: async input => {
+      const result = await worker.ask(input);
+      peakMemoryBytes = Math.max(peakMemoryBytes, result.response.usage.peakMemoryBytes ?? 0);
+      return result;
+    } };
+  }, account: "a", project: "synthetic", profile: { id: "sceno-hash", revision: "1", sha256: identityHere() }, epoch: () => 4, now: () => 1000 });
   const before = performance.now();
   await embed.embed({ question: "warm", allowed: () => true });
   const rows: Record<string, unknown>[] = [{ start: Math.round(performance.now() - before) }];
@@ -114,8 +122,9 @@ test("sizes and times of real round trips", async (t) => {
     // The first one is computed and the others come out of the cache.
     for (let i = 0; i < 21; i++) { const at = performance.now(); assert.equal((await embed.embed({ projection: () => projection, allowed: () => true })).vectors.size, n); ms.push(performance.now() - at); }
     const warm = ms.slice(1).sort((a, b) => a - b);
-    rows.push({ rows: n, vectorBytes: n * 256, computedMs: +ms[0]!.toFixed(1), reusedMsMiddle: +warm[10]!.toFixed(1), reusedMs95: +warm[18]!.toFixed(1) });
+    rows.push({ rows: n, vectorBytes: n * 256, computedMs: +ms[0]!.toFixed(1), reusedMsMiddle: +warm[9]!.toFixed(1), reusedMs95: +warm[18]!.toFixed(1), peakMemoryBytes });
   }
+  assert.ok(peakMemoryBytes > 0);
   await embed.close();
   t.diagnostic(JSON.stringify(rows));
 });

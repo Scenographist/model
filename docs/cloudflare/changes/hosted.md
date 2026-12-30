@@ -55,6 +55,22 @@ An unknown outcome closes only when the target shows what happened.
 [reconciliation.md](reconciliation.md). It waits as long as the kind of resource
 needs, for a DNS record more than a day.
 
+## What releases and recoveries remember
+
+`ReleaseDocuments.open({ store, project, environment, expect })` keeps development
+releases, recovery cases and known releases on the append-only store of #84, in a
+file of its own. It gives the ports `releases`, `cases` and `knownGood`. The ledger
+knows every write. Only these documents know which case a write belonged to.
+
+- Each saved step is one line with the whole document. After a crash a new process goes on from the last line, looks at an open write first, and never sends it again.
+- After a failed write the store answers `JOURNAL_UNAVAILABLE` to everything until it was opened again, because nobody knows whether the line is there.
+- What was approved cannot change, a step cannot be saved twice, and a case or release that has ended stays as it is.
+- A case is `verified` only with the sealed receipt of what was observed, and a release is a known one only if such a case stands behind it. A word alone is refused, and so is a receipt that does not fit what the case asked for or that comes before all steps were seen.
+- These rules find mistakes and edits by hand. Code of the host that holds the store and makes up a whole history passes them. Whether a change really ran is asked of the ledger.
+- The recorded steps of a release stay as they are. It is `done` only with its own receipt.
+- `unfinished()` lists what has not ended. Look at it after a start and before a shutdown.
+- `retire(before, { clock, ledger })` drops the oldest documents, never within 30 days. It stops at a document that is open, has a change that is unknown in the ledger, belongs to an open incident, is the way back of an open case, or is the newest known release of its service. That one stays even after it has expired, because an incident may need it. So everything after it stays too, until a newer release is verified, also for a service that nobody uses any more. Drop documents before the ledger drops its records.
+
 ## As jobs of the MCP server
 
 `changeJobs(...)` is the adapter that a `JobManager` (#100) needs for these changes.
@@ -62,7 +78,9 @@ An agent calls the tool of the operation, such as `state.configure`, with a plan
 and its approval. The call returns a job at once. A worker of the host carries the
 change out later, through the executor and every check above.
 
-- `carry` names for each kind of target what carries the plan out, such as `applyState`. A kind that is missing is never sent.
+- `carries({ hosted, state, edge, release, recovery, around })` names for each kind of target what carries the plan out. A kind that is missing is never sent.
+- A job of a release or a recovery ends as `done` when its change was seen. That does not say that the release is healthy. Only its case or release says so, after the health checks.
+- Give `ReleaseDocuments.knows` to `EnginePolicy.knows` as well. Then an agent can name a release or a known release of its project, and any other one looks like a wrong handle.
 - The job runs only if the operation and the target that policy allowed are those of the plan.
 - The queue gets its line `sending` after the last check and right before the write. Without that line nothing is sent. A second write of the same job finds the line there, so it is not sent either.
 - What became of a change comes from the ledger, as in [reconciliation.md](reconciliation.md). A lost answer leaves the job `unknown`. After a restart the change is only looked up.

@@ -842,3 +842,47 @@ fn a_chain_of_frames_is_one_frame_after_the_other() {
         assert_eq!(world.mirrors(), chain.iter().filter(|a| a.mirrors()).count() % 2 == 1);
     }
 }
+
+/// Two blocks on top of each other, with faces that are nearly in one plane. All corners are whole numbers up to 2^20,
+/// so the gap between them is one part in a million, and a whole number says whether there is one.
+#[test]
+fn faces_that_are_nearly_in_one_plane_are_told_apart() {
+    const N: i64 = 1 << 20;
+    // The corners below: x is bit 0, z is bit 1, up is bit 2. `lower` lifts the four corners of the upper block's floor.
+    let block = |x: [i64; 2], z: [i64; 2], floor: [i64; 4], top: i64| {
+        let corner = |i: usize| [x[i & 1], z[i >> 1 & 1], if i >> 2 == 1 { top } else { floor[i & 3] }];
+        (0..8).map(corner).collect::<Vec<[i64; 3]>>()
+    };
+    let faces = cuboid([0.0; 3], [1.0; 3]).1;
+    // Whole-number maps: as it is, sheared (its determinant is -2, so it mirrors too), and mirrored. All are exact, and
+    // none makes a gap vanish.
+    type Map = fn([i64; 3]) -> [i64; 3];
+    let maps: [(Map, bool); 3] =
+        [(|p| p, false), (|[x, z, y]| [x + y, z + 2 * y, y + x + z], true), (|[x, z, y]| [z, x, y], true)];
+    let mut seen = [0, 0];
+    // How far each corner of the floor is above the block below, in units of one millionth.
+    for floor in [[1, 1, 1, 1], [1, 2, 3, 1], [1, 1, 1, 2], [-1, 1, 1, 1], [1, 1, -1, 1], [-1; 4], [-2, -1, -1, -1]] {
+        let below = block([0, N], [0, N], [0; 4], N);
+        let above = block([N / 4, N / 2], [N / 4, N / 2], floor.map(|f| N + f), 2 * N);
+        // The floor is made of two triangles, and its lowest place is one of its corners.
+        let crosses = floor.iter().any(|f| *f < 0);
+        for (map, mirrored) in maps {
+            for scale in [-60, -20, 0, 7] {
+                let size = 2f64.powi(scale - 20);
+                let place = |v: &[[i64; 3]]| v.iter().map(|p| map(*p).map(|c| c as f64 * size)).collect::<Vec<P3>>();
+                let mut both = join(&(place(&below), faces.clone()), &(place(&above), faces.clone()));
+                if mirrored {
+                    both = flipped(&both);
+                }
+                let got = Solid::check(mesh(&both), &mut free()).unwrap();
+                match (crosses, got) {
+                    (false, Ok(s)) => assert_eq!(s.topology().components, 2),
+                    (true, Err((_, Defect::SelfIntersection([a, b])))) => assert!(a < 12 && b >= 12, "{a} {b}"),
+                    (_, other) => panic!("{floor:?} at 2^{scale}: {other:?}"),
+                }
+                seen[usize::from(crosses)] += 1;
+            }
+        }
+    }
+    assert_eq!(seen, [36, 48]);
+}

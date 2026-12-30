@@ -97,6 +97,10 @@ Three-room exhibition, revision 7, 0.9 m body, with the real checks:
 
 ## Rights
 
+The reader checks the revisions, records and permission decisions again before
+releasing an answer or choices derived from them. If a route check finishes
+after a permission change, its witness and any affected choices are discarded.
+
 Each record and named thing is asked for with `mayRead`. Facts about a hidden thing are
 hidden with it. If a doorway answer depends on something hidden, it is refused with
 `evidence-withheld`. That does tell the reader that something they may not see matters; the
@@ -121,6 +125,10 @@ current and the reader can see the whole scene. The draft is returned, never run
 
 The facts added later are tested against values worked out by hand in
 `tests/scene/query/facts.test.ts`. An independent review then found faults in the first version; each has a test.
+
+`tests/scene/query/three.test.ts` asks about 300 random scenes, with objects and cameras turned about all three axes,
+and compares with three.js, which nothing in `src/` uses: places on another object's axes, distances, clear gaps, throw, beams and what is in frame.
+All agree. A run with 1,500 scenes agreed too.
 
 Scored apart, and all 13 record locators resolve. The questions, the expected answers and the
 grammar have the same author, so this shows that the code does what was intended. It is not
@@ -148,6 +156,7 @@ accuracy on people's questions.
 ```bash
 SCENO_PRODUCT_PATH=../scenographist npm test -- tests/scene/query/query.test.ts tests/scene/query/integration.test.ts \
   tests/scene/query/facts.test.ts tests/scene/assist/assist.test.ts
+SCENO_PRODUCT_PATH=../scenographist SCENO_PRODUCT_MODULES=../scenographist npm test -- tests/scene/query/three.test.ts
 ```
 
 Revert the commit to roll back. The graph loses its `camera` entity again; nothing

@@ -16,6 +16,10 @@ pub const BOXES_ASK: u32 = 6;
 pub const LAYOUT_SOLVE: u32 = 7;
 pub const LAYOUT_CONFIRM: u32 = 8;
 pub const GLB_READ: u32 = 9;
+/// 10 to 12 are spoken for by #326.
+pub const SCENE_CHANGES: u32 = 13;
+pub const PLAN_FACTS: u32 = 14;
+pub const SCENE_SIGHT: u32 = 15;
 /// Number and name of every operation.
 pub const OPERATIONS: &[(u32, &str)] = &[
     (DESCRIBE, "native.describe"),
@@ -27,6 +31,9 @@ pub const OPERATIONS: &[(u32, &str)] = &[
     (LAYOUT_SOLVE, "layout.solve"),
     (LAYOUT_CONFIRM, "layout.confirm"),
     (GLB_READ, "glb.read"),
+    (SCENE_CHANGES, "scene.changes"),
+    (PLAN_FACTS, "plan.facts"),
+    (SCENE_SIGHT, "scene.sight"),
 ];
 
 /// Sections of a mesh in a request: positions as three `f64` or `f32`, corners as `u32`.
@@ -126,9 +133,12 @@ fn run(f: &Frame, limits: &Limits, work: &mut Work) -> Result<Vec<Section>> {
         }
         LAYOUT_SOLVE => crate::layout::solve(f, limits, work),
         LAYOUT_CONFIRM => crate::layout::confirm(f, limits, work),
+        PLAN_FACTS => crate::layout::facts(f, limits, work),
         GLB_READ => crate::glb::read(f, limits, work),
         BOXES_ASK => crate::boxes::ask(f, limits, work),
         SCENE_ASK => crate::scene::ask(f, limits, work),
+        SCENE_CHANGES => crate::scene::changes(f, limits, work),
+        SCENE_SIGHT => crate::scene::sight(f, limits, work),
         n => Err(Error::new(Code::Unsupported, format!("there is no operation {n}"))),
     }
 }

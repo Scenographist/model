@@ -1,0 +1,26 @@
+{
+  "schema": "sceno.ml.dimensional-development/v1",
+  "split": "public-development",
+  "budget": {"wallMs": 5000, "toolCalls": 4},
+  "observations": {
+    "1D": {"occurrence": "gallery-leg-2", "stationMm": 2400},
+    "2D": {"axes": "east-north", "planMm": [1500, 2400]},
+    "3D": {"frame": "site-world", "worldMm": [9800, 20600, 900], "renderGeometryMm": [9800, 20600, 900]},
+    "4D": {"clock": "cue-master", "startSeconds": [1001, 24], "endSeconds": [335, 8]},
+    "5D": {"scenario": "quiet-visit", "cost": {"currency": "USD", "minor": 120}, "sensory": {"unit": "mdB", "level": 41000}}
+  },
+  "faults": [
+    {"name": "wrong-unit", "layer": "2D", "field": "planMm", "value": [15, 24]},
+    {"name": "mirrored-coordinate", "layer": "2D", "field": "planMm", "value": [-1500, 2400]},
+    {"name": "parent-transform-twice", "layer": "3D", "field": "worldMm", "value": [-10600, 29800, 900]},
+    {"name": "cue-rounded-early", "layer": "4D", "field": "startSeconds", "value": [42, 1]},
+    {"name": "swapped-route-occurrence", "layer": "1D", "field": "occurrence", "value": "gallery-leg-1"},
+    {"name": "altered-renderer-geometry", "layer": "3D", "field": "renderGeometryMm", "value": [9800, 20600, 990]},
+    {"name": "5d-cost-sensory-mix", "layer": "5D", "field": "cost", "value": {"unit": "mdB", "level": 41000}}
+  ],
+  "sequences": [
+    {"name": "gallery-route-to-quiet-visit", "lineage": "synthetic-gallery"},
+    {"name": "stage-to-film", "lineage": "synthetic-stage"}
+  ],
+  "professionalReview": {"requiredPerDiscipline": 2, "recorded": 0}
+}

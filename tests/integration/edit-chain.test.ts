@@ -177,7 +177,7 @@ test('what changes on the way ends in a refusal with a code, and nothing is show
   await ask('a permission that goes before the preview', 'preview', 'not-permitted', (p) => ({ beforePreview: () => { p.permission = null; } }));
   await ask('a distance that nobody has set', 'plan', 'unknown-requirement', () => ({ metres: null, wish: 3 }));
   // It may slide 3 m, so 9 m are out of reach. The solver proves that only for two fixed things, and says no more than it knows.
-  await ask('a distance that no layout can have', 'plan', 'search-exhausted', () => ({ metres: 9 }));
+  await ask('a distance that no layout can have', 'plan', 'proved-infeasible', () => ({ metres: 9 }));
   await ask('operations that the model changed', 'answer', 'EDIT_CHANGED', () => ({ model: moved(-0.3) }));
   await ask('a harmless change is one too', 'answer', 'EDIT_CHANGED', () => ({ model: moved(0.1) }));
   await ask('another object', 'answer', 'EDIT_CHANGED', () => ({ model: (s) => ({ ...s, ops: s.ops.map((o) => ({ ...o, id: 'plinth-a' })) }) }));
@@ -185,6 +185,21 @@ test('what changes on the way ends in a refusal with a code, and nothing is show
   await ask('one byte of the answer', 'answer', 'SIGNATURE_REFUSED', () => ({ tamper: (b) => b.replace('"completed"', '"Completed"') }));
   await ask('a caller that takes real models only', 'answer', 'EVIDENCE_KIND', () => ({ accepts: 'model' }));
   assert.deepEqual(found, wanted);
+});
+
+test('an answer whose edit stands beside a cue is no plan, because applying it would lose the cue', needs, async () => {
+  const real = await start(), says = (change: (plan: Record<string, unknown>) => void): NativeWorker => ({
+    ask: async (q: Parameters<NativeWorker['ask']>[0]) => {
+      const out = await real.ask(q), { sha256: _, ...plan } = JSON.parse(out.response.output!.text) as Record<string, unknown>;
+      change(plan);
+      return { ...out, response: { ...out.response, output: { ...out.response.output!, text: JSON.stringify({ ...plan, sha256: digestOf(plan) }) } } };
+    },
+  }) as unknown as NativeWorker;
+  const at = async (change: (plan: Record<string, unknown>) => void) => { const p = new Product(), o = await run(p, { worker: says(change) }); return 'refused' in o ? `${o.at} ${o.refused} ${p.shown.length}` : 'a preview'; };
+  assert.equal(await at(() => undefined), 'a preview');
+  assert.equal(await at((plan) => { plan['cues'] = [{ cueId: 'dusk', fromTick: 0, toTick: 9 }]; }), 'plan PLAN_INVALID 0');
+  assert.equal(await at((plan) => { plan['handoff'] = { action: 'set-cue-times-by-hand' }; }), 'plan PLAN_INVALID 0');
+  assert.equal(await at((plan) => { delete plan['handoff']; }), 'plan PLAN_INVALID 0');
 });
 
 test('a planner that is stopped gives no plan, and a new one gives the same plan as before', needs, async () => {

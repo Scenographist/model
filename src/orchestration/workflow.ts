@@ -8,12 +8,12 @@ import type { MemoryRecord } from '../memory/records.ts';
 import { deepFreeze, HEX40, recordDigest, sha256 } from '../policy/index.ts';
 import type { Checked } from './native-tools.ts';
 import { route } from './specialists.ts';
-import type { Decline, EvidenceKind } from './specialists.ts';
+import type { Decline, EvidenceKind, RoutingScope } from './specialists.ts';
 
 export const RUN_SCHEMA = 'sceno.model.workflow-run/v1';
 
 export interface Issue { readonly id: string; readonly text: string; readonly baseSha: string; /** The source files a patch may change. */ readonly paths: readonly string[]; /** The test files it may add or change. Any other file ends the run. */ readonly tests: readonly string[]; readonly component: string }
-export interface Evidence { readonly id: string; readonly kind: 'code' | 'memory' | 'research' | 'check'; readonly text: string; readonly source: string }
+export interface Evidence { readonly id: string; readonly kind: 'code' | 'memory' | 'research' | 'document' | 'check'; readonly text: string; readonly source: string }
 export interface Plan { readonly approach: string; /** Evidence the approach rests on. */ readonly cites: readonly string[]; readonly testPatch: Buffer; readonly expectedFailures: readonly string[] }
 /** What a model spent. Null when it cannot say, which is never counted as nothing. */
 export interface Spent { readonly inputTokens: number; readonly outputTokens: number }
@@ -23,6 +23,8 @@ type Work = Pick<Submission, 'taskId' | 'baseSha' | 'testPatch' | 'fixPatch' | '
 /** Everything the workflow can reach. No port writes to a repository, a network or the memory. */
 export interface Ports {
   readonly clock: Clock;
+  /** Optional operation and paths authenticated by the control plane for this run. */
+  readonly routingScope?: RoutingScope;
   /** Anything but `false` stops the run. */
   readonly stopped: () => unknown;
   /** Kinds of evidence that the control plane, not the issue, vouches for. */
@@ -39,6 +41,8 @@ export interface Ports {
   /** `rejected` holds reasons of earlier attempts, never what a sealed check saw. */
   readonly repair: (input: { readonly issue: Issue; readonly evidence: readonly Evidence[]; readonly plan: Plan; readonly rejected: readonly string[] }, signal: AbortSignal) => Promise<Told<Buffer | null>>;
   readonly engineering: { submit(work: Work): Promise<{ readonly receipt: EngineeringReceipt; readonly patch: Buffer | null }>; issued(digest: string): boolean };
+  /** Sections of the product's own documents, workflows and settings at the base commit. Optional: without it a run has none. */
+  readonly documents?: (question: string) => readonly { readonly text: string; readonly source: string }[];
 }
 
 export interface Limits {
@@ -86,6 +90,7 @@ const patch = z.instanceof(Buffer).refine((b) => b.length <= 256 * 1024).transfo
 const PLAN = z.object({ approach: text(4_000), cites: z.array(text(20)).max(100), testPatch: patch, expectedFailures: z.array(text(200)).max(100) });
 const FIX = patch.refine((b) => b.length > 0);
 const PAPER = z.object({ text: text(100_000), source: text(1_000) }), PAPERS = z.array(z.unknown());
+const MOST_PAGES = 10;
 const count = z.number().int().nonnegative().max(1e12), SPENT = z.object({ inputTokens: count, outputTokens: count });
 const ANSWER = z.union([
   z.object({ status: z.literal('refused'), reason: text(100) }),
@@ -160,7 +165,7 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
   };
   const issued = (digest: string): Checked | null => { try { return ports.checks?.issued(digest) ?? null; } catch { return null; } };
   const choose = (evidence: readonly EvidenceKind[]) => {
-    const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence });
+    const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence }, ports.routingScope);
     if (r.outcome === 'person') throw new End('declined', r.reason satisfies Decline);
     return r;
   };
@@ -198,6 +203,10 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     for (const c of native) found.push({ kind: 'check', check: c, text: `${c.receipt.kind === 'simulated' ? 'SIMULATED, nothing was measured. ' : ''}Shows ${c.establishes}.\n${JSON.stringify(c.output)}`, source: `${c.receipt.tool}@${c.receipt.build}` });
     // One bad entry is left out. It does not cost the run.
     for (const p of papers.slice(0, 200).map((x) => PAPER.safeParse(x))) if (p.success) found.push({ kind: 'research', ...p.data }); else leftOut++;
+    const pages = ports.documents ? await call('retrieve', () => ports.documents!(issue.text), (v) => PAPERS.parse(v)) : [];
+    // Last, so that a long document never crowds out code. It says what somebody wrote and not what the code does.
+    for (const p of pages.slice(0, MOST_PAGES).map((x) => PAPER.safeParse(x))) if (p.success) found.push({ kind: 'document', text: `a document or settings file says, which may be out of date:\n${p.data.text}`, source: p.data.source }); else leftOut++;
+    leftOut += Math.max(0, pages.length - MOST_PAGES);
     leftOut += Math.max(0, papers.length - 200);
     for (const { check: c, ...e } of found) {
       const size = Buffer.byteLength(e.text) + Buffer.byteLength(e.source);

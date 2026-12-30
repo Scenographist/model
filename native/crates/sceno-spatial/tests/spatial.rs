@@ -354,7 +354,7 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
         cues: vec![],
         rules: vec![],
     };
-    let s = Scene::build(input, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let s = Scene::build(input.clone(), &Limits::MAX, &mut Work::unbounded()).unwrap();
     let x = SceneIndex::of(&s, &Limits::MAX, &mut Work::unbounded()).unwrap();
     let line = |layers| {
         let q = Question::along([-9.0, 0.0, 0.0], [20.0, 0.0, 0.0], 9, Filter { layers, except: None }).unwrap();
@@ -363,6 +363,27 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
     assert_eq!(line(u32::MAX), ["a", "c", "d"]);
     assert_eq!(line(SceneIndex::SHOWN), ["a", "c"]);
     assert_eq!(line(SceneIndex::HIDDEN), ["d"]);
+    // Light goes through a clear one. Whoever walks there still runs into it, also at a pane (#388).
+    use sceno_scene::{About, Basis, Line, Optics, Statement, Verdict};
+    let clear = |id: &str| Statement {
+        about: About::Object(id.into()),
+        optics: Optics::Clear,
+        basis: Basis::Measured,
+        record: "a test".into(),
+    };
+    let pane = Object { size: Some([0.01, 1.0, 1.0]), ..object("pane", 3.0, true) };
+    let glass = SceneInput { partial: false, objects: vec![pane, object("block", 6.0, true)], ..input };
+    let glass = Scene::build(glass, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let y = SceneIndex::of(&glass, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let way = Line { from: [0.0; 3], to: [9.0, 0.0, 0.0], ends: vec![] };
+    let (key, view) = (glass.key(), glass.view());
+    let said = [clear("pane"), clear("block")];
+    let seen = glass.sight(key, view, &said, &[way], &Limits::MAX, &mut Work::unbounded()).unwrap();
+    assert_eq!(seen[0].verdict, Verdict::Visible);
+    let body = Aabb::new([-0.3; 3], [0.3; 3]).unwrap();
+    let hit = ask(y.boxes(), Question::clear_way(body, [9.0, 0.0, 0.0], 0.0, 9, Filter::ALL).unwrap());
+    let names: Vec<_> = hit.iter().map(|f| glass.objects()[y.object(f.item) as usize].id.as_str()).collect();
+    assert_eq!(names, ["pane", "block"]);
     // The middle of an object ends at 10 km. Its box sticks out, and is found there.
     let edge = SceneInput {
         key: stamp(1).key,
@@ -451,4 +472,45 @@ fn the_border_of_the_range_is_allowed() {
     for (motion, want) in [([f64::NAN, 0.0, 0.0], Code::NonFinite), ([-2.1 * e, 0.0, 0.0], Code::OutOfBounds)] {
         assert_eq!(code(Question::clear_way(edge, motion, 0.5, 1, Filter::ALL)), want);
     }
+}
+
+/// Taking things away one after another: nothing that is gone is found again, and all that is left still is.
+#[test]
+fn what_was_removed_is_never_found_again() {
+    let mut r = Rng(20);
+    let (mut found, mut gone) = (0, 0);
+    for round in 0..60 {
+        let kind = round % 4;
+        let mut left: Vec<(u32, Aabb, u32)> = (0..40).map(|name| (name, r.small(kind), r.below(8) as u32)).collect();
+        let of = |left: &[(u32, Aabb, u32)]| -> (Vec<Aabb>, Vec<u32>) { left.iter().map(|x| (x.1, x.2)).unzip() };
+        let mut revision = 1;
+        let index = |left: &[(u32, Aabb, u32)], revision| {
+            let (boxes, layers) = of(left);
+            BoxIndex::build(boxes, layers, stamp(revision), &Limits::MAX, &mut Work::unbounded()).unwrap()
+        };
+        let mut x = index(&left, revision);
+        while !left.is_empty() {
+            let (name, was, layer) = left.remove(r.below(left.len() as u64) as usize);
+            let (boxes, layers) = of(&left);
+            // An index cannot lose a box by itself, and the old one does not answer for the new revision.
+            assert!(x.clone().refit(boxes.clone(), stamp(revision + 1), &mut Work::unbounded()).is_err());
+            revision += 1;
+            let there = Question::Overlap { with: was, filter: Filter::ALL };
+            let old = x.ask(&stamp(revision), &[there], &Limits::MAX, &mut Work::unbounded());
+            assert_eq!(code(old), Code::Stale);
+            let next = index(&left, revision);
+            assert!(next.content() != x.content());
+            for q in questions(&mut r, kind, 40).into_iter().chain([there]) {
+                let got = ask(&next, q);
+                assert_eq!(got, brute(&boxes, &layers, &q), "round {round}, without {name}: {q:?}");
+                assert!(got.iter().all(|f| left[f.item as usize].0 != name));
+                found += got.len();
+            }
+            // Before, it was there.
+            gone += usize::from(layer != 0 && ask(&x, there).iter().any(|f| x.boxes()[f.item as usize] == was));
+            x = next;
+        }
+        assert!(x.is_empty());
+    }
+    assert!(found > 5_000 && gone > 1_500, "{found} found, {gone} gone");
 }

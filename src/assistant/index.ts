@@ -10,9 +10,10 @@
 import type { SourceSpan, SymbolIndex } from "../index/index.ts";
 import { digestOf, Refusal } from "../product/index.ts";
 import { Gatherer, type EvidenceBudget, type Excerpt } from "./evidence.ts";
-import { RUNTIME_STATE, unanswerable } from "./question.ts";
+import { unanswerable } from "./question.ts";
 import type { InferencePort, RetrievalPort } from "./ports.ts";
 
+export { documentsFrom, type Page } from "./documents.ts";
 export { exactSources } from "./exact-sources.ts";
 export { unanswerable, type Unanswerable } from "./question.ts";
 export { namesIn, type EvidenceBudget, type Excerpt } from "./evidence.ts";
@@ -72,8 +73,17 @@ const BUDGET_CODES = new Set(["CONTEXT_EXCEEDED", "OUTPUT_TRUNCATED", "WALL_BUDG
 /** Names and numbers a sentence states as fact: they have to be somewhere in what it cites. */
 const specifics = (text: string) => [...text.matchAll(/`([^`]+)`|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+|\b\w*[a-z][A-Z]\w*\b|\b\d+(?:\.\d+)?\b/g)].map((m) => m[1] ?? m[0]);
 
+function shownBy(text: string, source: string): boolean {
+  const words = new Set(source.split(/[^\w$]+/));
+  return specifics(text).every((s) => s.split(/[^\w$]+/).every((part) => part === "" || words.has(part)));
+}
+
+const citedText = (index: SymbolIndex, citations: readonly Citation[]): string => citations.map((c) => `${c.span.path}\n${index.resolveSpan(c.span)}`).join("\n");
+
 function judge(claim: Proposed["claims"][number], excerpts: ReadonlyMap<string, Excerpt>, index: SymbolIndex): Claim | { reason: string } {
-  if (RUNTIME_STATE.test(claim.text)) return { reason: "states what is deployed or running" };
+  const unsupported = unanswerable(claim.text);
+  if (unsupported === "needs-runtime-evidence") return { reason: "states what is deployed or running" };
+  if (unsupported !== null) return { reason: "instructs the answerer" };
   if (!claim.citations.length) return { reason: "no citation" };
   const citations: Citation[] = [];
   for (const c of claim.citations) {
@@ -86,11 +96,9 @@ function judge(claim: Proposed["claims"][number], excerpts: ReadonlyMap<string, 
     try { index.verifyQuote(span, c.quote); } catch (error) { if (!(error instanceof Refusal)) throw error; return { reason: "the quote is not on the cited lines" }; }
     citations.push({ span, quote: c.quote });
   }
-  const shown = citations.map((c) => `${c.span.path}\n${index.resolveSpan(c.span)}`).join("\n");
   // The declaration around a quote names what the quote is part of.
   const around = claim.citations.map((c) => excerpts.get(c.excerpt)!.text.split("\n", 1)[0]).join("\n");
-  const words = new Set(`${shown}\n${around}`.split(/[^\w$]+/));
-  if (specifics(claim.text).some((s) => !s.split(/[^\w$]+/).every((part) => part === "" || words.has(part)))) return { reason: "names something its citations do not show" };
+  if (!shownBy(claim.text, `${citedText(index, citations)}\n${around}`)) return { reason: "names something its citations do not show" };
   return { text: claim.text, citations };
 }
 
@@ -138,13 +146,20 @@ export async function ask({ index, retrieval, inference }: Assistant, request: R
 
   const contradictions: Contradiction[] = [];
   for (const c of proposed.contradictions) {
-    const sides = c.claims.map((i) => judged[i]);
-    if (sides.every((s): s is Claim => s !== undefined && "text" in s)) contradictions.push({ text: c.text, sources: sides.flatMap((s) => s.citations.map((x) => x.span)) });
-    else uncertainty.push("a reported contradiction was dropped because one side had no valid citation");
+    const sides = [...new Set(c.claims)].map((i) => judged[i]);
+    if (sides.length > 1 && sides.every((s): s is Claim => s !== undefined && "text" in s)) {
+      const citations = sides.flatMap((s) => s.citations);
+      if (unanswerable(c.text) === null && shownBy(c.text, citedText(index, citations))) {
+        contradictions.push({ text: c.text, sources: citations.map((x) => x.span) });
+        continue;
+      }
+    }
+    uncertainty.push("a reported contradiction was dropped because its description or sides lacked valid static evidence");
   }
   const disputed = excerpts.filter((e) => e.disputed && used.has(e.id));
   if (disputed.length) contradictions.push({ text: "retrieval holds opposing versions of a cited source", sources: disputed.map((e) => e.span) });
   if (rejectedClaims.length) uncertainty.push(`${rejectedClaims.length} proposed claim(s) had no valid citation and were left out`);
-  uncertainty.push(...proposed.uncertainty.map((u) => `from the model, unverified: ${u}`), "each quote was found at its lines; whether it proves the sentence was not checked");
+  const evidence = citedText(index, claims.flatMap((c) => c.citations));
+  uncertainty.push(...proposed.uncertainty.filter((u) => unanswerable(u) === null && shownBy(u, evidence)).map((u) => `from the model, unverified: ${u}`), "each quote was found at its lines; whether it proves the sentence was not checked");
   return { ...common(), status: "answered", claims, contradictions, rejectedClaims };
 }

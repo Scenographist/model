@@ -113,6 +113,56 @@ impl Polygon {
         let (min, max) = hull(&points);
         Polygon { points, pieces: self.pieces.clone(), min, max }
     }
+    /// The least way by which one of two polygons has to move until they no longer overlap: 0 if they do not. It is exact
+    /// up to rounding if both are convex, because the shortest way out is square to a side of one of them. Otherwise 0.
+    pub fn depth(&self, o: &Polygon) -> f64 {
+        if !self.is_convex() || !o.is_convex() || !self.overlaps(o) {
+            return 0.0;
+        }
+        let across = |sides: &Polygon, other: &Polygon| {
+            let out = |(a, b): (P2, P2)| {
+                let l = distance(a, b);
+                // Out of a polygon whose corners run anticlockwise is to the right.
+                let n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
+                other
+                    .points
+                    .iter()
+                    .map(|p| (a[0] - p[0]) * n[0] + (a[1] - p[1]) * n[1])
+                    .fold(f64::NEG_INFINITY, f64::max)
+            };
+            sides.edges().map(out).fold(f64::INFINITY, f64::min)
+        };
+        across(self, o).min(across(o, self)).max(0.0)
+    }
+    /// What every copy of a convex polygon has in common that is moved by at most `by`: each side goes in by that much.
+    /// Nothing if it is not convex, or if a side would be gone. In that case something can still be left in common.
+    pub fn core(&self, by: f64) -> Option<Polygon> {
+        if !self.is_convex() || !(by >= 0.0 && by.is_finite()) {
+            return None;
+        }
+        let v = &self.points;
+        let n = v.len();
+        // Corners run anticlockwise, so the inside is to the left.
+        let inward: Vec<P2> = self
+            .edges()
+            .map(|(a, b)| {
+                let l = distance(a, b);
+                [(a[1] - b[1]) / l, (b[0] - a[0]) / l]
+            })
+            .collect();
+        let points: Vec<P2> = (0..n)
+            .map(|i| {
+                let (p, q) = (inward[(i + n - 1) % n], inward[i]);
+                let t = by / (1.0 + p[0] * q[0] + p[1] * q[1]);
+                [v[i][0] + t * (p[0] + q[0]), v[i][1] + t * (p[1] + q[1])]
+            })
+            .collect();
+        let kept = (0..n).all(|i| {
+            let j = (i + 1) % n;
+            (0..2).map(|k| (points[j][k] - points[i][k]) * (v[j][k] - v[i][k])).sum::<f64>() > 0.0
+        });
+        if kept { Polygon::new(points, "what is left").ok() } else { None }
+    }
     pub fn edges(&self) -> impl Iterator<Item = (P2, P2)> + '_ {
         let n = self.points.len();
         (0..n).map(move |i| (self.points[i], self.points[(i + 1) % n]))

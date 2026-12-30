@@ -16,7 +16,7 @@ If two versions of a claim disagree, both are returned and marked, even past the
 
 ## Caches
 
-The key covers corpus, project, principal, commit, purpose, revocation epoch, the set of allowed chunks, embedding version, reranker version and the arms in use. A new epoch empties every cache. A cached answer is still authorised again before it is returned.
+The key covers corpus, project, principal, commit, purpose, revocation epoch, the set of allowed chunks, embedding version, reranker version and the arms in use. A new epoch empties every cache. Before releasing a new or cached answer, the engine rechecks all records admitted to ranking and visible dispute resolution, including records omitted from the final hits. The optional encoder and reranker must still be admitted, and the rerank shortlist is checked immediately before calling the reranker.
 
 ## Models stay off
 
@@ -160,6 +160,40 @@ The verdict looks only at chunks this caller may read. The assistant (#14) refus
 - "Refused" stands for the worst case: a reader that answers whenever it may. No model was run, so the share of unsupported answers from a real one isn't known.
 - A review later led to small fixes in the gate. A second run on this set gave the same numbers except for times, but the set was no longer unseen.
 - One agent wrote and labelled the final set. It had seen that architecture was a weak spot. The set is now used, and the next change needs a new one.
+
+## Documents, workflows and settings
+
+`sectionRecords` ([symbol index](symbol-index.md#files-without-declarations)) and `sectionChunks` make them searchable, section by section. **A query gets a section only with `filter: { kind: "section" }`.** Without it nothing changes: sections aren't ranked, move no score and never stand beside code. A section says what somebody wrote. It is no proof of what the code does.
+
+- `documentsFrom` (`src/assistant/documents.ts`) gives a question its pages, each with lines and commit. It returns none when the support is `weak`, when the question asks for live state, or when Git holds other text there.
+- An engineering run takes them through the optional port `documents`, as evidence of its own kind and last in line. A plan that cites documents alone is declined. The assistant itself still cites code only.
+- Admission has no kind for a section. With the real reader each one is refused, as a claim is.
+
+### Measured on documents
+
+Two separate agents wrote 80 questions each from the product at the pin: 55 with an answer, 25 without. Neither saw the search. Each set was committed before its first run, and so was the rule (`scripts/measure-sections.ts`). 3,290 sections of 405 files:
+
+| | First set, word search | First set, `code` | Second set, word search | Second set, `code` |
+| --- | ---: | ---: | ---: | ---: |
+| Recall@5 | 0.18 | **0.44** | 0.22 | **0.56** |
+| Recall@10 | 0.20 | 0.56 | 0.22 | 0.66 |
+| Recall@5 after refusals | 0.18 | 0.35 | 0.20 | 0.51 |
+| With an answer, refused | 13 of 55 | 9 of 55 | 11 of 55 | 9 of 55 |
+| Without an answer, refused | 15 of 25 | 16 of 25 | 12 of 25 | 17 of 25 |
+| Citations with other text than the cited lines | 0 of 452 | 0 of 1,540 | 0 of 405 | 0 of 1,540 |
+
+**It fails the rule**, as the code search does: it declines 33 of 50 questions without an answer, and 80% were required. So nothing turns it on. The other four conditions are met. p95 is 21 ms.
+
+Two ideas were tried and dropped:
+
+- **Documents as a way to code.** A section that fits a question often names the code. Following those names to rank declarations, in ten settings on the 153 used questions with an answer, lowered recall@5 from 0.55 to between 0.40 and 0.55. The questions came from the code, not from documents.
+- **The first lines of a file as a help for its sections.** On the first set that raised recall@5 to 0.49. On the second it lowered it from 0.56 to 0.49 (at `ed5eed63`), so it was taken out by the rule written before that run.
+
+Both sets are used now. The next change needs a new one.
+
+```bash
+node bin/run.mjs scripts/measure-sections.ts ../scenographist tests/retrieval/section-questions.second.json
+```
 
 ## Policy and admission
 

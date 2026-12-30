@@ -1,0 +1,203 @@
+{
+ "schema": "scenographist.timeline/v1",
+ "score": {
+  "version": 1,
+  "frameRate": {
+   "num": 25,
+   "den": 1
+  },
+  "durationTicks": 42336000000,
+  "loop": null,
+  "tracks": [
+   {
+    "id": "screen",
+    "target": {
+     "kind": "object",
+     "id": "partition"
+    },
+    "param": "visible",
+    "base": 1
+   },
+   {
+    "id": "slide",
+    "target": {
+     "kind": "object",
+     "id": "plinth"
+    },
+    "param": "move-x",
+    "base": 0
+   },
+   {
+    "id": "lamp",
+    "target": {
+     "kind": "light",
+     "id": "spot"
+    },
+    "param": "intensity",
+    "base": 0.2
+   },
+   {
+    "id": "hum",
+    "target": {
+     "kind": "zone",
+     "id": "hall"
+    },
+    "param": "gain",
+    "base": 0
+   }
+  ],
+  "cues": [
+   {
+    "id": "dim",
+    "order": 0,
+    "trigger": {
+     "type": "time",
+     "at": 2822400000
+    },
+    "changes": [
+     {
+      "trackId": "lamp",
+      "curve": "linear",
+      "points": [
+       {
+        "at": 2822400000,
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "flash",
+    "order": 0,
+    "trigger": {
+     "type": "time",
+     "at": 8467200000
+    },
+    "changes": [
+     {
+      "trackId": "lamp",
+      "curve": "step",
+      "points": [
+       {
+        "at": 0,
+        "value": 0
+       },
+       {
+        "at": 705600000,
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "reveal",
+    "order": 0,
+    "trigger": {
+     "type": "zone-entry",
+     "zoneId": "inner",
+     "after": 0,
+     "rearm": "once"
+    },
+    "changes": [
+     {
+      "trackId": "screen",
+      "curve": "step",
+      "points": [
+       {
+        "at": 0,
+        "value": 0
+       }
+      ]
+     },
+     {
+      "trackId": "slide",
+      "curve": "linear",
+      "points": [
+       {
+        "at": 1411200000,
+        "value": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "step",
+    "order": 1,
+    "trigger": {
+     "type": "zone-entry",
+     "zoneId": "inner",
+     "after": 0,
+     "rearm": "every-entry"
+    },
+    "changes": [
+     {
+      "trackId": "hum",
+      "curve": "linear",
+      "points": [
+       {
+        "at": 0,
+        "value": 0.5
+       },
+       {
+        "at": 705600000,
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "finale",
+    "order": 0,
+    "trigger": {
+     "type": "manual",
+     "at": 28224000000
+    },
+    "changes": [
+     {
+      "trackId": "lamp",
+      "curve": "linear",
+      "points": [
+       {
+        "at": 3528000000,
+        "value": 0
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "follows": [
+  {
+   "id": "chime",
+   "order": 0,
+   "after": {
+    "cueId": "reveal",
+    "delay": 1411200000
+   },
+   "changes": [
+    {
+     "trackId": "hum",
+     "curve": "linear",
+     "points": [
+      {
+       "at": 705600000,
+       "value": 1
+      },
+      {
+       "at": 2116800000,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "most": {
+  "step": 2
+ }
+}

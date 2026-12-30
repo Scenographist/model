@@ -10,7 +10,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve as absolute } from "node:path";
-import type { GitObjectReader } from "../product/index.ts";
+import type { GitObjectReader, TreeEntry } from "../product/index.ts";
 import { Refusal } from "../product/index.ts";
 import { headerOf, MAX_RECORD_TEXT, noteAbove, type RetrievalSymbol } from "./retrieval-records.ts";
 import { foundIn, SCRIPT } from "./script-texts.ts";
@@ -18,8 +18,14 @@ import type { SourceSpan } from "./index.ts";
 
 export const NATIVE_CONTRACT = "scenographist-model.native-index/v1";
 /** The crate has the same limit and checks it again. */
-const MAX_FILE_BYTES = 1024 * 1024, MAX_REPLY = 64 * 1024 * 1024, PAGE = 5_000;
+export const MAX_NATIVE_SOURCE_BYTES = 1024 * 1024;
+const MAX_REPLY = 64 * 1024 * 1024, PAGE = 5_000;
 const EXTENSION = /\/?[^/]+\.(?:pyi?|rs|sql|wgsl|wesl|glsl|vert|frag|comp|geom|tesc|tese|c|h|cc|cpp|cxx|hpp|hh|json|toml|ya?ml)$/;
+
+/** Eligible tracked inputs, including files whose size will be recorded as too large. */
+export function nativeSourceFiles(entries: readonly TreeEntry[], scripts = false): TreeEntry[] {
+  return entries.filter((e) => e.type === "blob" && e.mode !== "120000" && (EXTENSION.test(e.path) || (scripts && SCRIPT.test(e.path))));
+}
 
 export interface NativeSymbol {
   /** The same at every commit while path, language, name, kind and order stay the same. */
@@ -169,14 +175,14 @@ export class NativeIndex {
   /** `scripts` adds TypeScript and JavaScript, only for the queries and paths in their strings. No declaration comes from there. */
   static async open(process: NativeIndexProcess, reader: GitObjectReader, scope: NativeScope, { scripts = false }: { scripts?: boolean } = {}): Promise<NativeIndex> {
     const epoch = scope.epoch(), { project, principal } = scope;
-    const files = reader.entries.filter((e) => e.type === "blob" && e.mode !== "120000" && (EXTENSION.test(e.path) || (scripts && SCRIPT.test(e.path)))).map(({ path, blob, bytes }) => ({ path, blob, bytes })).filter(({ path, blob }) => scope.allowed({ path, blob }) === true);
+    const files = nativeSourceFiles(reader.entries, scripts).filter(({ path, blob }) => scope.allowed({ path, blob }) === true);
     const entries = files.map(({ path, blob }) => ({ path, blob }));
     const { need } = await process.ask({ op: "need", project, epoch, files: entries }) as { need: number[] };
-    const wanted = need.map((i) => files[i]!), small = wanted.filter((f) => (f.bytes ?? 0) <= MAX_FILE_BYTES);
+    const wanted = need.map((i) => files[i]!), small = wanted.filter((f) => (f.bytes ?? 0) <= MAX_NATIVE_SOURCE_BYTES);
     reader.prefetch(small.map((f) => f.path));
     for (const f of wanted) {
       const head = { project, epoch, path: f.path, blob: f.blob };
-      if ((f.bytes ?? 0) > MAX_FILE_BYTES) { await process.ask({ op: "skip", ...head, size: f.bytes }); continue; }
+      if ((f.bytes ?? 0) > MAX_NATIVE_SOURCE_BYTES) { await process.ask({ op: "skip", ...head, size: f.bytes }); continue; }
       const bytes = reader.read(f.path);
       if (SCRIPT.test(f.path)) await process.ask({ op: "put-found", ...head, ...foundIn(f.path, bytes), bytes: bytes.length }, bytes);
       else await process.ask({ op: "put", ...head, bytes: bytes.length }, bytes);

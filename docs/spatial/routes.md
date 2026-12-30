@@ -100,6 +100,25 @@ lattice found with 5 cm to spare was found.
 - Recast/Detour was not run.
 - Fixtures are synthetic. Nothing here shows that a venue is safe or accessible.
 
+## Incomplete measurements
+
+The hand-derived route in `tests/spatial/routes/acceptance.test.ts` crosses a 2 m opening with a 0.9 m body. The eye is 1.6 m high. Each row changes one source of evidence.
+
+| Fixture | Connectivity | Clearance | Visibility |
+|---|---|---|---|
+| Measured opening and clear path | yes | yes | yes |
+| Missing scale | unknown | unknown | unknown |
+| Obstruction with no base or top height | yes | unknown | unknown |
+| Obstruction with its base at 1 m and unknown top | yes | no | unknown |
+| Missing observer height | yes | yes | unknown |
+| Unmeasured opening | yes | unknown | unknown |
+| Eye ray along the top of a physically blocking screen | yes | no | unknown |
+| Opaque screen beyond an unmeasured opening | yes | no | no |
+
+The known 1 m base is inside the 1.8 m body's vertical span. Any positive thickness from that base intersects the body when the route passes through the screen's footprint. The screen's unknown top can still be below the 1.6 m eye ray. The known opaque screen blocks the last ray in either state of the unmeasured opening. All definitive metric results in the table require a declared scale.
+
+Supply `null` for the observer's y coordinate when its height is missing. Visibility returns `UNKNOWN_HEIGHT` for the observer, with no witness. The same report can retain its travel answers. Nonfinite coordinates still fail validation. Layout constraints and raw native rays require a complete 3D coordinate.
+
 ## Roll back
 
 Revert the commit. Nothing outside `src/spatial/routes`, its tests and this page changes.
