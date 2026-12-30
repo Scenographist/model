@@ -33,7 +33,7 @@ const brief = (log: readonly Entry[]): string[] => log.map((e) => `${e.stage} ${
 
 test('the stages in the repository are valid, and none of them lets a native answer through', () => {
   const all = readStages(JSON.parse(readFileSync(`${root}contracts/native-compute/stages.v1.json`, 'utf8')));
-  assert.deepEqual(all.map((s) => [s.capability, s.stage, s.approval]), [['mesh.topology', 'shadow', null], ['mesh.solid', 'shadow', null]]);
+  assert.deepEqual(all.map((s) => [s.capability, s.stage, s.approval]), ['mesh.topology', 'mesh.solid', 'layout.confirm', 'boxes.ask', 'planner.rank'].map((name) => [name, 'shadow', null]));
   // An approval counts only with a receipt in the repository that met every limit with the same program.
   const folder = new URL('../../benchmarks/native/', import.meta.url), files = readdirSync(new URL('receipts/', folder)).map((f) => readFileSync(new URL(`receipts/${f}`, folder), 'utf8'));
   for (const { capability, approval: a } of all) if (a) {

@@ -819,7 +819,7 @@ impl Plan {
         (0..self.rooms.len() as u32).filter(|r| self.rooms[*r as usize].locate(p) != Location::Outside).collect()
     }
     /// Whether doors that may be used join two sets of rooms.
-    fn chain(&self, from: &[u32], to: &[u32], use_door: impl Fn(usize) -> bool) -> bool {
+    pub(crate) fn chain(&self, from: &[u32], to: &[u32], use_door: impl Fn(usize) -> bool) -> bool {
         let mut seen = vec![false; self.rooms.len()];
         let mut queue: Vec<u32> = from.to_vec();
         while let Some(r) = queue.pop() {

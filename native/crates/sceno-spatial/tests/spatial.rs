@@ -354,7 +354,7 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
         cues: vec![],
         rules: vec![],
     };
-    let s = Scene::build(input, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let s = Scene::build(input.clone(), &Limits::MAX, &mut Work::unbounded()).unwrap();
     let x = SceneIndex::of(&s, &Limits::MAX, &mut Work::unbounded()).unwrap();
     let line = |layers| {
         let q = Question::along([-9.0, 0.0, 0.0], [20.0, 0.0, 0.0], 9, Filter { layers, except: None }).unwrap();
@@ -363,6 +363,27 @@ fn an_index_of_a_scene_leaves_out_what_may_not_be_seen() {
     assert_eq!(line(u32::MAX), ["a", "c", "d"]);
     assert_eq!(line(SceneIndex::SHOWN), ["a", "c"]);
     assert_eq!(line(SceneIndex::HIDDEN), ["d"]);
+    // Light goes through a clear one. Whoever walks there still runs into it, also at a pane (#388).
+    use sceno_scene::{About, Basis, Line, Optics, Statement, Verdict};
+    let clear = |id: &str| Statement {
+        about: About::Object(id.into()),
+        optics: Optics::Clear,
+        basis: Basis::Measured,
+        record: "a test".into(),
+    };
+    let pane = Object { size: Some([0.01, 1.0, 1.0]), ..object("pane", 3.0, true) };
+    let glass = SceneInput { partial: false, objects: vec![pane, object("block", 6.0, true)], ..input };
+    let glass = Scene::build(glass, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let y = SceneIndex::of(&glass, &Limits::MAX, &mut Work::unbounded()).unwrap();
+    let way = Line { from: [0.0; 3], to: [9.0, 0.0, 0.0], ends: vec![] };
+    let (key, view) = (glass.key(), glass.view());
+    let said = [clear("pane"), clear("block")];
+    let seen = glass.sight(key, view, &said, &[way], &Limits::MAX, &mut Work::unbounded()).unwrap();
+    assert_eq!(seen[0].verdict, Verdict::Visible);
+    let body = Aabb::new([-0.3; 3], [0.3; 3]).unwrap();
+    let hit = ask(y.boxes(), Question::clear_way(body, [9.0, 0.0, 0.0], 0.0, 9, Filter::ALL).unwrap());
+    let names: Vec<_> = hit.iter().map(|f| glass.objects()[y.object(f.item) as usize].id.as_str()).collect();
+    assert_eq!(names, ["pane", "block"]);
     // The middle of an object ends at 10 km. Its box sticks out, and is found there.
     let edge = SceneInput {
         key: stamp(1).key,

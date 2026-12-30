@@ -136,7 +136,7 @@ const EDGE_DEGREES: f64 = 1e-6;
 /// The same as in `src/scene/query/facts.ts`: metres across the edge of a frame, or its slope.
 const EDGE: f64 = 1e-9;
 /// Far more than what is lost to rounding within 10 km.
-const LINE: f64 = 1e-8;
+pub(crate) const LINE: f64 = 1e-8;
 /// The same as in the product's `shared/authoring-constraints.ts`: this much less still counts as kept.
 const SPARE: f64 = 1e-7;
 
@@ -144,7 +144,7 @@ fn cross(u: &P3, v: &P3) -> P3 {
     [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
 }
 /// The coordinates of `p` along the axes of `b`, from its middle.
-fn inside(b: &Obb, p: &P3) -> P3 {
+pub(crate) fn inside(b: &Obb, p: &P3) -> P3 {
     let d = [p[0] - b.centre[0], p[1] - b.centre[1], p[2] - b.centre[2]];
     [0, 1, 2].map(|k| (0..3).map(|r| b.rotation[r][k] * d[r]).sum())
 }
@@ -197,7 +197,7 @@ fn framed(camera: &Obb, half: [f64; 2], b: &Obb) -> (Framed, f64) {
     (state, depth)
 }
 /// Whether the line from `from` along `way` meets the box, and after how many metres.
-fn crossing(from: &P3, way: &P3, b: &Obb) -> Option<(Crossing, f64)> {
+pub(crate) fn crossing(from: &P3, way: &P3, b: &Obb) -> Option<(Crossing, f64)> {
     let length = dot(way, way).sqrt();
     let (start, axes) = (inside(b, from), [0, 1, 2].map(|k| (0..3).map(|r| b.rotation[r][k] * way[r]).sum::<f64>()));
     let middle = [0, 1, 2].map(|k| start[k] + axes[k] / 2.0);
