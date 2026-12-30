@@ -40,10 +40,13 @@ fn solid(id: &str, b: Box, locked: bool) -> Solid {
 }
 /// The first box may move. The other ones stand still.
 fn question(boxes: &[Box], max_move: i64, limits: Vec<LimitKind>, search: Search) -> Problem {
+    question_in(ROOM, boxes, max_move, limits, search)
+}
+fn question_in(room: Box, boxes: &[Box], max_move: i64, limits: Vec<LimitKind>, search: Search) -> Problem {
     let input = PlanInput {
         key: SceneKey { project: "p".into(), scene: "s".into(), revision: 1, digest: Digest([1; 32]) },
         unit: Some(LengthUnit::M),
-        rooms: vec![Room { id: "room".into(), outline: corners(ROOM) }],
+        rooms: vec![Room { id: "room".into(), outline: corners(room) }],
         solids: boxes.iter().enumerate().map(|(i, b)| solid(&format!("b{i}"), *b, i > 0)).collect(),
         portals: vec![],
         routes: vec![],
@@ -51,7 +54,7 @@ fn question(boxes: &[Box], max_move: i64, limits: Vec<LimitKind>, search: Search
     };
     Problem {
         plan: Plan::build(input, &Limits::MAX).unwrap().unwrap(),
-        freedoms: vec![Freedom::Slide { object: 0, zone: poly(ROOM), max_move: max_move as f64 / 1000.0 }],
+        freedoms: vec![Freedom::Slide { object: 0, zone: poly(room), max_move: max_move as f64 / 1000.0 }],
         limits: limits.into_iter().enumerate().map(|(i, kind)| Limit { id: format!("l{i}"), kind }).collect(),
         goals: vec![Goal { id: "still".into(), weight: 1.0, scale: 1.0, kind: GoalKind::Movement }],
         search,
@@ -145,6 +148,26 @@ fn a_narrow_zone_is_searched_and_not_the_whole_room() {
     );
     let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
     assert_eq!((out.status, out.baseline.permitted, out.search.permitted), (Status::Alternatives, 0, 10));
+}
+
+#[test]
+fn a_contact_at_the_requested_zone_recovers_a_missed_layout() {
+    let room = [0, 0, 11000, 9000];
+    let (me, column, zone) = ([8250, 2000, 9250, 3250], [6250, 3500, 8000, 6000], [3250, 5000, 6750, 8250]);
+    let p = question_in(
+        room,
+        &[me, column],
+        4250,
+        vec![LimitKind::Zone { object: 0, zone: poly(zone) }],
+        Search { seed: 1, budget: 2000, grid: 15 },
+    );
+    let at = moved(me, [-3000, 3000]);
+    assert!(inside(at, zone) && !overlap(at, column));
+    assert!(2 * 3000_i64.pow(2) <= 4250_i64.pow(2));
+    let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
+    assert_eq!(out.status, Status::Alternatives);
+    assert_eq!(out.alternatives[0].layout.moves, vec![Move::Slide { object: 0, by: [-3.0, 3.0] }]);
+    assert!(out.baseline.tried <= 2000 && out.search.tried <= 2000);
 }
 
 /// The original lattice must not move when a requested zone is added. A 2 m move is exactly on the

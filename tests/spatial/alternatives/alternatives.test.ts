@@ -141,6 +141,22 @@ test('when the original grid misses, the search concentrates on the requested zo
   for (const a of r.alternatives) assert.deepEqual(check(p, p.scene, a.moves).failures, []);
 });
 
+test('a contact at the requested zone recovers a missed layout', () => {
+  const floor = rect(0, 0, 11, 9), zone = rect(3.25, 5, 6.75, 8.25);
+  const p = problem({
+    scene: scene({ rooms: [{ id: 'room', outline: floor }], portals: [], solids: [
+      solid('box', rect(8.25, 2, 9.25, 3.25)), solid('column', rect(6.25, 3.5, 8, 6), { locked: true }),
+    ] }),
+    freedoms: [{ object: 'box', zone: floor, maxMoveM: 4.25 }], limits: [{ id: 'in', kind: 'zone', object: 'box', zone }], goals: [MOVE], budget: 2000,
+  });
+  const witness = [{ object: 'box', by: [-3, 3] as const }];
+  assert.deepEqual(check(p, p.scene, witness).failures, []);
+  const result = findAlternatives(p);
+  assert.equal(result.status, 'alternatives');
+  assert.deepEqual(result.alternatives[0]?.moves, witness);
+  assert.ok(result.effort!.baseline.tried <= p.budget && result.effort!.search.tried <= p.budget);
+});
+
 test('missing scale, stale revision and unknown sizes are not filled in', () => {
   assert.equal(findAlternatives(problem({ scene: scene({ units: null }) })).status, 'cannot-measure');
   assert.equal(findAlternatives(problem({ scene: scene({ scaleSource: 'unknown' }) })).status, 'cannot-measure');
