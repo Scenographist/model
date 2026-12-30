@@ -180,3 +180,22 @@ To undo it, revert the pull request. Nothing calls it, and version 1 of every op
 The TypeScript session keeps at most 256 frozen inputs and 256 MiB of source columns. Either limit can be set lower. Empty columns also count towards the input limit. The worker's separate bound is 64 retained entries and 256 MiB. Its eviction remains least recently used.
 
 A release or withdrawal requires a completed reply with the recorded release count. A refusal or invalid reply closes the worker before the session sends another question. The next worker receives source columns from the session only after current authorization. The current grant provider still owns authorization across a complete session restart.
+
+### Session 13 paired IPC replay
+
+The selected implementation is the one from #356, with the epoch controls from #413. Its current parent is #320 at `858aa72f558c613913e316db825606d739f484b6`. The alternate #353 lifecycle suite passed 12 tests in a separate checkout. The selected session suite retains its alternative's worker-loss and unconfirmed-withdrawal controls, plus scenes and the higher-epoch history. Both new regressions first failed on #413's original head and passed with the session repair. The corrected focused native, service and benchmark suites passed 50 Node tests and 26 Rust tests per profile.
+
+The [raw paired profile](../../benchmarks/native/buffer-reuse/session13-profile.json) used `33c0f78a5f1d46b9cff6204d5cf3b5cf8c0641bf`, Node 22.18.0, Rust 1.97.0 and an AMD EPYC 9V74 cloud CPU. The 483 checked answers were all correct. Each warm query reused the held geometry without retransmitting it. The [alternate replay](../../benchmarks/native/buffer-reuse/session13-alternate.json) ran separately on `334e774c182498991f2ee1e0069e5a2d61b1e111`. Its separate workload definitions and shared-host scheduling preclude a head-to-head speed claim.
+
+| Frozen workload | Native resend p50 / p95 | Held p50 / p95 | TypeScript p50 / p95 | Held speedup vs incumbent |
+|---|---:|---:|---:|---:|
+| 10,416 mesh faces | 4.27 / 12.08 ms | 2.69 / 11.71 ms | 2.52 / 8.06 ms | 0.93× |
+| 101,376 mesh faces | 16.32 / 36.33 ms | 6.95 / 28.31 ms | 62.31 / 101 ms | 8.96× |
+| 101,376 mixed mesh faces | 25.12 / 53.12 ms | 12.17 / 48.84 ms | 48.75 / 138 ms | 4.00× |
+| 1,008,016 mesh faces | 151 / 260 ms | 52.07 / 77.70 ms | 642 / 1,093 ms | 12.33× |
+
+At 101,376 faces, the sender's descriptor/hash stage was 1.45/4.27 ms, one payload copy 0.87/3.45 ms, control parse and validation 0.14/0.31 ms, native frame read and unpack 1.76/2.19 ms, and the topology kernel 4.38/9.29 ms. A measured pair of serialized held requests had p95 32.55 ms. These stage measurements include nested components. The receipt labels the remaining p50 residual for pipe and wake-up work. Cold and held native allocations averaged 569 and 426 calls, and 10,280,354 and 5,410,350 requested bytes per query. Retained checked geometry was 2,433,024 bytes and measured worker peak RSS was 17,358,848 bytes.
+
+The [cold topology replay](../../benchmarks/native/buffer-reuse/session13-cold-topology.json) runs the existing #227 measurement path for both frozen topology inputs. The 10k p95 was 12.17 ms with 0.62× median speedup against a 1× requirement. The 100k p95 was 23.60 ms with 2.15× against 3× and a reported worker peak of 14,340,096 bytes. Both missed their speed requirement. The cold manifest and limits stayed unchanged. Held performance at 10k also missed the independent #326 requirement of 3×. These results leave the current route as the fallback. On an eviction, a scoped session can resend once after current authorization. An authority loss prevents publication and the session does not respond through another path.
+
+For the paired profile and controls, build the exact candidate using `(cd native && cargo build --release --locked -p sceno-ffi --all-targets)`, run `node bin/run.mjs scripts/native-buffer-bench.ts receipt.json`, and run `node bin/run-tests.mjs tests/native/buffer-session/session.test.ts tests/bench/native/buffer-reuse.test.ts tests/native/{worker,protocol}.test.ts tests/service/native.test.ts` with the supported product checkout. See #391 for the measured whole-sequence comparison.
