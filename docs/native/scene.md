@@ -40,7 +40,7 @@ Metres, degrees, Y up, right-handed. In a product scene every position is a worl
 
 Every answer names its witnesses: the objects whose records it rests on. Objects are sorted by id, compared byte by byte, so the same scene gives the same bytes in any order of input.
 
-**`on-line` is evidence about sight and not a verdict.** A box that is not listed is surely not on that line. A listed box can be larger than the thing in it, and one line says nothing about the rest of an object. So "nothing on the line" is not "wholly seen", and a listed box is not "hidden". A box that is only drawn, or passed within 10 nm, is `undecided`. Hidden objects are left out, because nobody draws them. Whether visitors see something is asked with points and room outlines in #24 and #230.
+**`on-line` is evidence about sight and not a verdict.** A box that is not listed is surely not on that line. A listed box can be larger than the thing in it, and one line says nothing about the rest of an object. So "nothing on the line" is not "wholly seen", and a listed box is not "hidden". A box that is only drawn, or passed within 10 nm, is `undecided`. Hidden objects are left out, because nobody draws them. Whether visitors see something is asked with points and room outlines in #24 and #230, and whether light goes through a box in [material-visibility.md](material-visibility.md).
 
 `clear-gap` also works for turned boxes, which the TypeScript query refuses. It measures boxes and not the shapes in them.
 
@@ -56,6 +56,35 @@ Names in the answers are counted before they are copied. A batch whose answers h
 - `SceneCache` finds a scene only by all of these.
 
 The program trusts its caller for the view. It cannot check rights itself, so no untrusted caller may reach it.
+
+## What changed
+
+`scene.changes` compares two revisions of one scene, both as the same reader may see them. It answers with facts only. It cannot turn one revision into the other, and it does not know who changed something or why: edits stay with the product's `SceneBatch`.
+
+| Thing | Parts that are compared |
+|---|---|
+| object | parent, kind, position, rotation, scale, size, material, visible, locked, measured; `carried` if only something above it moved |
+| light | mounted-on, beam, focus |
+| camera | sensor, focal-length |
+| cue | order, start, targets (in any order) |
+| rule | kind, objects, metres |
+
+Each change gives the id of the thing, the parts that differ, and with them:
+
+- `movedM`: metres between its two places in the world. For a light, between the two points it aims at.
+- `turnedDeg`: the one turn from the old orientation to the new one, 0 to 180. Two ways to write the same orientation are 0 degrees apart, and `rotation` is named all the same, because the record is another. The error is below 1e-5 degrees close to 180 and much smaller elsewhere.
+- `before` and `after`: its box in the world, in metres. `ticks`: how much later a cue starts.
+- `children`, `cues`, `rules`: what refers to the object in the later revision. The product tidies up after a removal, so after one these are normally empty.
+
+What a reader may not see:
+
+- If the later view leaves something out, a thing that is missing there is `unseen`, never `removed`. The same holds for `added`. So a thing that was deleted and one that was hidden give the same answer.
+- If a reference is withheld in one of the two, that part is in `unknown`, and nothing says whether it changed.
+- What happened to a hidden thing shows nowhere, but `complete` is `false`.
+
+Refused: another revision, document or view than was asked for (`STALE`), another project or scene (`NOT_FOUND`), the later revision first, and two documents that claim one revision (`MALFORMED_INPUT`).
+
+`src/scene/graph/history.ts` compares whole graphs for callers that may see all of it. In `tests/native/changes.test.ts` both find the same changes after 60 random sets of edits. The numbers are checked against cases worked out by hand.
 
 ## Refused before anything is computed
 
@@ -95,6 +124,8 @@ The peak includes the questions and answers of the measurement.
 | Native, 500 gaps with columns, a new process and reading back | 18.6 ms | 22 ms |
 | of which writing the columns | 10.2 ms | 15.9 ms |
 
+Two revisions of these 500 objects, 50 of them moved, 21 runs with a new process each (Xeon 2.10 GHz, 28 December): 23.7 ms p50 and 29 ms p95, of which writing the columns is 13.2 ms. 127 kB go in and 24 kB come out. `compareGraphs` needs 59 ms, and compares more than these five kinds of things.
+
 The reference is slow for another reason: `openSceneQuery` checks the whole graph and its freshness again for every question. Its arithmetic takes microseconds. The use of the native scene is batches, turned boxes and one tested source of facts for the other native crates.
 
 ## Limits
@@ -102,6 +133,7 @@ The reference is slow for another reason: `openSceneQuery` checks the whole grap
 - **Units.** The columns are metres and degrees by contract and carry no unit. The product stores nothing else: `units` in its settings says only how lengths are shown. Files with other units are turned into metres before, in #231, and a file whose unit is not known is refused there.
 - A camera whose shape cannot be read has no frame, and `in-frame` refuses. A thing without a size has no box, and `bounds` refuses. Nothing is filled in.
 - Boxes only. Meshes inside them are the subject of #221 and #223.
-- Zones, routes and stops are not in it. #230 reads them from the route plan.
+- Zones, routes and stops are not in it. They are in the route plan: `plan.facts` says what is known about rooms, doors and drawn routes ([constraints.md](constraints.md#facts-about-a-plan)).
+- `scene.changes` sees only what is in the native scene. Changed names, zones, routes, tracks and references are found by `compareGraphs`.
 - Light has no strength, and nothing in its way is looked for.
 - Until #222 is merged, it speaks the provisional frames of [interface.md](interface.md).
