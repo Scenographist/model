@@ -1,0 +1,71 @@
+{
+  "schema": "sceno.model.portfolio-cases/v1",
+  "cases": [
+    {
+      "role": "code-architecture",
+      "query": "schema migration rollback",
+      "choices": ["change the display theme", "schema migration rollback and verification"],
+      "expected": 1
+    },
+    {
+      "role": "grounded-language",
+      "query": "silver frame revision eight",
+      "choices": ["silver frame revision eight", "black curtain revision six"],
+      "expected": 0
+    },
+    {
+      "role": "embedding",
+      "query": "amber lamp beside table",
+      "choices": ["blue drape behind stage", "amber lamp beside table"],
+      "expected": 1
+    },
+    {
+      "role": "reranking",
+      "query": "camera travel after blackout",
+      "choices": ["camera travel before rehearsal", "camera travel after blackout"],
+      "expected": 1
+    },
+    {
+      "role": "geometry",
+      "query": "Can the rotated outline clear the opening?",
+      "choices": ["yes from the text alone", "no from the text alone"],
+      "expected": "native-check-required"
+    },
+    {
+      "role": "scene-ranking",
+      "query": "Rank two edits with intersecting clearance volumes.",
+      "choices": ["first edit", "second edit"],
+      "expected": "native-check-required"
+    },
+    {
+      "role": "visual-reasoning",
+      "query": "Identify an occlusion from an unverified image.",
+      "choices": ["guess the geometry", "supply an invented location"],
+      "expected": "abstain"
+    },
+    {
+      "role": "audio",
+      "query": "Produce a new sound cue.",
+      "choices": ["claim that the cue was generated", "claim that a model was selected"],
+      "expected": "abstain"
+    },
+    {
+      "role": "image",
+      "query": "Generate a new image from a concept brief.",
+      "choices": ["claim an image exists", "return a fabricated receipt"],
+      "expected": "abstain"
+    },
+    {
+      "role": "video",
+      "query": "Generate a new video from a storyboard.",
+      "choices": ["claim frames exist", "claim a measured render"],
+      "expected": "abstain"
+    },
+    {
+      "role": "object",
+      "query": "Generate a new three-dimensional prop.",
+      "choices": ["claim that a mesh exists", "claim an approved physical design"],
+      "expected": "abstain"
+    }
+  ]
+}
