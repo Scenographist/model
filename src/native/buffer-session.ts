@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Refusal } from '../core/refusal.ts';
 import type { Tensor } from './frame.ts';
-import type { Request } from './protocol.ts';
+import { LIMITS, type Request } from './protocol.ts';
 import { type Ask, NativeWorker, type Reply, type WorkerSpec } from './worker.ts';
 
 /** What can be held, and the operations that can then ask about it with version 2. */
@@ -32,6 +32,8 @@ export interface SessionOptions {
   readonly authorize: (scope: Scope, capability: HeldCapability) => number | null;
   /** Bytes of all geometry that this side keeps, so that it can be sent again to a new process. */
   readonly maxBytes?: number;
+  /** Number of frozen inputs this session keeps, including empty inputs. */
+  readonly maxBuffers?: number;
   /** Projects whose epoch is remembered. None is forgotten, so a new one is refused when there are this many. */
   readonly maxProjects?: number;
   /** Questions that may wait. One runs at a time. */
@@ -45,6 +47,7 @@ export interface Counts { readonly sent: number; readonly sentAgain: number; rea
 type Whose = Pick<Scope, 'accountId' | 'projectId'> & { readonly scene: Scope['scene'] | null };
 const NOTHING = '0'.repeat(64), BUDGET = { maxWallMs: 30_000, maxMemoryBytes: 2 ** 31, maxOutputBytes: 2 ** 28 };
 export const MAX_SOURCE_BYTES = 2 ** 28;
+const MAX_SOURCE_BUFFERS = 256;
 /** As many as one process remembers. */
 export const MAX_PROJECTS = 65_536;
 const fileSha256 = (path: string): string => { try { return createHash('sha256').update(readFileSync(path)).digest('hex'); } catch { throw new Refusal('WORKER_NOT_STARTED', 'the program cannot be read'); } };
@@ -92,7 +95,14 @@ export class BufferSession {
     const known: readonly string[] = HELD[kind], own = [...new Set(capabilities)].sort();
     if (!own.length || own.some((c) => !known.includes(c))) throw new Refusal('CAPABILITY_MISSING', `${kind} can be asked with ${known.join(', ')}`);
     const bytes = size(tensors);
-    if (this.#bytes + bytes > (this.#o.maxBytes ?? MAX_SOURCE_BYTES)) throw new Refusal('LIMIT_EXCEEDED', 'the session keeps no more geometry; release some first');
+    const maxBuffers = Math.min(this.#o.maxBuffers ?? MAX_SOURCE_BUFFERS, MAX_SOURCE_BUFFERS);
+    const maxBytes = Math.min(this.#o.maxBytes ?? MAX_SOURCE_BYTES, MAX_SOURCE_BYTES);
+    if (!(this.#kept.size < maxBuffers && this.#bytes + bytes <= maxBytes)) {
+      throw new Refusal('LIMIT_EXCEEDED', 'the session keeps no more geometry; release some first');
+    }
+    if (tensors.length > LIMITS.buffers || tensors.some((t) => t.name.length > 64 || t.shape.length !== 1)) {
+      throw new Refusal('BUFFER_MISMATCH', 'held geometry requires bounded native columns');
+    }
     const buffer = new HeldBuffer(scope, kind, own, bytes);
     // Memory changes hands only when a tensor has all of it for itself. Otherwise somebody else would lose theirs.
     const whole = (t: Tensor): boolean => take && t.data.buffer instanceof ArrayBuffer && t.data.byteLength === t.data.buffer.byteLength && tensors.every((o) => o === t || o.data.buffer !== t.data.buffer);
@@ -151,10 +161,17 @@ export class BufferSession {
   }
   /** After whatever runs. A process that has ended holds nothing, so there is nobody to tell. */
   async #tell(scope: Whose, name: string, input: unknown, worker: NativeWorker): Promise<void> {
-    const told = this.#last.then(async () => { if (!worker.problem) await worker.ask(this.#request(scope, { name, version: 1 }, input, [])); });
+    const told = this.#last.then(async () => {
+      if (worker.problem) return;
+      const { response, tensors } = await worker.ask(this.#request(scope, { name, version: 1 }, input, []));
+      const released: unknown = response.output && JSON.parse(response.output.text)?.released;
+      if (response.status !== 'completed' || tensors.length || typeof released !== 'number' || !Number.isSafeInteger(released) || released < 0) {
+        throw new Refusal('WORKER_PROTOCOL', 'the process did not confirm the release or withdrawal');
+      }
+    }).catch(() => worker.close());
+    // Later requests also wait for a worker that failed to confirm to end.
     this.#last = told.catch(() => undefined);
-    // If it could not be told, it is ended. It must not go on with what was withdrawn.
-    await told.catch(() => worker.close());
+    await told;
   }
   #request(scope: Whose, capability: Ask['capability'], input: unknown, tensors: readonly Tensor[], signal?: AbortSignal): Ask {
     const schemaId = `${capability.name}.v${capability.version}`;

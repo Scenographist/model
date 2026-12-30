@@ -173,3 +173,10 @@ node bin/run.mjs scripts/native-buffer-bench.ts receipt.json
 ```
 
 To undo it, revert the pull request. Nothing calls it, and version 1 of every operation is untouched.
+
+
+### Session bounds and acknowledgments
+
+The TypeScript session keeps at most 256 frozen inputs and 256 MiB of source columns. Either limit can be set lower. Empty columns also count towards the input limit. The worker's separate bound is 64 retained entries and 256 MiB. Its eviction remains least recently used.
+
+A release or withdrawal requires a completed reply with the recorded release count. A refusal or invalid reply closes the worker before the session sends another question. The next worker receives source columns from the session only after current authorization. The current grant provider still owns authorization across a complete session restart.

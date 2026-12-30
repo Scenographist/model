@@ -212,6 +212,12 @@ test('a process that ends during a question, or does not confirm a withdrawal, i
   assert.ok(w.problem, 'it could not be told, so it holds nothing any more');
   assert.deepEqual(counted(await session.ask(other, 'mesh.topology')), right(7, 1));
   assert.deepEqual([now.starts, await things(now.worker!)], [3, 0]);
+  const next = now.worker!, nextAsk = next.ask;
+  next.ask = (a) => nextAsk.call(next, a.capability.name === 'buffers.withdraw'
+    ? { ...a, input: { ...a.input, text: '{}' } }
+    : a);
+  await session.withdraw('ann', 'other', 1);
+  assert.ok(next.problem, 'a refusal is not confirmation of withdrawal');
 });
 
 test('what was used longest ago is thrown out of a full process, and comes back when it is asked about', native, async () => {
@@ -245,6 +251,14 @@ test('a cancel, a full line, too much memory and a wrong question are refusals, 
   await session.close();
   await assert.rejects(session.ask(small, 'mesh.topology'), { code: 'NOT_AUTHORIZED' });
   assert.throws(() => session.freeze(scope(), 'mesh', mesh()), { code: 'SESSION_CLOSED' });
+  // The byte limit alone cannot bound even valid empty box columns.
+  const bounded = made({ maxBuffers: 1 }).session;
+  const empty = boxColumns([], []).slice(0, 2).map(sectionTensor);
+  const first = bounded.freeze(scope(), 'boxes', empty);
+  assert.equal(first.bytes, 0);
+  assert.throws(() => bounded.freeze(scope(), 'boxes', empty), { code: 'LIMIT_EXCEEDED' });
+  await bounded.release(first);
+  assert.equal(bounded.freeze(scope(), 'boxes', empty).bytes, 0);
 });
 
 test('another file than the named program is not started', native, async () => {
