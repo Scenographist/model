@@ -160,7 +160,7 @@ test("draft edits on a frozen scene", needsProduct, async (t) => {
     const changed = canonical({ ...received, batch: { ...received.batch, ops: [{ type: "rename", id: "a", name: "Other" }] } });
     assert.equal(signatureMatches(key, "response", path, envelope, changed), false);
     assert.equal(proposer.revalidate(received, raw).status, "ready-for-review");
-    const after = accepted(c.dryRun(raw, received.envelope, received.batch)).scene;
+    const after = accepted(c.dryRun(accepted(c.readScene(raw)), received.envelope, received.batch)).scene;
     assert.deepEqual(received.changes, [{ target: "a", field: "name", before: "a", after: "Gallery plinth", unit: null }]);
     assert.equal(c.digest(after), received.predicted.sceneDigest);
     const stale = proposer.revalidate(received, after);
