@@ -1,9 +1,10 @@
-/** Paired, actual sequences. Run with `--offline --out=<receipt>`, optionally `--only=<workload>`. */
+/** Paired, actual sequences. Run with `--offline`, optionally `--out=<receipt>` or `--only=<workload>`. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { cpus, availableParallelism, release, totalmem } from 'node:os';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpus, availableParallelism, release, tmpdir, totalmem } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { quantile } from '../src/bench/native/buffer-reuse.ts';
 import { digestJson } from '../src/core/digest.ts';
@@ -46,11 +47,12 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const program = fileURLToPath(new URL('../native/target/release/sceno-native', import.meta.url));
 const manifest = JSON.parse(readFileSync(new URL('../benchmarks/native/buffer-sequences.v1.json', import.meta.url), 'utf8')) as Manifest;
 const args = process.argv.slice(2);
-const out = args.find((s) => s.startsWith('--out='))?.slice(6);
 const only = args.find((s) => s.startsWith('--only='))?.slice(7)?.split(',');
-assert.ok(args.includes('--offline') && out, 'use --offline --out=<receipt> [--only=<workload>,...]');
+assert.ok(args.includes('--offline'), 'use --offline [--out=<receipt>] [--only=<workload>,...]');
 const load = manifest.workloads.filter((w) => !only || only.includes(w.id));
 assert.ok(load.length && (!only || load.length === only.length), 'unknown workload');
+const out = args.find((s) => s.startsWith('--out='))?.slice(6) || join(mkdtempSync(join(tmpdir(), 'sceno-buffer-sequences-')), 'receipt.json');
+console.error(`Sequence receipt will be written to ${out}`);
 
 const fileDigest = (): string => createHash('sha256').update(readFileSync(program)).digest('hex');
 const programSha256 = fileDigest();

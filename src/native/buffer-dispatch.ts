@@ -91,7 +91,7 @@ export function measuredApproval<Q>(
   const paths = new Map(reviewed.map((r) => [key(r.workload, r.size, r.capability, r.count), r.path]));
   return (query, count) => {
     const kind = classify(query);
-    if (kind) return paths.get(key(kind.workload, kind.size, query.capability, count));
+    return kind ? paths.get(key(kind.workload, kind.size, query.capability, count)) : undefined;
   };
 }
 
