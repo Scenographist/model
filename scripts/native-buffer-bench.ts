@@ -19,7 +19,7 @@ import { digestJson } from '../src/core/digest.ts';
 import { BufferSession, type HeldBuffer, type Scope } from '../src/native/buffer-session.ts';
 import { describe, encodeFrame, KEY_BYTES, type Tensor, tensor } from '../src/native/frame.ts';
 import { callAsk, nativeSpec, sectionsOf, sectionTensor } from '../src/native/program.ts';
-import { canonical, PROTOCOL, type Request } from '../src/native/protocol.ts';
+import { canonical, PROTOCOL, type Request, readControl } from '../src/native/protocol.ts';
 import { NativeWorker } from '../src/native/worker.ts';
 import { boxColumns, readFound } from '../src/spatial/geometry/native-boxes.ts';
 
@@ -106,7 +106,9 @@ const session = (env: Readonly<Record<string, string>> = {}): BufferSession => {
 const memory = (pid: number): { rss: number; peak: number } => { const s = readFileSync(`/proc/${pid}/status`, 'utf8'), n = (k: string) => Number(new RegExp(`${k}:\\s+(\\d+)`).exec(s)![1]) * 1024; return { rss: n('VmRSS'), peak: n('VmHWM') }; };
 const timed = async (f: () => unknown): Promise<number> => { const t = performance.now(); await f(); return performance.now() - t; };
 const p50 = (xs: readonly number[]): number => quantile(xs, 0.5)!;
-async function samples(f: () => unknown, n = ROUNDS): Promise<number> { const ms: number[] = []; for (let i = -WARMUP; i < n; i++) { const t = await timed(f); if (i >= 0) ms.push(t); } return p50(ms); }
+async function samples(f: () => unknown, n = ROUNDS): Promise<number[]> { const ms: number[] = []; for (let i = -WARMUP; i < n; i++) { const t = await timed(f); if (i >= 0) ms.push(t); } return ms; }
+const summaries = (stages: Record<string, number[]>, q: number): Record<string, number | null> =>
+  Object.fromEntries(Object.entries(stages).map(([name, durations]) => [name, quantile(durations, q)]));
 
 const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', cwd: root }).trim(), source = { commit: git('rev-parse', 'HEAD'), clean: git('status', '--porcelain') === '' };
 const folder = mkdtempSync(join(tmpdir(), 'buffer-reuse-')), results = [];
@@ -131,7 +133,7 @@ try {
       attempts++; if (!good) wrong++;
       if (i >= 0) ms[kind].push(t);
     }
-    const keptIndex = c.keptIndex ? await samples(() => { if (!c.keptIndex!(0)) wrong++; }) : null;
+    const keptIndex = c.keptIndex ? p50(await samples(() => { if (!c.keptIndex!(0)) wrong++; })) : null;
     // The whole way for 1, 10 and 100 questions: with a new geometry each time, and with the geometry sent once.
     const series = []; let runs = 0;
     for (const q of manifest.queries) {
@@ -144,17 +146,30 @@ try {
     for (let i = 0; i < 100; i++) await held.ask(buffer, op, c.question(i % 20));
     ({ rss: rss.after100, peak: rss.peak } = memory(held.pid!));
     const { counts } = held, sentAgain = counts.geometryBytes - (1 + runs) * buffer.bytes;
-    // Two at once: the second one waits for the first one.
-    const alone = p50(ms.warm), both = await Promise.all([timed(() => held.ask(buffer, op, c.question(0))), timed(() => held.ask(buffer, op, c.question(1)))]);
+    // Hold the second request behind the first, with both already queued.
+    const queue = await samples(async () => {
+      const first = held.ask(buffer, op, c.question(0));
+      const second = held.ask(buffer, op, c.question(1));
+      await Promise.all([first, second]);
+    });
     await plain.close(); await held.close();
 
     // The parts. What is left of a whole question is the pipe, the wake-up of both processes, and the header.
     const tensors = [...c.geometry, ...c.question(0)], { tensors: _t, ...rest } = callAsk({ op, sections: [] }), request: Request = { ...rest, protocol: PROTOCOL, kind: 'request', requestId: '00000000-0000-4000-8000-000000000001', cancellationId: '00000000-0000-4000-8000-000000000002', buffers: describe(tensors) };
     const path = join(folder, w.id), key = Buffer.alloc(KEY_BYTES, 7), answer = (await (async () => { const p = await NativeWorker.start(nativeSpec(program, '/')); try { return await p.ask({ ...callAsk({ op, sections: [] }), tensors }); } finally { await p.close(); } })());
     writeFileSync(path, Buffer.concat(encodeFrame(request, tensors, key, 1).parts));
-    const inside = Object.fromEntries(Object.entries(JSON.parse(execFileSync(`${root}native/target/release/examples/held`, [w.kind, path, String(ROUNDS)], { encoding: 'utf8' })) as Record<string, number[]>).map(([k, xs]) => [k, p50(xs)])) as Record<string, number>;
-    const caller = { hashing: await samples(() => describe(tensors)), canonicalJson: await samples(() => canonical(request)), frameAndMac: await samples(() => encodeFrame(request, tensors, key, 1)), readingTheAnswer: await samples(() => c.right(answer.tensors, 0)) };
-    const left = p50(ms.cold) - caller.hashing - caller.frameAndMac - inside['readHashAndUnpack']! - inside['wholeAnswer']!;
+    const processSamples = JSON.parse(execFileSync(`${root}native/target/release/examples/held`, [w.kind, path, String(ROUNDS)], { encoding: 'utf8' })) as Record<string, number[]>;
+    const control = Buffer.from(canonical(request));
+    const callerSamples = {
+      hashing: await samples(() => describe(tensors)),
+      canonicalJson: await samples(() => canonical(request)),
+      parseAndValidate: await samples(() => readControl('request', control)),
+      copyPayload: await samples(() => tensors.map((t) => new Uint8Array(t.data))),
+      frameAndMac: await samples(() => encodeFrame(request, tensors, key, 1)),
+      readingTheAnswer: await samples(() => c.right(answer.tensors, 0)),
+    };
+    const caller = summaries(callerSamples, 0.5), inside = summaries(processSamples, 0.5);
+    const left = p50(ms.cold) - caller['hashing']! - caller['frameAndMac']! - inside['readHashAndUnpack']! - inside['wholeAnswer']!;
     // Memory asked for by one question, as a difference between runs of two lengths.
     const counted = async (run: (s: BufferSession, b: HeldBuffer) => Promise<void>): Promise<[number, number]> => { const to = join(folder, 'counted'), s = session({ LD_PRELOAD: join(folder, 'counter.so'), COUNTED: to }); await run(s, s.freeze(scope, w.kind, c.geometry)); await s.close(); return readFileSync(to, 'utf8').split(' ').map(Number) as [number, number]; };
     const first = await counted(async (s, b) => { await s.ask(b, op, c.question(0)); }), eleven = await counted(async (s, b) => { for (let i = 0; i < 11; i++) await s.ask(b, op, c.question(0)); });
@@ -162,7 +177,10 @@ try {
     const one = await plainRuns(1), eleventh = await plainRuns(11), each = (a: [number, number], b: [number, number]) => ({ calls: Math.round((b[0] - a[0]) / 10), bytes: Math.round((b[1] - a[1]) / 10) });
     const r = {
       workload: w.id, ms, attempts, wrong, keptTypeScriptIndexP50Ms: keptIndex, geometryBytes: buffer.bytes, questionBytes: c.question(0).reduce((n, t) => n + t.data.byteLength, 0), geometryBytesSentAgain: sentAgain, heldBytes: await kept(w, c), series,
-      queueMs: Math.max(0, Math.max(...both) - alone), memory: rss, allocations: { sentAlong: each(one, eleventh), held: each(first, eleven) }, stagesP50Ms: { caller, process: inside, pipeAndWaking: left },
+      queueMs: Math.max(0, p50(queue) - p50(ms.warm)), memory: rss, allocations: { sentAlong: each(one, eleventh), held: each(first, eleven) },
+      stagesP50Ms: { caller, process: inside, pipeAndWaking: left },
+      stagesP95Ms: { caller: summaries(callerSamples, 0.95), process: summaries(processSamples, 0.95), queuedPair: quantile(queue, 0.95) },
+      stageSamplesMs: { caller: callerSamples, process: processSamples, queuedPair: queue },
     };
     results.push(r);
     console.error(`${w.id}: sent along ${show(p50(ms.cold))}, held ${show(p50(ms.warm))}, TypeScript ${show(p50(ms.incumbent))} ms, ${wrong} wrong`);
