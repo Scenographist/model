@@ -1,11 +1,19 @@
 import { digestOf, Refusal } from "../../product/index.ts";
 import type { SceneContract } from "../contract/index.ts";
-import type { Locator, SourceRecords, TakeRecord } from "./types.ts";
+import type { Grant, Locator, SourceRecords, TakeRecord } from "./types.ts";
 
 export const takeRow = ({ snapshot, ...row }: TakeRecord) => ({ ...row, snapshotDigest: digestOf(snapshot) });
 
-/** Reads the value a fact was taken from, after checking that the record is still the one it was taken from. */
+export const isWithheld = ({ status }: Grant): boolean => status === "denied" || status === "revoked" || status === "expired";
+
+/** Reads the value a fact was taken from, using the current source decisions and the pinned record digest. */
 export function resolveFact(contract: SceneContract, records: SourceRecords, locator: Locator): unknown {
+  const recordKind = locator.record === "take-row" ? "take" : locator.record;
+  for (const grant of records.grants ?? []) {
+    const sameRecord = grant.record === recordKind && grant.id === locator.id;
+    const enclosingScene = grant.record === "scene" && grant.id === records.sceneId;
+    if ((sameRecord || enclosingScene) && isWithheld(grant)) throw new Refusal("access-withdrawn", "this source may not be read");
+  }
   const byId = <T extends { id: string }>(list: readonly T[] | undefined): T | undefined => list?.find((x) => x.id === locator.id);
   const publication = () => records.publications?.find((p) => p.publicationId === locator.id);
   const found: Record<Locator["record"], () => unknown> = {
