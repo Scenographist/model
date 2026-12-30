@@ -30,10 +30,10 @@ const A = option('small-a', 'small', 'run-a'), B = option('small-b', 'small', 'r
 
 const cell = (o: RuntimeOption, { first = 100, decode = 50, load = 1000, cancel = 50, ...more }: Partial<ServingCell> & { first?: number; decode?: number; load?: number; cancel?: number } = {}): ServingCell => {
   const same = (n: number) => summarize([available(n), available(n)]);
-  return { id: `${o.id}/8192/c1`, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 8192, concurrency: 1, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, launchDigest: o.admission.grant!.runtime.launchDigest, model: null, inputTokens: available(8000), firstLoadMs: available(load), repeatLoadMs: available(load), peakBytes: available(GIB), attempts: 2, failures: {}, metrics: { firstTextMs: same(first), inputTokensPerSecond: same(1), decodeTokensPerSecond: same(decode), wallMs: same(1), cancelMs: same(cancel) }, ...more };
+  return { id: `${o.id}/8192/c1`, subject: o.id, runtime: o.runtime, device: 'cpu', contextTokens: 8192, concurrency: 1, outputTokens: 16, state: 'synthetic', reason: null, profileDigest: sealProfile(o.profile).digest, launchDigest: o.admission.grant!.runtime.launchDigest, grantDigest: o.admission.digest, model: null, inputTokens: available(8000), firstLoadMs: available(load), repeatLoadMs: available(load), peakBytes: available(GIB), attempts: 2, failures: {}, metrics: { firstTextMs: same(first), inputTokensPerSecond: same(1), decodeTokensPerSecond: same(decode), wallMs: same(1), cancelMs: same(cancel) }, ...more };
 };
 const receipt = (cells: readonly ServingCell[], ageMs = 1000, hostFingerprint = MACHINE.fingerprint): ServingReceipt => {
-  const body = { schema: 'sceno.model.serving-receipt/v1', measuredAt: new Date(FIXTURE_EPOCH - ageMs).toISOString(), hostFingerprint, plan: { contexts: [8192], concurrency: [1], outputTokens: 16, warmups: 1, repetitions: 2, cancellations: 0, seed: 1 }, cells, counts: { measured: 0, synthetic: cells.length, unsupported: 0, blocked: 0, failed: 0 } } as const;
+  const body = { schema: 'sceno.model.serving-receipt/v1', measuredAt: new Date(FIXTURE_EPOCH - ageMs).toISOString(), hostFingerprint, plan: { contexts: [...new Set(cells.map((c) => c.contextTokens))], concurrency: [...new Set(cells.map((c) => c.concurrency))], outputTokens: 16, warmups: 1, repetitions: 2, cancellations: 0, seed: 1 }, cells, counts: { measured: 0, synthetic: cells.length, unsupported: 0, blocked: 0, failed: 0 } } as const;
   return { ...body, digest: digestJson(body) };
 };
 const NEED: Need = { scope: SCOPE, purpose: 'evaluation', task: fixtureTask(), structured: 'forced', concurrency: 1, outputTokens: 16, maxFirstTextMs: 500, minDecodeTokensPerSecond: 10, maxCancelMs: 100, maxMemoryBytes: 4 * GIB };
@@ -64,6 +64,7 @@ test('without a fresh, whole and complete measurement of the same thing here, an
   assert.deepEqual(only(receipt([cell(A, { device: 'cuda:0' })])), ['NOT_MEASURED']);
   assert.deepEqual(only(receipt([cell(A, { launchDigest: sha256('another batch') })])), ['NOT_MEASURED']);
   assert.deepEqual(only(receipt([cell(A, { launchDigest: null })])), ['NOT_MEASURED']);
+  assert.deepEqual(only(receipt([cell(A, { grantDigest: null })])), ['NOT_MEASURED']);
   assert.deepEqual(only(receipt([cell(A)], 1000, sha256('another machine'))), ['MEASURED_ON_OTHER_HARDWARE']);
   assert.deepEqual(only(receipt([cell(A)], MAX_RECEIPT_AGE_MS + 1)), ['STALE_MEASUREMENT']);
   assert.deepEqual(only(receipt([cell(A)], -1000)), ['STALE_MEASUREMENT']);
@@ -99,6 +100,36 @@ test('budgets, device memory and the form of the answer are limits, not wishes',
   // What is loaded already has its memory.
   assert.equal(chosen(pick({ options: [A], machine: tight, warm: new Set([A.admission.cacheKey()]) })), 'small-a');
   assert.ok(out({}, { machine: { ...tight, memory: () => null } }).includes('MEMORY_UNKNOWN'));
+});
+
+test('a whole receipt for another context cannot qualify this request', () => {
+  const elsewhere = receipt([cell(A, { contextTokens: 4096 })]);
+  const choice = pick({ options: [A], receipts: [elsewhere] });
+  assert.equal(chosen(choice), 'NONE_ELIGIBLE');
+  assert.deepEqual(codes(choice), ['NOT_MEASURED']);
+});
+
+test('a whole receipt for a lower output cap cannot qualify this request', () => {
+  const { digest: _digest, ...body } = receipt([cell(A)]);
+  const shorter = { ...body, plan: { ...body.plan, outputTokens: 4 }, cells: [cell(A, { outputTokens: 4 })] };
+  const choice = pick({ options: [A], receipts: [{ ...shorter, digest: digestJson(shorter) }] });
+  assert.equal(chosen(choice), 'NONE_ELIGIBLE');
+  assert.deepEqual(codes(choice), ['NOT_MEASURED']);
+});
+
+test('an unchanged profile needs evidence for the grant that is in use', () => {
+  const renewed = option('small-a', 'small', 'run-a', {}, { approvedBy: 'another-owner' });
+  assert.equal(sealProfile(renewed.profile).digest, sealProfile(A.profile).digest);
+  assert.notEqual(renewed.admission.digest, A.admission.digest);
+  const choice = pick({ options: [renewed], receipts: [receipt([cell(A)])] });
+  assert.equal(chosen(choice), 'NONE_ELIGIBLE');
+  assert.deepEqual(codes(choice), ['NOT_MEASURED']);
+});
+
+test('a fixture receipt cannot give a qualified option measured evidence', () => {
+  const choice = pick({ options: [A], receipts: [receipt([cell(A, { state: 'measured' })])] });
+  assert.equal(chosen(choice), 'NONE_ELIGIBLE');
+  assert.deepEqual(codes(choice), ['EVIDENCE_MISMATCH']);
 });
 
 test('another project, purpose, machine or model is refused, and so is anything real', () => {

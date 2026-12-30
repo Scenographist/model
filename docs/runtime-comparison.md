@@ -44,7 +44,7 @@ Each cell has one state, and a reason unless it finished:
 | `blocked` | It might, but nobody allowed it, or a smaller size ran out of memory |
 | `failed` | It was allowed and did not finish |
 
-Two runtimes are compared only when weights, tokenizer, template, quantization and device are the same. A GGUF file and an MLX conversion of one model are different weights, so they are listed side by side with no ratio.
+Two runtimes are compared only when weights, tokenizer, template, quantization, device, context, concurrency and the effective output cap are the same. A GGUF file and an MLX conversion of one model are different weights, so they are listed side by side with no ratio.
 
 ## How a runtime is chosen
 
@@ -53,7 +53,8 @@ Two runtimes are compared only when weights, tokenizer, template, quantization a
 - no valid grant for this project, purpose and machine, or a real model while no authority is reviewed;
 - the profile is not the build that the [model router](model-registry.md) judged, or the router refuses it for quality, licence or integrity;
 - too little context, output, lanes or free memory, or no forced JSON where that is needed;
-- no measurement of exactly this profile, start and device, with at least as many requests at once, on this machine, from the last 30 days; or one that is incomplete, was changed, or saw a failure;
+- no measurement of this exact grant, profile, start, device and context, with at least the requested output cap and concurrency, on this machine, from the last 30 days;
+- a receipt with missing scope fields, incomplete metrics, a changed digest, a failed request or an evidence class that disagrees with the profile. Older receipts that omit the grant digest or effective output cap need a new run to qualify;
 - too slow to start, to write or to stop, too large, or over the time for the task. The slow end counts for starting and stopping: the 95th percentile, or the slowest of fewer than 20.
 
 Money is not compared. Nothing here measures what an answer costs, and a guess would look like a measurement.

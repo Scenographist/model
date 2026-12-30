@@ -74,8 +74,16 @@ export type Selection = { readonly needDigest: string; readonly rejected: readon
 );
 
 /** The newest measurement of exactly this profile, start and device on this machine, or why there is none. More requests at once than now are needed may have been measured, because that is slower. */
-function measurement({ receipts, machine, now }: SelectInput, { admission: { grant }, lanes }: RuntimeOption, digest: string, concurrency: number): { cell: ServingCell; receipt: string } | string {
-  const all = receipts.flatMap((r) => r.cells.filter((c) => c.profileDigest === digest && c.device === grant?.machine.device && c.launchDigest === grant.runtime.launchDigest && c.concurrency >= concurrency && c.concurrency <= lanes).map((cell) => ({ cell, r })));
+function measurement({ receipts, machine, now, need }: SelectInput, { admission, lanes, profile }: RuntimeOption, digest: string): { cell: ServingCell; receipt: string } | string {
+  const { grant, digest: grantDigest } = admission;
+  if (!grant || grantDigest === null) return 'NOT_MEASURED';
+  const all = receipts.flatMap((r) => r.cells.filter((c) => (
+    c.profileDigest === digest && c.device === grant.machine.device && c.launchDigest === grant.runtime.launchDigest
+    && c.grantDigest === grantDigest && c.contextTokens === profile.identity.contextTokens && r.plan.contexts.includes(c.contextTokens)
+    && c.concurrency >= need.concurrency && c.concurrency <= lanes && r.plan.concurrency.includes(c.concurrency)
+    && c.outputTokens === Math.min(r.plan.outputTokens, profile.limits.maxOutputTokens)
+    && c.outputTokens >= Math.min(need.outputTokens, profile.limits.maxOutputTokens)
+  )).map((cell) => ({ cell, r })));
   if (!all.length) return 'NOT_MEASURED';
   const here = all.filter(({ r }) => r.hostFingerprint === machine.fingerprint);
   if (!here.length) return 'MEASURED_ON_OTHER_HARDWARE';
@@ -130,12 +138,13 @@ export function selectRuntime(input: SelectInput): Selection {
     // An unknown size must not count as the smallest.
     if (!modelBytes && !codes.size) codes.add('SIZE_UNKNOWN');
 
-    const m = measurement(input, o, digest, need.concurrency);
+    const m = measurement(input, o, digest);
     let expectedMs = 0;
     if (typeof m === 'string') codes.add(m);
     else {
       const { cell } = m, { firstTextMs, decodeTokensPerSecond, cancelMs } = cell.metrics, slowEnd = (s: Summary) => (s.p95.state === 'available' ? s.p95 : s.max);
-      if (cell.state !== 'measured' && !(cell.state === 'synthetic' && profile.format === 'fixture')) codes.add(`MEASUREMENT_${cell.state.toUpperCase()}`);
+      if (cell.state !== 'synthetic' && cell.state !== 'measured') codes.add(`MEASUREMENT_${cell.state.toUpperCase()}`);
+      else if ((cell.state === 'synthetic') !== (profile.format === 'fixture')) codes.add('EVIDENCE_MISMATCH');
       else if (Object.keys(cell.failures).length) codes.add('FAILED_WHILE_MEASURED');
       // The slow end decides: the 95th percentile, or the slowest of too few.
       const slow = slowEnd(firstTextMs), stopping = slowEnd(cancelMs);
