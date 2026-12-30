@@ -1,0 +1,921 @@
+{
+  "schema": "scenographist-model.dimension-inspector-replay/v1",
+  "evidence": "original synthetic read-only fixture",
+  "revision": 7,
+  "take": "take-1",
+  "worldOrigin": "floor centre",
+  "objects": [
+    {
+      "id": "wall",
+      "world_mm": [
+        1000,
+        100,
+        0
+      ],
+      "locked": false,
+      "cue_id": "reveal",
+      "cue_tick": 8467200000,
+      "error_mm": 0.0,
+      "footprint_mm": [
+        200,
+        200
+      ],
+      "clearance_to": "door"
+    },
+    {
+      "id": "door",
+      "world_mm": [
+        2000,
+        0,
+        0
+      ],
+      "locked": false,
+      "cue_id": "arrival",
+      "cue_tick": 8467200000,
+      "error_mm": 0.0,
+      "footprint_mm": [
+        200,
+        200
+      ],
+      "clearance_to": null
+    }
+  ],
+  "selections": [
+    {
+      "view": "route",
+      "detail": {
+        "element": "door",
+        "world_mm": [
+          2000,
+          0,
+          0
+        ],
+        "plan_mm": [
+          40.0,
+          0.0
+        ],
+        "section_mm": [
+          40.0,
+          0.0
+        ],
+        "route": [
+          {
+            "branch": "visit",
+            "occurrence": 1,
+            "metres": 2.0,
+            "offset_m": 0.0
+          },
+          {
+            "branch": "visit",
+            "occurrence": 2,
+            "metres": 6.0,
+            "offset_m": 0.0
+          }
+        ],
+        "selected_occurrence": 1,
+        "cue_id": "arrival",
+        "cue_tick": 8467200000,
+        "tick": 8467200000,
+        "variant": "standard",
+        "uncertainty_mm": 0.0,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
+        "pair_gap_mm": null,
+        "queries": 4,
+        "plan_error_mm": 0.0,
+        "section_error_mm": 0.0,
+        "photo_error_px": 0.0
+      },
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+    },
+    {
+      "view": "route",
+      "detail": {
+        "element": "door",
+        "world_mm": [
+          2000,
+          0,
+          0
+        ],
+        "plan_mm": [
+          40.0,
+          0.0
+        ],
+        "section_mm": [
+          40.0,
+          0.0
+        ],
+        "route": [
+          {
+            "branch": "visit",
+            "occurrence": 1,
+            "metres": 2.0,
+            "offset_m": 0.0
+          },
+          {
+            "branch": "visit",
+            "occurrence": 2,
+            "metres": 6.0,
+            "offset_m": 0.0
+          }
+        ],
+        "selected_occurrence": 2,
+        "cue_id": "arrival",
+        "cue_tick": 8467200000,
+        "tick": 8467200000,
+        "variant": "standard",
+        "uncertainty_mm": 0.0,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
+        "pair_gap_mm": null,
+        "queries": 4,
+        "plan_error_mm": 0.0,
+        "section_error_mm": 0.0,
+        "photo_error_px": 0.0
+      },
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+    },
+    {
+      "view": "plan",
+      "detail": {
+        "element": "door",
+        "world_mm": [
+          2000,
+          0,
+          0
+        ],
+        "plan_mm": [
+          40.0,
+          0.0
+        ],
+        "section_mm": [
+          40.0,
+          0.0
+        ],
+        "route": [
+          {
+            "branch": "visit",
+            "occurrence": 1,
+            "metres": 2.0,
+            "offset_m": 0.0
+          },
+          {
+            "branch": "visit",
+            "occurrence": 2,
+            "metres": 6.0,
+            "offset_m": 0.0
+          }
+        ],
+        "selected_occurrence": null,
+        "cue_id": "arrival",
+        "cue_tick": 8467200000,
+        "tick": 8467200000,
+        "variant": "standard",
+        "uncertainty_mm": 0.0,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
+        "pair_gap_mm": null,
+        "queries": 4,
+        "plan_error_mm": 0.0,
+        "section_error_mm": 0.0,
+        "photo_error_px": 0.0
+      },
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+    },
+    {
+      "view": "world",
+      "detail": {
+        "element": "door",
+        "world_mm": [
+          2000,
+          0,
+          0
+        ],
+        "plan_mm": [
+          40.0,
+          0.0
+        ],
+        "section_mm": [
+          40.0,
+          0.0
+        ],
+        "route": [
+          {
+            "branch": "visit",
+            "occurrence": 1,
+            "metres": 2.0,
+            "offset_m": 0.0
+          },
+          {
+            "branch": "visit",
+            "occurrence": 2,
+            "metres": 6.0,
+            "offset_m": 0.0
+          }
+        ],
+        "selected_occurrence": null,
+        "cue_id": "arrival",
+        "cue_tick": 8467200000,
+        "tick": 8467200000,
+        "variant": "standard",
+        "uncertainty_mm": 0.0,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
+        "pair_gap_mm": null,
+        "queries": 4,
+        "plan_error_mm": 0.0,
+        "section_error_mm": 0.0,
+        "photo_error_px": 0.0
+      },
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+    },
+    {
+      "view": "timeline",
+      "detail": {
+        "element": "door",
+        "world_mm": [
+          2000,
+          0,
+          0
+        ],
+        "plan_mm": [
+          40.0,
+          0.0
+        ],
+        "section_mm": [
+          40.0,
+          0.0
+        ],
+        "route": [
+          {
+            "branch": "visit",
+            "occurrence": 1,
+            "metres": 2.0,
+            "offset_m": 0.0
+          },
+          {
+            "branch": "visit",
+            "occurrence": 2,
+            "metres": 6.0,
+            "offset_m": 0.0
+          }
+        ],
+        "selected_occurrence": null,
+        "cue_id": "arrival",
+        "cue_tick": 8467200000,
+        "tick": 8467200000,
+        "variant": "standard",
+        "uncertainty_mm": 0.0,
+        "photo_px": [
+          517.0198062544326,
+          823.568033562402
+        ],
+        "pair_gap_mm": null,
+        "queries": 4,
+        "plan_error_mm": 0.0,
+        "section_error_mm": 0.0,
+        "photo_error_px": 0.0
+      },
+      "text": "door\nPlan 40, 0 mm\nSection 40, 0 mm\nWorld 2000, 0, 0 mm\nCamera 517.02, 823.568 px\nOccurrence 1 on visit at 2 m\nOccurrence 2 on visit at 6 m\nCue arrival at tick 8467200000\nScore tick 8467200000, standard mode"
+    }
+  ],
+  "beforeText": "wall\nPlan 20, 0 mm\nSection 20, 2 mm\nWorld 1000, 100, 0 mm\nCamera 501.969, 976.577 px\nCue reveal at tick 8467200000\nScore tick 8467200000, standard mode",
+  "afterText": "wall\nPlan 30, 0 mm\nSection 30, 2 mm\nWorld 1500, 100, 0 mm\nCamera 501.969, 900 px\nCue reveal at tick 8467200000\nScore tick 8467200000, standard mode",
+  "preview": {
+    "before": {
+      "element": "wall",
+      "world_mm": [
+        1000,
+        100,
+        0
+      ],
+      "plan_mm": [
+        20.0,
+        0.0
+      ],
+      "section_mm": [
+        20.0,
+        2.0
+      ],
+      "route": [],
+      "selected_occurrence": null,
+      "cue_id": "reveal",
+      "cue_tick": 8467200000,
+      "tick": 8467200000,
+      "variant": "standard",
+      "uncertainty_mm": 0.0,
+      "photo_px": [
+        501.96938165334086,
+        976.5771597045477
+      ],
+      "pair_gap_mm": 800.0,
+      "queries": 4,
+      "plan_error_mm": 0.0,
+      "section_error_mm": 0.0,
+      "photo_error_px": 0.0
+    },
+    "after": {
+      "element": "wall",
+      "world_mm": [
+        1500,
+        100,
+        0
+      ],
+      "plan_mm": [
+        30.0,
+        0.0
+      ],
+      "section_mm": [
+        30.0,
+        2.0
+      ],
+      "route": [],
+      "selected_occurrence": null,
+      "cue_id": "reveal",
+      "cue_tick": 8467200000,
+      "tick": 8467200000,
+      "variant": "standard",
+      "uncertainty_mm": 0.0,
+      "photo_px": [
+        501.96938165334086,
+        900.0
+      ],
+      "pair_gap_mm": 300.0,
+      "queries": 4,
+      "plan_error_mm": 0.0,
+      "section_error_mm": 0.0,
+      "photo_error_px": 0.0
+    },
+    "operations": [
+      {
+        "type": "move",
+        "id": "wall",
+        "position": {
+          "x": 1.5,
+          "y": 0.1,
+          "z": 0.0
+        }
+      }
+    ],
+    "inverse": [
+      {
+        "type": "move",
+        "id": "wall",
+        "position": {
+          "x": 1.0,
+          "y": 0.1,
+          "z": 0.0
+        }
+      }
+    ],
+    "effects": {
+      "axis": "visitor-mode",
+      "tick": 8467200000,
+      "before": {
+        "route-length": {
+          "status": "computed",
+          "value": 7000.0,
+          "unit": "mm",
+          "sources": [
+            "route"
+          ],
+          "uncertainty": 2.7284841053187847e-12,
+          "reason": null
+        },
+        "route-time": {
+          "status": "computed",
+          "value": 4939200000,
+          "unit": "tick",
+          "sources": [
+            "route-length",
+            "pace"
+          ],
+          "uncertainty": 1.9252183847129345e-06,
+          "reason": null
+        },
+        "world": {
+          "status": "computed",
+          "value": [
+            1000,
+            0,
+            0
+          ],
+          "unit": "mm",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "plan": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "plan-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "section": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "section-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "volume": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "m3",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "SOLID_EVIDENCE_NEEDED"
+        },
+        "sightline": {
+          "status": "computed",
+          "value": false,
+          "unit": "visible",
+          "sources": [
+            "partition",
+            "eye-height",
+            "probe"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "camera": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "px",
+          "sources": [
+            "world"
+          ],
+          "uncertainty": null,
+          "reason": "CAMERA_NEEDED"
+        },
+        "acoustics": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "unknown",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+        },
+        "occupancy": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "count",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": null,
+          "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+        },
+        "visitor-time": {
+          "status": "computed",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "absolute-cue": {
+          "status": "authored",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "cue"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "cue-channel": {
+          "status": "authored",
+          "value": "spoken",
+          "unit": "channel",
+          "sources": [
+            "cue",
+            "visitor-mode"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "media-grade": {
+          "status": "authored",
+          "value": "neutral",
+          "unit": "grade",
+          "sources": [
+            "grade"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        }
+      },
+      "after": {
+        "route-length": {
+          "status": "computed",
+          "value": 7000.0,
+          "unit": "mm",
+          "sources": [
+            "route"
+          ],
+          "uncertainty": 2.7284841053187847e-12,
+          "reason": null
+        },
+        "route-time": {
+          "status": "computed",
+          "value": 4939200000,
+          "unit": "tick",
+          "sources": [
+            "route-length",
+            "pace"
+          ],
+          "uncertainty": 1.9252183847129345e-06,
+          "reason": null
+        },
+        "world": {
+          "status": "computed",
+          "value": [
+            1500,
+            0,
+            0
+          ],
+          "unit": "mm",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "plan": {
+          "status": "computed",
+          "value": [
+            30.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "plan-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "section": {
+          "status": "computed",
+          "value": [
+            30.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "section-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "volume": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "m3",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "SOLID_EVIDENCE_NEEDED"
+        },
+        "sightline": {
+          "status": "computed",
+          "value": true,
+          "unit": "visible",
+          "sources": [
+            "partition",
+            "eye-height",
+            "probe"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "camera": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "px",
+          "sources": [
+            "world"
+          ],
+          "uncertainty": null,
+          "reason": "CAMERA_NEEDED"
+        },
+        "acoustics": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "unknown",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+        },
+        "occupancy": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "count",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": null,
+          "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+        },
+        "visitor-time": {
+          "status": "computed",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "absolute-cue": {
+          "status": "authored",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "cue"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "cue-channel": {
+          "status": "authored",
+          "value": "spoken",
+          "unit": "channel",
+          "sources": [
+            "cue",
+            "visitor-mode"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "media-grade": {
+          "status": "authored",
+          "value": "neutral",
+          "unit": "grade",
+          "sources": [
+            "grade"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        }
+      },
+      "trace": [
+        {
+          "target": "world",
+          "inputs": [
+            "partition"
+          ],
+          "before": {
+            "status": "computed",
+            "value": [
+              1000,
+              0,
+              0
+            ],
+            "unit": "mm",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "after": {
+            "status": "computed",
+            "value": [
+              1500,
+              0,
+              0
+            ],
+            "unit": "mm",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        {
+          "target": "plan",
+          "inputs": [
+            "world",
+            "plan-frame"
+          ],
+          "before": {
+            "status": "computed",
+            "value": [
+              20.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "plan-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "after": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "plan-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          }
+        },
+        {
+          "target": "section",
+          "inputs": [
+            "world",
+            "section-frame"
+          ],
+          "before": {
+            "status": "computed",
+            "value": [
+              20.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "section-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "after": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "section-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          }
+        },
+        {
+          "target": "volume",
+          "inputs": [
+            "partition"
+          ],
+          "before": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "m3",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "SOLID_EVIDENCE_NEEDED"
+          },
+          "after": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "m3",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "SOLID_EVIDENCE_NEEDED"
+          }
+        },
+        {
+          "target": "sightline",
+          "inputs": [
+            "partition",
+            "eye-height",
+            "probe"
+          ],
+          "before": {
+            "status": "computed",
+            "value": false,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "after": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        {
+          "target": "camera",
+          "inputs": [
+            "world"
+          ],
+          "before": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "px",
+            "sources": [
+              "world"
+            ],
+            "uncertainty": null,
+            "reason": "CAMERA_NEEDED"
+          },
+          "after": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "px",
+            "sources": [
+              "world"
+            ],
+            "uncertainty": null,
+            "reason": "CAMERA_NEEDED"
+          }
+        },
+        {
+          "target": "acoustics",
+          "inputs": [
+            "partition"
+          ],
+          "before": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "unknown",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+          },
+          "after": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "unknown",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+          }
+        }
+      ],
+      "computed": 21
+    }
+  }
+}
