@@ -50,7 +50,7 @@ q, texts = json.load(sys.stdin)
 v = rerank(OverlapScorer(), q, texts, project='synthetic', epoch=4, now_ms=lambda: 1000)
 print(json.dumps([v.order, v.scores]))`], { encoding: "utf8", input: JSON.stringify([question, sent.map(i => texts[i])]), env: { PYTHONPATH: root + "ml/src", PATH: "/usr/bin:/bin" } });
   assert.equal(child.status, 0, child.stderr);
-  const got = await rerankInWorker(worker, scopeOf(worker), { question, order: sent, allowed: () => true, read: () => projection });
+  const got = await rerankInWorker(worker, scopeOf(worker), { question, order: sent, allowed: () => true, allowedSource: () => true, read: () => projection });
   assert.deepEqual([got.order, got.scores], JSON.parse(child.stdout));
   assert.deepEqual(got.order, [2, 1, 0]);
   assert.doesNotMatch(JSON.stringify(got), /lighting|pine|plan/);
@@ -60,7 +60,7 @@ test("refusal, withdrawal and cancellation never release partial order from the 
   const worker = await start();
   t.after(() => worker.close());
   let live = false, reads = 0, peakBytes: number | null = null;
-  const scope = scopeOf(worker), work = { question, allowed: () => live, read: () => { reads++; return projection; } };
+  const scope = scopeOf(worker), work = { question, allowed: () => live, allowedSource: () => true, read: () => { reads++; return projection; } };
   await assert.rejects(rerankInWorker(worker, scope, work), code("access-withdrawn"));
   assert.equal(reads, 0);
   live = true;
@@ -98,7 +98,7 @@ test("the development replay distinguishes successful ordering from evidence for
     const shortlist = makeProjection(sample.rows);
     const order = sample.rows.map((_, i) => i);
     const ranked = await rerankInWorker(worker, scopeOf(worker), {
-      question: sample.question, order, allowed: () => true, read: () => shortlist,
+      question: sample.question, order, allowed: () => true, allowedSource: () => true, read: () => shortlist,
     });
     if (sample.answerable) {
       initial.push(sample.evidence === null ? 0 : order.indexOf(sample.evidence) + 1);
@@ -118,4 +118,21 @@ test("the development replay distinguishes successful ordering from evidence for
   assert.equal(unsupportedIfRanked, 2);
   t.diagnostic(JSON.stringify({ fixture: "authored-development", incumbent: summary(initial), reranked: summary(reordered),
     abstentions, necessaryAbstentions, unsupportedIfRanked, answersReleased: 0 }));
+});
+
+test("the same warm shortlist refuses when a single source loses its grant", { skip: !python && "set SCENO_RERANK_PYTHON" }, async (t) => {
+  const worker = await start();
+  t.after(() => worker.close());
+  const scope = scopeOf(worker), denied = projection.items[1]!.id;
+  let blocked = false, calls = 0;
+  const work = { question, allowed: () => true, allowedSource: ({ id }: { id: string }) => !blocked || id !== denied, read: () => projection };
+  const channel = { ask: async (input: Parameters<NativeWorker["ask"]>[0]) => { calls++; return worker.ask(input); } };
+  assert.equal((await rerankInWorker(channel, scope, work)).order.length, projection.items.length);
+  await assert.rejects(rerankInWorker({ ask: async input => {
+    const reply = await channel.ask(input);
+    blocked = true;
+    return reply;
+  } }, scope, work), code("access-withdrawn"));
+  await assert.rejects(rerankInWorker(channel, scope, work), code("access-withdrawn"));
+  assert.equal(calls, 2);
 });

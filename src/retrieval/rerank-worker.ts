@@ -6,7 +6,7 @@ import { tensor } from "../native/frame.ts";
 import type { NativeWorker } from "../native/worker.ts";
 import { digestOf } from "../research/canonical.ts";
 import { requireThat } from "../research/ports.ts";
-import { encodeProjection, type Projection } from "../research/projection.ts";
+import { encodeProjection, type Projection, type ProjectionItem } from "../research/projection.ts";
 
 export const RERANK_CAPABILITY = Object.freeze({ name: "retrieval.rerank", version: 1 });
 const SCHEMA = JSON.parse(readFileSync(new URL("../../contracts/native-compute/capabilities/retrieval-rerank.v1.json", import.meta.url), "utf8")) as { request: unknown; reply: unknown };
@@ -26,6 +26,7 @@ export interface RerankScope {
 export interface RerankWork {
   readonly question: string;
   readonly allowed: (projection: string | null) => boolean;
+  readonly allowedSource: (source: Pick<ProjectionItem, "id" | "subject" | "revision" | "textSha256">) => boolean;
   readonly read: () => Projection;
   /** Indices into the authorized projection in incumbent rank order. */
   readonly order?: readonly number[];
@@ -62,6 +63,8 @@ export async function rerankInWorker(worker: Worker, scope: RerankScope, work: R
     requireThat(scope.epoch() === epoch && work.allowed(projection?.digest ?? null) === true, "access-withdrawn");
     const at = scope.now();
     requireThat(!projection || (projection.issuedAt <= at && at < projection.expiresAt), "rights-expired");
+    requireThat(!projection || projection.items.every(({ id, subject, revision, textSha256, expiresAt }) =>
+      at < expiresAt && work.allowedSource({ id, subject, revision, textSha256 }) === true), "access-withdrawn");
   };
   check();
   projection = work.read();
@@ -70,6 +73,7 @@ export async function rerankInWorker(worker: Worker, scope: RerankScope, work: R
   requireThat(permutation(order, items.length) && work.question.isWellFormed() && work.question.trim().length > 0, "rerank-rows");
   const body = { schema: "sceno.model.rerank-request/v1", epoch, question: work.question, projection: digest, order };
   requireThat(validate(SCHEMA.request, body).valid, "rerank-request");
+  check();
   const binding = digestOf([scope.account, scope.project, body]), bytes = encodeProjection(projection);
   requireThat(bytes.length <= 2 * 1024 ** 2, "rerank-bounds");
   check();
