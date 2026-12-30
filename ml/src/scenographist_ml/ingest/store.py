@@ -18,6 +18,12 @@ from typing import Any
 from ..errors import need
 from .projection import Item, Projection
 
+type _RecordIdentity = tuple[str, str, str, tuple[str, ...], tuple[str, ...]]
+
+
+def _records(items: Iterable[Item]) -> dict[str, _RecordIdentity]:
+    return {i.subject: (i.id, i.revision, i.text_sha256, i.sources, i.corrections) for i in items}
+
 
 @dataclass(frozen=True, slots=True)
 class Received:
@@ -33,7 +39,7 @@ class _Settled:
     digest: str
     epoch: int
     expires_at: int
-    subjects: frozenset[str]
+    records: dict[str, _RecordIdentity]
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,9 +86,7 @@ class ProjectionStore:
             key = (projection.project, projection.use)
             if self._held.get(key) is projection:
                 del self._held[key]
-                self._settled[key] = _Settled(
-                    projection.digest, projection.epoch, projection.expires_at, frozenset(i.subject for i in projection.items)
-                )
+                self._settled[key] = _Settled(projection.digest, projection.epoch, projection.expires_at, _records(projection.items))
 
     def sweep(self, now_ms: int) -> int:
         """Ends what has run out, for every project. Without it, that waits for the next question about the project."""
@@ -122,11 +126,12 @@ class ProjectionStore:
             need(projection.issued_at >= self._latest.get(key, 0), "STALE_PROJECTION", "a newer projection was taken already")
             self._latest[key] = projection.issued_at
             settled = self._settled.pop(key, None)
-            before = {i.subject for i in self._held[key].items} if key in self._held else set(settled.subjects) if settled else set()
-            after = {i.subject for i in projection.items}
-            self._remove([k for k in self._derived if k[:2] == key and k[2] not in after])
+            before = _records(self._held[key].items) if key in self._held else settled.records if settled else {}
+            after = _records(projection.items)
+            self._remove([k for k in self._derived if k[:2] == key and before.get(k[2]) != after.get(k[2])])
             self._held[key] = projection
-            return Received(len(after - before), len(after & before), len(before - after))
+            unchanged = sum(before.get(subject) == record for subject, record in after.items())
+            return Received(len(after) - unchanged, unchanged, len(before) - unchanged)
 
     def items(self, project: str, use: str, *, epoch: int, now_ms: int) -> tuple[Item, ...]:
         """All of them or a refusal. A caller with an older idea of the rights gets nothing."""
