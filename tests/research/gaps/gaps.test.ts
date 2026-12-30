@@ -258,3 +258,18 @@ test('unplanned results void a trial, and a suggestion cannot be replaced under 
   assert.equal(s.activate({ id: 'v1', memories: ['m9'], testedWith: V }, 'offer-for-admission', true), false);
   assert.deepEqual(s.active()?.memories, ['m1']);
 });
+
+test('restoring an availability signal cannot reactivate a withdrawn suggestion', () => {
+  const usable = new Set(['previous-memory', 'current-memory']);
+  const versions = { productSha: 'a'.repeat(40), model: 'fixture-model' };
+  const suggestions = new Suggestions((memory) => usable.has(memory), () => versions);
+  assert.equal(suggestions.activate({ id: 'previous', memories: ['previous-memory'], testedWith: versions }, 'offer-for-admission', true), true);
+  assert.equal(suggestions.activate({ id: 'current', memories: ['current-memory'], testedWith: versions }, 'offer-for-admission', true), true);
+  usable.delete('current-memory');
+  assert.equal(suggestions.active()?.id, 'previous');
+  usable.add('current-memory');
+  assert.equal(suggestions.active()?.id, 'previous');
+  assert.equal(suggestions.activate({ id: 'unavailable', memories: ['unknown-memory'], testedWith: versions }, 'offer-for-admission', true), false);
+  usable.add('unknown-memory');
+  assert.equal(suggestions.active()?.id, 'previous');
+});
