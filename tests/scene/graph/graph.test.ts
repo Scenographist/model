@@ -127,7 +127,13 @@ test("a revoked export keeps its place and loses its content", needsProduct, asy
   const state = { revision: before.revision, sceneDigest: before.sceneDigest, productCommit: before.productCommit, registrationDigest: before.registrationDigest };
   assert.deepEqual(staleReasons(before, { ...state, inputDigest: inputDigestOf(revoked) }), ["input-records-or-rights"], "the older graph may no longer be used");
   assert.deepEqual(staleReasons(before, { ...state, inputDigest: inputDigestOf(input) }), []);
-  await assert.rejects(project({ ...input, grants: [{ record: "scene", id: "scene-1", status: "denied", reference: "decision-1" }] }, "take-1"), code("access-withdrawn"));
+  const c = await contract(), source = entity(before, "publication", pub.publicationId).source;
+  assert.deepEqual(resolveFact(c, input, source), pub.manifest);
+  assert.throws(() => resolveFact(c, revoked, source), code("access-withdrawn"));
+  assert.throws(() => resolveFact(c, revoked, node.source), code("access-withdrawn"));
+  const closed = { ...input, grants: [{ record: "scene", id: "scene-1", status: "denied", reference: "decision-1" }] } as const;
+  assert.throws(() => resolveFact(c, closed, source), code("access-withdrawn"));
+  await assert.rejects(project(closed, "take-1"), code("access-withdrawn"));
 });
 
 test("an approval stops counting when its link is revoked or expires, or a later decision replaces it", needsProduct, async () => {
