@@ -136,5 +136,7 @@ test('an older revision, no scale, an invented field and another question give n
   const q = planQuestion(s, 3), a = await send(q);
   assert.throws(() => readPlanFacts(a.sections, planQuestion(s, 2)), /another question/);
   assert.throws(() => readPlanFacts(new Map(), q), /no facts/);
+  const incomplete = { ...readPlanFacts(a.sections, q), routes: undefined };
+  assert.throws(() => readPlanFacts(new Map([[1, { bytes: Buffer.from(JSON.stringify(incomplete)) }]]), q), /no facts/);
   assert.throws(() => planQuestion(pair({ rooms: [{ id: 'L', outline: [[NaN, 0]] }] }), 3), /NaN/);
 });

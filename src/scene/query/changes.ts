@@ -42,8 +42,10 @@ export function sceneChanges(before: View, after: View, asked: readonly [SceneAs
 }
 /** Reads the answer, and refuses one about other revisions than those that were asked about. */
 export function readChanges(sections: ReadonlyMap<number, { readonly bytes: Buffer }>, asked: readonly [SceneAsked, SceneAsked]): NativeChanges {
-  const said = JSON.parse(sections.get(1)?.bytes.toString("utf8") ?? "null") as NativeChanges | null;
-  if (said?.schema !== SCHEMA || !Array.isArray(said.changes)) throw new Refusal("native-answer", "this is no list of changes");
+  let said: NativeChanges | null;
+  try { said = JSON.parse(sections.get(1)?.bytes.toString("utf8") ?? "null") as NativeChanges | null; }
+  catch { throw new Refusal("native-answer", "this is no list of changes"); }
+  if (said?.schema !== SCHEMA || !said.from || !said.to || typeof said.complete !== "boolean" || !Array.isArray(said.changes)) throw new Refusal("native-answer", "this is no list of changes");
   const same = (r: RevisionName, a: SceneAsked) => r.revision === a.revision && r.sceneDigest === a.sceneDigest && r.viewDigest === a.viewDigest && said.projectId === a.projectId && said.sceneId === a.sceneId;
   if (!same(said.from, asked[0]) || !same(said.to, asked[1])) throw new Refusal("native-answer", "the answer is about other revisions");
   return said;

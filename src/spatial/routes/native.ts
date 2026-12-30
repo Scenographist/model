@@ -42,8 +42,13 @@ export const planQuestion = (scene: NativePlan, revision: number, body: Footprin
 });
 /** Reads the answer to this very question, and refuses any other. */
 export function readPlanFacts(sections: ReadonlyMap<number, { readonly bytes: Buffer }>, question: string): NativePlanFacts {
-  const said = JSON.parse(sections.get(1)?.bytes.toString('utf8') ?? 'null') as NativePlanFacts | null;
-  if (said?.contract !== CONTRACT) throw new Refusal('native-answer', 'these are no facts of a plan');
+  let said: NativePlanFacts | null;
+  try { said = JSON.parse(sections.get(1)?.bytes.toString('utf8') ?? 'null') as NativePlanFacts | null; }
+  catch { throw new Refusal('native-answer', 'these are no facts of a plan'); }
+  if (said?.contract !== CONTRACT || !['facts', 'stale', 'cannot-measure'].includes(said.status)) throw new Refusal('native-answer', 'these are no facts of a plan');
   if (said.question !== sha256(question)) throw new Refusal('native-answer', 'the answer is about another question');
+  if (said.status === 'facts' && (said.units !== 'm' || ![said.rooms, said.portals, said.solids, said.routes].every(Array.isArray))) {
+    throw new Refusal('native-answer', 'these are no facts of a plan');
+  }
   return said;
 }

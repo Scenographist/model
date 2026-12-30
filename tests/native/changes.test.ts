@@ -121,4 +121,6 @@ test('other revisions, rights and orders are refused', native, async () => {
   // An answer about something else is not read.
   const reply = call(sceneChanges(a, b));
   assert.throws(() => readChanges(reply!.sections, [x, { ...y, revision: 5 }]), /other revisions/);
+  const incomplete = { schema: 'sceno.model.scene-changes/v1', complete: true, changes: [] };
+  assert.throws(() => readChanges(new Map([[1, { bytes: Buffer.from(JSON.stringify(incomplete)) }]]), [x, y]), /no list of changes/);
 });
