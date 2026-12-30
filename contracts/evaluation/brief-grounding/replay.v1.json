@@ -176,6 +176,7 @@
   },
   "cues": [],
   "wishes": [],
+  "handoff": null,
   "evidence": {
    "candidates": [
     "cand-79158c64f774ae2a",
@@ -193,7 +194,7 @@
    "solver": {
     "program": {
      "id": "sceno-native",
-     "sha256": "e74f34264d111081c42d817fbb2b17bf20cf74e4a04044f49ae47bc8d40d6c6e"
+     "sha256": "b4064039c60e50319b20a2738fb4a19e32b09630a4cc1530b474f6cab93155a8"
     },
     "questionSha256": "242217287fc41c7b28837bd394f4932f49320f2dbbecf9730caaef2775878ecc",
     "answerSha256": "bcc5b80e5be8b0ed8b872cb93d8aea9f709932014e089af7687cb161c0f30776",
@@ -269,6 +270,6 @@
    "contextSha256": null,
    "model": null
   },
-  "sha256": "9ac5b2cbcd657436c11025ed1bac41e555de1809d4dc845a41c20299dd203414"
+  "sha256": "4e7a2608a6f4dee0a35fb5501f2ffe9303616af8dcb4f6553a380594f1f54ef7"
  }
 }

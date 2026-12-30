@@ -220,6 +220,24 @@
    "state": "nobody-answered"
   },
   {
+   "id": "model:docs/evidence/commercial-handoff.json",
+   "class": "source-evidence",
+   "origin": "this repository, which states no license",
+   "revision": null,
+   "sha256": "e23cd1251b84914579f0dc33af22b02e8d2eb5597402023f947738c1b284ad46",
+   "claims": null,
+   "rights": {
+    "read": "unknown",
+    "cite": "unknown",
+    "index": "unknown",
+    "embed": "unknown",
+    "evaluate": "unknown",
+    "train": "unknown",
+    "redistribute": "unknown"
+   },
+   "state": "nobody-answered"
+  },
+  {
    "id": "model:docs/evidence/handoff-rehearsal.json",
    "class": "source-evidence",
    "origin": "this repository, which states no license",

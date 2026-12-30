@@ -177,7 +177,7 @@ test('what changes on the way ends in a refusal with a code, and nothing is show
   await ask('a permission that goes before the preview', 'preview', 'not-permitted', (p) => ({ beforePreview: () => { p.permission = null; } }));
   await ask('a distance that nobody has set', 'plan', 'unknown-requirement', () => ({ metres: null, wish: 3 }));
   // It may slide 3 m, so 9 m are out of reach. The solver proves that only for two fixed things, and says no more than it knows.
-  await ask('a distance that no layout can have', 'plan', 'search-exhausted', () => ({ metres: 9 }));
+  await ask('a distance that no layout can have', 'plan', 'proved-infeasible', () => ({ metres: 9 }));
   await ask('operations that the model changed', 'answer', 'EDIT_CHANGED', () => ({ model: moved(-0.3) }));
   await ask('a harmless change is one too', 'answer', 'EDIT_CHANGED', () => ({ model: moved(0.1) }));
   await ask('another object', 'answer', 'EDIT_CHANGED', () => ({ model: (s) => ({ ...s, ops: s.ops.map((o) => ({ ...o, id: 'plinth-a' })) }) }));

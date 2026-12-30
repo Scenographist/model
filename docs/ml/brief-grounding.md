@@ -1,6 +1,8 @@
 # From a sentence to a checked request
 
-`scenographist_ml.brief` reads one short design brief and one frozen scene (#340). It answers with one of three things:
+This is the independent comparison to [the reader in use](brief.md), which the owner chose for #340. Nothing calls it.
+
+`scenographist_ml.brief_comparison` reads one short design brief and one frozen scene (#340). It answers with one of three things:
 
 - **PROCEED**: typed intents. Each has an action, target, reference, relation, frame, direction, exact amount and postcondition, and says where every value came from.
 - **ASK**: one question, bound to this scene revision and these words. An answer for a newer scene is refused.
@@ -21,13 +23,13 @@ Five actions: move, face, keep clear, aim a camera, and time a lighting cue. Eve
 ## How to run it
 
 ```bash
-cd ml && uv run --locked python -m scenographist_ml.brief.evaluate --set dev
+cd ml && uv run --locked python -m scenographist_ml.brief_comparison.evaluate --set dev
 ```
 
 The command ends with 2 when it goes ahead in a case of a mandatory class: ambiguity, foreign object, stale revision or unsupported action. `--decider always-proceed`, `always-ask` and `keywords` are the controls. `--failures` lists what is wrong.
 
 ```python
-from scenographist_ml.brief.ground import answer, ground
+from scenographist_ml.brief_comparison.ground import answer, ground
 
 result = ground(brief)                             # Grounded
 result = answer(brief, result.question, "gap")     # goes on with one answer
@@ -38,7 +40,7 @@ result = answer(brief, result.question, "gap")     # goes on with one answer
 `handoff.handoff` turns a PROCEED into the `Request` of [the pipeline](pipeline.md), and `handoff.replay` runs it and measures the proposal again. `contracts/evaluation/brief-grounding/replay.v1.json` is one real run from the sentence above to a proposal. The layout solver's answers are recorded. To ask the program itself:
 
 ```bash
-cd ml && SCENO_NATIVE=<absolute path to sceno-native> uv run --locked pytest tests/brief/test_handoff.py
+cd ml && SCENO_NATIVE=<absolute path to sceno-native> uv run --locked pytest tests/brief_comparison/test_handoff.py
 ```
 
 Some of what a brief says has no field in the planner or the product. It is listed in `Handoff.unsaid`, and only `brief.check` looks at it:
@@ -91,7 +93,7 @@ One brief takes about 8 ms (p95 10 ms) on the machine used, and an answer has ab
 
 ### After the run
 
-A review with 384 new sentences then found **two kinds of false PROCEED** that neither set has: "Move the bench 0.5 m along +x **and the case**" and "…, **no, the case**" moved only the bench. Both are refused now, and `tests/brief/test_afterthoughts.py` holds seven requests with 39 afterthoughts each. No held-out answer changed. The zero in the tables above therefore holds for those sentences and not for language as a whole, and a clean measurement needs new sentences by somebody else.
+A review with 384 new sentences then found **two kinds of false PROCEED** that neither set has: "Move the bench 0.5 m along +x **and the case**" and "…, **no, the case**" moved only the bench. Both are refused now, and `tests/brief_comparison/test_afterthoughts.py` holds seven requests with 39 afterthoughts each. No held-out answer changed. The zero in the tables above therefore holds for those sentences and not for language as a whole, and a clean measurement needs new sentences by somebody else.
 
 ### On sentences by others
 
@@ -121,4 +123,4 @@ The other way round, the reader of #365 went ahead with 41 of 142 good requests 
 
 ## Turning it off
 
-Nothing calls this package on its own. To take it out, delete `ml/src/scenographist_ml/brief`, `ml/tests/brief`, `contracts/evaluation/brief-grounding` and this page. No stored data and no other module depends on them.
+Nothing calls this package on its own. To take it out, delete `ml/src/scenographist_ml/brief_comparison`, `ml/tests/brief_comparison`, `contracts/evaluation/brief-grounding` and this page. No stored data and no other module depends on them.

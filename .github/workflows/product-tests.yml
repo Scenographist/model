@@ -43,7 +43,7 @@ jobs:
       # The workflow Native runs these with recorded answers. Here the solver itself answers, and has to say the same.
       - if: hashFiles('native/crates/sceno-ffi/Cargo.toml') != '' && hashFiles('ml/src/scenographist_ml/planner/solver.py') != ''
         working-directory: ml
-        run: SCENO_NATIVE="$PWD/../native/target/release/sceno-native" .venv/bin/python -m pytest tests/planner/test_pipeline.py
+        run: SCENO_NATIVE="$PWD/../native/target/release/sceno-native" .venv/bin/python -m pytest tests/planner tests/brief tests/brief_comparison tests/curriculum/test_glass_visibility.py
       # Ubuntu 24.04 keeps ordinary users from making the namespaces that Bubblewrap needs.
       - run: |
           sudo apt-get update -q

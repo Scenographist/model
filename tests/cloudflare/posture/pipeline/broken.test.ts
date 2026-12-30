@@ -22,7 +22,10 @@ for (const [name, breaks, rule, [tool, variant], status] of BROKEN) {
     const at = reading(r, tool, variant);
     assert.equal(at.status, status);
     assert.ok(at.reasons.length);
-    assert.notEqual(r.capabilities.find((c) => c.tool === tool && c.variant === variant)!.state, 'answered');
+    assert.equal(r.capabilities.find((c) => c.tool === tool && c.variant === variant)!.state, status === 'partial' ? 'partly' : 'not-answered');
+    const others = r.capabilities.filter((c) => c.tool === tool && c.variant !== variant && c.state !== 'none-assigned');
+    assert.ok(others.length);
+    assert.deepEqual(others.filter((c) => c.state !== 'answered'), [], 'the other views of the same tool were answered');
     assert.match(markdown(r), /This is not a pass\./);
     s.w.clean([r, markdown(r)]);
   });

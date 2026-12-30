@@ -1,227 +1,137 @@
-# ruff: noqa: E501 - lists of units and number words, not code
-"""Lengths and times as people write them, exactly. No float takes part.
-
-What can be read in two ways keeps both readings. Choosing one is not done here.
-"""
+"""Reads amounts exactly, as fractions of a metre, a second or a degree. Nothing is guessed: a number without a unit, and one
+that can be read in two ways, are problems and not numbers. The rules for commas and points are those of the product
+(`shared/spatial-meaning.ts`): in French `1,5` is one and a half and `1.200` can be read in two ways, in English `1,200` can."""
 
 import re
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
-from functools import cache
 from typing import Literal
 
-from .words import fold
+from .words import Locale
 
-type Kind = Literal["length", "time"]
-type Problem = Literal["NUMBER_UNCLEAR", "UNIT_MISSING", "UNIT_UNSUPPORTED", "TIME_UNCLEAR", "ANGLE_OR_SHARE"]
-
-#: Unit to its exact size in metres or seconds. 1 inch is 25.4 mm by definition.
-SIZES: Mapping[str, tuple[Kind, Fraction]] = {
-    "mm": ("length", Fraction(1, 1000)), "cm": ("length", Fraction(1, 100)), "dm": ("length", Fraction(1, 10)), "m": ("length", Fraction(1)),
-    "in": ("length", Fraction(254, 10000)), "ft": ("length", Fraction(3048, 10000)), "yd": ("length", Fraction(9144, 10000)),
-    "ms": ("time", Fraction(1, 1000)), "s": ("time", Fraction(1)), "min": ("time", Fraction(60)),
+type Kind = Literal["length", "time", "angle"]
+type Problem = Literal["missing-unit", "ambiguous-number", "mixed-units"]
+FOOT, INCH = Fraction(3048, 10_000), Fraction(254, 10_000)
+_UNITS: tuple[tuple[Kind, Fraction, str], ...] = (
+    ("length", Fraction(1, 1000), "mm|millimetres?|millimeters?"), ("length", Fraction(1, 100), "cm|centimetres?|centimeters?"),
+    ("time", Fraction(1, 1000), "ms|milliseconds?|millisecondes?"), ("time", Fraction(60), "min|mins|minutes?|mn"),
+    ("length", Fraction(1), "m|metres?|meters?"), ("length", FOOT, "ft|feet|foot|pieds?|'"), 
+    ("length", INCH, "inch|inches|pouces?|\"|in(?=$|[.,;)]| (?:to|left|right|from|of|clear|between|and"
+     "|stage|house|up|down|closer|along|toward|towards|away|further|higher|lower|upstage|downstage)\\b)"),
+    ("time", Fraction(1), "s(?!')|sec|secs|seconds?|secondes?"), ("angle", Fraction(1), "°|deg|degrees?|degres?"),
+)  # fmt: skip
+_UNIT = "|".join(f"(?P<u{i}>{words})" for i, (_, _, words) in enumerate(_UNITS))
+_DIGITS = r"\d+(?:[.,]\d+)*"
+_NUMBER = re.compile(rf"(?P<sign>[+-]\s?)?(?:(?P<whole>\d+)\s+(?P<over>\d+)/(?P<under>\d+)|(?P<top>\d+)/(?P<low>\d+)|(?P<digits>{_DIGITS}))")
+_AFTER = re.compile(rf"\s*-?(?:{_UNIT})(?![^\W\d_])")
+_SMALL = {
+    "en": ("half a", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"),
+    "fr": ("un demi", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze"),
+}
+_ONE = {"en": ("half an", "half", "an", "a"), "fr": ("une demie", "une demi", "une")}
+_WORD = {
+    k: re.compile("(?P<n>" + "|".join(sorted((*v, *_ONE[k]), key=len, reverse=True)) + r")(?P<half> and a half| et demie?)?(?![^\W\d_])")
+    for k, v in _SMALL.items()
 }  # fmt: skip
-_COMMON = {"mm": "mm", "cm": "cm", "dm": "dm", "m": "m", "ms": "ms", "s": "s|sec|sek", "min": "min|mins"}
-_UNITS: Mapping[str, Mapping[str, str]] = {
-    "en": {"mm": "millimetres?|millimeters?", "cm": "centimetres?|centimeters?|cms", "m": "metres?|meters?", "in": r"inch(?:es)?|in(?!\s+(?:the|a|an|its|my|world|front|this|that|shot|frame)\b)|\"",
-           "ft": "ft|feet|foot|'(?!s)", "yd": "yards?|yd", "ms": "milliseconds?", "s": "seconds?|secs", "min": "minutes?"},
-    "fr": {"mm": "millimetres?", "cm": "centimetres?", "m": "metres?", "in": "pouces?", "ft": "pieds?", "ms": "millisecondes?", "s": "secondes?", "min": "minutes?"},
-    "de": {"mm": "millimetern?", "cm": "zentimetern?", "m": "metern?|metern", "in": "zoll", "ft": "fuß", "ms": "millisekunden?", "s": "sekunden?", "min": "minuten?"},
-}  # fmt: skip
-#: Measures that exist and that are not read here. Saying so is better than "missing unit".
-_OTHER = {
-    "en": "km|kilometres?|kilometers?|miles?|steps?|paces?|frames?|beats?|bars?|hours?|h|days?|px|pixels?|units?",
-    "fr": "km|kilometres?|images?|heures?|h|temps|pixels?",
-    "de": "km|kilometern?|schritte?|bilder|stunden?|std|takte?|pixel",
-}  # fmt: skip
-_SHARES = r"degrees?|degres?|grad|°|%|percent|prozent|pour cent"
-_NUMBERS: Mapping[str, Mapping[str, Fraction]] = {
-    "en": {w: Fraction(n) for n, ws in enumerate(["", "a|an|one", *"two three four five six seven eight nine ten eleven twelve".split()]) for w in ws.split("|") if w}
-    | {"half a": Fraction(1, 2), "half an": Fraction(1, 2), "a half": Fraction(1, 2), "one and a half": Fraction(3, 2), "two and a half": Fraction(5, 2),
-       "a quarter of a": Fraction(1, 4), "quarter of a": Fraction(1, 4), "three quarters of a": Fraction(3, 4)},
-    "fr": {w: Fraction(n) for n, ws in enumerate(["", "un|une", *"deux trois quatre cinq six sept huit neuf dix onze douze".split()]) for w in ws.split("|") if w}
-    | {"un demi": Fraction(1, 2), "un demi-": Fraction(1, 2), "une demi-": Fraction(1, 2), "un quart de": Fraction(1, 4)},
-    "de": {w: Fraction(n) for n, ws in enumerate(["", "ein|eine|einen|einem|einer", *"zwei drei vier funf sechs sieben acht neun zehn elf zwolf".split()]) for w in ws.split("|") if w}
-    | {"einen halben": Fraction(1, 2), "ein halber": Fraction(1, 2), "einem halben": Fraction(1, 2), "eine halbe": Fraction(1, 2), "einer halben": Fraction(1, 2),
-       "anderthalb": Fraction(3, 2), "eineinhalb": Fraction(3, 2), "zweieinhalb": Fraction(5, 2)},
-}  # fmt: skip
-#: After a unit in words: "a metre and a half".
-_AND_HALF = {"en": r"\s+and a half", "fr": r"\s+et demie?", "de": r"(?!)"}
-_VULGAR = {"½": Fraction(1, 2), "¼": Fraction(1, 4), "¾": Fraction(3, 4)}
+_TURNS = {"en": (("half turn", 180), ("half a turn", 180), ("quarter turn", 90), ("a quarter turn", 90), ("three-quarter turn", 270),
+    ("full turn", 360)),
+          "fr": (("demi-tour", 180), ("un demi-tour", 180), ("quart de tour", 90), ("un quart de tour", 90), ("tour complet", 360))}  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
-class Quantity:
-    #: Metres or seconds.
+class Amount:
+    #: None together with a problem.
+    kind: Kind | None
     value: Fraction
-    kind: Kind
-    unit: str
-    original: str
-    start: int
     end: int
-
-
-@dataclass(frozen=True, slots=True)
-class Found:
-    """One amount in a text. Exactly one reading and no problem means that it is clear."""
-
-    start: int
-    end: int
-    readings: tuple[Quantity, ...]
     problem: Problem | None = None
-    #: "1:15" is a point in time and not a length of time.
-    clock: bool = False
+    #: Which unit words were read, so that two units in one amount can be told apart.
+    units: tuple[str, ...] = ()
 
 
-def read_number(raw: str) -> tuple[Fraction, ...]:
-    """Every value that these digits can have. None if they are no number.
-
-    One mark with exactly three digits behind it can be a decimal mark or a mark for thousands: it depends on where the
-    writer comes from, and not on the language of the sentence. In "0,125" it can only be the first.
-    """
-    t = raw.strip()
-    if m := re.fullmatch(r"(?:(\d+)\s*)?([½¼¾])", t):
-        return (Fraction(m[1] or 0) + _VULGAR[m[2]],)
-    if m := re.fullmatch(r"(?:(\d+)\s+)?(\d+)/(\d+)", t):
-        return (Fraction(m[1] or 0) + Fraction(int(m[2]), int(m[3])),) if int(m[3]) else ()
-    if re.fullmatch(r"\d+", t):
-        return (Fraction(t),)
-    if m := re.fullmatch(r"(\d*)[.,](\d+)", t):
-        decimal = Fraction(f"{m[1] or 0}.{m[2]}")
-        if len(m[2]) == 3 and 1 <= len(m[1]) <= 3 and m[1][0] != "0":
-            return decimal, Fraction(m[1] + m[2])
-        return (decimal,)
-    if m := re.fullmatch(r"(\d{1,3}) (\d{3})", t):
-        # "camera 1 200 mm" has two numbers, "1 200 mm" has one.
-        return Fraction(m[1] + m[2]), Fraction(m[2])
-    for mark, point in ((",", "."), (".", ","), (" ", ","), (" ", ".")):
-        if re.fullmatch(rf"\d{{1,3}}(?:{re.escape(mark)}\d{{3}})+(?:{re.escape(point)}\d+)?", t):
-            return (Fraction(t.replace(mark, "").replace(point, ".")),)
-    return ()
+def _plain(digits: str, locale: Locale) -> Fraction | None:
+    """The number, or None if a reader of another language would see another one."""
+    other, own = (",", ".") if locale == "en" else (".", ",")
+    if digits.count(own) > 1 or (other in digits and (own in digits or digits.count(other) > 1 or locale == "en")):
+        return None
+    if other in digits:
+        # French with a point: "1.5" is plain enough, "1.200" is not.
+        return None if len(digits.split(other)[1]) == 3 else Fraction(digits)
+    return Fraction(digits.replace(own, "."))
 
 
-_DIGITS = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d*\s?[½¼¾]|\d{1,3}(?: \d{3})+(?![\d.])(?:,\d+)?|\d+(?:[.,]\d+)*|(?<![\w])[.,]\d+)"
+def _unit(text: str, at: int) -> tuple[Kind, Fraction, str, int] | None:
+    found = _AFTER.match(text, at)
+    if not found:
+        return None
+    i = next(i for i in range(len(_UNITS)) if found[f"u{i}"])
+    return _UNITS[i][0], _UNITS[i][1], found[f"u{i}"], found.end()
 
 
-@cache
-def _patterns(locale: str) -> tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
-    words = "|".join(sorted((re.escape(w).replace(r"\ ", r"\s+") for w in _NUMBERS[locale]), key=len, reverse=True))
-    units = []
-    for name in ("mm", "cm", "dm", "ms", "min", "m", "s", "in", "ft", "yd"):
-        both = "|".join(x for x in (_COMMON.get(name), _UNITS[locale].get(name)) if x)
-        if both:
-            units.append(f"(?P<{name}>{both})")
-    # A quote sign and a degree sign end a unit by themselves.
-    unit = rf"(?:{'|'.join(units)})(?:(?<=['\"])|(?!\w))"
-    amount = re.compile(rf"(?P<sign>(?<![\w)])[+-]\s?)?(?P<digits>{_DIGITS})")
-    return (
-        amount,
-        re.compile(rf"\s*{unit}(?P<half>{_AND_HALF[locale]})?"),
-        re.compile(rf"(?<!\w)(?P<word>{words})(?=(?:\s+|(?<=[-']))(?:{unit}))", 0),
-        re.compile(rf"\s*(?:(?P<share>{_SHARES})|(?P<other>{_OTHER[locale]}))(?!\w)"),
+_GROUPS = re.compile(r"\d{1,3}(?: \d{3})+(?![\d.,])")
+
+
+def _number(text: str, at: int, locale: Locale) -> tuple[Fraction | None, int] | None:
+    if (groups := _GROUPS.match(text, at)) and _unit(text, groups.end()):
+        # "1 200 mm". Only spaces group digits without a doubt.
+        return Fraction(groups[0].replace(" ", "")), groups.end()
+    if found := _NUMBER.match(text, at):
+        if found["under"] or found["low"]:
+            low = int(found["under"] or found["low"])
+            value = Fraction(int(found["whole"] or 0)) + Fraction(int(found["over"] or found["top"]), low) if low else None
+        else:
+            value = _plain(found["digits"], locale)
+        return (-value if value is not None and (found["sign"] or "").startswith("-") else value), found.end()
+    return None
+
+
+def _words(text: str, at: int, locale: Locale) -> tuple[Fraction, int] | None:
+    found = _WORD[locale].match(text, at)
+    if not found:
+        return None
+    word = found["n"]
+    value = (
+        Fraction(1, 2) if "half" in word or "demi" in word else Fraction(1) if word in ("a", "an", "une") else Fraction(_SMALL[locale].index(word))
     )
+    return value + (Fraction(1, 2) if found["half"] else 0), found.end()
 
 
-def _unit(m: re.Match[str]) -> str:
-    return next(k for k, v in m.groupdict().items() if v is not None and k != "half")
-
-
-def read_quantities(text: str, locale: str, taken: Callable[[int], bool] = lambda _: False) -> list[Found]:
-    """Every amount in the text. `taken` says which places already belong to something else, such as "Camera 2"."""
-    t = fold(text)
-    amount, unit, word, other = _patterns(locale)
-    out: list[Found] = []
-    at = 0
-    while at < len(t):
-        if taken(at):
-            at += 1
+def read(text: str, at: int, locale: Locale) -> Amount | None:
+    """The amount that starts at this place of a folded text, or None if none does."""
+    for phrase, degrees in _TURNS[locale]:
+        if text.startswith(phrase, at):
+            return Amount("angle", Fraction(degrees), at + len(phrase))
+    got = _number(text, at, locale)
+    if got is None:
+        spoken = _words(text, at, locale)
+        # "a" and "un" are only numbers in front of a unit.
+        if spoken is None or not (unit := _unit(text, spoken[1])):
+            return None
+        kind, size, name, end = unit
+        # "a metre and a half", "un metre cinquante" as people say it.
+        if more := re.compile(r" and a half| et demie?").match(text, end):
+            return Amount(kind, (spoken[0] + Fraction(1, 2)) * size, more.end(), units=(name,))
+        return Amount(kind, spoken[0] * size, end, units=(name,))
+    value, end = got
+    if text.startswith(":", end) and text[end + 1 : end + 2].isdigit():
+        clock = re.compile(r":\d+(?::\d+)*").match(text, end)
+        return Amount(None, Fraction(0), clock.end() if clock else end, "missing-unit")
+    unit = _unit(text, end)
+    if value is None:
+        return Amount(unit[0] if unit else None, Fraction(0), unit[3] if unit else end, "ambiguous-number")
+    if unit is None:
+        return Amount(None, value, end, "missing-unit")
+    kind, size, name, end = unit
+    total, names = value * size, [name]
+    # "5 ft 6 in", "1 min 30 s", and "1 m 50" or "1 min 30", where the second unit goes without saying.
+    while more := re.compile(rf"(?:\s*(?:and|et)\s+|\s*)(?P<digits>{_DIGITS})").match(text, end):
+        part, next_unit = _plain(more["digits"], locale), _unit(text, more.end())
+        if next_unit and next_unit[0] == kind and next_unit[1] < size and part is not None:
+            total, size, end = total + part * next_unit[1] * (-1 if value < 0 else 1), next_unit[1], next_unit[3]
+            names.append(next_unit[2])
             continue
-        if m := re.compile(r"(?<![\w:])(\d{1,3}):(\d{2})(?::(\d{2}))?(?:[.,](\d{1,3}))?(?:\s*(?:min|uhr|h)\b)?(?![\w:])").match(t, at):
-            out.append(_clock(text, m))
-            at = m.end()
-            continue
-        if m := word.match(t, at):
-            u = unit.match(t, m.end())
-            assert u is not None  # noqa: S101 - the pattern looked ahead
-            value = _NUMBERS[locale][re.sub(r"\s+", " ", m["word"])]
-            out.append(_joined(text, t, locale, u, [value], start=at, taken=taken))
-            at = out[-1].end
-            continue
-        m = amount.match(t, at)
-        if m is None or (at and t[at - 1].isalnum()):
-            at += 1
-            continue
-        values = read_number(m["digits"])
-        sign = -1 if (m["sign"] or "").strip() == "-" else 1
-        u = unit.match(t, m.end())
-        # "1-2 m" is a range, and nobody has said which end counts.
-        if u is None and (r := re.compile(rf"\s?-\s?({_DIGITS})").match(t, m.end())) and (u := unit.match(t, r.end())):
-            both = [*values, *read_number(r[1])]
-            out.append(Found(at, u.end(), _readings(text, at, u.end(), _unit(u), both), "NUMBER_UNCLEAR"))
-            at = u.end()
-            continue
-        if u is None:
-            o = other.match(t, m.end())
-            end = o.end() if o else m.end()
-            out.append(Found(at, end, (), ("ANGLE_OR_SHARE" if o["share"] else "UNIT_UNSUPPORTED") if o else "UNIT_MISSING"))
-            at = end
-            continue
-        if not values:
-            out.append(Found(at, u.end(), (), "NUMBER_UNCLEAR"))
-            at = u.end()
-            continue
-        out.append(_joined(text, t, locale, u, [sign * v for v in values], start=at, taken=taken))
-        at = out[-1].end
-    return out
-
-
-def _readings(text: str, start: int, end: int, unit: str, values: list[Fraction]) -> tuple[Quantity, ...]:
-    kind, size = SIZES[unit]
-    return tuple(Quantity(v * size, kind, unit, text[start:end], start, end) for v in dict.fromkeys(values))
-
-
-def _joined(text: str, t: str, locale: str, u: re.Match[str], values: list[Fraction], *, start: int, taken: Callable[[int], bool]) -> Found:
-    """An amount with its unit, and with the smaller units behind it: 1 m 20 cm, 1 min 30 s, 5 ft 6 in."""
-    name, end = _unit(u), u.end()
-    kind, size = SIZES[name]
-    total = [v * size for v in values]
-    if u["half"]:
-        total = [v + size / 2 for v in total]
-    amount, unit, _, _ = _patterns(locale)
-    last = size
-    sign = -1 if values[0] < 0 else 1
-    while len(total) == 1 and not u["half"]:
-        gap = re.compile(r"\s*").match(t, end)
-        m = amount.match(t, gap.end() if gap else end)
-        if m is None or m["sign"] or taken(m.start()):
-            break
-        more, part = read_number(m["digits"]), unit.match(t, m.end())
-        if part is None:
-            # "1 m 20" is 1.20 m in French and German.
-            if (
-                locale != "en"
-                and name == "m"
-                and re.fullmatch(r"\d\d", m["digits"])
-                and total[0].denominator == 1
-                and not re.match(r"\s*\d", t[m.end() :])
-            ):
-                total, end = [total[0] + sign * Fraction(int(m["digits"]), 100)], m.end()
-            break
-        small_kind, small = SIZES[_unit(part)]
-        if small_kind != kind or small >= last or len(more) != 1 or more[0] * small >= last:
-            break
-        total, end, last = [total[0] + sign * more[0] * small], part.end(), small
-    found = tuple(Quantity(v, kind, name, text[start:end], start, end) for v in dict.fromkeys(total))
-    return Found(start, end, found, "NUMBER_UNCLEAR" if len(found) > 1 else None)
-
-
-def _clock(text: str, m: re.Match[str]) -> Found:
-    """1:30 is one minute and a half. With a third part it may be hours, or frames, so somebody has to say."""
-    first, second, third = int(m[1]), int(m[2]), m[3]
-    part = Fraction(f"0.{m[4]}") if m[4] else Fraction(0)
-    if second >= 60 or (third and int(third) >= 60):
-        return Found(m.start(), m.end(), (), "TIME_UNCLEAR", True)
-    value = first * 60 + second + part if third is None else first * 3600 + second * 60 + int(third) + part
-    q = Quantity(Fraction(value), "time", "min" if third is None else "h", text[m.start() : m.end()], m.start(), m.end())
-    return Found(m.start(), m.end(), (q,), "TIME_UNCLEAR" if third else None, True)
+        short = {"m": Fraction(1, 100), "min": Fraction(1), "mn": Fraction(1)}.get(name)
+        if next_unit is None and short and len(names) == 1 and re.fullmatch(r"\d\d", more["digits"]) and value.denominator == 1 and part is not None:
+            total, end = total + part * short, more.end()
+        break
+    return Amount(kind, total, end, units=tuple(names))

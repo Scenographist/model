@@ -15,7 +15,7 @@ from ..data.schema import Sample, judge, open_questions, read_candidate
 from ..errors import need
 from .baseline import revision_of
 from .layout import MAX_FREEDOMS, Slide
-from .pipeline import Live, Outside, Request, run
+from .pipeline import CUE_HANDOFF, Live, Outside, Request, run
 from .solver import Solver
 
 DOCUMENT = "0" * 64
@@ -53,7 +53,7 @@ def tasks_of(name: str) -> tuple[list[tuple[Sample, str, bool]], str]:
 def measure(solver: Solver, name: str = "validation") -> dict[str, Json]:
     need(name in ("validation", "test", "challenge"), "PURPOSE_REFUSED", "one of validation, test and challenge")
     tasks, digest = tasks_of(name)
-    counts = {f"{a} {b}": 0 for a in ("answerable", "unanswerable") for b in ("proposed", "abstained", "refused")}
+    counts = {f"{a} {b}": 0 for a in ("answerable", "unanswerable") for b in ("proposed", "by hand", "abstained", "refused")}
     ends: dict[str, Counter[str]] = {}
     refused: Counter[str] = Counter()
     times: list[float] = []
@@ -68,16 +68,19 @@ def measure(solver: Solver, name: str = "validation") -> dict[str, Json]:
         made = run(q, Outside(lambda live=live: live, lambda *_: "synthetic", solver))  # type: ignore[misc]
         times.append((time.perf_counter() - start) * 1000)
         p: Any = json.loads(canonical(made.to_json()))
-        end = p["status"] if p["status"] == "proposed" else f"{p['status']}: {p['reason']}"
+        # A plan with a cue goes to a person (#342). It is a plan all the same, and is judged as one.
+        by_hand = p["reason"] == CUE_HANDOFF
+        status, found = "by hand" if by_hand else p["status"], p["handoff"]["candidateId"] if by_hand else p["candidateId"]
+        end = status if found else f"{status}: {p['reason']}"
         ends.setdefault(kind, Counter())[end] += 1
-        counts[f"{'answerable' if answerable else 'unanswerable'} {p['status']}"] += 1
+        counts[f"{'answerable' if answerable else 'unanswerable'} {status}"] += 1
         evidence = p["evidence"]
         shown += len(evidence["candidates"])
         if evidence["ranking"]:
             refused.update(w["code"] for r in evidence["ranking"]["response"]["refused"] for w in r["witnesses"])
-        if p["status"] == "proposed":
+        if found:
             wrongly += not answerable
-            chosen = next(r for r in evidence["ranking"]["response"]["ranked"] if r["id"] == p["candidateId"])
+            chosen = next(r for r in evidence["ranking"]["response"]["ranked"] if r["id"] == found)
             broken += not _holds(q, chosen)
     need(times, "NOTHING_MEASURED", "no task has anything that may move")
     times.sort()
@@ -100,10 +103,12 @@ def journeys(solver: Solver) -> list[dict[str, Json]]:
                 continue
             live = Live(revision_of(q.task), DOCUMENT, 1)
             made = run(q, Outside(lambda live=live: live, lambda *_: "synthetic", solver))  # type: ignore[misc]
-            if made.status == "proposed":
-                body = made.body
+            by_hand = made.reason == CUE_HANDOFF
+            if made.status == "proposed" or by_hand:
+                body: Any = made.body
                 out[kind] = {
-                    "kind": kind, "scene": q.task.scene.to_json(), "cueTicks": dict(q.task.timing.cues), "candidateId": body["candidateId"],
+                    "kind": kind, "scene": q.task.scene.to_json(), "cueTicks": dict(q.task.timing.cues), "byHand": by_hand,
+                    "candidateId": body["handoff"]["candidateId"] if by_hand else body["candidateId"],
                     "edit": body["edit"], "cues": body["cues"], "wishes": body["wishes"],
                 }  # fmt: skip
     return [out[k] for k in sorted(out)]

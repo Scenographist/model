@@ -7,7 +7,8 @@ Numbers in a proposal come from the solver or from an edit that the caller offer
 from the list. Before the end, everything that may have changed meanwhile is asked again. Nothing is applied here.
 
 A time that somebody asked a cue to have is met, or there is no proposal. An edit of the room alone would look like
-a whole answer. Every proposal lists each wish as it was and as it would be.
+a whole answer. Every proposal lists each wish as it was and as it would be. The product can't move a cue at all, so
+a plan with one goes to a person as a whole.
 """
 
 import time
@@ -44,6 +45,8 @@ MAX_INTENT = 2000
 #: A wish that is missed by less than a tenth of a millimetre or millisecond is met.
 MET = 1e-4
 UNITS: Json = {"length": "m", "angle": "deg"}
+#: The product has no operation that moves a cue (#342). Whoever asks for one gets the whole plan back, and no edit.
+CUE_HANDOFF = "cue-needs-a-person"
 
 
 class _Scope(Protocol):
@@ -203,8 +206,13 @@ class _Run:
 
     def end(self, status: Literal["proposed", "abstained", "refused", "cancelled"], reason: str | None, choice: Candidate | None = None) -> Proposal:
         q, t = self.request, self.request.task
-        edit = None if choice is None else _edit(q, choice)
         cues: list[Json] = [{"cueId": i, "fromTick": t.timing.cues[i], "toTick": n} for i, n in choice.cues.items()] if choice else []
+        wishes = _wishes(t, choice)
+        # Whoever is refused may no longer look at the scene, so nothing about it goes along.
+        handoff = _handoff(q, choice) if status in ("proposed", "abstained") else None
+        if handoff is not None and status == "proposed":
+            status, reason, choice = "abstained", CUE_HANDOFF, None
+        edit = None if choice is None else _edit(q, choice)
         return Proposal(status, reason, {
             "scene": {
                 "projectId": q.project, "sceneId": t.scene.id, "revision": t.scene.revision, "sha256": t.scene.digest(),
@@ -212,8 +220,33 @@ class _Run:
             },
             "epoch": q.epoch, "permission": self.permission, "candidateId": choice.id if choice else None,
             # The product's own proposer (#22) reads `edit` and checks it again. It knows no cues, so they are beside it.
-            "edit": edit, "cues": cues, "wishes": _wishes(t, choice), "evidence": self.evidence(),
+            "edit": edit, "cues": cues, "wishes": wishes, "handoff": handoff, "evidence": self.evidence(),
         })  # fmt: skip
+
+
+def _handoff(q: Request, choice: Candidate | None) -> Json:
+    """What a person has to do by hand, or None if no cue has to move.
+
+    A move that goes with a cue is `heldEdit` here and is not under `edit`: applying it alone would be half of the plan."""
+    t, planned = q.task, dict(choice.cues) if choice else {}
+    wanted: dict[str, list[float]] = {}
+    for w in t.objectives:
+        if w.kind == "cue":
+            wanted.setdefault(w.refs[0], []).append(w.value)
+    moved = {i for i, times in wanted.items() if {*times} != {t.timing.cues[i]}} | {i for i, n in planned.items() if n != t.timing.cues[i]}
+    if not moved:
+        return None
+    cues: list[Json] = [
+        {
+            "cueId": i, "fromTick": t.timing.cues[i], "wishedTicks": [*wanted.get(i, ())], "plannedTick": planned.get(i),
+            "muted": i in t.timing.muted, "mayMove": i in q.shifts,
+        }
+        for i in sorted(moved)
+    ]  # fmt: skip
+    return {
+        "action": "set-cue-times-by-hand", "because": "CUE_HAS_NO_OPERATION", "brief": t.brief, "cues": cues,
+        "candidateId": choice.id if choice else None, "heldEdit": _edit(q, choice) if choice else None,
+    }  # fmt: skip
 
 
 def _wishes(task: Task, choice: Candidate | None) -> list[Json]:
@@ -353,7 +386,8 @@ def _candidates(state: _Run, check: Callable[[], None]) -> tuple[list[Candidate]
     state.not_allowed = [c.id for c in q.task.candidates if c.id not in offered]
     times: Mapping[str, int] = {}
     by_solver: dict[str, Alternative] = {}
-    if q.slides or q.shifts:
+    # A cue on its own is no answer to somebody who offered a whole edit: it is cheaper and leaves the room out.
+    if q.slides or (q.shifts and not q.task.candidates):
         for i in q.slides:
             need("position" in q.may_change.get(i, frozenset()), "NOT_PERMITTED", "the solver may not move this object")
         if times := wished(q.task, q.shifts):
