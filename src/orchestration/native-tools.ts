@@ -147,12 +147,10 @@ export class NativeDesk {
   }
   #stopped(): boolean { try { return this.#o.stopped() !== false; } catch { return true; } }
   #epoch(): number | null {
-    try {
-      const epoch = this.#o.epoch();
-      if (!Number.isSafeInteger(epoch) || epoch < 0 || epoch < this.#highestEpoch) return null;
-      this.#highestEpoch = epoch;
-      return epoch;
-    } catch { return null; }
+    const epoch = this.#o.epoch();
+    if (!Number.isSafeInteger(epoch) || epoch < 0 || epoch < this.#highestEpoch) return null;
+    this.#highestEpoch = epoch;
+    return epoch;
   }
   /** What was asked, granted or not. Refusals are what `gaps` reads. */
   get log(): readonly Attempt[] { return [...this.#log]; }
