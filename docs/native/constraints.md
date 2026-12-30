@@ -15,7 +15,7 @@ The rules, statuses, ids, goals and proofs are those of the TypeScript reference
 
 A weight never buys a hard limit: a layout that breaks one is gone before the goals are looked at.
 
-Pareto dominance compares each goal directly before calculating the weighted order. A layout must be as good on every goal and strictly better on one to dominate another. The weighted ordering retains the existing tie precision and stable IDs. The three-way near-tie regression checks that small trade-offs cannot form a dominance cycle.
+Pareto dominance compares each goal directly before calculating the weighted order. A layout must be as good on every goal and better by more than the existing tie tolerance on at least one to dominate another. The weighted ordering retains its tie precision and stable IDs. Tests cover three-way trade-offs, equivalent movements and the recorded brief proposal.
 
 **Unknown is never yes and never a proof.** It has a reason: no scale, a door that nobody measured, an object that is only drawn (`measured: false`), a height or opacity that nobody gave, a line of sight that only grazes, a cue that waits for a person.
 
