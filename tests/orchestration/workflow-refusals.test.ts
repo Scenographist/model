@@ -8,6 +8,17 @@ import { FIXED, REGRESSION, TEST } from '../execution/helpers.ts';
 import { needsProduct } from '../product/support.ts';
 import { rig } from './workflow-rig.ts';
 
+test('an out-of-scope operation stops before the workflow dispatches a tool', needsProduct, async () => {
+  const s = await rig({
+    routingScope: { operation: 'external-change', environment: 'external', paths: [] },
+    ask: async () => assert.fail('retrieval must not run'),
+    plan: async () => assert.fail('a specialist must not run'),
+    repair: async () => assert.fail('no patch may be produced'),
+  });
+  const { run, patch, receipt } = await work(s.ports, s.issue);
+  assert.deepEqual([run.outcome, run.reason, s.seen.submitted, patch, receipt], ['declined', 'needs-a-person', 0, null, null]);
+});
+
 test('the test that a plan brings has to fail first', needsProduct, async () => {
   const s = await rig();
   const { patchFor } = await import('../execution/helpers.ts');

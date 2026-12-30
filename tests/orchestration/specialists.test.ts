@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { EVIDENCE, FUNCTIONS, functionOf, route, SPECIALISTS } from '../../src/orchestration/index.ts';
-import type { Routing, TeamRequest } from '../../src/orchestration/index.ts';
+import type { Routing, RoutingScope, TeamRequest } from '../../src/orchestration/index.ts';
 import { git } from '../../src/product/git.ts';
 import { PRODUCT_SHA } from '../../src/product/pin.ts';
 import { needsProduct } from '../product/support.ts';
@@ -41,6 +41,20 @@ test('paths decide before words, and the closest area wins', () => {
   assert.equal(who(to('x', { paths: ['shared/sound/a.ts', 'worker/auth/b.ts'] })), 'several-areas');
   assert.equal(who(to('x', { paths: ['shared/sound/a.ts', 'README.md'] })), 'no-expertise');
   assert.equal(who(to('x', { paths: ['worker/index.tsx'] })), 'no-expertise', 'a file is not a prefix');
+});
+
+test('authenticated operation and target decide before topic or evidence can widen scope', () => {
+  const paths = ['shared/lens/geometry.ts'], text = 'Where is this polygon measured?';
+  const read: TeamRequest = { text, wants: 'answer', paths, evidence: all };
+  const write: TeamRequest = { ...read, wants: 'patch' };
+  const scope: RoutingScope = { operation: 'inspect', environment: 'projection', paths };
+  assert.equal(who(route(read, scope)), 'computational-geometry');
+  assert.equal(who(route(write, scope)), 'needs-a-person');
+  assert.equal(who(route(read, { ...scope, operation: 'external-change', environment: 'external' })), 'needs-a-person');
+  assert.equal(who(route(write, { ...scope, operation: 'propose-patch', environment: 'external' })), 'needs-a-person');
+  assert.equal(who(route(write, { ...scope, operation: 'propose-patch', environment: 'synthetic-worktree' })), 'computational-geometry');
+  const foreign = route(read, { ...scope, paths: ['shared/sound/portal.ts'] });
+  assert.deepEqual(foreign, { outcome: 'person', reason: 'needs-a-person', detail: 'a path is outside the authorized projection', candidates: [] });
 });
 
 test('the native programme has its own fields, down to the crate', () => {

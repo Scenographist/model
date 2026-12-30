@@ -8,7 +8,7 @@ import type { MemoryRecord } from '../memory/records.ts';
 import { deepFreeze, HEX40, recordDigest, sha256 } from '../policy/index.ts';
 import type { Checked } from './native-tools.ts';
 import { route } from './specialists.ts';
-import type { Decline, EvidenceKind } from './specialists.ts';
+import type { Decline, EvidenceKind, RoutingScope } from './specialists.ts';
 
 export const RUN_SCHEMA = 'sceno.model.workflow-run/v1';
 
@@ -23,6 +23,8 @@ type Work = Pick<Submission, 'taskId' | 'baseSha' | 'testPatch' | 'fixPatch' | '
 /** Everything the workflow can reach. No port writes to a repository, a network or the memory. */
 export interface Ports {
   readonly clock: Clock;
+  /** Optional operation and paths authenticated by the control plane for this run. */
+  readonly routingScope?: RoutingScope;
   /** Anything but `false` stops the run. */
   readonly stopped: () => unknown;
   /** Kinds of evidence that the control plane, not the issue, vouches for. */
@@ -163,7 +165,7 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
   };
   const issued = (digest: string): Checked | null => { try { return ports.checks?.issued(digest) ?? null; } catch { return null; } };
   const choose = (evidence: readonly EvidenceKind[]) => {
-    const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence });
+    const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence }, ports.routingScope);
     if (r.outcome === 'person') throw new End('declined', r.reason satisfies Decline);
     return r;
   };
