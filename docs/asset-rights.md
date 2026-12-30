@@ -29,6 +29,8 @@ Revoking a grant, replacing terms, adding a prohibition or withdrawing a source 
 Reasons are codes such as `source:grant-revoked`. They never name the asset or its owner.
 
 `RightsCache` stores results, not decisions. Every read asks the graph again, so a cache reloaded after a revocation returns nothing.
+Each result also binds to the asset lineage and the grants and acceptance that covered it.
+A replacement permission requires a fresh result. Older cache entries without this binding are rebuilt on demand.
 
 ## What was handed on
 
