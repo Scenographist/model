@@ -125,11 +125,11 @@ def grade(items: list[Reference], decide: Callable[[Scope, AssetVersion], bool],
         runs = [(case, actor, replace(query, words="")) for case, actor, query in runs]
     for case, actor, query in runs:
         matches = find(items, actor, query, decide)
-        found = ids(matches)
+        returned = ids(matches)
         groups[query.modality].append(
             {
                 "name": case["name"],
-                "returned": found,
+                "returned": returned,
                 "expected": case["expected"],
                 "sizeMismatches": sum(query.dimensions_mm is not None and r.dimensions_mm != query.dimensions_mm for r in matches),
                 "materialMismatches": sum(query.material is not None and r.material != query.material for r in matches),
@@ -149,14 +149,14 @@ def grade(items: list[Reference], decide: Callable[[Scope, AssetVersion], bool],
     results = {}
     for kind, rows in groups.items():
         wanted = sum(len(r["expected"]) for r in rows)
-        found = sum(len(r["returned"]) for r in rows)
+        returned_count = sum(len(r["returned"]) for r in rows)
         relevant = sum(len(set(r["expected"]) & set(r["returned"])) for r in rows)
         unanswerable = [r for r in rows if not r["expected"]]
         elapsed = sorted(timings[kind])
         results[kind] = {
             "cases": rows,
             "recallAt5": relevant / wanted if wanted else None,
-            "precision": relevant / found if found else None,
+            "precision": relevant / returned_count if returned_count else None,
             "unanswerableRefusals": sum(not r["returned"] for r in unanswerable),
             "unanswerableCases": len(unanswerable),
             "samples": len(elapsed),
