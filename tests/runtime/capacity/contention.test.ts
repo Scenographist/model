@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ManualClock } from '../../../src/core/clock.ts';
-import { CapacityGate } from '../../../src/runtime/capacity/gate.ts';
+import { CapacityGate, type QueueExperiment } from '../../../src/runtime/capacity/gate.ts';
 import { MemoryLedger } from '../../../src/runtime/capacity/ledger.ts';
 import { type Grid, runContention } from '../../../src/runtime/capacity/contention.ts';
 import { type CapacityPlan, type Item, runCapacity, simulate, type Trial } from '../../../src/runtime/capacity/load.ts';
+import { modelsOf, serveWithin } from '../../../src/runtime/capacity/serve.ts';
+import { WarmPool } from '../../../src/runtime/scheduler/pool.ts';
+import { SCOPE } from '../../../src/testing/synthetic-authority.ts';
+import { LIMIT, loads, make, type Made, served, settle, text } from '../scheduler/helpers.ts';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../../../benchmarks/capacity/${file}`, import.meta.url), 'utf8'));
 const plan = read('small-model.v1.json') as CapacityPlan;
@@ -55,6 +59,40 @@ test('revocation while loading, queued and running settles without completing', 
     ['queued', null, 'refused'], ['loading', plan.model.loadMs, 'refused'], ['running', plan.model.loadMs, 'refused'],
   ]);
   assert.ok(trials.find((t) => t.id === 'running')?.executionMs);
+});
+
+test('all queue policies keep scoped warm workers separate through serveWithin', async () => {
+  const experiments: (QueueExperiment | undefined)[] = [undefined, { kind: 'warm-affinity' }, { kind: 'deadline-reservation', windowMs: 100 }];
+  for (const experiment of experiments) {
+    const clock = new ManualClock(), bytes = 2 * LIMIT + 8;
+    const ledger = new MemoryLedger({ stores: { host: bytes }, storeOf: { cpu: 'host' } });
+    const pool = new WarmPool({ clock, ledger, budgetBytes: () => bytes, maxWaiting: 0, idleMs: 60_000 });
+    const gate = new CapacityGate({ clock, ledger, models: modelsOf(pool), policy: { units: { cores: 1 }, all: { running: 2, waiting: 4 }, project: { running: 2, waiting: 4, share: 1 }, agingMs: 100 }, ...(experiment ? { experiment } : {}) });
+    const first = make(clock, 'warm-control'), second = make(clock, 'cold-control', { project: 'second-desk' });
+    const ask = (model: Made, id: string, project: string = SCOPE.project) => serveWithin(gate, pool, served([model.option], clock, { ...SCOPE, project }), { prompt: 'same synthetic prefix', output: text }, {
+      id, level: 'interactive', deadline: clock.now() + 10_000, units: { cores: 1 }, memory: [{ device: 'cpu', bytes: 8 }],
+    });
+    assert.ok((await ask(first, 'warm-up')).result?.ok);
+    const foreign = await ask(first, 'foreign', 'second-desk');
+    assert.deepEqual([foreign.result, foreign.refusal], [null, 'NONE_ELIGIBLE']);
+    const scope = { ...SCOPE, project: 'geometry-desk' };
+    let finishGeometry!: () => void;
+    const release = new Promise<void>((done) => { finishGeometry = done; });
+    const geometry = gate.run({ id: 'geometry', scope, level: 'engineering', demand: { units: { cores: 1 }, memory: [{ device: 'cpu', bytes: LIMIT }], model: null }, deadline: clock.now() + 10_000, expectedMs: 100 }, () => release);
+    const warm = ask(first, 'warm'), cold = ask(second, 'cold', 'second-desk');
+    await settle();
+    const waiting = gate.status().waiting;
+    finishGeometry();
+    await geometry;
+    const [a, b] = await Promise.all([warm, cold]);
+    assert.deepEqual([waiting, a.result?.ok, b.result?.ok, loads(first), loads(second)], [2, true, true, 1, 1]);
+    assert.equal(a.selection.outcome === 'selected' && a.selection.warm, true);
+    assert.equal(b.selection.outcome === 'selected' && b.selection.warm, false);
+    assert.ok(ledger.peak('host') <= bytes);
+    gate.close();
+    await pool.close();
+    assert.equal(ledger.used('host'), 0);
+  }
 });
 
 test('memory of an unconfirmed worker stays held and prevents a later start', () => {
