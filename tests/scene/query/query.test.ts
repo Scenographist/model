@@ -197,6 +197,21 @@ test("a blocked doorway names the opening, the cause and the place", needsProduc
     assert.ok(w.kind === "witness" && w.revision === 3 && Math.abs(w.worldAt!.x - 0.4) < 1e-9 && Math.abs(w.worldAt!.z) < 1e-9, "witness places are given in world metres");
   });
 
+  await t.test("a withdrawal inside the route check releases no earlier witness", async () => {
+    let active = true;
+    const scene = await twoRooms((p) => ({
+      ...p,
+      assess(plan, question) {
+        const answer = p.assess(plan, question);
+        active = false;
+        return answer;
+      },
+    }));
+    const { say } = await scene.with({ mayRead: ({ kind, key }) => active || kind !== "object" || key !== "crate" });
+    const result = say(WHY);
+    assert.deepEqual(result, { status: "refused", reason: "stale-evidence", detail: "the records or rights changed while answering" });
+  });
+
   await t.test("the body is never guessed, and widths are read in their own language", async () => {
     const a = await (await twoRooms()).with(), q = (text: string, locale = "en") => gist(a.query({ kind: "passage", from: { room: "L" }, to: { room: "R" }, through: "op-1", body: { diameter: { text, locale }, margin: null } }));
     assert.equal(gist(a.say("Why is the doorway between L and R blocked?")), "? body-width");
