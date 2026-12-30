@@ -15,11 +15,15 @@ export interface TransferEvidence {
   readonly wrongAnswers: number;
 }
 
+export interface TransferLimits {
+  readonly singleP95Ratio: number;
+  readonly minExecutionSavings: number;
+  readonly wrongAnswers: number;
+}
+
 export function passesTransferGate(
   evidence: TransferEvidence,
-  { singleP95Ratio, minExecutionSavings, wrongAnswers }: {
-    readonly singleP95Ratio: number; readonly minExecutionSavings: number; readonly wrongAnswers: number;
-  },
+  { singleP95Ratio, minExecutionSavings, wrongAnswers }: TransferLimits,
 ): boolean {
   const { count, p95, directP95, pairedMedianRatio } = evidence;
   const positive = (n: number | null): n is number => n !== null && Number.isFinite(n) && n > 0;
@@ -27,6 +31,24 @@ export function passesTransferGate(
     || evidence.wrongAnswers < 0 || evidence.wrongAnswers > wrongAnswers || !positive(p95) || !positive(directP95)) return false;
   return count === 1 ? p95 <= directP95 * singleP95Ratio
     : positive(pairedMedianRatio) && pairedMedianRatio <= 1 - minExecutionSavings;
+}
+
+export interface TransferObservation extends TransferEvidence {
+  readonly path: ReusedPath;
+  readonly medianMs: number;
+}
+
+/** Choose on development data; the independent replay can veto that choice. */
+export function chooseMeasuredPath(
+  development: readonly TransferObservation[],
+  verification: readonly TransferObservation[],
+  count: number,
+  limits: TransferLimits,
+): TransferPath {
+  const best = development.filter((o) => o.count === count && Number.isFinite(o.medianMs) && o.medianMs > 0
+    && passesTransferGate(o, limits)).sort((a, b) => a.medianMs - b.medianMs || a.path.localeCompare(b.path))[0];
+  const replay = best && verification.find((o) => o.path === best.path && o.count === count);
+  return replay && passesTransferGate(replay, limits) ? replay.path : 'direct';
 }
 
 export interface ReadOnlyQuery<Q> {

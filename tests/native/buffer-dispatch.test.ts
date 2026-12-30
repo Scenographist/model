@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dispatchReadOnly, MAX_BATCH_BYTES, passesTransferGate, type DispatchOptions, type ReadOnlyQuery } from '../../src/native/buffer-dispatch.ts';
+import { chooseMeasuredPath, dispatchReadOnly, MAX_BATCH_BYTES, passesTransferGate, type DispatchOptions, type ReadOnlyQuery } from '../../src/native/buffer-dispatch.ts';
 
 const question = (input: number, patch: Partial<ReadOnlyQuery<number>> = {}): ReadOnlyQuery<number> => ({
   scope: { accountId: 'owner', projectId: 'one', purpose: 'layout', scene: { sceneId: 'scene', baseRevision: 4, snapshotSha256: 'a'.repeat(64) } },
@@ -102,4 +102,15 @@ test('the frozen adoption thresholds reject unknown tails, stale answers and sma
   assert.ok(!passesTransferGate({ ...measure, directP95: Infinity }, limits));
   assert.ok(!passesTransferGate({ ...measure, wrongAnswers: 1 }, limits));
   assert.ok(!passesTransferGate({ ...measure, count: 1, p95: 32 }, limits));
+});
+
+
+test('the development table picks the fastest qualified path and the verification seed can veto it', () => {
+  const limits = { singleP95Ratio: 1.05, minExecutionSavings: 0.05, wrongAnswers: 0 };
+  const measure = { count: 10, p95: 25, directP95: 30, pairedMedianRatio: 0.90, wrongAnswers: 0 };
+  const held = { ...measure, path: 'held' as const, medianMs: 20 };
+  const batch = { ...measure, path: 'batch' as const, medianMs: 15 };
+  assert.equal(chooseMeasuredPath([held, batch], [held, batch], 10, limits), 'batch');
+  assert.equal(chooseMeasuredPath([held, batch], [held, { ...batch, wrongAnswers: 1 }], 10, limits), 'direct');
+  assert.equal(chooseMeasuredPath([held, batch], [held], 10, limits), 'direct');
 });

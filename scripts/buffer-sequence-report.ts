@@ -1,0 +1,83 @@
+/** Summarize the two independent seed replays from a saved sequence receipt. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { quantile } from '../src/bench/native/buffer-reuse.ts';
+import { digestJson } from '../src/core/digest.ts';
+import { chooseMeasuredPath, type TransferLimits, type TransferObservation } from '../src/native/buffer-dispatch.ts';
+
+interface Row {
+  workload: string;
+  size: number;
+  split: string;
+  count: number;
+  observedResults: number;
+  wrongAnswers: number;
+  heldWorkerBytes: number;
+  verdicts: {
+    path: 'direct' | 'held' | 'batch' | 'indexed';
+    p50: number;
+    p95: number | null;
+    directP95: number | null;
+    pairedMedianRatio: number;
+  }[];
+  samples: {
+    path: string;
+    setupMs: number;
+    releaseMs: number;
+    firstMs: number;
+    laterMs: number[];
+    payloadBytes: number;
+    replyBytes: number;
+    heldSourceBytes: number;
+    peakChildBytes: number | null;
+    callerRssBytes: number;
+    geometryIntakes: number;
+    repeatedGeometryBytes: number;
+  }[][];
+}
+
+const manifest = JSON.parse(readFileSync(new URL('../benchmarks/native/buffer-sequences.v1.json', import.meta.url), 'utf8')) as {
+  limits: TransferLimits; workloads: { id: string }[]; queries: number[];
+};
+const files = process.argv.slice(2);
+assert.ok(files.length, 'pass one or more receipts from the same manifest');
+const receipts = files.map((name) => JSON.parse(readFileSync(name, 'utf8')) as { manifestSha256: string; rows: Row[] });
+for (const r of receipts) assert.equal(r.manifestSha256, digestJson(manifest), 'receipt belongs to another manifest');
+const rows = receipts.flatMap((r) => r.rows), index = new Map(rows.map((r) => [JSON.stringify([r.workload, r.count, r.split]), r]));
+assert.equal(index.size, rows.length, 'the same observation was supplied twice');
+const get = (workload: string, count: number, split: string): Row | undefined => index.get(JSON.stringify([workload, count, split]));
+const observations = (r?: Row): TransferObservation[] => (r?.verdicts ?? []).flatMap((v) =>
+  v.path === 'held' || v.path === 'batch'
+    ? [{ ...v, count: r!.count, medianMs: v.p50, wrongAnswers: r!.wrongAnswers }]
+    : []);
+const show = (v: number | null): string => v === null ? '—' : v.toFixed(2);
+const peak = (values: (number | null)[]): number => Math.max(0, ...values.flatMap((n) => n === null ? [] : [n]));
+const details = rows.flatMap((r) => r.verdicts.map((v) => {
+  const spans = r.samples.flatMap((group) => group.filter((x) => x.path === v.path));
+  return {
+    workload: r.workload, size: r.size, count: r.count, split: r.split, ...v,
+    setupP50: quantile(spans.map((s) => s.setupMs), 0.5), setupP95: quantile(spans.map((s) => s.setupMs), 0.95),
+    releaseP50: quantile(spans.map((s) => s.releaseMs), 0.5), releaseP95: quantile(spans.map((s) => s.releaseMs), 0.95),
+    firstP50: quantile(spans.map((s) => s.firstMs), 0.5), firstP95: quantile(spans.map((s) => s.firstMs), 0.95),
+    laterP50: quantile(spans.flatMap((s) => s.laterMs), 0.5), laterP95: spans.length >= 20 ? quantile(spans.flatMap((s) => s.laterMs), 0.95) : null,
+    payloadBytes: quantile(spans.map((s) => s.payloadBytes), 0.5), replyBytes: quantile(spans.map((s) => s.replyBytes), 0.5),
+    geometryIntakes: quantile(spans.map((s) => s.geometryIntakes), 0.5),
+    redundantBytes: quantile(spans.map((s) => s.repeatedGeometryBytes), 0.5),
+    peakChildBytes: peak(spans.map((s) => s.peakChildBytes)),
+    callerRssBytes: peak(spans.map((s) => s.callerRssBytes)),
+    heldSourceBytes: peak(spans.map((s) => s.heldSourceBytes)),
+    heldWorkerBytes: v.path === 'held' ? r.heldWorkerBytes : 0,
+  };
+}));
+console.log('| Workload | Count | Verify direct p50 / p95 (ms) | Verify held p50 / p95 (ms) | Verify batch p50 / p95 (ms) | Verify indexed p50 / p95 (ms) | Candidate for review |');
+console.log('|---|---:|---:|---:|---:|---:|---|');
+for (const { id } of manifest.workloads) for (const count of manifest.queries) {
+  const dev = get(id, count, 'development'), verify = get(id, count, 'verification');
+  const policy = chooseMeasuredPath(observations(dev), observations(verify), count, manifest.limits);
+  const latency = (path: string) => {
+    const v = verify?.verdicts.find((o) => o.path === path);
+    return v ? `${show(v.p50)} / ${show(v.p95)}` : '—';
+  };
+  console.log(`| ${id} | ${count} | ${latency('direct')} | ${latency('held')} | ${latency('batch')} | ${latency('indexed')} | ${policy} |`);
+}
+console.log(JSON.stringify({ observedResults: rows.reduce((a, v) => a + v.observedResults, 0), wrongAnswers: rows.reduce((a, v) => a + v.wrongAnswers, 0), details }));
