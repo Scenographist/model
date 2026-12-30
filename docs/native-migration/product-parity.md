@@ -142,6 +142,19 @@ At the second candidate:
 
 The model is a script in all of them. At the pin these tests are skipped, because there is no client.
 
+**On the product's main since 28 December.** Pull request 1478 is merged. At `819c4703d422b7403d7ebbd7f6d95b8b66765702` the contract and its shared cases are the same bytes as here (`d4818c9e…f10b01`, `e9e29a21…0ef918`), and six of six tests pass. The same holds at `f8e349a0`, where the client also loads the `uuid` package. At `819c4703` it could not be loaded at first, because the product's error log now shares a module with a program that writes files. It gets a file system that refuses every call, and uses none of it. Two tests are new:
+
+- each answer names the digest of the exact request, the model, the profile and every context item. The tokens are counted again on this side and agree, and the same bytes sent twice run once;
+- when the permission ends during the run, the signed answer says so and holds no proposal, the product shows none, and the next request does not run.
+
+**Before the product connects this client,** seen in its code at that commit:
+
+| What | Why it matters |
+| --- | --- |
+| `firstPartyCommandModel` and `firstPartyBreakdownModel` make a new request id for each call | The service returns the first result only for the same id and bytes. A job that is tried again would run again. The caller has to keep the id and the request with its job |
+| They return the proposal and drop `usage`, the evidence and the request digest | The product's own ledger can settle a job with them, or show what answered, only if it gets them |
+| `accepts` has to be `model`, and every answer here says `fixture` | That is the switch that keeps it off. It stays until a real model is approved |
+
 **Do both sides also read the contract alike?** Each wrote its own reader, and equal files do not show that. `tests/service/product-contract.test.ts` alters the shared request and reply in one place at a time and gives each message to both readers. Of 1,278 messages both refuse the same 1,194 and accept the same 84, with the same code. One code can differ: the service refuses text that it cannot read exactly, such as 1e308, before it looks at the contract, and the product says that it breaks the contract.
 
 The product's own 58 tests of the client pass at `5cdf6cce`.
