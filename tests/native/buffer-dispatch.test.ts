@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseMeasuredPath, dispatchReadOnly, MAX_BATCH_BYTES, passesTransferGate, type DispatchOptions, type ReadOnlyQuery } from '../../src/native/buffer-dispatch.ts';
+import { chooseMeasuredPath, dispatchReadOnly, MAX_BATCH_BYTES, measuredApproval, passesTransferGate, type DispatchOptions, type ReadOnlyQuery } from '../../src/native/buffer-dispatch.ts';
 
 const question = (input: number, patch: Partial<ReadOnlyQuery<number>> = {}): ReadOnlyQuery<number> => ({
   scope: { accountId: 'owner', projectId: 'one', purpose: 'layout', scene: { sceneId: 'scene', baseRevision: 4, snapshotSha256: 'a'.repeat(64) } },
@@ -78,6 +78,18 @@ test('a lost worker or wrong witness count publishes nothing and rejects invalid
   assert.deepEqual(calls, []);
 });
 
+test('a reviewed table requires the exact workload, size, capability and group length for every item', async () => {
+  const { calls, options } = fixture();
+  const table = [{ workload: 'overlap', size: 10_000, capability: 'boxes.ask' as const, count: 2, path: 'batch' as const }];
+  const approved = measuredApproval<number>(table, (q) => ({ workload: q.input > 0 ? 'overlap' : 'closest', size: q.geometryBytes * 20 }));
+  await dispatchReadOnly([question(1), question(2)], { ...options, approved });
+  await dispatchReadOnly([question(1), question(-2)], { ...options, approved });
+  await dispatchReadOnly([question(1), question(2), question(3)], { ...options, approved });
+  assert.deepEqual(calls.map((r) => r.path), ['batch', 'direct', 'direct', 'direct', 'direct', 'direct']);
+  assert.equal(approved(question(1, { geometryBytes: 501 }), 2), undefined);
+  assert.equal(approved(question(1, { capability: 'scene.ask' }), 2), undefined);
+});
+
 test('submission pins the binding and only batchable operations can share a request', async () => {
   const { calls, options } = fixture(), scope = { ...question(0).scope };
   const expected = await dispatchReadOnly([question(2, { scope, capability: 'mesh.topology' })], {
@@ -95,7 +107,7 @@ test('submission pins the binding and only batchable operations can share a requ
 
 test('the frozen adoption thresholds reject unknown tails, stale answers and small gains', () => {
   const limits = { singleP95Ratio: 1.05, minExecutionSavings: 0.05, wrongAnswers: 0 };
-  const measure = { count: 10, p95: 25, directP95: 30, pairedMedianRatio: 0.90, wrongAnswers: 0 };
+  const measure = { count: 10, p95: 25, directP95: 30, directMedianMs: 21, pairedMedianRatio: 0.90, wrongAnswers: 0 };
   assert.ok(passesTransferGate(measure, limits));
   assert.ok(!passesTransferGate({ ...measure, pairedMedianRatio: 0.96 }, limits));
   assert.ok(!passesTransferGate({ ...measure, p95: null }, limits));
@@ -104,14 +116,14 @@ test('the frozen adoption thresholds reject unknown tails, stale answers and sma
   assert.ok(!passesTransferGate({ ...measure, count: 1, p95: 32 }, limits));
 });
 
-
 test('the development table picks the fastest qualified path and the verification seed can veto it', () => {
   const limits = { singleP95Ratio: 1.05, minExecutionSavings: 0.05, wrongAnswers: 0 };
-  const measure = { count: 10, p95: 25, directP95: 30, pairedMedianRatio: 0.90, wrongAnswers: 0 };
+  const measure = { count: 10, p95: 25, directP95: 30, directMedianMs: 21, pairedMedianRatio: 0.90, wrongAnswers: 0 };
   const held = { ...measure, path: 'held' as const, medianMs: 20 };
   const batch = { ...measure, path: 'batch' as const, medianMs: 15 };
   assert.equal(chooseMeasuredPath([held, batch], [held, batch], 10, limits), 'batch');
   assert.equal(chooseMeasuredPath([held, batch], [held, { ...batch, wrongAnswers: 1 }], 10, limits), 'direct');
   assert.equal(chooseMeasuredPath([held, batch], [held], 10, limits), 'direct');
   assert.equal(chooseMeasuredPath([{ ...batch, count: 1 }], [{ ...batch, count: 1 }], 1, limits), 'direct');
+  assert.equal(chooseMeasuredPath([{ ...held, medianMs: 22 }], [held], 10, limits), 'direct');
 });

@@ -36,6 +36,7 @@ export function passesTransferGate(
 export interface TransferObservation extends TransferEvidence {
   readonly path: ReusedPath;
   readonly medianMs: number;
+  readonly directMedianMs: number;
 }
 
 /** Choose on development data; the independent replay can veto that choice. */
@@ -46,7 +47,8 @@ export function chooseMeasuredPath(
   limits: TransferLimits,
 ): TransferPath {
   const best = development.filter((o) => o.count === count && (count > 1 || o.path === 'held')
-    && Number.isFinite(o.medianMs) && o.medianMs > 0
+    && Number.isFinite(o.medianMs) && Number.isFinite(o.directMedianMs)
+    && o.medianMs > 0 && o.medianMs < o.directMedianMs
     && passesTransferGate(o, limits)).sort((a, b) => a.medianMs - b.medianMs || a.path.localeCompare(b.path))[0];
   const replay = best && verification.find((o) => o.path === best.path && o.count === count);
   return replay && passesTransferGate(replay, limits) ? replay.path : 'direct';
@@ -70,6 +72,27 @@ export interface DispatchOptions<Q, R> {
   readonly approved?: (query: ReadOnlyQuery<Q>, count: number) => ReusedPath | undefined;
   /** The existing local execution boundary. It receives the earliest item deadline. */
   readonly execute: (path: TransferPath, queries: readonly ReadOnlyQuery<Q>[], deadlineMs: number) => Promise<readonly R[]>;
+}
+
+export interface ReviewedTransfer {
+  readonly workload: string;
+  readonly size: number;
+  readonly capability: HeldCapability;
+  readonly count: number;
+  readonly path: ReusedPath;
+}
+
+/** Use exact classes supplied by the existing caller after it has checked the geometry and question kind. */
+export function measuredApproval<Q>(
+  reviewed: readonly ReviewedTransfer[],
+  classify: (query: ReadOnlyQuery<Q>) => Pick<ReviewedTransfer, 'workload' | 'size'> | undefined,
+): NonNullable<DispatchOptions<Q, unknown>['approved']> {
+  const key = (workload: string, size: number, capability: HeldCapability, count: number) => JSON.stringify([workload, size, capability, count]);
+  const paths = new Map(reviewed.map((r) => [key(r.workload, r.size, r.capability, r.count), r.path]));
+  return (query, count) => {
+    const kind = classify(query);
+    if (kind) return paths.get(key(kind.workload, kind.size, query.capability, count));
+  };
 }
 
 const id = <Q>({ scope, epoch, capability, geometrySha256, geometryBytes }: ReadOnlyQuery<Q>): string =>
@@ -110,7 +133,8 @@ export async function dispatchReadOnly<Q, R>(
   const size = ready.reduce((sum, i) => sum + queries[i]!.questionBytes, first.geometryBytes);
   const approved = same && size <= MAX_BATCH_BYTES ? options.approved?.(first, ready.length) : undefined;
   const canBatch = ready.length > 1 && !first.capability.startsWith('mesh.');
-  const path = approved === 'batch' && !canBatch ? 'direct' : approved ?? 'direct';
+  const path = approved && (approved !== 'batch' || canBatch)
+    && ready.slice(1).every((i) => options.approved?.(queries[i]!, ready.length) === approved) ? approved : 'direct';
   const execute = async (how: TransferPath, indices: readonly number[]) => {
     const live: number[] = [];
     for (const i of indices) {

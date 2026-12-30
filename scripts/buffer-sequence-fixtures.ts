@@ -52,15 +52,26 @@ function meshes(w: Extract<Workload, { kind: 'mesh' }>, seed: number, count: num
     for (let j = 0; j < 3; j++) trianglesInOrder[i * 3 + j] = triangles[source + (j + turn) % 3]!;
   }
   const { volume: _volume, ...want } = frameAnswer(w.outer, w.inner);
+  const expected = {
+    ...want, boundaryEdges: 0, nonManifoldEdges: 0, nonManifoldVertices: 0, inconsistentEdges: 0,
+    degenerateFaces: 0, duplicateFaces: 0, unusedVertices: 0, coincidentVertices: 0, eulerCharacteristic: 0,
+  };
   return {
     scope: scope(revision), capability: 'mesh.topology',
     geometry: [tensor('data_1', 'f64', [positions.length], positions), tensor('data_2', 'u32', [triangles.length], trianglesInOrder)],
     questions: () => [],
-    expected: Array.from({ length: count }, () => want),
+    expected: Array.from({ length: count }, () => expected),
     decode: (tensors) => {
-      const b = sectionsOf(tensors).get(1)!.bytes;
+      const sections = sectionsOf(tensors), b = sections.get(1)!.bytes;
+      assert.equal(sections.size, 1);
+      assert.equal(b.length, 128);
       const n = (i: number) => Number(b.readBigUInt64LE(8 * i));
-      return [{ vertices: n(0), edges: n(1), faces: n(2), components: n(3), watertight: n(13) === 1, genus: n(15) }];
+      return [{
+        vertices: n(0), edges: n(1), faces: n(2), components: n(3), boundaryEdges: n(4), nonManifoldEdges: n(5),
+        nonManifoldVertices: n(6), inconsistentEdges: n(7), degenerateFaces: n(8), duplicateFaces: n(9),
+        unusedVertices: n(10), coincidentVertices: n(11), eulerCharacteristic: Number(b.readBigInt64LE(96)),
+        watertight: n(13) === 1, genus: n(14) ? Number(b.readBigInt64LE(120)) : null,
+      }];
     },
   };
 }

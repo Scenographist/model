@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { quantile } from '../src/bench/native/buffer-reuse.ts';
 import { digestJson } from '../src/core/digest.ts';
-import { chooseMeasuredPath, type TransferLimits, type TransferObservation } from '../src/native/buffer-dispatch.ts';
+import { chooseMeasuredPath, type ReviewedTransfer, type TransferLimits, type TransferObservation } from '../src/native/buffer-dispatch.ts';
 
 interface Row {
   workload: string;
@@ -37,7 +37,7 @@ interface Row {
 }
 
 const manifest = JSON.parse(readFileSync(new URL('../benchmarks/native/buffer-sequences.v1.json', import.meta.url), 'utf8')) as {
-  limits: TransferLimits; workloads: { id: string }[]; queries: number[];
+  limits: TransferLimits; workloads: { id: string; kind: 'mesh' | 'boxes' | 'scene'; size: number }[]; queries: number[];
 };
 const files = process.argv.slice(2);
 assert.ok(files.length, 'pass one or more receipts from the same manifest');
@@ -46,12 +46,16 @@ for (const r of receipts) assert.equal(r.manifestSha256, digestJson(manifest), '
 const rows = receipts.flatMap((r) => r.rows), index = new Map(rows.map((r) => [JSON.stringify([r.workload, r.count, r.split]), r]));
 assert.equal(index.size, rows.length, 'the same observation was supplied twice');
 const get = (workload: string, count: number, split: string): Row | undefined => index.get(JSON.stringify([workload, count, split]));
-const observations = (r?: Row): TransferObservation[] => r?.verdicts.flatMap((v) => {
-  const { path } = v;
-  return path === 'held' || path === 'batch'
-    ? [{ ...v, path, count: r.count, medianMs: v.p50, wrongAnswers: r.wrongAnswers }]
-    : [];
-}) ?? [];
+const observations = (r?: Row): TransferObservation[] => {
+  const directMedianMs = r?.verdicts.find((v) => v.path === 'direct')?.p50;
+  if (!r || directMedianMs === undefined) return [];
+  return r.verdicts.flatMap((v) => {
+    const { path } = v;
+    return path === 'held' || path === 'batch'
+      ? [{ ...v, path, count: r.count, medianMs: v.p50, directMedianMs, wrongAnswers: r.wrongAnswers }]
+      : [];
+  });
+};
 const show = (v: number | null): string => v === null ? '—' : v.toFixed(2);
 const peak = (values: (number | null)[]): number => Math.max(0, ...values.flatMap((n) => n === null ? [] : [n]));
 const details = rows.flatMap((r) => r.verdicts.map((v) => {
@@ -73,13 +77,16 @@ const details = rows.flatMap((r) => r.verdicts.map((v) => {
 }));
 console.log('| Workload | Count | Verify direct p50 / p95 (ms) | Verify held p50 / p95 (ms) | Verify batch p50 / p95 (ms) | Verify indexed p50 / p95 (ms) | Candidate for review |');
 console.log('|---|---:|---:|---:|---:|---:|---|');
-for (const { id } of manifest.workloads) for (const count of manifest.queries) {
+const capabilities = { mesh: 'mesh.topology', boxes: 'boxes.ask', scene: 'scene.ask' } as const;
+const reviewCandidates: ReviewedTransfer[] = [];
+for (const { id, kind, size } of manifest.workloads) for (const count of manifest.queries) {
   const dev = get(id, count, 'development'), verify = get(id, count, 'verification');
   const policy = chooseMeasuredPath(observations(dev), observations(verify), count, manifest.limits);
+  if (policy !== 'direct') reviewCandidates.push({ workload: id, size, capability: capabilities[kind], count, path: policy });
   const latency = (path: string) => {
     const v = verify?.verdicts.find((o) => o.path === path);
     return v ? `${show(v.p50)} / ${show(v.p95)}` : '—';
   };
   console.log(`| ${id} | ${count} | ${latency('direct')} | ${latency('held')} | ${latency('batch')} | ${latency('indexed')} | ${policy} |`);
 }
-console.log(JSON.stringify({ observedResults: rows.reduce((a, v) => a + v.observedResults, 0), wrongAnswers: rows.reduce((a, v) => a + v.wrongAnswers, 0), details }));
+console.log(JSON.stringify({ observedResults: rows.reduce((a, v) => a + v.observedResults, 0), wrongAnswers: rows.reduce((a, v) => a + v.wrongAnswers, 0), reviewCandidates, details }));
