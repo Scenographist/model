@@ -61,6 +61,7 @@ class Talk:
     seed: int
     session: str = "session-1"
     rng: random.Random = field(init=False)
+    inherited: tuple[Scope, ...] = ()
     revision: int = 1
     marks: int = 0
     turns: list[dict[str, Any]] = field(default_factory=list)
@@ -122,6 +123,7 @@ class Talk:
         docs, manifest = documents(self.lines([*self.turns, self.message("user", question, refs=refs)], some), self.session)
         given: dict[str, Any] = {
             "scope": self.scope(), "history": HISTORY, "allowed": self.allowed.intersection, "origin": self.origin, "corrected": self.corrected,
+            "inherited": self.inherited,
         }  # fmt: skip
         return compact(docs, manifest, self.earlier, **(given | over))
 
@@ -209,6 +211,7 @@ class Talk:
     def fork(self) -> "Talk":
         child = copy.deepcopy(self)
         child.session = "session-2"
+        child.inherited = (*self.inherited, self.scope())
         return child
 
 

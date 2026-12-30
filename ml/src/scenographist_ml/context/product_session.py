@@ -90,7 +90,8 @@ def _read(documents: Sequence[Mapping[str, Any]], manifest: Manifest, scope: Sco
     """Every line, or a refusal. Documents and manifest have to be one and the same."""
     _shape(manifest.get("format") == FORMAT, "another contract")
     need(
-        (manifest.get("projectId"), manifest.get("sessionId"), manifest.get("generation")) == (scope.project, scope.session, scope.generation),
+        type(manifest.get("generation")) is int
+        and (manifest.get("projectId"), manifest.get("sessionId"), manifest.get("generation")) == (scope.project, scope.session, scope.generation),
         "SESSION_SCOPE",
         "the documents belong to another scope",
     )
@@ -127,10 +128,13 @@ def _read(documents: Sequence[Mapping[str, Any]], manifest: Manifest, scope: Sco
     return lines
 
 
-def _items(gave: Manifest, scope: Scope) -> list[Mapping[str, Any]]:
+def _items(gave: Manifest, scopes: Collection[Scope]) -> list[Mapping[str, Any]]:
     """What an earlier answer was given. Nothing, if nobody can tell; then the answer falls."""
     items = gave.get("items")
-    if gave.get("format") != FORMAT or gave.get("projectId") != scope.project or not isinstance(items, list):
+    generation = gave.get("generation")
+    if gave.get("format") != FORMAT or not isinstance(items, list) or type(generation) is not int:
+        return []
+    if not any((gave.get("projectId"), gave.get("sessionId"), generation) == (s.project, s.session, s.generation) for s in scopes):
         return []
     return items if all(isinstance(i, dict) and i.keys() == _ITEM for i in items) else []
 
@@ -160,6 +164,7 @@ def compact(
     allowed: Callable[[frozenset[Source]], Collection[Source]],
     origin: Mapping[Kept, str | None],
     corrected: Collection[str] = (),
+    inherited: Collection[Scope] = (),
     count: Callable[[str], int] | None = None,
 ) -> Compacted:
     """Leaves out earlier messages that no longer hold, and then those that don't fit into `history` tokens.
@@ -168,6 +173,8 @@ def compact(
     the words of a person. A message that isn't in it counts as gone. `origin` names the message that a memory or a
     pin was taken from, or None when the person typed it. It needs the deleted ones too, because an answer may have
     seen one: a text of a source can travel through a memory. `corrected` are the messages whose memory was replaced or taken back since.
+    `inherited` names exact ancestor scopes verified by the caller for a fork. Older generations of this session
+    and scopes from another project are disregarded.
 
     `allowed` gets every source that is given now or was seen by an earlier answer, and returns those that may still
     be used. A source that isn't among today's documents may only have been of no use for this question, so it has to
@@ -179,7 +186,8 @@ def compact(
     need(history >= 0, "SESSION_BUDGET", "a budget is negative")
     size = count or estimate
     lines = _read(documents, manifest, scope)
-    items_of = {m: _items(gave, scope) for m, gave in earlier.items() if gave is not None}
+    scopes = frozenset((scope, *(s for s in inherited if s.project == scope.project and s.session != scope.session)))
+    items_of = {m: _items(gave, scopes) for m, gave in earlier.items() if gave is not None}
     given_now = {(x.id, sha256_hex(x.text)) for x in lines if x.part == "evidence"}
     named = frozenset(given_now | {(i["id"], i["sha256"]) for items in items_of.values() for i in items if i["part"] == "evidence"})
     usable = frozenset(allowed(named)) & named
