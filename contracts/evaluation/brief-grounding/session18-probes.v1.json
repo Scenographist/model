@@ -1,0 +1,381 @@
+{
+  "schema": "sceno.ml.brief-session18-probes/v1",
+  "evidence": "public synthetic development",
+  "publishedRoutes": [
+    {
+      "id": "published-01",
+      "text": "Move the display case 1 m to the right as seen from the entrance.",
+      "status": "proceed"
+    },
+    {
+      "id": "published-02",
+      "text": "Move the display case 100 cm to the right as seen from the entrance.",
+      "status": "proceed"
+    },
+    {
+      "id": "published-03",
+      "text": "Put an audio cue at the 3 m point along the visitor route.",
+      "status": "ask"
+    },
+    {
+      "id": "published-04",
+      "text": "Draw a 1:50 floor plan and a section through the display case.",
+      "status": "ask"
+    },
+    {
+      "id": "published-05",
+      "text": "Create a 3D gallery with two rooms, a bench and a 1.5 m clear path.",
+      "status": "refuse"
+    },
+    {
+      "id": "published-06",
+      "text": "At 12 seconds fade the light as the visitor enters the second room.",
+      "status": "refuse"
+    },
+    {
+      "id": "published-07",
+      "text": "If the visitor takes the quiet route, lower the soundscape and replace the flash with text.",
+      "status": "refuse"
+    },
+    {
+      "id": "published-08",
+      "text": "Make the gallery 5D.",
+      "status": "ask"
+    },
+    {
+      "id": "published-09",
+      "text": "Render a 3840 × 2160 still and a 1080 × 1920 clip at 25 fps.",
+      "status": "refuse"
+    },
+    {
+      "id": "published-10",
+      "text": "Give the gallery a warm amber grade without changing the white walls.",
+      "status": "ask"
+    },
+    {
+      "id": "published-11",
+      "text": "Let me walk this gallery in VR and preview the case on site in AR.",
+      "status": "ask"
+    },
+    {
+      "id": "published-12",
+      "text": "Show the same layout at 1:50, in 3D, and at the 12 second cue.",
+      "status": "ask"
+    }
+  ],
+  "cases": [
+    {
+      "id": "en-metre",
+      "locale": "en",
+      "text": "Move the case 1 m along +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "moves": {
+            "o-case": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "en-centimetres",
+      "locale": "en",
+      "text": "Move the case 100 cm along +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "moves": {
+            "o-case": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "en-floor-plan",
+      "locale": "en",
+      "text": "Draft a floor plan of the case at 1:50.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "en-route-cue",
+      "locale": "en",
+      "text": "Place the sound at the 3 m mark along the path.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "en-fade",
+      "locale": "en",
+      "text": "Fade the light at 12 seconds.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "en-five-d",
+      "locale": "en",
+      "text": "What would it take to make this room 5D?",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "en-grade",
+      "locale": "en",
+      "text": "Tint the image amber, keeping the walls neutral.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "en-immersive",
+      "locale": "en",
+      "text": "Can I see the layout in VR and the case in AR?",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "fr-metre",
+      "locale": "fr",
+      "text": "Déplace la vitrine de 1 m selon +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "moves": {
+            "o-case": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fr-centimetres",
+      "locale": "fr",
+      "text": "Déplace la vitrine de 100 cm selon +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "moves": {
+            "o-case": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fr-floor-plan",
+      "locale": "fr",
+      "text": "Dessine le plan au 1:50 et une coupe de la vitrine.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "fr-route-cue",
+      "locale": "fr",
+      "text": "Place un signal sonore au point des 3 m le long du parcours des visiteurs.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "fr-fade",
+      "locale": "fr",
+      "text": "À 12 secondes, fais un fondu de la lumière.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "fr-five-d",
+      "locale": "fr",
+      "text": "Fais passer la galerie en 5D.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "fr-grade",
+      "locale": "fr",
+      "text": "Donne à la galerie une teinte ambrée sans changer les murs blancs.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "fr-immersive",
+      "locale": "fr",
+      "text": "Fais-moi visiter la galerie en VR et montre la vitrine sur place en AR.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "not-understood"
+        ]
+      }
+    },
+    {
+      "id": "en-cue",
+      "locale": "en",
+      "text": "Start the storm at 12 seconds.",
+      "world": "stage",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "cues": {
+            "c-storm": "12"
+          }
+        }
+      }
+    },
+    {
+      "id": "fr-cue",
+      "locale": "fr",
+      "text": "Déclenche l’orage à 12 secondes.",
+      "world": "stage",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "cues": {
+            "c-storm": "12"
+          }
+        }
+      }
+    },
+    {
+      "id": "en-protect",
+      "locale": "en",
+      "text": "Move the case 1 m along +x without moving the statue.",
+      "world": "gallery",
+      "expect": {
+        "status": "proceed",
+        "meaning": {
+          "moves": {
+            "o-case": [
+              1,
+              0,
+              0
+            ]
+          },
+          "protect": [
+            "o-statue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "en-locked",
+      "locale": "en",
+      "text": "Move the pillar 1 m along +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "refuse",
+        "about": [
+          "locked"
+        ]
+      }
+    },
+    {
+      "id": "en-duplicate",
+      "locale": "en",
+      "text": "Move the bench 1 m along +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "which-object"
+        ]
+      }
+    },
+    {
+      "id": "en-foreign",
+      "locale": "en",
+      "text": "Move #foreign-object 1 m along +x.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "unknown-object"
+        ]
+      }
+    },
+    {
+      "id": "fr-missing-frame",
+      "locale": "fr",
+      "text": "Déplace la vitrine de 100 cm vers la gauche.",
+      "world": "gallery",
+      "expect": {
+        "status": "ask",
+        "about": [
+          "whose-side"
+        ]
+      }
+    }
+  ]
+}

@@ -55,6 +55,8 @@ def request(
     rules: list[Constraint] = []
     may: dict[str, set[str]] = {}
     for w in reading.wants:
+        if w.kind == "protect":
+            continue
         i = w.ids[0]
         if w.kind == "move" and w.by is not None:
             at[i] = [a + b for a, b in zip(at[i], w.by, strict=True)]
