@@ -150,7 +150,7 @@ async function seq(f: SequenceFixture, count: number, path: Path): Promise<{ sam
   }
   return { results, sample: {
     path, ms: elapsed, setupMs, releaseMs, firstMs, laterMs, payloadBytes, replyBytes, geometryIntakes,
-    repeatedGeometryBytes: Math.max(0, geometryIntakes - 1) * geometryBytes, heldBytes, peakChildBytes, callerRssBytes: process.memoryUsage().rss,
+    repeatedGeometryBytes: Math.max(0, geometryIntakes - 1) * geometryBytes, heldSourceBytes, peakChildBytes, callerRssBytes: process.memoryUsage().rss,
   } };
 }
 
