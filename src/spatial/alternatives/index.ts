@@ -133,7 +133,7 @@ export function findAlternatives(problem: Problem): Result {
   if (gridComplete && remaining > 0 && searchRange && searchRanges.length === 1 && scene.solids.length <= MAX_CONTACT_BODIES
     && problem.limits.some((limit) => limit.kind === 'zone' && limit.object === searchRange.object) && ![...tried.values()].some(ok)) {
     const proposals = contacts(scene, searchRange).map((move) => [move]).filter((moves) => !tried.has(idOf(tidy(moves)))).values();
-    baseline.push(...run(() => proposals.next().value ?? null, remaining));
+    run(() => proposals.next().value ?? null, remaining);
   }
   const e = { baseline: effort(baseline), search: effort(search) }, feasible = [...tried.values()].filter(ok);
   if (!feasible.length) {

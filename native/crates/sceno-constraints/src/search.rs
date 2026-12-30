@@ -76,6 +76,8 @@ pub struct Outcome {
     pub failing: BTreeMap<Of, u32>,
     pub baseline: Effort,
     pub search: Effort,
+    /// Contact proposals consume unused grid allowance. They do not form part of the lattice evidence.
+    pub contacts: Effort,
 }
 
 fn loss_of(g: &Goal, v: f64) -> f64 {
@@ -352,6 +354,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
         failing: BTreeMap::new(),
         baseline: Effort::default(),
         search: Effort::default(),
+        contacts: Effort::default(),
     };
     if !out.conflicts.is_empty() {
         return Ok(out);
@@ -454,10 +457,7 @@ pub fn solve(problem: &Problem, keep: usize, work: &mut Work) -> Result<Outcome>
                 .filter(|moves| !tried.ids.contains_key(&id_of(plan, &tidy(plan, moves))))
                 .collect::<Vec<_>>()
                 .into_iter();
-            let last = run(&mut tried, remaining, &mut |_, _| proposals.next(), work)?;
-            out.baseline.tried += last.tried;
-            out.baseline.permitted += last.permitted;
-            out.baseline.best_loss = last.best_loss;
+            out.contacts = run(&mut tried, remaining, &mut |_, _| proposals.next(), work)?;
         }
     }
     if tried.layouts.is_empty() {

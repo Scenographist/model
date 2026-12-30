@@ -154,6 +154,7 @@ test('a contact at the requested zone recovers a missed layout', () => {
   const result = findAlternatives(p);
   assert.equal(result.status, 'alternatives');
   assert.deepEqual(result.alternatives[0]?.moves, witness);
+  assert.equal(result.effort!.baseline.feasible, 0);
   assert.ok(result.effort!.baseline.tried <= p.budget && result.effort!.search.tried <= p.budget);
 });
 

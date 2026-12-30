@@ -167,7 +167,9 @@ fn a_contact_at_the_requested_zone_recovers_a_missed_layout() {
     let out = solve(&p, 64, &mut Work::unbounded()).unwrap();
     assert_eq!(out.status, Status::Alternatives);
     assert_eq!(out.alternatives[0].layout.moves, vec![Move::Slide { object: 0, by: [-3.0, 3.0] }]);
-    assert!(out.baseline.tried <= 2000 && out.search.tried <= 2000);
+    assert_eq!(out.baseline.permitted, 0);
+    assert_eq!(out.contacts.permitted, 1);
+    assert!(out.baseline.tried + out.contacts.tried <= 2000 && out.search.tried <= 2000);
 }
 
 /// The original lattice must not move when a requested zone is added. A 2 m move is exactly on the
