@@ -576,3 +576,18 @@ def test_a_scorer_sees_what_training_saw() -> None:
         seen = {c.id: float(scores[i]) for i, c in enumerate(s.task.candidates) if batch.mask[0, i]}
         shown = {x.candidate.id: x.score for x in plan(s.task, revision_of(s.task), scorer, "random").ranked}
         assert shown == pytest.approx(seen, abs=1e-6)
+
+
+def test_publication_never_replaces_a_concurrently_reserved_empty_directory(tmp_path: Path) -> None:
+    target = tmp_path / "reservation"
+    expected_inode = None
+
+    def reserve_destination(_: str) -> None:
+        nonlocal expected_inode
+        target.mkdir()
+        expected_inode = target.stat().st_ino
+
+    with refused("ARTIFACT_EXISTS"):
+        start(target, before_publish=reserve_destination)
+    assert target.stat().st_ino == expected_inode and not list(target.iterdir())
+    assert sorted(tmp_path.iterdir()) == [target]

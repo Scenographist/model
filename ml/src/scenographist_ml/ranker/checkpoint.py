@@ -4,9 +4,12 @@ All files are written into a hidden folder beside the target, read back, and app
 A directory without a manifest is refused.
 """
 
+import ctypes
+import errno
 import os
 import re
 import shutil
+import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -90,15 +93,35 @@ def save(
             read_tensors(stage, written, name)  # type: ignore[arg-type]
         _sync(stage)
         before_publish(str(manifest["sha256"]))
-        try:
-            # A folder with something in it can't be replaced by this, so of two writers one fails.
-            stage.rename(directory)
-        except OSError as error:
-            raise Refusal("ARTIFACT_EXISTS", f"{directory.name} is already there") from error
+        _publish_new_directory(stage, directory)
         _sync(directory.parent)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     return manifest
+
+
+def _publish_new_directory(stage: Path, destination: Path) -> None:
+    """Atomically publish a directory, including when a competitor reserved an empty destination."""
+    source, target = os.fsencode(stage), os.fsencode(destination)
+    libc = ctypes.CDLL(None, use_errno=True)
+    try:
+        if sys.platform == "linux":
+            # AT_FDCWD (-100), RENAME_NOREPLACE (1).
+            result = libc.renameat2(-100, source, -100, target, 1)
+        elif sys.platform == "darwin":
+            # RENAME_EXCL (4).
+            result = libc.renamex_np(source, target, 4)
+        else:
+            raise Refusal("PLATFORM_REFUSED", "checkpoint publication needs an atomic no-replace directory rename")
+    except AttributeError as error:
+        raise Refusal("PLATFORM_REFUSED", "the atomic no-replace rename is unavailable") from error
+    if result:
+        error_number = ctypes.get_errno()
+        if error_number in (errno.EEXIST, errno.ENOTEMPTY):
+            raise Refusal("ARTIFACT_EXISTS", f"{destination.name} is already there")
+        if error_number in (errno.ENOSYS, errno.EINVAL, errno.ENOTSUP):
+            raise Refusal("PLATFORM_REFUSED", "the filesystem does not support a no-replace directory rename")
+        raise OSError(error_number, os.strerror(error_number), destination)
 
 
 def _sync(folder: Path) -> None:
