@@ -64,6 +64,7 @@ const unsealed = (doc: { digest: string }): boolean => {
 };
 
 export interface GraphOptions { readonly policy: PolicyPort; readonly now: () => number }
+interface Request { readonly principal: string; readonly project: string; readonly asset: string; readonly use: Use; readonly take?: string }
 
 export class RightsGraph {
   readonly #o: GraphOptions;
@@ -198,12 +199,13 @@ export class RightsGraph {
     return seen;
   }
 
-  #permission(asset: Asset, use: Use, now: number): readonly Finding[] {
+  #permission(asset: Asset, use: Use, now: number, coverage?: string[]): readonly Finding[] {
     const found = new Map<string, Finding>();
     const report = (reason: Reason, a: Asset): void => { const where = a.id === asset.id ? 'self' : 'source'; found.set(`${where} ${reason}`, { reason, where }); };
     if (use.action === 'train') report('training-denied', asset);
     for (const { asset: a, changed } of this.#lineage(asset).values()) {
       if (this.#withdrawn.has(key(a.project, a.digest))) { report('withdrawn', a); continue; }
+      coverage?.push(digestOf(['asset', a.id, a.digest, a.revision, a.terms?.digest ?? null]));
       if (a.terms === null) continue;
       const needed = new Set<Action>([use.action]);
       if (use.commercial) needed.add('commercial-use');
@@ -213,10 +215,15 @@ export class RightsGraph {
       for (const action of needed) {
         // A prohibition holds from the day it is recorded, whether or not anyone has reviewed it.
         if (grants.some((g) => g.effect === 'prohibit' && now < g.expiresAt && covers(g, action, use))) { report('prohibited', a); continue; }
-        const misses = grants.filter((g) => g.effect === 'permit' && covers(g, action, use)).map((g) => this.#miss(g, a, now));
-        if (misses.includes(null)) continue;
-        for (const reason of misses) if (reason) report(reason, a);
-        if (!misses.length) report(grants.some((g) => g.effect === 'permit') ? 'outside-grant' : 'no-grant', a);
+        const permits = grants.filter((g) => g.effect === 'permit' && covers(g, action, use));
+        const checked = permits.map((grant) => ({ grant, reason: this.#miss(grant, a, now) }));
+        const valid = checked.find(({ reason }) => reason === null);
+        if (valid) {
+          coverage?.push(digestOf(['grant', a.id, action, valid.grant.id]));
+          continue;
+        }
+        for (const { reason } of checked) if (reason) report(reason, a);
+        if (!checked.length) report(grants.some((g) => g.effect === 'permit') ? 'outside-grant' : 'no-grant', a);
       }
     }
     return [...found.entries()].sort(([x], [y]) => byText(x, y)).map(([, f]) => f);
@@ -231,17 +238,28 @@ export class RightsGraph {
     return g.consent === 'unverified' ? 'consent-not-verified' : null;
   }
 
-  #acceptance(pkg: Asset, use: Use, take: string, now: number): Reason | null {
+  #acceptance(pkg: Asset, use: Use, take: string, now: number, coverage?: string[]): Reason | null {
     const same = [...this.#approvals.values()].filter((a) => a.package === pkg.id && a.packageDigest === pkg.digest && a.revision === pkg.revision && a.take === take && digestOf(a.use) === digestOf(use));
     if (!same.length) return 'not-accepted';
     // As in the product's media policy: an explicit negative is not skipped for another approval.
     if (same.some((a) => a.outcome !== 'approved')) return 'acceptance-refused';
     const standing = same.filter((a) => !this.#invalidated.has(a.id));
     if (!standing.length) return 'acceptance-invalidated';
-    return standing.some((a) => now < a.expiresAt) ? null : 'acceptance-expired';
+    const active = standing.find((a) => now < a.expiresAt);
+    if (!active) return 'acceptance-expired';
+    coverage?.push(digestOf(['approval', pkg.id, take, active.id]));
+    return null;
   }
 
-  decide(ask: { principal: string; project: string; asset: string; use: Use; take?: string }): Decision {
+  decide(ask: Request): Decision { return this.#decide(ask); }
+
+  /** A private cache binds its result to the evidence used by this decision. */
+  cacheDecision(ask: Request): { readonly decision: Decision; readonly coverage: string | null } {
+    const evidence: string[] = [], decision = this.#decide(ask, evidence);
+    return { decision, coverage: decision.allow ? digestOf(evidence.sort(byText)) : null };
+  }
+
+  #decide(ask: Request, coverage?: string[]): Decision {
     const no = (reason: Reason): Decision => ({ allow: false, epoch: this.#epoch, permission: 'not-evaluated', acceptance: 'not-evaluated', findings: [{ reason, where: 'self' }] });
     if (!validUse(ask.use)) return no('malformed-use');
     const now = this.#now();
@@ -252,11 +270,11 @@ export class RightsGraph {
     const visible = ask.use.action === 'train' ? 'retrieval' : purpose;
     if (!allowed(this.#o.policy, { principal: ask.principal, project: asset.project, classification: asset.classification, purpose: visible, operation: OPERATION[ask.use.action], origin: asset.origin, subject: asset.digest, now })) return no('not-visible');
 
-    const findings: Finding[] = [...this.#permission(asset, ask.use, now)];
+    const findings: Finding[] = [...this.#permission(asset, ask.use, now, coverage)];
     const permission = findings.length ? 'denied' : 'permitted';
     let acceptance: Decision['acceptance'] = 'not-required';
     if (ask.use.action === 'export') {
-      const problem = asset.kind === 'package' ? this.#acceptance(asset, ask.use, ask.take ?? '', now) : 'export-needs-package';
+      const problem = asset.kind === 'package' ? this.#acceptance(asset, ask.use, ask.take ?? '', now, coverage) : 'export-needs-package';
       acceptance = problem ? 'missing' : 'accepted';
       if (problem) findings.push({ reason: problem, where: 'self' });
     }

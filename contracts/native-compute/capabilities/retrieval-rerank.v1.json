@@ -1,0 +1,84 @@
+{
+  "request": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "schema",
+      "epoch",
+      "question",
+      "projection",
+      "order"
+    ],
+    "properties": {
+      "schema": {
+        "const": "sceno.model.rerank-request/v1"
+      },
+      "epoch": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "question": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "projection": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "order": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 49
+        }
+      }
+    }
+  },
+  "reply": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "schema",
+      "binding",
+      "scorer",
+      "order",
+      "scores"
+    ],
+    "properties": {
+      "schema": {
+        "const": "sceno.model.rerank-reply/v1"
+      },
+      "binding": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "scorer": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "order": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 49
+        }
+      },
+      "scores": {
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

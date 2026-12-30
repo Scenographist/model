@@ -5,7 +5,7 @@ Issue #220. `.github/workflows/check.yml` is unchanged: it still checks and test
 | Job | What it does | When the code is not on the branch |
 | --- | --- | --- |
 | `rust` | Format, clippy with warnings as errors, tests in the debug and the optimised build, locks, licences, two builds compared | Report says `absent` |
-| `python` | Lock, `ruff`, `mypy`, tests, licences | The same |
+| `python` | Lock, `ruff`, `mypy`, tests, licences, and an isolated import of the built wheel | The same |
 | `protocol` | The same vectors in three languages. Real processes in Python and Rust. The native service and the benchmark: a wrong answer fails, a slow one does not | The same |
 | `software-gpu` | Shaders on Mesa's software Vulkan | The same |
 | `native` | Reads the four reports. **Fails when one is missing, was made at another commit, with another toolchain or another lock** | |
@@ -38,6 +38,8 @@ Not run anywhere, because GitHub's machines lack what they need: the tests with 
 **List of parts.** Each run keeps one file for each lock, such as `native.cdx.json`, in the CycloneDX format, with name, version, digests and licence.
 
 **Same source, same file.** `rust` builds everything twice, each time from an empty folder, and compares SHA-256. It is the same folder both times, because a program can carry its path: `sqlite3-parser` in `sceno-index` does. So a build elsewhere gives another file. The report keeps the digests with the commit, compiler and lock. It has not been compared between two machines.
+
+The Python job builds a wheel from the cache populated by the locked install. It installs the wheel in a fresh virtual environment and imports the installed package in Python isolated mode from outside the checkout. The job reports the wheel filename and SHA-256. The collector requires build digests for both the Rust and Python jobs when their code is present.
 
 ## A GPU
 
