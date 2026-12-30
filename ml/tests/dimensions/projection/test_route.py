@@ -72,6 +72,23 @@ def test_going_back_the_same_way_gives_both_times_and_the_turn_only_one() -> Non
     assert [s.s for s in b.stations((0.0, 0.0, 0.0), 0.0)] == [0.0, 8.0]
 
 
+def test_uncertainty_can_reach_both_legs_without_reaching_the_turn() -> None:
+    b = branch([[-3, 0, 0], [0, 0, 0], [0, 0, 3]])
+    at = (-0.8, 0.0, 0.8)
+    # Each leg is 0.8 m from the query. The shared corner is sqrt(1.28) m away.
+    found = b.stations(at, 1.0)
+    assert [s.s for s in found] == pytest.approx([2.2, 3.8])
+    assert [s.occurrence for s in found] == [1, 2]
+    assert code(lambda: b.back(Point("scene-world", at, 1.0))) == "SEVERAL_STATIONS"
+    # Once the uncertainty reaches the corner, the station interval is connected.
+    assert len(b.stations(at, 1.2)) == 1
+
+
+def test_one_connected_interval_can_span_more_than_two_legs() -> None:
+    b = branch([[-2, 0, 0], [-0.4, 0, 0], [0.4, 0, 0], [2, 0, 0]])
+    assert [(s.s, s.segment, s.off) for s in b.stations((-0.5, 0.0, 0.0), 1.0)] == [(1.5, 0, 0.0)]
+
+
 def test_branches_that_meet_each_have_their_own_station() -> None:
     a, b = branch([[0, 0, 0], [4, 0, 0]], "a"), branch([[2, 0, 0], [2, 0, 5]], "b")
     assert [(s.branch, s.s) for s in every_station([b, a], (2.0, 0.0, 0.0), 0.0)] == [("a", 2.0), ("b", 0.0)]

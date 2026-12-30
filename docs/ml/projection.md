@@ -15,7 +15,7 @@ A stop is 5 m along a path, a dot on a drawing, a place in the room and a pixel 
 - **Each step belongs to its two frames.** A point of another frame is refused, so a parent's transform can't be applied twice. The product's positions are `scene-world`; what is inside a glTF node is `gltf:<node>`.
 - **There is one way between two frames.** A second one is refused when the chain is built, because it would be a second answer.
 - **A flat drawing says what it dropped.** The metres along its normal stay with the point, and give the place back. Without them the point lies on the plane that was cut. A drawing reaches only as far as it says.
-- **One place can be several stations.** A crossing, a way back and a closed walk give all of them, each with the number of the pass. Where one station is needed, two are a refusal.
+- **One place can be several stations.** A crossing, a way back and a closed walk give all of them, each with the number of the pass. An uncertain point can reach two legs without reaching their shared corner. Each connected station interval keeps its own occurrence. Where one station is needed, two are a refusal.
 - **A pixel is a line.** It becomes a place only with a measured depth or a known plane.
 - **Each point knows the steps it came through**, with their digests and its largest error after each. When a drawing, survey or camera changes, `stale` names it, and the point has to be computed again.
 - **A drawing can be released for named purposes only.** For any other the step is refused.

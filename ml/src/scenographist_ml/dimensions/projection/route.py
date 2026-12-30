@@ -80,11 +80,12 @@ class Branch:
             if off <= within + 1e-9:
                 near.append((starts[i] + f * (starts[i + 1] - starts[i]), i, f, off))
         out: list[Station] = []
-        for s, i, f, off in near:
-            # A corner is the end of one segment and the start of the next. That is one time and not two.
-            if out and s - out[-1].s <= 2 * within + 1e-9 and i == out[-1].segment + 1:
-                if off < out[-1].off - 1e-12 or f == 0.0:
-                    out[-1] = Station(self.id, s, i, f, out[-1].occurrence, off)
+        for at_index, (s, i, f, off) in enumerate(near):
+            # Two portions of the route join only if their shared corner is also within reach.
+            if at_index and near[at_index - 1][1] == i - 1 and math.dist(at, self.corners[i]) <= within + 1e-9:
+                previous = out[-1]
+                if off < previous.off - 1e-12 or (abs(off - previous.off) <= 1e-12 and f == 0.0):
+                    out[-1] = Station(self.id, s, i, f, previous.occurrence, off)
                 continue
             out.append(Station(self.id, s, i, f, len(out) + 1, off))
         return out
