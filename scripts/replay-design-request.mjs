@@ -33,10 +33,19 @@ if (wanted !== pinned) {
   try {
     const quiet = ['-c', 'user.name=replay', '-c', 'user.email=replay@invalid', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false'];
     if (git(root, 'clone', '-q', '--no-hardlinks', root, copy).status !== 0 || git(copy, 'checkout', '-q', '--detach', git(root, 'rev-parse', 'HEAD').stdout.trim()).status !== 0) end(1, 'the copy could not be made');
-    for (const f of [pinFile, 'contracts/product-lock.json']) writeFileSync(join(copy, f), readFileSync(join(root, f), 'utf8').replaceAll(pinned, wanted));
-    git(copy, ...quiet, 'commit', '-qam', `the product at ${wanted}`);
+    const { proposeLock, readLock } = await import('../src/product/lock.ts'), lockFile = 'contracts/product-lock.json';
+    const lock = proposeLock(resolve(v.clone), wanted, readLock(join(root, lockFile)).repository);
+    writeFileSync(join(copy, pinFile), readFileSync(join(root, pinFile), 'utf8').replace(pinned, wanted));
+    writeFileSync(join(copy, lockFile), `${JSON.stringify(lock, null, 2)}\n`);
+    // The same reviewed source and candidate reconstruct the same commit when verifying an earlier receipt.
+    const date = '2000-01-01T00:00:00Z';
+    const saved = spawnSync('git', ['-C', copy, ...quiet, 'commit', '-qam', `the product at ${wanted}`], {
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }, encoding: 'utf8',
+    });
+    if (saved.status !== 0) throw new Error(`the candidate commit could not be made: ${saved.stderr}`);
     cpSync(join(root, 'node_modules'), join(copy, 'node_modules'), { recursive: true });
-    const out = v.out ? ['--out', resolve(v.out)] : [], r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, 'scripts/replay-design-request.mjs'), '--offline', '--clone', resolve(v.clone), '--seed', v.seed, ...out], { cwd: copy, stdio: 'inherit', env: { ...process.env, SCENO_NATIVE: resolve(programs.program) } });
+    const reportArgs = v.verify ? ['--verify', resolve(v.verify)] : v.out ? ['--out', resolve(v.out)] : [];
+    const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, 'scripts/replay-design-request.mjs'), '--offline', '--clone', resolve(v.clone), '--seed', v.seed, ...reportArgs], { cwd: copy, stdio: 'inherit', env: { ...process.env, SCENO_NATIVE: resolve(programs.program) } });
     process.exitCode = r.status ?? 1;
   } finally { rmSync(copy, { recursive: true, force: true }); }
 } else {

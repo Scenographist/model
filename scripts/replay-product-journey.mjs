@@ -28,7 +28,10 @@ if (wanted !== pinned) {
   const copy = mkdtempSync(join(tmpdir(), 'journey-candidate-'));
   try {
     if (git(root, 'clone', '-q', '--no-hardlinks', root, copy).status !== 0 || git(copy, 'checkout', '-q', '--detach', git(root, 'rev-parse', 'HEAD').stdout.trim()).status !== 0) end(1, 'the copy could not be made');
-    for (const f of [pinFile, 'contracts/product-lock.json']) writeFileSync(join(copy, f), readFileSync(join(root, f), 'utf8').replaceAll(pinned, wanted));
+    const { proposeLock, readLock } = await import('../src/product/lock.ts'), lockFile = 'contracts/product-lock.json';
+    const lock = proposeLock(resolve(v.clone), wanted, readLock(join(root, lockFile)).repository);
+    writeFileSync(join(copy, pinFile), readFileSync(join(root, pinFile), 'utf8').replace(pinned, wanted));
+    writeFileSync(join(copy, lockFile), `${JSON.stringify(lock, null, 2)}\n`);
     cpSync(join(root, 'node_modules'), join(copy, 'node_modules'), { recursive: true });
     const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, 'scripts/replay-product-journey.mjs'), '--offline', ...(v.out ? ['--out', resolve(v.out)] : [])], { stdio: 'inherit' });
     process.exitCode = r.status ?? 1;
@@ -37,9 +40,15 @@ if (wanted !== pinned) {
   const { journey, missingFor } = await import('../tests/integration/design-request/journey.ts');
   const gone = missingFor(programs, process.env.SCENO_PRODUCT_MODULES);
   if (gone.length) end(3, `blocked: ${gone.join('; ')}`);
+  const { inputs, modelCommit } = await import('../tests/integration/design-request/replay.ts');
+  const model = modelCommit().commit, observedInputs = inputs(programs);
   let out;
   try { out = await journey(programs, process.env.SCENO_PRODUCT_MODULES, (text) => console.error(text)); } catch (e) { end(1, `failed: ${e.stack}`); }
-  if (v.out) writeFileSync(v.out, `${JSON.stringify({ schema: 'sceno.model.product-journey/v1', product: pinned, ...out }, null, 1)}\n`);
+  if (modelCommit().commit !== model || JSON.stringify(inputs(programs)) !== JSON.stringify(observedInputs)) end(1, 'failed: the model commit or input digests changed during the journey');
+  if (v.out) {
+    const productTree = git(v.clone, 'rev-parse', `${pinned}^{tree}`).stdout.trim();
+    writeFileSync(v.out, `${JSON.stringify({ schema: 'sceno.model.product-journey/v1', product: pinned, productTree, model, inputs: observedInputs, ...out }, null, 1)}\n`);
+  }
   for (const s of out.steps) console.log(`${s.status === 'passed' ? 'ok    ' : 'FAILED'} ${s.name}`);
   if (!out.passed) end(1, 'failed');
   console.log(`passed: ${out.steps.length} journeys. The model is a script, the accounts are made up, and nothing was paid`);

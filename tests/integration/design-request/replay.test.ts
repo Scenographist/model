@@ -26,8 +26,8 @@ function good(): Report {
   const spread = (samples: number) => ({ samples, p50Ms: 1, p95Ms: 2, mostMs: 3 }), { cold, warm } = fixture.measured;
   return structuredClone({
     schema: REPORT, at: '2026-12-27T12:00:00.000Z', offline: true, qualifies: false, model: now.model, product: { run: PRODUCT_SHA === fixture.product.pinned ? 'pinned' : 'candidate', commit: PRODUCT_SHA }, inputs: now.inputs, machine: { cpu: 'x', cores: 4, node: 'v22', python: '3.13' }, boundaries: now.boundaries,
-    runs: [run(1), run(2)], interruptions: { seed: 's', rounds: fixture.interruptions.map((i) => ({ place: i.place, asked: i.asked, then: i.then, askedAfter: 1, newRequest: 'cand-1' })) },
-    measured: { cold: spread(cold), warm: spread(warm), bytes: { request: 9, reply: 9 }, plannerQuestions: { asked: cold + warm, previews: cold + warm }, peakBytes: { service: 1, plan: 1, solver: 1, rank: 1, confirm: 1 } },
+    runs: [run(1), run(2)], interruptions: { seed: 's', rounds: fixture.interruptions.map((i) => ({ place: i.place, asked: i.asked, then: i.then, askedAfter: 1, newRequest: 'cand-1' })) }, imageRefusedBeforeDispatch: withRail ? true : null,
+    measured: { cold: spread(cold), warm: spread(warm), bytes: { request: 9, reply: 9 }, plannerQuestions: { asked: cold + warm, previews: cold + warm }, peakBytes: { service: 1, plan: 1, solver: 1, rank: 1, confirm: 1 }, memorySamples: { service: 1, plan: 1, solver: 1, rank: 1, confirm: 1 } },
   } satisfies Report);
 }
 
@@ -36,7 +36,7 @@ test('a whole report counts, and one that lacks or hides something does not', ()
   type Open<T> = T extends object ? { -readonly [K in keyof T]: Open<T[K]> } : T;
   const changes: Record<string, (r: Open<Report>) => unknown> = {
     'another commit': (r) => { r.model.commit = '0'.repeat(40); }, 'uncommitted files': (r) => { r.model.clean = false; }, 'another lock': (r) => { r.inputs['a.lock'] = '0'.repeat(64); }, 'an unknown program': (r) => { r.inputs = { 'a.lock': 'a'.repeat(64) }; },
-    'another product': (r) => { r.product.commit = '0'.repeat(40); }, 'a candidate that calls itself pinned': (r) => { r.product.run = r.product.run === 'pinned' ? 'candidate' : 'pinned'; }, 'a qualification': (r) => { (r as { qualifies: boolean }).qualifies = true; },
+    'another product': (r) => { r.product.commit = '0'.repeat(40); }, 'a candidate that calls itself pinned': (r) => { r.product.run = r.product.run === 'pinned' ? 'candidate' : 'pinned'; }, 'a qualification': (r) => { (r as { qualifies: boolean }).qualifies = true; }, 'an unverified image decision': (r) => { r.imageRefusedBeforeDispatch = false; },
     'one run': (r) => r.runs.pop(), 'a run twice': (r) => { r.runs[1]!.run = 1; }, 'two different edits': (r) => { r.runs[1]!.verified.candidateId = 'cand-2'; },
     'an undo that leaves something': (r) => { for (const x of r.runs) x.verified.content.undone = '3'; }, 'an edit that does nothing': (r) => { for (const x of r.runs) x.verified.content.applied = '1'; },
     'a case that is not there': (r) => r.runs[0]!.cases.pop(), 'another refusal': (r) => { r.runs[0]!.cases[3]!.code = 'OTHER'; }, 'a refusal somewhere else': (r) => { r.runs[1]!.cases[0]!.at = 'preview'; }, 'a preview that should not be': (r) => { r.runs[0]!.cases[5]!.previews = 1; },
@@ -49,7 +49,7 @@ test('a whole report counts, and one that lacks or hides something does not', ()
       'another edit through the rail': (r: Open<Report>) => { r.runs[0]!.rail!.candidateId = 'cand-2'; }, 'a rail that shows something it may not': (r: Open<Report>) => { r.runs[0]!.rail!.cases[3]!.previews = 1; }, 'a rail case that is missing': (r: Open<Report>) => r.runs[1]!.rail!.cases.pop(),
       'a person who left without a cancellation': (r: Open<Report>) => { r.runs[0]!.rail!.cases.find((c) => c.id === 'gone')!.cancelled = false; }, 'a look at the scene that nobody checked': (r: Open<Report>) => { r.runs[0]!.rail!.looked = 0; },
     }),
-    'a process without a measure': (r) => { r.measured.peakBytes['rank'] = null; }, 'a fixture that calls itself real': (r) => { r.boundaries[0]!.kind = 'real process'; }, 'no measurements': (r) => { delete (r as Partial<Open<Report>>).measured; },
+    'a process without a measure': (r) => { r.measured.peakBytes['rank'] = null; }, 'no solver memory observation': (r) => { r.measured.memorySamples['solver'] = 0; }, 'more memory observations than requests': (r) => { r.measured.memorySamples['solver'] = 100; }, 'a fixture that calls itself real': (r) => { r.boundaries[0]!.kind = 'real process'; }, 'no measurements': (r) => { delete (r as Partial<Open<Report>>).measured; },
   };
   const silent = Object.entries(changes).filter(([, change]) => { const r = good() as Open<Report>; change(r); return !reportProblems(r, now).length; }).map(([name]) => name);
   assert.deepEqual(silent, []);

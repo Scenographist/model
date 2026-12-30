@@ -2,7 +2,7 @@
 // and asks a planner in Python, which asks a solver in Rust. The model is a script that names the plan. What the
 // native parts say in shadow goes into the observer's file and never into an answer.
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileJournal, fileOps, type FileOps } from '../../../src/cloudflare/identity/audit/journal.ts';
@@ -26,6 +26,7 @@ import { fixtureBackend, fixtureGrant, fixtureProfile } from '../../../src/testi
 import { promote } from '../../../src/testing/stage-decisions.ts';
 import { cases, KEY } from '../../service/support.ts';
 import { type Answer, type Asked, type Authority, contextFor, fixture, type GalleryScene, type Link, NOW, opsDigest, placeOf, problemOf } from './gallery.ts';
+import { processPeak as peak, SOLVER_OBSERVER, solverPeak } from './process-memory.ts';
 
 export interface HostOptions {
   readonly socket: string; /** Requests, trips, the authority and the observer's file. */ readonly dir: string;
@@ -41,18 +42,13 @@ const file = (name: string): string => join(o.dir, name), observe = (line: objec
 const die = (place: string): void => { if (o.die === place) process.kill(process.pid, 'SIGKILL'); };
 const authority = (): Authority => JSON.parse(readFileSync(file('authority.json'), 'utf8')) as Authority;
 const change = (at: string): void => { if (o.change?.at === at) writeFileSync(file('authority.json'), JSON.stringify({ ...authority(), ...o.change.authority })); };
-const peak = (pid: number | undefined): number | null => { try { return Number(/VmHWM:\s+(\d+) kB/.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))![1]) * 1024; } catch { return null; } };
-
-/** The planner starts and stops the solver, so its memory is read while it lives, every two milliseconds: at least this much. */
-// Until it has started, the child is still a copy of Python, so the program is looked at too.
-let solverPeak: number | null = null;
-const solver = realpathSync(o.program);
-function watchSolver(planner: number | undefined): () => void {
-  const look = (): void => { try { for (const pid of readFileSync(`/proc/${planner}/task/${planner}/children`, 'utf8').split(' ').filter(Boolean)) if (readlinkSync(`/proc/${pid}/exe`) === solver) solverPeak = Math.max(solverPeak ?? 0, peak(Number(pid)) ?? 0) || null; } catch { /* It is gone already. */ } };
-  const every = setInterval(look, 2);
-  return () => { clearInterval(every); };
-}
+const solverRss = file('solver-rss');
 const programSha256 = createHash('sha256').update(readFileSync(o.program)).digest('hex'), planner = plannerOf(o.python, root, o.program, programSha256);
+const moduleAt = planner.spec.args.indexOf('-m');
+if (moduleAt < 0) throw new Error('the measured planner needs a Python module entry point');
+const measuredPlanner = { ...planner.spec, args: [
+  ...planner.spec.args.slice(0, moduleAt), SOLVER_OBSERVER, solverRss, realpathSync(o.program), ...planner.spec.args.slice(moduleAt + 1),
+] };
 const workers = new Map<string, NativeWorker>(), log: Entry[] = [], routes: NativeRoute[] = [];
 const start = (name: string) => async (spec: WorkerSpec): Promise<NativeWorker> => { const w = await NativeWorker.start(spec); workers.set(name, w); return w; };
 
@@ -106,11 +102,10 @@ async function work(w: Work, signal: AbortSignal): Promise<string> {
       schema: 'sceno.model.layout-question/v1', projectId: asked.project, documentSha256: asked.documentSha256, epoch: asked.epoch, permission: asked.permission, scene: seen, brief: asked.text, constraints, objectives, timing, candidates: [],
       mayChange: { case: ['position'] }, slides: { case: { metres: 3, area: null, lift: null } }, shifts: cue ? { [cue.id]: [Math.min(cue.start, cue.want), Math.max(cue.start, cue.want)] } : {}, search: { seed: 1, budget: 400, grid: 15, keep: 8 },
     };
-    live ??= await start('plan')(planner.spec);
+    live ??= await start('plan')(measuredPlanner);
     // Counted when the question leaves. One that is refused before that asks nobody.
     const worker = live, counted = { ask: (q) => { appendFileSync(file('asked'), `${request.requestId}\n`); return worker.ask(q); } } as Pick<NativeWorker, 'ask'> as NativeWorker;
-    const unwatch = watchSolver(live.pid);
-    const plan: Planned = await planEdit(counted, planner, question, context, { accountId: request.caller.accountId, now, budget: { maxWallMs: 20_000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 20 }, signal }).finally(unwatch);
+    const plan: Planned = await planEdit(counted, planner, question, context, { accountId: request.caller.accountId, now, budget: { maxWallMs: 20_000, maxMemoryBytes: 2 ** 30, maxOutputBytes: 2 ** 20 }, signal });
     lap('plan');
     // The planner declines such a request by itself since #342, with a reason of its own. The question counts here, so that the product gets one code whichever planner answers.
     if (cue || plan.cues.length) { observe({ request: request.requestId, stage: 'plan', status: 'refused', reason: 'CUE_NEEDS_A_PERSON', planner: plan.reason, cues: plan.cues }); return no('CUE_NEEDS_A_PERSON'); }
@@ -172,7 +167,10 @@ const service = new ModelService({
 });
 const handle = async (...[input, signal]: Parameters<ModelService['handle']>): ReturnType<ModelService['handle']> => {
   // One request at a time: the gateway of the fixture has one place.
-  if (input.path === PATHS.request) try { current = { request: readRequest(input.body), frozen: null, refused: null }; } catch { current = null; }
+  if (input.path === PATHS.request) {
+    writeFileSync(solverRss, '');
+    try { current = { request: readRequest(input.body), frozen: null, refused: null }; } catch { current = null; }
+  }
   log.length = 0;
   const out = await service.handle(input, signal);
   if (input.path === PATHS.request) {
@@ -180,7 +178,7 @@ const handle = async (...[input, signal]: Parameters<ModelService['handle']>): R
     observe({ request: current?.request.requestId ?? null, stage: 'route', entries: log.map(({ capability, stage, answeredBy, outcome, code }) => ({ capability, stage, answeredBy, outcome, code })), tripped: confirming.tripped('layout.confirm') });
     const { error, usage } = JSON.parse(out.body) as { error?: { code: string } | null; usage?: { toolCalls: number } };
     observe({ request: current?.request.requestId ?? null, stage: 'said', reason: error?.code ?? null, tools: usage?.toolCalls ?? 0 });
-    observe({ request: current?.request.requestId ?? null, stage: 'memory', peakBytes: { service: peak(process.pid), solver: solverPeak, ...Object.fromEntries([...workers].map(([name, w]) => [name, peak(w.pid)])) } });
+    observe({ request: current?.request.requestId ?? null, stage: 'memory', peakBytes: { service: peak(process.pid), solver: solverPeak(readFileSync(solverRss, 'utf8')), ...Object.fromEntries([...workers].map(([name, w]) => [name, peak(w.pid)])) } });
     die('response');
   }
   return out;
