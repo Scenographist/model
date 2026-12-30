@@ -94,3 +94,7 @@ A rehearsal uses `rehearsalPlan()` and `rehearsalLedger()`. Its results are labe
 
 - Records are taken at their word. The tool checks that names differ and digests are well formed. It cannot check who wrote a record or whether a receipt is true.
 - `qualified` is always `false`. A level changes only when someone other than the producer accepts the receipts in review.
+
+Each recorded gate needs its own receipt. If two gates reference the same
+receipt, both require new, separately attributable evidence. The owner decision
+sheet distinguishes approval from observation for every unresolved gate.

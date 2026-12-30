@@ -97,6 +97,8 @@ function attested(i: ReadinessInput, id: AttestedGate): Gate {
     if (!oneOf(a.evidenceClass, EVIDENCE_CLASSES)) e.push(problem('evidence-class', id));
     if (!matches(a.producedBy, ID) || !matches(a.verifiedBy, ID) || !matches(a.receipt, HEX64)) e.push(problem('record', id));
     if (a.producedBy === a.verifiedBy) e.push(problem('self-verified', id));
+    if (matches(a.receipt, HEX64) && i.attestations.some((other) => other?.gate !== id && other?.receipt === a.receipt))
+      e.push(problem('receipt-reused', id, 'another gate claims the same observation'));
     if (a.commit !== i.commit) e.push(problem('stale-commit', id, 'recorded on another commit'));
     if ('least' in spec && isUint(a.of) && a.of < spec.least) e.push(problem('denominator-too-small', id, `the product lists at least ${spec.least}`));
     if (!isUint(a.met) || !isUint(a.of) || a.of < 1 || a.met > a.of) e.push(problem('count', id));
