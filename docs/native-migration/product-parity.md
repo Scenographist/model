@@ -188,6 +188,26 @@ SCENO_PRODUCT_PATH=/path/to/scenographist node bin/run.mjs src/spatial/geometry/
 
 For the candidate, make a throwaway worktree. Put the candidate's commit and files into `contracts/product-lock.json`, and the commit wherever `git grep 0c3769060f44` finds it in `src` and `contracts`. Never commit that copy.
 
+## Service baseline on 29 December 2026
+
+Model main was `13c412411b4db3b34c678cb6600a85e8e80a36af`. Read the contract, cases, Worker client, reader and npm lock directly from Git objects at these revisions.
+
+| Product revision | Git tree | Service files | SDK client and reader tests | Wrong verdicts / other differences in 30 hand-counted meshes |
+| --- | --- | --- | --- | --- |
+| Supported `0c3769060f444938eb1e9a7a3e7d8a85b444665f` | `c8154ccce78866b6906a9ec16cd3b7375866b28e` | `unsupported-legacy` | 0 executed, 7 skipped because the product client is absent | 7 / 30 (oracle 1.1.0) |
+| Previous audit `387a40d6ded21b23fd6d1111a639e3ce314e9f80` | `d2568b205962c2c9c4340f3007119d67b1d4fb8c` | Matching contract and cases | 7 passed | 0 / 0 (oracle 2.0.0) |
+| Current candidate `28ebcd458898b29541e7664aa067c63a6173ecb6` | `5bb8d01ee31333ff646e5b73469c4a96b8274059` | Matching contract and cases | 7 passed | 0 / 0 (oracle 2.0.0) |
+
+Both candidates have model contract blob `a41471fac9789bbf49fd0e37116635753f8200f2` (SHA-256 `d4818c9eaa0986478a6f3352371a2a8abb039e6f96c5478d848c1fc9eff10b01`) and cases blob `9e0480b00f8b3d57016b8ee167d9ffdc7d994672` (SHA-256 `e9e29a215c25cc921fa80cb5a3098c24db4a963042ef4ae5f826de292d0ef918`). The Worker client, contract reader and npm lock also have identical blobs across the two candidates. The geometry result uses fixture SHA-256 `792e1c2051394f4cf11abfec0ecbf69f2b5993b0d312b59240e2f777e503533f`.
+
+```bash
+node bin/run.mjs scripts/model-service-parity.ts --clone /path/to/local/product.git \
+  --candidate 387a40d6ded21b23fd6d1111a639e3ce314e9f80 \
+  --candidate 28ebcd458898b29541e7664aa067c63a6173ecb6
+```
+
+The probe verifies the supported lock, records full blob IDs and digests, and fails if a candidate has a missing or changed contract, missing client or missing reader. The seven client tests in `tests/service/product-client.test.ts` and `tests/service/product-contract.test.ts` ran on #419 at `b43a2086012c6d17ddfd6708c719fbdfc6a9cb4a`, using each candidate's own pin and lock in a disposable copy. The local service used scripted model responses. A separate run of the pinned compatibility regression and product reader and drift checks passed 11 tests. These results cover service compatibility and the repeated-face fix. The broader compatibility matrix, changed-interface decisions and independent review remain gates for a separate pin update.
+
 ## Limits
 
 Runs on one Linux machine with Node 22.24.0, one for each row. It shows where the tests notice a difference, not that nothing else changed. No product code was changed, and no service was called.
