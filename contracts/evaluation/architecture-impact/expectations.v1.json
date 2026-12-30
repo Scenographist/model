@@ -1,0 +1,33 @@
+{
+  "schema": "sceno.model.architecture-impact-expectations/v1",
+  "cases": {
+    "contract-category": {
+      "contract": ["wire-schema", "schema-reader"],
+      "ipc": ["reader-native"],
+      "consumer": ["native-worker"],
+      "workflow": ["worker-ci"],
+      "test": ["ci-regression"]
+    },
+    "scene-coordinate": {
+      "requirement": ["scene-rule"],
+      "import": ["rule-transform"],
+      "call": ["transform-planner"],
+      "consumer": ["planner-studio"],
+      "test": ["studio-regression"]
+    },
+    "renderer-resolution": {
+      "contract": ["render-budget"],
+      "generated": ["budget-generated"],
+      "consumer": ["generated-preview"],
+      "workflow": ["preview-ci"],
+      "test": ["ci-regression"]
+    },
+    "cue-clock": {
+      "requirement": ["clock-rule"],
+      "ipc": ["rule-scheduler"],
+      "consumer": ["scheduler-player"],
+      "call": ["player-timeline"],
+      "test": ["timeline-regression"]
+    }
+  }
+}
