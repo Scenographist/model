@@ -15,9 +15,11 @@ or trained interpretation. Existing search order, independent evidence
 sufficiency and production routing remain separate. The #240 gates must pass
 on independent evidence before anyone considers promotion.
 
-With the locked Python environment, set `SCENO_RERANK_PYTHON` to `ml/.venv/bin/python`
-using its absolute path. Set `SCENO_RERANK_CONFINED=1` to exercise the existing
-Bubblewrap boundary. Run
+The ordinary Node run checks response validation. For the real child, use the
+locked Python environment and set `SCENO_ML_PYTHON` to the absolute path of
+`ml/.venv/bin/python`. This uses Bubblewrap. The dedicated
+`SCENO_RERANK_PYTHON` override also accepts `SCENO_RERANK_CONFINED=1` to select
+that boundary. Run
 `node bin/run-tests.mjs tests/retrieval/rerank-worker.test.ts` and
 `cd ml && uv run --locked pytest tests/retrieval`. The fixture covers direct
 Python and process agreement, wrong scope, scorer, overlong rows and cancellation
