@@ -63,18 +63,19 @@ describe('what the service remembers', () => {
       // It answers only when nothing ran before. It never says that something ran which did not, or the other way round.
       assert.equal(said === 'completed', second.prompts.length === 1, name);
       if (said === 'ALREADY_COMPLETED') assert.equal(first!.prompts.length, 1, name);
-      if (out?.status === 200) assert.equal(first!.prompts.length, 1, name); else if (out) assert.deepEqual([code(out), first!.prompts.length], ['STORE_DOWN', 0], name);
+      if (out) assert.equal(code(out), 'STORE_DOWN', name);
       seen[said] = (seen[said] ?? 0) + 1;
     }
     assert.deepEqual(Object.keys(seen).sort(), ['ALREADY_COMPLETED', 'OUTCOME_UNKNOWN', 'completed'], 'every end was reached');
   });
 
-  it('a full disk stops new work, and the answer that was made is still given', async (t) => {
+  it('a full disk withholds the answer when its settlement cannot be written', async (t) => {
     let full = false;
     const path = at(t), ops: FileOps = { ...fileOps, write(fd, data) { if (full) throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); fileOps.write(fd, data); } };
     const s = await setup(() => { full = true; return answered; }, { replay: stored(path, { ops }) });
     const body = request();
-    assert.equal((await s.ask(body)).status, 'completed');
+    const out = await s.send(body);
+    assert.deepEqual([out.status, code(out)], [503, 'STORE_DOWN']);
     assert.deepEqual([(await s.send(fresh())).status, code(await s.send(fresh())), await health(s)], [503, 'STORE_DOWN', 503]);
     full = false;
     assert.equal(code(await s.send(fresh())), 'STORE_DOWN', 'room alone is not enough: the file has to be read again');
@@ -87,11 +88,11 @@ describe('what the service remembers', () => {
   it('a cancellation that cannot be written is not accepted, and stops the run all the same', async (t) => {
     let full = false;
     const ops: FileOps = { ...fileOps, write(fd, data) { if (full) throw new Error('no space'); fileOps.write(fd, data); } };
-    const s = await setup(() => [{ hang: 'polite' }], { replay: stored(at(t), { ops }) }), body = request(), running = s.ask(body);
+    const s = await setup(() => [{ hang: 'polite' }], { replay: stored(at(t), { ops }) }), body = request(), running = s.send(body);
     while (s.gateway.state !== 'generating') await new Promise((r) => { setImmediate(r); });
     full = true;
     assert.equal(code(await s.send(cancellation(body), PATHS.cancel)), 'STORE_DOWN');
-    assert.equal((await running).status, 'cancelled');
+    assert.equal(code(await running), 'STORE_DOWN');
   });
 
   it('does not start on a file that was changed, cut in front, or is not there', async (t) => {
@@ -131,13 +132,14 @@ describe('what the service remembers', () => {
     assert.deepEqual([first.prompts.length, second.prompts.length, await health(first), await health(second)], [0, 1, 503, 200]);
   });
 
-  it('a caller that left may ask again, also after a restart, because the run is known to have stopped', async (t) => {
+  it('a caller that left cannot ask the durable service to repeat a dispatched request', async (t) => {
     const path = at(t), s = await setup(() => [{ hang: 'polite' }], { replay: stored(path) }), gone = new AbortController(), body = request(), first = s.ask(body, gone.signal);
-    while (s.gateway.state !== 'generating') await new Promise((r) => { setImmediate(r); });
+    while (s.prompts.length === 0) await new Promise((r) => { setImmediate(r); });
     gone.abort();
     assert.equal((await first).status, 'cancelled');
     const next = await setup(() => answered, { replay: stored(path) });
-    assert.equal((await next.ask(body)).status, 'completed');
+    assert.equal(code(await next.send(body)), 'OUTCOME_UNKNOWN');
+    assert.deepEqual([s.prompts.length, next.prompts.length], [1, 0]);
   });
 
   it('an answer that was ready when the caller left is not made again', async (t) => {

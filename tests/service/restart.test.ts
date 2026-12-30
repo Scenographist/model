@@ -19,9 +19,9 @@ installNetworkGuard('local-only', { relax: true });
 const START = readRequest(cases.request.text).issuedAtMs, CHILD = fileURLToPath(new URL('./restart.child.ts', import.meta.url));
 interface Reply { readonly status: number; readonly body: string; readonly code: string | null; readonly signed: boolean }
 
-function post(socketPath: string, path: string, headers: Record<string, string>, body: string): Promise<Reply | null> {
+function post(socketPath: string, path: string, headers: Record<string, string>, body: string, signal?: AbortSignal): Promise<Reply | null> {
   return new Promise((resolve) => {
-    const req = http.request({ socketPath, method: 'POST', path, headers, agent: false }, (res) => {
+    const req = http.request({ socketPath, method: 'POST', path, headers, agent: false, ...(signal ? { signal } : {}) }, (res) => {
       let text = '';
       res.setEncoding('utf8').on('data', (c: string) => { text += c; }).on('error', () => resolve(null)).on('close', () => {
         if (!res.complete) return resolve(null);
@@ -135,6 +135,22 @@ describe('killed and started again', { concurrency: 3 }, () => {
     assert.equal((await host.send(cancellation(), PATHS.cancel))!.body, '{"accepted":true}');
     assert.equal((await host.send(request()))!.code, 'OUTCOME_UNKNOWN');
     assert.equal(host.asked, 1);
+  });
+
+  it('disconnect after dispatch keeps the claim across a real service restart', { timeout: 15_000 }, async (t) => {
+    const host = new Host(t), first = await host.start({ hang: true });
+    const body = request(), h = headers(body, PATHS.request), stop = new AbortController();
+    const lost = post(host.socket, PATHS.request, h, body, stop.signal);
+    while (host.asked === 0) await new Promise((r) => { setTimeout(r, 10); });
+    stop.abort();
+    assert.equal(await lost, null);
+    while (!readFileSync(host.store, 'utf8').includes('"event":"settled"')) {
+      await new Promise((r) => { setTimeout(r, 10); });
+    }
+    await first.kill();
+    await host.start();
+    const sameNonce = await host.send(body, PATHS.request, h), freshNonce = await host.send(body);
+    assert.deepEqual([sameNonce?.code, freshNonce?.status, freshNonce?.code, freshNonce?.signed, host.asked], ['REPLAYED', 409, 'OUTCOME_UNKNOWN', true, 1]);
   });
 
   // A cancellation of a run that has begun is a line of its own, and the end of the run another one.
