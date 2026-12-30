@@ -61,8 +61,6 @@ Its result type has no other value. If the product ever allows training, that ne
 
 Evidence with a blank, an unknown cause, another type or a date after the decision is refused as a whole (`adaptation-input-malformed`). An evaluation family that any attempt used counts as leaked.
 
-Coverage counts each verified residual task once. The decision scores the matched residuals for that cause and includes explicit safety controls so that a regression can veto the result. Improvements on unrelated tasks, including safety controls, earn no gain. A residual that the baseline already solves blocks the decision when it is observed in verified evidence on a fresh evaluation family.
-
 None of these exists today.
 
 ## If a study is ever proposed
