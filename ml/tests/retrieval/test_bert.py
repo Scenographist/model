@@ -259,6 +259,27 @@ def test_another_arrangement_is_refused(change: Callable[[dict[str, Any]], None]
         WordPiece.read(published(WORDS, change=change), json=True)
 
 
+@pytest.mark.parametrize("field", ["padding", "truncation", "special_ids"])
+def test_unserved_published_tokenizer_settings_refuse(field: str) -> None:
+    def change(value: dict[str, Any]) -> None:
+        if field == "padding":
+            value[field] = {
+                "strategy": {"Fixed": 48},
+                "direction": "Right",
+                "pad_to_multiple_of": None,
+                "pad_id": 0,
+                "pad_type_id": 0,
+                "pad_token": "[PAD]",
+            }
+        elif field == "truncation":
+            value[field] = {"direction": "Left", "max_length": 16, "strategy": "LongestFirst", "stride": 0}
+        else:
+            value["post_processor"]["special_tokens"]["[SEP]"]["ids"] = [WORDS.index("lamp")]
+
+    with pytest.raises(Refusal, match="TOKENIZER_REFUSED"):
+        WordPiece.read(published(WORDS, change=change), json=True)
+
+
 def test_half_a_character_is_refused_and_the_next_text_is_read(tmp_path: Path) -> None:
     encoder = opened(tmp_path, model(tmp_path))
     with pytest.raises(Refusal, match="TEXT_REFUSED"):
