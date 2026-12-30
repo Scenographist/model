@@ -14,6 +14,18 @@ const DIGEST: &str = include_str!("../../../../contracts/native-compute/fixtures
 const KEY: [u8; KEY_BYTES] = [7; KEY_BYTES];
 const POINTS: [f64; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.1, -0.0];
 
+/// What came with things that are held: see `tests/buffers.rs`.
+const HELD: [(&str, u64); 8] = [
+    ("buffers.held", 1),
+    ("buffers.hold", 1),
+    ("buffers.release", 1),
+    ("buffers.withdraw", 1),
+    ("boxes.ask", 2),
+    ("mesh.solid", 2),
+    ("mesh.topology", 2),
+    ("scene.ask", 2),
+];
+
 fn u32s(tag: u32, xs: &[u32]) -> Section {
     Section { tag, kind: Kind::U32, bytes: xs.iter().flat_map(|x| x.to_le_bytes()).collect() }
 }
@@ -50,9 +62,10 @@ fn program(name: &str, input: &str, tensors: &[Tensor]) -> (Response, Vec<Tensor
     to.write_all(&KEY).unwrap();
     let mut from = FrameReader::new(p.stdout.take().unwrap(), KEY, MAX_PAYLOAD_BYTES);
     let Control::Ready(ready) = from.read().unwrap().unwrap().control else { panic!("no ready") };
-    let mut names: Vec<_> = ops::OPERATIONS.iter().map(|o| o.1.to_owned()).collect();
+    let mut names: Vec<_> = ops::OPERATIONS.iter().map(|o| (o.1.to_owned(), 1)).collect();
+    names.extend(HELD.map(|(name, version)| (name.to_owned(), version)));
     names.sort();
-    assert_eq!(ready.capabilities.iter().map(|c| c.name.clone()).collect::<Vec<_>>(), names);
+    assert_eq!(ready.capabilities.iter().map(|c| (c.name.clone(), c.version)).collect::<Vec<_>>(), names);
     let mut writer = FrameWriter::new(to, KEY);
     writer.write(&ask(1, name, input, tensors), tensors).unwrap();
     let answer = from.read().unwrap().unwrap();
@@ -161,5 +174,5 @@ fn a_cancel_stops_a_kernel_that_runs() {
     cancel.cancel();
     let a = ops::answer_until(&request(), &L, cancel);
     assert_eq!(a.section(1).unwrap().as_text().unwrap(), "CANCELLED");
-    assert_eq!(worker().handlers.len(), ops::OPERATIONS.len());
+    assert_eq!(worker().handlers.len(), ops::OPERATIONS.len() + HELD.len());
 }

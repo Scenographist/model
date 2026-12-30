@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { approvalProblem, type Receipt } from '../../src/bench/native/receipt.ts';
+import { approvalProblem, manifestOf, type Receipt } from '../../src/bench/native/receipt.ts';
 import { tensor } from '../../src/native/frame.ts';
 import { meshSolid, meshTopology, computeSpec, type Solidity } from '../../src/native-operations/mesh.ts';
 import { type Approval, type Entry, NativeRoute, type Operation, readStages, type RouteOptions, type Setting } from '../../src/native/route.ts';
@@ -39,7 +39,7 @@ test('the stages in the repository are valid, and none of them lets a native ans
   for (const { capability, approval: a } of all) if (a) {
     const receipt = files.find((f) => createHash('sha256').update(f).digest('hex') === a.receiptSha256);
     assert.ok(receipt, `${capability}: the receipt is not in the repository`);
-    assert.equal(approvalProblem(JSON.parse(readFileSync(new URL('manifest.v1.json', folder), 'utf8')), JSON.parse(receipt) as Receipt, capability, a.programSha256), null);
+    assert.equal(approvalProblem(manifestOf(JSON.parse(receipt) as Receipt, [1, 2, 3].map((v) => JSON.parse(readFileSync(new URL(`manifest.v${v}.json`, folder), 'utf8')) as unknown)), JSON.parse(receipt) as Receipt, capability, a.programSha256), null);
   }
 });
 

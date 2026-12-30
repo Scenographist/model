@@ -5,17 +5,17 @@ use crate::frame::{Frame, Kind, MAX_SECTIONS, REFUSED, Section};
 use crate::ops::{OPERATIONS, answer_until};
 use sceno_protocol::json::{Json, MAX_SAFE_INTEGER, parse};
 use sceno_protocol::{Answer, Dtype, Failure, Job, Tensor, Worker};
-use sceno_types::{Cancel, Code, Limits};
+use sceno_types::{Cancel, Code, Error, Limits};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::Thread;
 use std::time::Duration;
 
-/// Every operation with version 1.
+/// Every operation with version 1, and what `buffers` adds.
 pub fn worker() -> Worker {
     let version = env!("CARGO_PKG_VERSION");
     let mut worker = Worker::cpu("sceno-native", version, version);
     worker.max_payload_bytes = worker.max_payload_bytes.min(Limits::MAX.bytes as u64);
-    OPERATIONS.iter().fold(worker, |w, (_, name)| w.with(name, 1, call))
+    crate::buffers::serve(OPERATIONS.iter().fold(worker, |w, (_, name)| w.with(name, 1, call)))
 }
 
 fn malformed(why: impl Into<String>) -> Failure {
@@ -39,6 +39,29 @@ pub fn section(t: Tensor) -> Result<Section, Failure> {
         return Err(wrong());
     }
     Ok(Section { tag, kind, bytes: t.data })
+}
+/// All sections of a request. Each number is there once.
+pub(crate) fn sections(tensors: Vec<Tensor>) -> Result<Vec<Section>, Failure> {
+    if tensors.len() > MAX_SECTIONS {
+        return Err(Failure::refused(Code::LimitExceeded.as_str(), format!("at most {MAX_SECTIONS} sections")));
+    }
+    let mut sections = Vec::<Section>::with_capacity(tensors.len());
+    for t in tensors {
+        let s = section(t)?;
+        if sections.iter().any(|x| x.tag == s.tag) {
+            return Err(malformed(format!("section {} is there twice", s.tag)));
+        }
+        sections.push(s);
+    }
+    Ok(sections)
+}
+/// What the machine could not do has failed. Everything else was refused.
+fn failure(code: &str, detail: impl Into<String>) -> Failure {
+    let failed = code == Code::OutOfMemory.as_str() || code == Code::WorkBudget.as_str();
+    if failed { Failure::failed(code, detail) } else { Failure::refused(code, detail) }
+}
+pub(crate) fn refusal(e: &Error) -> Failure {
+    failure(e.code.as_str(), e.detail.as_str())
 }
 fn name(kind: Kind, tag: u32) -> String {
     let form = match kind {
@@ -80,31 +103,18 @@ fn call(mut job: Job<'_>) -> Result<Answer, Failure> {
         .find(|o| o.1 == name)
         .ok_or_else(|| Failure::refused(Code::Unsupported.as_str(), format!("there is no operation {name}")))?
         .0;
-    let tensors = std::mem::take(&mut job.tensors);
-    if tensors.len() > MAX_SECTIONS {
-        return Err(Failure::refused(Code::LimitExceeded.as_str(), format!("at most {MAX_SECTIONS} sections")));
-    }
-    let mut sections = Vec::<Section>::with_capacity(tensors.len());
-    for t in tensors {
-        let s = section(t)?;
-        if sections.iter().any(|x| x.tag == s.tag) {
-            return Err(malformed(format!("section {} is there twice", s.tag)));
-        }
-        sections.push(s);
-    }
+    let sections = sections(std::mem::take(&mut job.tensors))?;
     let f = Frame { what, id: 0, steps: steps(&job.request.input_text)?, sections };
     let a = bounded(&job, |cancel| answer_until(&f, &Limits::MAX, cancel))?;
     if a.what == REFUSED {
         let text = |tag| a.section(tag).and_then(|s| s.as_text().map(str::to_owned)).unwrap_or_default();
-        let code = text(1);
-        let failed = code == Code::OutOfMemory.as_str() || code == Code::WorkBudget.as_str();
-        return Err(if failed { Failure::failed(&code, text(2)) } else { Failure::refused(&code, text(2)) });
+        return Err(failure(&text(1), text(2)));
     }
     Ok(Answer { text: format!("{{\"steps\":{}}}", a.steps), tensors: a.sections.into_iter().map(tensor).collect() })
 }
 
 /// Runs a kernel and passes a cancel or the deadline on to it.
-fn bounded<T>(job: &Job<'_>, kernel: impl FnOnce(Cancel) -> T) -> Result<T, Failure> {
+pub(crate) fn bounded<T>(job: &Job<'_>, kernel: impl FnOnce(Cancel) -> T) -> Result<T, Failure> {
     job.check()?;
     let (cancel, done) = (Cancel::default(), AtomicBool::new(false));
     let result = std::thread::scope(|s| {

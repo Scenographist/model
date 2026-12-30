@@ -1,13 +1,19 @@
-// Runs what this machine can run of benchmarks/native/manifest.v1.json. What it
+// Runs what this machine can run of benchmarks/native/manifest.v4.json. What it
 // cannot run is written down as blocked, with what is missing.
-//   node bin/run.mjs scripts/native-bench.ts run <receipt.json>     measures, about a minute
+//   node bin/run.mjs scripts/native-bench.ts run <receipt.json>     builds the programs, then measures for about a minute
+//   node bin/run.mjs scripts/native-bench.ts inputs                 the digest of each input, for a new manifest
 //   node bin/run.mjs scripts/native-bench.ts table <receipt.json>   computes the table again from the receipt
+//   node bin/run.mjs scripts/native-bench.ts page <page.html>       writes one page of all receipts in the repository, newest first
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeHost } from '../src/bench/hardware/host.ts';
 import { checkManifest, type Need, type Workload } from '../src/bench/native/manifest.ts';
-import { type Blocked, expectedDigest, type Failure, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, type Run, table } from '../src/bench/native/receipt.ts';
+import { type Blocked, expectedDigest, manifestOf, type Failure, type Measured, missing, readReceipt, type Receipt, RECEIPT_SCHEMA, type Run, table } from '../src/bench/native/receipt.ts';
+import { type Exercise, exercise, type Places } from './native-bench-exercises.ts';
+import { page } from '../src/bench/native/page.ts';
 import { bytesInput, fastTopology, frameMesh, meshSha256 } from '../src/bench/native/workloads.ts';
 import { digestJson } from '../src/core/digest.ts';
 import { tensor, type Tensor } from '../src/native/frame.ts';
@@ -19,7 +25,7 @@ import { type Ask, NativeWorker, type Reply, type WorkerSpec } from '../src/nati
 const root = fileURLToPath(new URL('../', import.meta.url)), sha = '0'.repeat(64);
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8')) as unknown;
 const git = (...args: string[]): string => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-const PYTHON = '/usr/bin/python3', CRATE = 'sceno-ffi', RUST = `${root}native/target/release/sceno-native`;
+const PYTHON = '/usr/bin/python3', CRATES = ['sceno-ffi', 'sceno-retrieval'].flatMap((c) => ['-p', c]), RUST = `${root}native/target/release/sceno-native`;
 const capability = (name: string) => ({ name, version: 1 });
 const python: WorkerSpec = { command: PYTHON, args: ['-s', '-B', 'tests/native/fixtures/worker.py'], cwd: root, env: { PYTHONPATH: `${root}ml/src` }, runtime: { name: 'fixture', version: '1' }, capabilities: ['test.echo', 'test.wait', 'test.trouble'].map(capability), evidence: ['fixture'] };
 const rust = computeSpec(RUST, root);
@@ -73,7 +79,38 @@ async function attempts(w: Workload, spec: WorkerSpec, given: Input): Promise<{ 
     return { ms, seen, reply };
   } };
 }
+const places: Places = { root, native: RUST, retrieval: `${root}native/target/release/sceno-retrieval`, job: `${root}native/target/release/sceno-job`, python: PYTHON, torch: `${root}ml/.venv/bin/python` };
+const rounded = (r: Run): Run => ({ ...r, ms: r.ms === null ? null : Number(r.ms.toFixed(3)) });
+async function measureExercise(w: Workload, e: Exercise): Promise<Measured | Blocked> {
+  const expected = w.expected as Record<string, unknown>, runs: Run[] = [], inside: number[] = [], before = performance.now(), s = await e.start().catch((f: { code?: string }) => f.code ?? 'no reason');
+  // There is no program to name then, so there is no measurement. The command fails all the same.
+  if (typeof s === 'string') { process.exitCode = 1; return { workload: w.id, status: 'blocked', missing: [`its program did not start: ${s}`] }; }
+  let coldMs = 0, peak = 0, error: number | null = null;
+  try {
+    for (let i = -w.warmup; i < w.samples; i++) {
+      const one = await s.once().then((a): Run => {
+        if (i === -w.warmup) coldMs = performance.now() - before;
+        peak = Math.max(peak, a.peakBytes ?? 0);
+        if (i >= 0 && a.insideMs !== undefined) inside.push(a.insideMs);
+        if (a.error !== undefined) error = Math.max(error ?? 0, a.error);
+        return has(a.seen, expected) ? { ms: a.ms, failure: null } : { ms: null, failure: 'wrong-answer' };
+      }, (f: { code?: string }): Run => ({ ms: null, failure: kind(f.code) }));
+      if (i >= 0) runs.push(rounded(one));
+    }
+  } finally { await s.end(); }
+  let baseline: Run[] | null = null;
+  if (w.baseline) {
+    baseline = [];
+    if (e.baseline) for (let i = -w.warmup; i < w.samples; i++) { const from = performance.now(), seen = e.baseline(), ms = performance.now() - from; if (i >= 0) baseline.push(rounded(has(seen, expected) ? { ms, failure: null } : { ms: null, failure: 'wrong-answer' })); }
+  }
+  return {
+    workload: w.id, status: 'ran', evidence: s.evidence, program: s.program, device: s.device, inputSha256: e.inputSha256, expectedSha256: expectedDigest(w), runs, baseline, peakBytes: peak || null,
+    insideMs: inside.length === runs.length ? inside : null, ...(coldMs ? { coldMs: Number(coldMs.toFixed(3)) } : {}), ...(error !== null && Number.isFinite(error) ? { error } : {}),
+  };
+}
 async function measure(w: Workload): Promise<Measured | Blocked> {
+  const other = exercise(w, places);
+  if (other) return measureExercise(w, other);
   const spec = w.class === 'channel' ? python : rust, given = input(w), expected = w.expected as Record<string, unknown>;
   if (!existsSync(spec.command)) return { workload: w.id, status: 'blocked', missing: [`needs the program ${spec.command.replace(root, '')}`] };
   const { run, end } = await attempts(w, spec, given), runs: Run[] = [], inside: number[] = [];
@@ -102,17 +139,26 @@ async function measure(w: Workload): Promise<Measured | Blocked> {
   };
 }
 
-const [command, file] = process.argv.slice(2), value = readJson(`${root}benchmarks/native/manifest.v1.json`), { manifest, digest } = checkManifest(value);
+/** Asked with one ray and one box. */
+function softwareGpu(): boolean {
+  const folder = mkdtempSync(join(tmpdir(), 'sceno-bench-')), from = join(folder, 'in.json');
+  try { writeFileSync(from, '{"rays":[[0,0,0,0,1,0,9]],"boxes":[[-1,1,-1,1,2,1]]}'); return spawnSync(places.job, ['rays', 'software', '1', from, join(folder, 'out.json')]).status === 0; } finally { rmSync(folder, { recursive: true }); }
+}
+const manifests = [1, 2, 3, 4].map((v) => readJson(`${root}benchmarks/native/manifest.v${v}.json`));
+const [command, file] = process.argv.slice(2), value = manifests.at(-1), { manifest, digest } = checkManifest(value);
 if (command === 'run' && file) {
   const version = (c: string, a: string): string | null => { const r = spawnSync(c, [a], { encoding: 'utf8', cwd: existsSync(`${root}native`) ? `${root}native` : root }); return r.status === 0 ? r.stdout.trim() : null; };
-  // A GPU is there when its own tool answers. PyTorch, weights and sealed tasks have no way in yet.
-  const there = new Set<Need>(['cpu', ...(version('nvidia-smi', '-L') ? ['nvidia-gpu' as const] : [])]);
   const clean = git('status', '--porcelain') === '', commit = git('rev-parse', 'HEAD'), results: (Measured | Blocked)[] = [];
   // A program that lies there from an earlier build, or from somebody else, would be measured under the name of this commit.
-  if (existsSync(`${root}native/crates/${CRATE}/Cargo.toml`)) for (const args of [['clean', '--release', '-p', CRATE], ['build', '--locked', '--release', '-p', CRATE]]) execFileSync('cargo', args, { cwd: `${root}native`, stdio: 'inherit' });
+  for (const args of [['clean', '--release', ...CRATES], ['build', '--locked', '--release', ...CRATES]]) execFileSync('cargo', args, { cwd: `${root}native`, stdio: 'inherit' });
+  // The same source gives the same file (#244), so the digest in the receipt is the one that a worker would run.
+  execFileSync('sh', [`${root}gpu/worker/build.sh`, 'gpu', places.job], { stdio: 'inherit' });
+  // Weights, sealed tasks and Blender have no way in yet.
+  const there = new Set<Need>(['cpu', ...(version('nvidia-smi', '-L') ? ['nvidia-gpu' as const] : []), ...(spawnSync(places.torch, ['-c', 'import torch']).status === 0 ? ['torch' as const] : []), ...(softwareGpu() ? ['software-gpu' as const] : [])]);
   for (const w of manifest.workloads) {
     const without = missing(w, there);
     if (w.task === null) without.push('no program for it is connected yet');
+    if (w.needs.includes('apple-gpu') && process.platform !== 'darwin') { results.push({ workload: w.id, status: 'unsupported', missing: without }); continue; }
     results.push(without.length ? { workload: w.id, status: 'blocked', missing: without } : await measure(w));
   }
   const receipt: Receipt = { schema: RECEIPT_SCHEMA, manifestSha256: digest, commit, clean: clean && git('status', '--porcelain') === '' && git('rev-parse', 'HEAD') === commit, at: new Date().toISOString(), host: describeHost(), toolchain: { node: process.version, python: version(PYTHON, '--version') ?? 'none', rustc: version('rustc', '--version') ?? 'none' }, results };
@@ -121,5 +167,9 @@ if (command === 'run' && file) {
   console.log(table(rows));
   // Slow is a result. A wrong or missing answer, or a receipt that does not count, is a failure.
   if (rows.some((r) => r.failures || r.verdict === 'invalid')) process.exitCode = 1;
-} else if (command === 'table' && file) console.log(table(readReceipt(value, readJson(file) as Receipt)));
+} else if (command === 'inputs') for (const w of manifest.workloads) { const e = exercise(w, places); if (e) console.log(w.id, e.inputSha256); }
+else if (command === 'page' && file) {
+  const folder = `${root}benchmarks/native/receipts/`;
+  writeFileSync(file, page(readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => { const r = readJson(folder + f) as Receipt; return { file: f, receipt: r, manifest: manifestOf(r, manifests) }; })), { flag: 'wx' });
+} else if (command === 'table' && file) console.log(table(readReceipt(manifestOf(readJson(file) as Receipt, manifests), readJson(file) as Receipt)));
 else throw new Error('see the first lines of scripts/native-bench.ts');
