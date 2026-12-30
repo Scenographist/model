@@ -179,6 +179,15 @@ test("effects on a full exhibition: fixtures, rules, overlaps and the records th
   assert.ok(bar.collateral.some((x) => x.target === "lamp-1" && x.field === "position"), "the hanging lamp moves with its bar");
   assert.ok(bar.changes.every((x) => x.target === "bar-1") && bar.unresolved.some((u) => /1 mounted fixture/.test(u)));
   assert.equal(bar.compensation.status, "verified");
+  const barOnly = await openProposer(c, {
+    mayPropose: ({ objectIds }) => ({ allowed: objectIds.every((id) => id === "bar-1"), reference: "grant-bar" }),
+  });
+  const before = canonical(raw);
+  const denied = barOnly.propose(bar.request, raw, { graph });
+  assert.ok(denied.status === "refused" && denied.refusal.code === "not-permitted");
+  assert.equal(canonical(raw), before);
+  const revoked = barOnly.revalidate(bar, raw);
+  assert.ok(revoked.status === "refused" && revoked.refusal.code === "not-permitted");
 
   const old = await project(records({ live: exhibition(2) }));
   const stale = proposer.propose({ contract: REQUEST_CONTRACT, sceneId: raw.id, projectId: raw.projectId, baseRevision: raw.revision, sceneDigest, intent: "x", mayChange: { "plinth-a": ["name"] }, body: { kind: "edit", actions: [{ kind: "rename", target: "plinth-a", name: "y" }], openQuestions: [] } }, raw, { graph: old });

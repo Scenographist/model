@@ -24,6 +24,11 @@ assumed.
 
 ## A draft
 
+The authority sees both the requested object IDs and any fixtures that the
+product carries with them. After the dry run, the proposer checks the actual
+affected object IDs before releasing a draft. The same checks run again at
+handoff.
+
 - `batch`: exactly the product's shape. The envelope and all evidence stay beside it.
 - `changes`: field by field with units. `collateral`: fixtures that must move with their
   lighting position.
