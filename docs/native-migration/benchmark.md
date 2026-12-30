@@ -80,6 +80,7 @@ One machine with 4 cores and no GPU, commit `babde84b`. `benchmarks/native/recei
 | `channel-instead-of-json` | **not met** | 72 | 80 | 3.3 times as fast as JSON. The limit was 5 |
 | `mesh-topology-10k`, `-100k` | **not met** | 2.5, 16 | 2.8, 18 | 0.78 and 1.57 times as fast as TypeScript. The limits are 1 and 3 |
 
+- Topology was made faster after this run: 0.85 and 1.99 times as fast (`2026-12-27-faster-topology.json`). Both limits are still not met. [geometry.md](../native/geometry.md) says where the rest goes.
 - **Topology and the search over declarations stay in TypeScript** at these sizes. The corpus here is small and made up; `docs/native/retrieval.md` measures the product's own code.
 - What is not met stays off or in TypeScript, and no limit was moved: the gradient (100 ms), the search over declarations, the channel against JSON (5 times) and the topology (1 and 3 times).
 - The numbers of the channel and of JSON were known from a first look, and so were those of the boxes and the planner. The manifest says so. Nobody had timed the others. Two earlier runs of the harness ended with faults of the harness; no limit and no input changed after them.

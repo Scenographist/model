@@ -1,0 +1,27 @@
+{
+ "schema": "scenographist-model.native-buffer-sequences/v1",
+ "seeds": [{"split":"development","seed":391},{"split":"verification","seed":1391}],
+ "queries": [1,10,100],
+ "rounds": 20,
+ "largeRounds": 3,
+ "workloads": [
+  {"id":"mesh-10k","kind":"mesh","outer":51,"inner":11,"size":10416},
+  {"id":"mesh-100k","kind":"mesh","outer":161,"inner":31,"size":101376},
+  {"id":"mesh-1m","kind":"mesh","outer":501,"inner":1,"size":1008016},
+  {"id":"boxes-10k","kind":"boxes","side":22,"size":10648,"shape":"even"},
+  {"id":"boxes-100k","kind":"boxes","side":47,"size":103823,"shape":"even"},
+  {"id":"boxes-1m","kind":"boxes","side":100,"size":1000000,"shape":"even"},
+  {"id":"boxes-clustered","kind":"boxes","side":22,"size":10648,"shape":"clustered"},
+  {"id":"boxes-rails","kind":"boxes","side":22,"size":10648,"shape":"rails"},
+  {"id":"scene-revision","kind":"scene","size":1}
+ ],
+ "limits": {
+  "singleP95Ratio": 1.05,
+  "minExecutionSavings": 0.05,
+  "wrongAnswers": 0,
+  "maxBatchItems": 100,
+  "maxBatchBytes": 134217728
+ },
+ "method": "Each paired round runs genuine sequences in seeded path order. Every native sequence verifies and starts its worker, checks its questions, decodes all witnesses, and releases retained geometry. Timings include setup and release. Since only three large rounds are feasible, no p95 is reported for the million-element rows. Ratios compare a path to native resend in the same round. The existing #326 warm and #227 cold gates are separate.",
+ "decision": "Default to direct transfer. An opt-in path requires separate qualification on development and verification seeds. Single-query p95 must stay within 5% of direct, repeated-query median must save at least 5%, and any mismatch disqualifies the workload. An insufficient sample cannot qualify. Nothing here changes the service route or grants."
+}
