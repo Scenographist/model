@@ -135,10 +135,11 @@ function group(as: readonly Assignment[], receipts: ReadonlyMap<string, Receipt[
     const mine = receipts.get(x.id) ?? [], approval = approvalState(x, approvals, now);
     // The latest valid attempt decides, so a later failure or rejection undoes an earlier acceptance.
     const last = mine.filter(eligible).at(-1), reviewed = last?.outcome === 'pass' && last.review?.decision === 'accept' && last.review.by !== last.producedBy;
-    return { id: x.id, outcomes: mine.map((r) => r.outcome), accepted: reviewed && approval === 'current', reviewed, approval };
+    // A missing attempt leaves the sequence incomplete, even if a later result was reviewed.
+    const gap = !mine.length || mine.some((r, i) => r.attempt !== i + 1);
+    return { id: x.id, outcomes: mine.map((r) => r.outcome), accepted: !gap && reviewed && approval === 'current', reviewed: !gap && reviewed, approval, gap };
   });
-  // Attempt 3 without attempt 2 means that a result, and its cost, went unreported.
-  const gaps = as.some((x) => { const m = receipts.get(x.id) ?? []; return !m.length || m.some((r, i) => r.attempt !== i + 1); });
+  const gaps = tasks.some((task) => task.gap);
   const pass = as.filter((x) => { const r = receipts.get(x.id)?.[0]; return r?.attempt === 1 && r.outcome === 'pass'; }).length;
   const accepted = tasks.filter((t) => t.accepted).length;
   const measured = <T>(f: (r: Receipt) => T | null): T[] => ok.flatMap((r) => { const v = f(r); return v === null ? [] : [v]; });
@@ -160,7 +161,7 @@ function group(as: readonly Assignment[], receipts: ReadonlyMap<string, Receipt[
     cold: latency(times.filter((t) => t.start === 'cold')), warm: latency(times.filter((t) => t.start === 'warm')),
     tokens: { input: add(tokens.map((x) => x.input)), output: add(tokens.map((x) => x.output)), runs: tokens.length },
     peakMemoryBytes: { worst: memory.length ? Math.max(...memory) : null, runs: memory.length }, energyJoules: { total: energy.length ? add(energy) : null, runs: energy.length },
-    costs: costRows(rs), costPerAccepted: costPerAccepted(rs, accepted, gaps), tasks: tasks.map(({ reviewed: _, ...t }) => t),
+    costs: costRows(rs), costPerAccepted: costPerAccepted(rs, accepted, gaps), tasks: tasks.map(({ reviewed: _, gap: __, ...t }) => t),
   };
 }
 /** Everything that makes two results incomparable keeps them apart, evidence class included. */

@@ -36,3 +36,6 @@ Look through a shared copy before sending it. Counts, dates, costs and common qu
 - Labels that look like an address, a host name or a key are refused. This is a list of patterns, not a guarantee. Other private names pass, so they appear in the private report.
 - The historical Drive levels could not be read and are shown as not available.
 - There is no real result yet. The sample is invented.
+
+A receipt after a gap is shown as an attempt. Acceptance and cost per accepted
+task wait for a complete sequence of receipts, including earlier failures.

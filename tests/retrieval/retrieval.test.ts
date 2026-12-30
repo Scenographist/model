@@ -123,6 +123,19 @@ test("a revocation while the query runs withholds the whole answer", () => {
   assert.ok(!e.query({ ...scope, text: "reject batch base revision" }).hits.some((h) => h.textDigest === target.textDigest));
 });
 
+test("same-epoch withdrawal of an unreturned index record also invalidates the answer", () => {
+  const found = claim("C-1", "Camera calibration uses surveyed markers.");
+  const other = claim("C-2", "Completely different text that will not match.");
+  let visible = true;
+  const { e } = engine({
+    policy: { decide: ({ subject }) => ({ allow: visible || subject !== subjectOf(other), reason: "fixture" }) },
+    reranker: { version: "fixture", artifactDigest: null, order: (_, candidates) => { visible = false; return candidates.map(c => c.id); } },
+  }, [found, other]);
+  const query = { ...scope, text: "camera calibration surveyed markers" };
+  assert.deepEqual(e.query(query), NOTHING);
+  assert.deepEqual(e.query(query).hits.map(h => h.text), [found.text]);
+});
+
 test("a grant that expires while the query runs withholds the answer", () => {
   let reads = 0;
   const timed = { epoch: () => 1, check: ({ now }: { now: number }) => ({ granted: now < 10, epoch: 1, reason: "" }) };

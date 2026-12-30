@@ -185,3 +185,13 @@ test('the recorded product state still matches the pinned document', { skip: pro
   assert.match(doc, /\*\*No level is met\.\*\*/);
   for (const n of PRODUCT_NOTES) assert.ok(doc.includes(n.says), n.gate);
 });
+
+test('external attestations cannot reuse one evidence receipt across distinct gates', () => {
+  const evidence = complete(), first = evidence[0]!, second = evidence[1]!;
+  const result = gates({ attestations: [first, { ...second, receipt: first.receipt }, ...evidence.slice(2)], retrievalMinimum: minimum });
+  for (const id of [first.gate, second.gate]) {
+    assert.equal(result[id]!.state, 'blocked');
+    assert.ok(codes(result[id]!.reasons).includes('receipt-reused'));
+  }
+  assert.equal(result['L0.restore']!.state, 'met');
+});

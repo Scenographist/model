@@ -94,3 +94,16 @@ The first two need `SCENO_PRODUCT_PATH`, a clone that holds the pinned commit. `
 ## Roll back
 
 Leave out `checks` in the ports of a run, and the workflow is the one from before. Reverting the commit also removes the two specialists. Nothing is stored.
+
+A native answer is reusable only while its desk still holds the lease and the
+same grant epoch. A changed epoch, stop, revoked source, or cancelled lease
+withholds the answer. A desk that observes an epoch advance rejects an older
+generation even if the current authority provider later reports it. Receipt
+revalidation does not spend another tool call.
+
+The supported product pin exposes route-decision/v2. The inspected product
+candidate exposes route-decision/v3 and has a separate fixture agent-session
+entry point. A separate reviewed product-pin change and version-bound
+admission evidence are needed before the model can consume that candidate.
+Reproduce native desk tests and the synthetic workflow with the supported
+pin and locally built Rust programs using the commands above.

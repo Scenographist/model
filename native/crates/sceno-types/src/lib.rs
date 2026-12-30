@@ -12,6 +12,7 @@ mod error;
 mod frame;
 mod key;
 mod limits;
+pub mod quantity;
 
 pub use buffer::{Endian, IndexType, Indices, Layout, Positions, ScalarType, read_indices, read_positions};
 pub use cache::{Cache, Keyed};

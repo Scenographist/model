@@ -1,0 +1,16 @@
+{
+  "schema": "sceno.model.intent-recovery-fixture/v1",
+  "evidence": "synthetic",
+  "ownership": "product",
+  "identity": ["account", "project", "operation"],
+  "boundInput": ["revision", "canonicalInput", "permissionEpoch"],
+  "attempt": "request ID, scoped to its account and project",
+  "outcomes": {
+    "claimed": "may proceed when the durable dispatch mark is absent",
+    "dispatched": "hold for reconciliation until a durable result is known",
+    "ready": "apply once after current permission and revision checks",
+    "committed": "return the verified prior outcome and restore an absent take once"
+  },
+  "release": "Retain the claim on expiry or uncertainty. Do not retry an uncertain paid operation.",
+  "activation": "disabled"
+}

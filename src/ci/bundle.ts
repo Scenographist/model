@@ -227,8 +227,10 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
   const rowOf = (name: string): ArtifactRow => artifacts.find((a) => a.name === name)!;
 
   /** The state of a result that passed. */
+  const admissionEpochs = new Set<number>();
   const passed = (kind: 'test-events' | 'browser-receipt', docs: readonly Doc[]): { state: EvidenceState; problems: string[] } => {
     const answers = input.admission ? docs.map((d) => input.admission!(kind, d.record)) : [];
+    for (const answer of answers) if (answer.granted === true) admissionEpochs.add(answer.epoch);
     const refusals = [...new Set(answers.flatMap((a) => (a.granted ? [] : [`admission-${a.reason}`])))].sort();
     // Withdrawn evidence is worse than evidence nobody has looked at yet.
     if (refusals.includes('admission-revoked')) return { state: 'blocked', problems: refusals };
@@ -325,7 +327,10 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
     gate = { state: verdict.ok ? 'passed' : 'failed', route: word(verdict.route), jobs: verdict.rows.map((r) => ({ job: word(r.job), result: word(r.result), verdict: r.verdict === 'pass' ? 'pass' : 'fail' })) };
   }
 
-  const counts = Object.fromEntries(EVIDENCE_STATES.map((s) => [s, checks.filter((c) => c.state === s).length])) as Record<EvidenceState, number>;
+  const consistent = admissionEpochs.size <= 1 && [...admissionEpochs].every((epoch) => Number.isSafeInteger(epoch) && epoch >= 0);
+  const settled: readonly CheckRow[] = consistent ? checks : checks.map((check) => check.state === 'independently-verified'
+    ? { ...check, state: 'blocked', problems: [...check.problems, 'admission-epoch-mismatch'] } : check);
+  const counts = Object.fromEntries(EVIDENCE_STATES.map((s) => [s, settled.filter((c) => c.state === s).length])) as Record<EvidenceState, number>;
   const ci24 = input.ci24 ? readCi24(ci, input.ci24.receipt, { baseSha: input.ci24.baseSha, testedSha: e.testedSha, patchDigest: input.ci24.patchDigest }) : null;
   const highest = Math.max(e.attempt, ...received.attempts.keys(), ...received.blocked);
   // What was asked for has to be usable. A later attempt means that this one is no longer the result of the run.
@@ -350,7 +355,7 @@ export function buildBundle(ci: ProductCi, input: BundleInput): EvidenceBundle {
     schema: BUNDLE_SCHEMA, productPin: PRODUCT_SHA, identity, authorizesExecution: false, claimsRelease: false, run, conclusion,
     artifacts: [...artifacts].sort((a, b) => (a.name < b.name ? -1 : 1)),
     unexpectedArtifacts: (current?.artifacts.filter((a) => !e.artifacts.some((w) => w.name === a.name)).length ?? 0) + (current?.unnamed ?? 0),
-    checks, counts, gate,
+    checks: settled, counts, gate,
     side, attempts, deliveryProblems: [...new Set(received.problems)].sort(),
     superseded, ci24,
   } as const;

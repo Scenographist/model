@@ -230,3 +230,19 @@ test('reports repeat exactly, and nothing real has been measured', () => {
   const now = currentTrials();
   assert.ok(now.status === 'blocked' && !now.qualified && now.candidates.every((c) => c.status === 'not-measured' && c.needs.length));
 });
+
+test('paired views keep counts but withhold verdicts without intervention authority', () => {
+  const { input } = setup({ arms: ['baseline', 'tools'], policy: PRODUCT_POLICY });
+  const result = reportTrials(input);
+  assert.ok(result.comparisons.length > 0);
+  assert.ok(result.comparisons.every((row) => row.n > 0 && row.verdict === 'blocked'));
+});
+
+test('exceeding the intervention limit blocks only the affected paired class', () => {
+  const { input } = setup({ arms: ['baseline', 'tools'] });
+  const first = input.runs[0]!, recordedBy = first.interventions!.recordedBy;
+  const counts = { ...first.interventions!.counts, 'numerical-1': 1, 'numerical-2': 1, 'numerical-3': 1 };
+  const results = reportTrials({ ...input, runs: [{ ...first, interventions: { recordedBy, counts } }, ...input.runs.slice(1)] }).comparisons;
+  assert.equal(results.find((row) => row.taskClass === 'numerical')?.verdict, 'blocked');
+  assert.equal(results.find((row) => row.taskClass === 'routine')?.verdict, 'no-clear-difference');
+});

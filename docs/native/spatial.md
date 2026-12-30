@@ -103,3 +103,35 @@ The table above has boxes of one size, anywhere. That suits a tree. `measure_sha
 - The build takes 36 ms at 100,000 boxes and 2.6 ms at 10,000, for every scene but the last much the same. It asks for memory 27 times, whatever the scene. A question asks for it fewer than 10 times.
 
 These are times inside the process. What the way there and back adds is in [interface.md](interface.md) and in the measurements of #247. [All numbers](evidence/box-shapes-2026-12-27.json).
+
+## Session 12 CPU replay
+
+The release index and the TypeScript packed scan used the same seeded boxes and query points, with the same coordinate change before querying. Each size used 15 builds and refreshes and 5,000 queries per operation. The packed array has a linear refresh. These are in-process samples from one virtual CPU on an AMD EPYC 9V74 cloud host using Rust 1.97.0 and Node 22.18.0. Other jobs shared the host's CPU quota.
+
+| Measurement, p50 / p95 | 500 boxes | 10,000 boxes | 100,000 boxes |
+|---|---:|---:|---:|
+| Rust index build (ms) | 0.10 / 24.66 | 6.27 / 10.82 | 130.21 / 207.04 |
+| TS packed build (ms) | 0.01 / 1.72 | 0.22 / 0.29 | 12.74 / 102.11 |
+| Rust refit (ms) | 0.03 / 0.04 | 0.59 / 25.08 | 24.25 / 43.37 |
+| TS packed refresh (ms) | <0.01 / 6.98 | 0.07 / 0.20 | 3.04 / 42.74 |
+| Rust overlap (µs) | 0.55 / 0.95 | 0.87 / 1.45 | 1.75 / 3.08 |
+| TS overlap (µs) | 2.40 / 3.74 | 64.80 / 97.77 | 563.22 / 4,767.73 |
+| Rust nearest (µs) | 0.78 / 1.29 | 1.28 / 2.42 | 1.95 / 4.15 |
+| TS nearest (µs) | 12.06 / 13.97 | 196.83 / 334.91 | 2,151.57 / 21,154.66 |
+| Rust first on segment (µs) | 1.36 / 2.47 | 2.28 / 4.93 | 3.44 / 8.39 |
+| TS first on segment (µs) | 18.73 / 22.00 | 359.92 / 4,431.62 | 10,486.85 / 40,335.82 |
+| Rust first for a moving box (µs) | 1.40 / 2.42 | 2.08 / 4.02 | 3.33 / 7.04 |
+| TS first for a moving box (µs) | 17.64 / 20.92 | 360.99 / 4,424.72 | 11,625.44 / 42,178.36 |
+| Process peak RSS, Rust / TS (KiB) | 1,684 / 103,748 | 5,384 / 118,600 | 40,968 / 198,596 |
+
+RSS includes the whole process, including the Node runtime for TypeScript. The exact oracle is a separate correctness control. Its costs are excluded from the packed-scan measurements in this table. Index queries reduced latency for these seeded boxes. Index construction, refit, marshaling and scene lifetimes still matter for deciding when to use the index at the product's 500-object limit.
+
+```sh
+(cd native && cargo build --release --locked -p sceno-spatial --example measure_spatial)
+for boxes in 500 10000 100000; do
+  native/target/release/examples/measure_spatial "$boxes"
+  node bin/run.mjs scripts/native-boxes-benchmark.ts "$boxes" --packed-only
+done
+```
+
+The existing independent tests retain their exact arithmetic controls. `cargo test --locked -p sceno-geometry -p sceno-scene -p sceno-spatial` and its release equivalent covered eight metamorphic cases and the nearly flat, stale, and removed-object regressions. Revert the test and benchmark commits to roll back this review packet.

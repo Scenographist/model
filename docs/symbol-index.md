@@ -27,6 +27,8 @@ npm run --silent cli -- symbols callers handleExportMessage --product ../scenogr
 
 **L1 is blocked.** Python and SQL are below 90%, and nobody else has reviewed the reference. `gateCoverage` checks every language, so the overall figure can't hide a weak one.
 
+A reference row's declared language must agree with the tracked filename. This keeps declarations in the measured language stratum. The gate rejects non-finite floors and values outside 90–100%.
+
 The gaps are upstream: names bound inside `if`, `for`, `with` and `try` in Python, destructured names in TypeScript, and triggers and renamed tables in SQL. [Product PR 873](https://github.com/Scenographist/scenographist/pull/873) fixes them. It isn't in the pin, and this repository doesn't work around it.
 
 How independent is this? The tools are third-party, but the same author wrote the enumerator and the index, after reading PR 873. The definition of "module level" is therefore not blind. Left out: 12 files that the tree-sitter grammar can't parse, 13 SQL files outside `migrations/`, 63 files outside the graph's roots, and class members.

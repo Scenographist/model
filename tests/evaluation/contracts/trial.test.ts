@@ -146,3 +146,12 @@ test('scores do not depend on object key order', () => {
   const shuffled = JSON.parse(JSON.stringify(r, Object.keys(r).reverse().concat(['taskId', 'attempt', 'response', 'status', 'output', 'selfAccepted', 'usage', 'outputTokens', 'wallMs', 'toolCalls', 'budgets', 'maxToolCalls', 'maxWallMs', 'maxOutputTokens', 'id', 'digest', 'quantization', 'generation', 'name', 'version', 'processor']))) as ArmRun;
   assert.equal(digest(shuffled), digest(r));
 });
+
+test('opening one member spends its known lineage for a different candidate', () => {
+  const b = bench(), score = { ...scoreArm(input(b, run(b, 'baseline'))), split: 'holdout' as const };
+  const [first, second] = b.reg.tasks;
+  const tasks = [{ ...first!, lineage: { ...first!.lineage, sourceFamily: 'same-gallery' } }, { ...second!, lineage: { ...second!.lineage, sourceFamily: 'Same gallery' } }];
+  const opened = [{ taskId: first!.id, candidateDigest: 'f'.repeat(64), openedBy: 'fixture-custodian' }];
+  const spent = qualificationBlockers(score, b.plan, tasks, [], opened).filter((p) => p.code === 'holdout-spent');
+  assert.deepEqual(spent.map((p) => p.at), [first!.id, second!.id]);
+});

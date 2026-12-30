@@ -1,0 +1,15 @@
+{
+  "schema": "sceno.model.prompt-budget-cases/v1",
+  "mode": "synthetic",
+  "templateOverhead": 5,
+  "examples": [
+    { "id": "code", "text": "let x=1;", "inputTokens": 13 },
+    { "id": "json", "text": "{\"x\":1}", "inputTokens": 12 },
+    { "id": "accented", "text": "café", "inputTokens": 9 },
+    { "id": "decomposed", "text": "é", "inputTokens": 7 },
+    { "id": "cjk", "text": "漢字テスト", "inputTokens": 10 },
+    { "id": "emoji", "text": "🚀🙂", "inputTokens": 7 },
+    { "id": "long-id", "text": "01234567-89ab-cdef-0123-456789abcdef", "inputTokens": 41 },
+    { "id": "empty-tools", "text": "[]", "inputTokens": 7 }
+  ]
+}

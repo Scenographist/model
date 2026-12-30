@@ -8,7 +8,7 @@
 import { Refusal as CoreRefusal } from "../../core/refusal.ts";
 import { compare, deepFreeze, Refusal } from "../../product/index.ts";
 import type { SceneContract } from "../contract/index.ts";
-import { compareGraphs, readGraph, staleReasons, type Entity } from "../graph/index.ts";
+import { compareGraphs, readGraph, staleReasons, type CurrentState, type Entity, type ExperienceGraph } from "../graph/index.ts";
 import type { Draft, Proposal, Proposer } from "../proposals/index.ts";
 import { factsAbout, type PlaybackCode } from "./facts.ts";
 import { clearance, outlineOf, PlanChecks, round, tightest } from "./plan.ts";
@@ -42,18 +42,19 @@ export interface SceneAssistant {
 
 export async function openSceneQuery(contract: SceneContract, workspace: Workspace, authority: ReadAuthority, proposer?: Proposer): Promise<SceneAssistant> {
   const [meaning, playback] = await Promise.all([contract.modules.load<Meaning>("shared/spatial-meaning.ts"), contract.modules.load<PlaybackCode>("shared/playback/engine.ts")]), said = `shared/spatial-meaning.ts ${meaning.MEANING_VERSION}`;
+  // A frozen take keeps its revision. The rights and records around it do not stand still.
+  const changes = (graph: ExperienceGraph, now: CurrentState) =>
+    staleReasons(graph, now).filter((r) => graph.takeId === null || (r !== "scene-revision" && r !== "scene-content"));
 
   /** "No such revision" and "not yours to read" are the same answer. */
-  function open(principal: string, projectId: string, sceneId: string, of: string): { view: View; record: RevisionRecord } | null {
+  function open(principal: string, projectId: string, sceneId: string, of: string, rights = authority): { view: View; record: RevisionRecord } | null {
     const record = workspace.revisions.find(({ graph: g }) => g.projectId === projectId && g.sceneId === sceneId && (g.takeId ?? "live") === of);
     if (!record) return null;
     const { takeId } = record.graph;
-    if (authority.mayRead({ principal, projectId, sceneId, take: takeId, kind: "scene", key: sceneId }) !== true || (takeId !== null && authority.mayRead({ principal, projectId, sceneId, take: takeId, kind: "take", key: takeId }) !== true)) return null;
-    const graph = readGraph(record.graph), now = workspace.current();
-    // A frozen take keeps its revision. The rights and records around it do not stand still.
-    const stale = staleReasons(graph, now).filter((r) => takeId === null || (r !== "scene-revision" && r !== "scene-content"));
+    if (rights.mayRead({ principal, projectId, sceneId, take: takeId, kind: "scene", key: sceneId }) !== true || (takeId !== null && rights.mayRead({ principal, projectId, sceneId, take: takeId, kind: "take", key: takeId }) !== true)) return null;
+    const graph = readGraph(record.graph), stale = changes(graph, workspace.current());
     if (stale.length) stop("stale-evidence", `the graph was built before a change of ${stale.join(", ")}`);
-    return { view: openView(graph, principal, authority), record };
+    return { view: openView(graph, principal, rights), record };
   }
 
   const record = (e: Entity): Evidence => ({ kind: "record", ref: e.ref, revision: e.revision, locator: e.source });
@@ -269,24 +270,49 @@ export async function openSceneQuery(contract: SceneContract, workspace: Workspa
       const parsed = requestSchema.safeParse(raw);
       if (!parsed.success) return { status: "refused", reason: "invalid-request", detail: parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "request"}: ${i.message}`).join("; ") };
       const r = parsed.data;
+      type Access = Parameters<ReadAuthority["mayRead"]>[0];
+      const consulted = new Set<ExperienceGraph>();
+      const decisions = new Map<string, { access: Access; granted: boolean }>();
+      const stale = { status: "refused", reason: "stale-evidence", detail: "the records or rights changed while answering" } as const;
+      const rights: ReadAuthority = {
+        mayRead(access) {
+          const key = JSON.stringify(access), granted = authority.mayRead(access) === true, previous = decisions.get(key);
+          if (previous && previous.granted !== granted) return stop(stale.reason, stale.detail);
+          decisions.set(key, { access, granted });
+          return granted;
+        },
+      };
+      const take = (id: string) => {
+        const opened = open(r.principal, r.projectId, r.sceneId, id, rights);
+        if (opened) consulted.add(opened.view.graph);
+        return opened;
+      };
+      const release = (result: Result): Result => {
+        for (const { access, granted } of decisions.values()) if ((authority.mayRead(access) === true) !== granted) return stale;
+        const now = workspace.current();
+        return [...consulted].some((graph) => changes(graph, now).length > 0) ? stale : result;
+      };
       try {
-        const opened = open(r.principal, r.projectId, r.sceneId, r.revision.of) ?? stop("unknown-revision", "no such project, scene or revision that you can read"), { view, record: rec } = opened, g = view.graph;
+        const opened = take(r.revision.of) ?? stop("unknown-revision", "no such project, scene or revision that you can read"), { view, record: rec } = opened, g = view.graph;
         if (r.revision.number !== null && r.revision.number !== g.revision) return { status: "refused", reason: "stale-revision", detail: `you asked about revision ${r.revision.number}, and this is another one` };
         const read = "query" in r.ask ? r.ask.query : readQuestion(r.ask.text, r.ask.locale);
         if (read === null) return { status: "refused", reason: "not-understood", detail: "the question fits no known pattern; ask it as a typed query" };
-        const query = querySchema.parse(read), take = (id: string) => open(r.principal, r.projectId, r.sceneId, id);
+        const query = querySchema.parse(read);
         const older = () => workspace.revisions.filter((x) => x.graph.projectId === g.projectId && x.graph.sceneId === g.sceneId && x.graph.revision < g.revision).sort((a, b) => b.graph.revision - a.graph.revision).flatMap((x) => { const o = take(x.graph.takeId ?? "live"); return o ? [o.view] : []; });
         const body = respond(query, view, rec, older, take);
-        return deepFreeze({
+        return release(deepFreeze({
           contract: QUERY_CONTRACT, status: "answered", query,
           source: { projectId: g.projectId, sceneId: g.sceneId, takeId: g.takeId, revision: g.revision, sceneDigest: g.sceneDigest, graphDigest: g.digest, productCommit: g.productCommit },
           claims: body.claims, contradictions: body.contradictions ?? [],
           uncertainty: [...new Set([...(body.uncertainty ?? []), "records you may not read are left out without notice"])],
           invalidatedBy: [...(g.takeId === null ? [`any scene revision after ${g.revision}`] : []), "a change of the supplied records or of anyone's rights", "another product commit", ...(body.invalidatedBy ?? [])],
-        } satisfies Answer);
+        } satisfies Answer));
       } catch (error) {
-        if (error instanceof Ask) return { status: "needs-answers", questions: error.questions };
-        if (error instanceof Stop) return { status: "refused", reason: error.reason, detail: error.message };
+        if (error instanceof Ask) return release({ status: "needs-answers", questions: error.questions });
+        if (error instanceof Stop) {
+          const result = { status: "refused", reason: error.reason, detail: error.message } as const;
+          return consulted.size ? release(result) : result;
+        }
         if (error instanceof Refusal) return { status: "refused", reason: error.code, detail: error.message };
         throw error;
       }
