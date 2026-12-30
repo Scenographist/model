@@ -1,0 +1,68 @@
+{
+ "note": "Worked out by hand. at: seconds; index: the frame or sample that begins then or is running; since: seconds since it began.",
+ "rates": [
+  {
+   "num": 25,
+   "den": 1,
+   "at": "12",
+   "index": 300,
+   "since": "0"
+  },
+  {
+   "num": 48000,
+   "den": 1,
+   "at": "12",
+   "index": 576000,
+   "since": "0"
+  },
+  {
+   "num": 24000,
+   "den": 1001,
+   "at": "12",
+   "index": 287,
+   "since": "713/24000"
+  },
+  {
+   "num": 24000,
+   "den": 1001,
+   "at": "1001",
+   "index": 24000,
+   "since": "0"
+  },
+  {
+   "num": 30000,
+   "den": 1001,
+   "at": "12",
+   "index": 359,
+   "since": "641/30000"
+  },
+  {
+   "num": 30000,
+   "den": 1001,
+   "at": "1001/30000",
+   "index": 1,
+   "since": "0"
+  },
+  {
+   "num": 30000,
+   "den": 1001,
+   "at": "1000/30000",
+   "index": 0,
+   "since": "1000/30000"
+  },
+  {
+   "num": 44100,
+   "den": 1,
+   "at": "0.5",
+   "index": 22050,
+   "since": "0"
+  },
+  {
+   "num": 25,
+   "den": 1,
+   "at": "0.0399999",
+   "index": 0,
+   "since": "0.0399999"
+  }
+ ]
+}

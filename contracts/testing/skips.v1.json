@@ -1800,6 +1800,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/scene/timeline/product-trace.test.ts",
+   "tests": [
+    "the product's engine plays the same shows in the same way"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 445,
+   "status": "ran and passed with everything there, at pin 0c37690, 29 December 2026",
+   "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
+  },
+  {
    "file": "tests/spatial/alternatives/product.test.ts",
    "tests": [],
    "groups": [
