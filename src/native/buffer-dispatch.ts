@@ -1,0 +1,114 @@
+/** Opt-in selection for an explicit group of read-only questions. The service route remains the default. */
+import { Refusal } from '../core/refusal.ts';
+import type { HeldCapability, Scope } from './buffer-session.ts';
+
+export type TransferPath = 'direct' | 'held' | 'batch';
+type ReusedPath = Exclude<TransferPath, 'direct'>;
+export const MAX_BATCH_ITEMS = 100;
+export const MAX_BATCH_BYTES = 128 * 2 ** 20;
+
+export interface TransferEvidence {
+  readonly count: number;
+  readonly p95: number | null;
+  readonly directP95: number | null;
+  readonly pairedMedianRatio: number | null;
+  readonly wrongAnswers: number;
+}
+
+export function passesTransferGate(
+  evidence: TransferEvidence,
+  { singleP95Ratio, minExecutionSavings, wrongAnswers }: {
+    readonly singleP95Ratio: number; readonly minExecutionSavings: number; readonly wrongAnswers: number;
+  },
+): boolean {
+  const { count, p95, directP95, pairedMedianRatio } = evidence;
+  if (evidence.wrongAnswers > wrongAnswers || p95 === null || directP95 === null) return false;
+  return count === 1 ? p95 <= directP95 * singleP95Ratio
+    : pairedMedianRatio !== null && pairedMedianRatio <= 1 - minExecutionSavings;
+}
+
+export interface ReadOnlyQuery<Q> {
+  readonly scope: Scope;
+  readonly epoch: number;
+  readonly capability: HeldCapability;
+  readonly geometrySha256: string;
+  readonly geometryBytes: number;
+  readonly questionBytes: number;
+  readonly deadlineMs: number;
+  readonly signal?: AbortSignal;
+  readonly input: Q;
+}
+export interface DispatchOptions<Q, R> {
+  readonly now: () => number;
+  readonly authorize: (query: ReadOnlyQuery<Q>) => number | null;
+  /** A caller's reviewed policy, scoped to this capability, input and explicit group size. */
+  readonly approved?: (query: ReadOnlyQuery<Q>, count: number) => ReusedPath | undefined;
+  /** The existing local execution boundary. It receives the earliest item deadline. */
+  readonly execute: (path: TransferPath, queries: readonly ReadOnlyQuery<Q>[], deadlineMs: number) => Promise<readonly R[]>;
+}
+
+const id = <Q>({ scope, epoch, capability, geometrySha256, geometryBytes }: ReadOnlyQuery<Q>): string =>
+  JSON.stringify([scope.accountId, scope.projectId, scope.scene.sceneId, scope.scene.baseRevision,
+    scope.scene.snapshotSha256, scope.purpose, epoch, capability, geometrySha256, geometryBytes]);
+
+/** Returns one result per input. Revoked or cancelled items have no published value. */
+export async function dispatchReadOnly<Q, R>(
+  queries: readonly ReadOnlyQuery<Q>[],
+  options: DispatchOptions<Q, R>,
+): Promise<PromiseSettledResult<R>[]> {
+  if (queries.length > MAX_BATCH_ITEMS) throw new Refusal('LIMIT_EXCEEDED', 'too many questions in one group');
+  const results: PromiseSettledResult<R>[] = new Array(queries.length);
+  const ready: number[] = [];
+  const allowed = (q: ReadOnlyQuery<Q>): void => {
+    q.signal?.throwIfAborted();
+    if (!Number.isFinite(q.deadlineMs) || q.deadlineMs <= options.now()) throw new Refusal('DEADLINE_EXCEEDED', 'the question has expired');
+    if (!Number.isSafeInteger(q.epoch) || q.epoch < 0 || options.authorize(q) !== q.epoch) {
+      throw new Refusal('NOT_AUTHORIZED', 'the current rights do not permit this answer');
+    }
+    const size = [q.geometryBytes, q.questionBytes];
+    if (!/^[a-f0-9]{64}$/.test(q.geometrySha256) || size.some((n) => !Number.isSafeInteger(n) || n < 0)) {
+      throw new Refusal('MALFORMED_INPUT', 'the question has no bounded geometry identity');
+    }
+  };
+  for (const [i, q] of queries.entries()) {
+    try { allowed(q); ready.push(i); }
+    catch (reason) { results[i] = { status: 'rejected', reason }; }
+  }
+  if (!ready.length) return results;
+
+  const first = queries[ready[0]!]!;
+  const same = ready.length === queries.length && ready.every((i) => id(queries[i]!) === id(first));
+  const size = ready.reduce((sum, i) => sum + queries[i]!.questionBytes, first.geometryBytes);
+  const path = same && size <= MAX_BATCH_BYTES ? options.approved?.(first, ready.length) ?? 'direct' : 'direct';
+  const execute = async (how: TransferPath, indices: readonly number[]) => {
+    const live: number[] = [];
+    for (const i of indices) {
+      try { allowed(queries[i]!); live.push(i); }
+      catch (reason) { results[i] = { status: 'rejected', reason }; }
+    }
+    if (!live.length) return;
+    const batch = live.map((i) => queries[i]!);
+    try {
+      const mode = live.length === indices.length ? how : 'direct';
+      if (mode === 'direct' && batch.length > 1) {
+        for (const i of live) await execute('direct', [i]);
+        return;
+      }
+      const values = await options.execute(mode, batch, Math.min(...batch.map((q) => q.deadlineMs)));
+      if (values.length !== batch.length) throw new Refusal('WORKER_PROTOCOL', 'the answer count differs from the question count');
+      for (const [offset, i] of live.entries()) {
+        try {
+          allowed(queries[i]!);
+          results[i] = { status: 'fulfilled', value: values[offset]! };
+        } catch (reason) {
+          results[i] = { status: 'rejected', reason };
+        }
+      }
+    } catch (reason) {
+      for (const i of live) results[i] = { status: 'rejected', reason };
+    }
+  };
+  if (path === 'direct') for (const i of ready) await execute('direct', [i]);
+  else await execute(path, ready);
+  return results;
+}

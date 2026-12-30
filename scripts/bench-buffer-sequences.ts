@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { quantile } from '../src/bench/native/buffer-reuse.ts';
 import { digestJson } from '../src/core/digest.ts';
 import { Refusal } from '../src/core/refusal.ts';
-import { BufferSession } from '../src/native/buffer-session.ts';
+import { BufferSession, type Scope } from '../src/native/buffer-session.ts';
+import { passesTransferGate } from '../src/native/buffer-dispatch.ts';
 import type { Tensor } from '../src/native/frame.ts';
 import { callAsk, nativeSpec } from '../src/native/program.ts';
 import type { Request } from '../src/native/protocol.ts';
@@ -177,7 +178,8 @@ async function revisions(f: SequenceFixture, next: SequenceFixture): Promise<num
     if (next.expected) assert.deepEqual(direct.results, next.expected.slice(0, 1));
     const probe = callAsk({ op: next.capability, sections: [] }, budget);
     const reply = completed(await worker!.ask({
-      ...probe, caller: { accountId: next.scope.accountId, projectId: next.scope.projectId },
+      ...probe, input: { ...probe.input, text: '{}' },
+      caller: { accountId: next.scope.accountId, projectId: next.scope.projectId },
       scene: next.scope.scene, capability: { name: 'buffers.held', version: 1 },
     }));
     const stats = JSON.parse(reply.response.output!.text) as { bytes: number };
@@ -216,8 +218,9 @@ for (const w of load) {
         const direct = samples.map((s) => s.find((v) => v.path === 'direct')!.ms);
         const p50 = quantile(rows.map((s) => s.ms), 0.5), p95 = quantile(rows.map((s) => s.ms), 0.95);
         const directP95 = quantile(direct, 0.95), ratio = quantile(rows.map((s, i) => s.ms / direct[i]!), 0.5);
-        const qualified = path !== 'direct' && p95 !== null && directP95 !== null
-          && (count === 1 ? p95 <= directP95 * manifest.limits.singleP95Ratio : ratio! <= 1 - manifest.limits.minExecutionSavings);
+        const qualified = path !== 'direct' && passesTransferGate({
+          count, p95, directP95, pairedMedianRatio: ratio, wrongAnswers: 0,
+        }, manifest.limits);
         return { path, p50, p95, directP95, pairedMedianRatio: ratio, qualified };
       });
       rows.push({ workload: w.id, kind: w.kind, size: w.size, split, seed, count, fixtureSha256: fixtureDigest(f, count), heldWorkerBytes, rounds, observedResults: attempts, wrongAnswers: 0, churn: 'old revision refused and new answers agree', verdicts, samples });
