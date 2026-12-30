@@ -98,10 +98,10 @@ pub fn dominates(goals: &[Goal], a: &[Option<f64>], b: &[Option<f64>]) -> bool {
     for ((g, a), b) in goals.iter().zip(a).zip(b) {
         let (Some(a), Some(b)) = (a, b) else { return false };
         let d = better(g, *b, *a);
-        if d < -TIE {
+        if d < 0.0 {
             return false;
         }
-        more |= d > TIE;
+        more |= d > 0.0;
     }
     more
 }
