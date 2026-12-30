@@ -1841,6 +1841,8 @@
    "tests": [
     "a brief becomes the table that the product asks for, and nothing beside it",
     "a caller who stops waiting ends the run in the service",
+    "a permission that ends during the run gives the product nothing, and the next request does not run",
+    "each answer names the exact request, model and work, and the same request again costs nothing",
     "the product takes a signed proposal, also after the model looked at the scene",
     "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script"
    ],
@@ -1853,7 +1855,7 @@
     "SCENO_PRODUCT_MODULES: the packages of the pinned lockfile"
    ],
    "issue": 214,
-   "status": "ran and passed at product commit 5cdf6cc, 28 December 2026. The pin has no such client",
+   "status": "ran and passed at product commit f8e349a0, 28 December 2026. The pin has no such client",
    "remedy": "a pin that has the client; docs/native-migration/product-parity.md"
   },
   {
