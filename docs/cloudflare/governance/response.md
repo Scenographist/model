@@ -12,7 +12,7 @@ const { plan, packet } = response.propose(incident.id);
 ```
 
 1. A person reads the packet and gives a permission at the `PublishingDesk`. The host keeps the desk; the workflow has no access to it.
-2. The desk looks on GitHub for the marker, then creates only what is missing. `upToDate: false` means that an item was there already and shows an earlier plan. After a lost answer that GitHub does not show, it sends nothing again until a person says `absent`. It has no way to merge, approve or run.
+2. The desk looks on GitHub for the marker, then creates only what is missing. A remembered issue or pull number prevents a duplicate. An existing item counts as up to date only when the desk reads back the packet body. If a different packet for the same incident is already being published, the desk reports `BUSY`. After a lost answer that GitHub does not show, it sends nothing again until a person says `absent`. The desk has no way to merge, approve or run.
 3. A person carries out the plan with the connector's own approval, and gives a receipt. The workflow reads the state back through its port. A receipt that does not agree is `NOT_SEEN` and moves nothing.
 4. `verify` closes the incident only with proof.
 
