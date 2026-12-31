@@ -1,6 +1,7 @@
 /** The handoff rehearsal, without and with pictures. SCENO_BPY_PYTHON names a Python that can import `bpy` 5.3.1. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { digestJson, sha256 } from '../../../src/core/digest.ts';
 import { freeze, applyChange } from '../../../src/production/journey/takes.ts';
 import { INDUSTRIES } from '../../../src/production/journey/contract.ts';
 import { rehearseCues, rehearseHandoff, stillScene, type HandoffInput } from '../../../src/production/journey/rehearse.ts';
@@ -75,6 +76,16 @@ test('a run that failed is a failure and no missing person, whatever an object i
   const named = await rehearseHandoff(input({ deliveries: { ...all, ifc: { ...ifc, file: { ...ifc.file!, items: [...ifc.file!.items, { ...ifc.file!.items[0]!, id: 'x imported: y' }] } } } }));
   assert.equal(named.profiles.architecture.technical.state, 'incomplete');
   assert.ok(named.profiles.architecture.technical.missing.some((x) => x.includes('x imported: y')));
+});
+
+test('a partial stage package fails the technical report even in rehearsal', async () => {
+  const { deliveries } = input(), path = 'rig.mvr', data = Buffer.from('synthetic stage bytes');
+  const manifest = { format: 'mvr', take: b.digest, writer: deliveries.mvr!.writer, files: [{ path, bytes: data.length, sha256: sha256(data) }] };
+  const pinned = digestJson(manifest);
+  const broken = await rehearseHandoff(input({ artifactPins: { mvr: pinned }, deliveries: { ...deliveries, mvr: { ...deliveries.mvr!, artifact: { manifest, entries: [], inputs: {} } } } }));
+  assert.equal(broken.profiles.stage.technical.state, 'failed');
+  assert.ok(broken.profiles.stage.technical.failed.includes('mvr artifact: reopened package has a different file count'));
+  assert.equal(broken.profiles.stage.professional.state, 'blocked');
 });
 
 test('stage needs a measured point, and the replay counts where somebody typed other cues', async () => {

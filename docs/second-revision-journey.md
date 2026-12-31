@@ -33,6 +33,12 @@ A check is run again only if something that it reads has changed. Otherwise A's 
 No part can stand in for another. A packet built from synthetic evidence is never accepted, whatever its reports say.
 The packet names the purpose, the reviewer roles, what is unresolved and which evidence is needed next.
 
+## Reopening an observed package
+
+Each observed route needs the manifest digest from the caller's frozen export record and the manifest and files from a separate reopen. The manifest identifies the take, format and writer. The route checks the complete entry list, exact byte counts and each SHA-256 before scoring. A mislabeled or partial package fails its own route. A missing manifest or unavailable package leaves the route on hold. Each parser, application and return record must name that same input manifest. The model checks these links and the supplied bytes. Product still owns the original record and a receiving application or professional supplies its own evidence.
+
+The contract reads already unpacked bytes. It neither extracts archives nor resolves paths. It uses the format reader's own checks for geometry, authored dependencies and semantic losses. The existing synthetic rehearsal can run without an observed export record and can also exercise the package check with explicit test inputs.
+
 ## Returns
 
 | Sent | Now | Returned | Result |
