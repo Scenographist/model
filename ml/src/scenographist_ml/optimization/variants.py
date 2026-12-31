@@ -4,6 +4,8 @@ A variant is measured where this processor has its instructions, and is reported
 """
 
 import copy
+import resource
+import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -13,6 +15,7 @@ import torch
 from torch import Tensor, nn
 
 from ..canonical import Json
+from ..data.files import frozen
 from ..data.schema import Labels, Task
 from ..errors import Refusal, need
 from ..evaluation.metrics import ndcg, quantile
@@ -132,18 +135,34 @@ def batches(pairs: Sequence[tuple[Task, Labels]], places: int = 14) -> list[tupl
     return out
 
 
+def _scaling(pairs: Sequence[tuple[Task, Labels]]) -> list[Batch]:
+    """The frozen training partition supplies the scale. Held rows are scored with that scale."""
+    samples, labels, manifest = frozen()
+    entries: Any = manifest["entries"]
+    train = {e["id"] for e in entries if e["split"] == "train"}
+    held_families = {e["family"] for e in entries if e["split"] != "train"}
+    fitting = [s for s in samples if s.id in train and labels[s.id].expected == "rank"]
+    need(not any(s.family in held_families for s in fitting), "SPLIT_LEAK", "one family is present in training and a held partition")
+    need({s.task.scene.id for s in fitting}.isdisjoint(t.scene.id for t, _ in pairs), "SPLIT_LEAK", "one scene would set its own evaluation scale")
+    return [inputs([s.task]) for s in fitting]
+
+
 def study(pairs: Sequence[tuple[Task, Labels]], gate: Mapping[str, Any], architecture: str = "compact-set/1", rounds: int = 3) -> dict[str, Json]:
     """Each variant on each list with the weights of so many seeds."""
     own = gate["otherArithmetic"]
+    scaling = _scaling(pairs)
     rows = [r for r in batches(pairs) if bool(r[0].mask.any())]
+    need(bool(rows), "BATCH_REFUSED", "no scoreable held rows")
     found: dict[str, dict[str, list[float]]] = {}
+    invalid: dict[str, int] = {}
+    correct: dict[str, int] = {}
     sizes: dict[str, int] = {}
     changed: dict[str, int] = {}
     forbidden: dict[str, int] = {}
     blocked: dict[str, str] = {}
     for seed in range(own["seeds"]):
         model = build(architecture, seed)
-        model.fit_scale([b for b, _, _ in rows])
+        model.fit_scale(scaling)
         ways, blocked = variants(model.eval())
         with torch.inference_mode():
             wanted = [ways[0].score(b)[0] for b, _, _ in rows]
@@ -151,37 +170,62 @@ def study(pairs: Sequence[tuple[Task, Labels]], gate: Mapping[str, Any], archite
                 own_rows = found.setdefault(v.name, {"error": [], "ndcg": [], "ms": []})
                 sizes[v.name] = v.size
                 for (b, labels, task), want in zip(rows, wanted, strict=True):
-                    for n in range(rounds if seed == 0 else 1):
-                        start = time.perf_counter()
-                        got = v.score(b)[0]
-                        if seed == 0 and n:
-                            own_rows["ms"].append((time.perf_counter() - start) * 1e3)
                     mask = b.mask[0]
+                    try:
+                        got = v.score(b)[0]
+                        for _ in range(rounds - 1 if seed == 0 else 0):
+                            start = time.perf_counter()
+                            got = v.score(b)[0]
+                            own_rows["ms"].append((time.perf_counter() - start) * 1e3)
+                        need(bool(torch.isfinite(got[mask]).all()), "NOT_FINITE", "a score is not finite")
+                    except Refusal as fault:
+                        if fault.code != "NOT_FINITE" or v is ways[0]:
+                            raise
+                        invalid[v.name] = invalid.get(v.name, 0) + 1
+                        own_rows["ndcg"].append(0.0)
+                        continue
                     own_rows["error"].append(float((got[mask] - want[mask]).abs().max()))
-                    changed[v.name] = changed.get(v.name, 0) + int(int(got.argmax()) != int(want.argmax()))
-                    forbidden[v.name] = forbidden.get(v.name, 0) + int(not mask[int(got.argmax())])
-                    order = got.argsort(descending=True, stable=True)[: int(mask.sum())].tolist()
-                    value = ndcg([labels.candidates[task.candidates[i].id].grade for i in order], 3)
+                    first = int(got.argmax())
+                    changed[v.name] = changed.get(v.name, 0) + int(first != int(want.argmax()))
+                    forbidden[v.name] = forbidden.get(v.name, 0) + int(not mask[first])
+                    order = got.masked_fill(~mask, -torch.inf).argsort(descending=True, stable=True)[: int(mask.sum())].tolist()
+                    grades = [labels.candidates[task.candidates[i].id].grade for i in order]
+                    correct[v.name] = correct.get(v.name, 0) + int(bool(mask[first]) and grades[0] == max(grades))
+                    value = ndcg(grades, 3)
                     own_rows["ndcg"].append(value or 0.0)
     base = found["float32"]
     out: dict[str, Json] = {}
+    denominator = len(base["ndcg"])
+    baseline_p95 = quantile(base["ms"], 0.95)
     for name, own_rows in found.items():
-        lost = (sum(base["ndcg"]) - sum(own_rows["ndcg"])) / len(base["ndcg"])
+        lost = (sum(base["ndcg"]) - sum(own_rows["ndcg"])) / denominator
+        p50, p95 = quantile(own_rows["ms"], 0.5), quantile(own_rows["ms"], 0.95)
+        error = max(own_rows["error"], default=None)
+        changes, failures, not_finite = changed.get(name, 0), forbidden.get(name, 0), invalid.get(name, 0)
+        benefit = 1 - p95 / baseline_p95 if baseline_p95 and p95 is not None else None
+        fast_enough = benefit is not None and benefit >= gate["leastBenefit"] and p95 is not None and p95 <= gate["limitP95Ms"]
         against = [
             text for bad, text in (
-                (changed[name] > own["topPickChanged"], f"another first answer in {changed[name]} of {len(base['ndcg'])}"),
-                (forbidden[name] > own["notAllowedProposed"], f"a forbidden first answer in {forbidden[name]}"),
-                (max(own_rows["error"]) > own["largestScoreError"], "a score is too far off"), (lost > own["ndcgLost"], "a worse order"),
+                (not_finite > 0, f"a non-finite score in {not_finite} of {denominator}"),
+                (changes > own["topPickChanged"], f"another first answer in {changes} of {denominator}"),
+                (failures > own["notAllowedProposed"], f"a forbidden first answer in {failures}"),
+                (error is not None and error > own["largestScoreError"], "a score is too far off"),
+                (lost > own["ndcgLost"], "a worse order"),
             ) if bad
         ]  # fmt: skip
         out[name] = {
-            "sizeBytes": sizes[name], "p50Ms": quantile(own_rows["ms"], 0.5), "p95Ms": quantile(own_rows["ms"], 0.95),
-            "largestScoreError": max(own_rows["error"]), "topPickChanged": changed[name], "notAllowedProposed": forbidden[name],
+            "sizeBytes": sizes[name], "p50Ms": p50, "p95Ms": p95,
+            "listsPerSecondAtMedian": 1000 / p50 if p50 else None, "p95LatencyBenefit": benefit,
+            "largestScoreError": error, "topPickChanged": changes, "notAllowedProposed": failures, "invalidScoreRows": not_finite,
+            "syntheticAccuracyAt1": correct.get(name, 0) / denominator,
             "ndcgLost": lost, "sameEnough": not against,
+            "meetsArithmeticLatencyGate": not against and fast_enough,
             "against": list(against),
         }  # fmt: skip
     return {
         "trained": False, "architecture": architecture, "seeds": own["seeds"], "lists": len(rows), "threads": torch.get_num_threads(),
+        "scaleSplit": "train", "scaleLists": len(scaling), "decision": "no-go",
+        "processPeakRssKiB": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // (1024 if sys.platform == "darwin" else 1),
         "variants": out, "blocked": dict(blocked), "environment": dict(environment()),
     }  # fmt: skip
 
