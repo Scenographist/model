@@ -105,8 +105,8 @@ zones. Such a zone gives `dataset-not-enabled`, not zero events.
 
 | `sampling.state` | Meaning |
 | --- | --- |
-| `exact` | Every row had a sample interval of 1, and none was lost |
-| `estimated` | At least one was higher. `interval` is the highest |
+| `exact` | The requested window has complete coverage and every returned row had a sample interval of 1 |
+| `estimated` | At least one row in the requested window had a higher interval. `interval` is the highest observed there, even if coverage is partial |
 | `unknown` | The dataset did not say, which is always so for the Worker series, or a row was lost. An interval above 1,000,000 is not believed |
 | `approximate` | Queue values. Cloudflare calls them best effort |
 
