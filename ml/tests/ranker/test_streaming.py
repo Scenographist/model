@@ -436,10 +436,13 @@ def test_a_withdrawal_or_a_cancel_while_reading_stops_the_reading(data: Path, tm
             read.append(s.id)
             yield s, own
 
+    root = tmp_path / "authority"
+    root.mkdir(mode=0o700)
+
     def verifier(request: Request) -> Grant:
         if read and not cancels:
             raise Refusal("TRAINING_NOT_AUTHORIZED", "withdrawn")
-        return Grant("made-up-for-a-test", request)
+        return Grant("made-up-for-a-test", request, root)
 
     monkeypatch.setattr(training, "rows", noted)
     monkeypatch.setattr(training, "fit", lambda *_, **__: pytest.fail("a step"))
@@ -466,8 +469,11 @@ def test_reading_counts_against_the_seconds_that_were_permitted(data: Path, tmp_
             now[0] += each
             yield s, own
 
+    root = tmp_path / "authority"
+    root.mkdir(mode=0o700)
+
     def verifier(request: Request) -> Grant:
-        return Grant("made-up-for-a-test", request)
+        return Grant("made-up-for-a-test", request, root)
 
     begun: list[Progress] = []
 
@@ -492,69 +498,24 @@ def test_reading_counts_against_the_seconds_that_were_permitted(data: Path, tmp_
     assert begun[0].seconds == pytest.approx(len(read) * each) and read
 
 
-def test_every_attempt_after_a_pause_uses_the_same_seconds(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A made-up pause with random weights. No loop runs here, so no weight changes."""
-    now, each, out = [100.0], [0.0], tmp_path / "run"
-
-    def slow(*given: Any) -> Any:
-        for row in rows(*given):
-            now[0] += each[0]
-            yield row
-
-    def verifier(request: Request) -> Grant:
-        return Grant("made-up-for-a-test", request)
-
-    with training._Data.read(data, RECIPE) as d:
-        steps, lists = d.steps, len(d.training) + len(d.validation)
+def test_a_pause_in_an_output_folder_is_not_an_authority_reservation(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, path = tmp_path / "authority", tmp_path / "run" / "epoch-0001"
+    root.mkdir(mode=0o700)
     model = build(RECIPE.architecture, 1)
     optimizer = make_optimizer(model, RECIPE)
-    m = save(out / "epoch-0001", "paused", copy_state(model), RECIPE, code_revision=CODE, manifest_sha256=read_manifest(data)["sha256"],
-             grant="made-up-for-a-test", progress=Progress(1, steps, 1.0, 0, 20.0), optimizer=optimizer, current=copy_state(model))  # fmt: skip
-
-    def paused_at_20() -> None:
-        record = lifecycle.Record(out, "run", "none", "none")
-        record.used = lambda: 20_000
-        record.add("paused", 1, steps)
-
-    paused_at_20()
-    given, pause = list[float](), out / "epoch-0001"
-
-    def noted(*args: Any, **named: Any) -> Any:
-        given.append(named["progress"].seconds)
-        now[0] += 1000
-        # The loop looks at the time itself, so a read for it doesn't end the run as a fault.
-        with torch.no_grad():
-            assert math.isfinite(args[2]())
-        raise Refusal("ENOUGH", "no step is made here")
-
-    def again(out: Path = out) -> Any:
-        monkeypatch.setattr(training, "rows", slow)
-        monkeypatch.setattr(training, "fit", noted)
-        signals = training.Signals(clock=lambda: now[0])
-        paused = {"resume": pause, "resume_sha256": str(m["sha256"])}
-        return training.train(data, out, RECIPE, CODE, verifier=verifier, signals=signals, **paused)  # type: ignore[arg-type]
-
-    # 20 of 60 seconds are gone. Reading the first 32 rows takes 41 more.
-    each[0] = 41 / 32
-    end = again()
-    assert (end.stop, end.progress.seconds, given) == ("seconds", pytest.approx(61), [])
-    assert lifecycle.history(out)[-1].used_ms == 61_000
-    # The next one from the same pause has nothing left, however fast it reads.
-    each[0] = 0.0
-    assert again().stop == "seconds" and given == []
-    # Another name needs another permission, and still doesn't get back what was used beside the pause.
-    assert again(tmp_path / "other").stop == "seconds" and given == []
-    # Without any record the seconds in the pause itself count.
-    (out / lifecycle.NAME).unlink()
-    with refused("ENOUGH"):
-        again(tmp_path / "third")
-    assert given.pop() == pytest.approx(20)
-    # Without that attempt it goes on with what the pause and the reading took.
-    paused_at_20()
-    each[0] = 0.01
-    with refused("ENOUGH"):
-        again()
-    assert 20 + 0.01 * lists <= given[0] < 40
+    m = save(path, "paused", copy_state(model), RECIPE, code_revision=CODE, manifest_sha256=read_manifest(data)["sha256"],
+             grant="made-up-for-a-test", progress=Progress(1, 1, 1.0, 0, 20.0), optimizer=optimizer, current=copy_state(model))  # fmt: skip
+    monkeypatch.setattr(training, "rows", lambda *_: pytest.fail("protected rows were opened"))
+    with refused("ATTEMPT_RECORD"):
+        training.train(
+            data,
+            tmp_path / "new" / "run",
+            RECIPE,
+            CODE,
+            verifier=lambda q: Grant("made-up-for-a-test", q, root),
+            resume=path,
+            resume_sha256=str(m["sha256"]),
+        )
 
 
 @pytest.mark.parametrize("how", ["withdrawn", "cancelled"])

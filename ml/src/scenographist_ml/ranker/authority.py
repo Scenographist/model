@@ -74,6 +74,8 @@ class Authority:
     stopped: Callable[[], bool]
     #: Reviewed native verifier; no fallback is allowed.
     native_verifier: NativeVerifier | None = None
+    #: One durable private store for attempts in this authority's scope.
+    attempt_root: Path | None = None
 
 
 #: Nobody has reviewed an authority for training. Changing this line needs the owner and an independent review.
@@ -198,6 +200,6 @@ def signed(
             raise no("the owner has not approved this exact grant")
         if type(g["epoch"]) is not int or g["epoch"] != authority.epoch():
             raise no("the grant was revoked")
-        return Grant(digest, request)
+        return Grant(digest, request, authority.attempt_root)
 
     return check

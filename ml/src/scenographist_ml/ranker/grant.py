@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..errors import Refusal, need
 
@@ -26,6 +27,8 @@ class Request:
 class Grant:
     reference: str
     request: Request
+    #: Supplied by the reviewed authority, never by an output path or request.
+    attempt_root: Path | None = None
 
 
 type Verifier = Callable[[Request], Grant]
