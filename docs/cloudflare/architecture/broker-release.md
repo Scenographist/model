@@ -1,8 +1,9 @@
 # Composing and releasing the broker
 
-Issue #106. Part A is here: the parts put together, run and tested offline.
-Part B, a package that somebody can install, waits for the owner's decision on
-the host (#72). **Nothing here can be installed, published or started for real.**
+Issue #106. Part A composes and tests the broker offline. The owner selected a
+separate package for one sandbox process with a local file journal in #72.
+Part B still needs a named deployment, commissioned host adapters and an
+independent build of the exact package. [Recorded sandbox decision](https://github.com/Scenographist/model/issues/72#issuecomment-8105892191)
 
 ## Parts
 
@@ -157,8 +158,11 @@ for the host's own access control.
 **A success:** `dns.records` through the simulator answers `ok`, with one attempt
 and one audit record.
 
-**A refusal:** today `activate({ host: null, … })` throws
-`HOST_UNDECIDED: the owner has not chosen where the broker runs`, and nothing is sent.
+**A refusal:** `activate({ host: null, … })` throws `HOST_UNDECIDED` before
+a sender can run. The decision record for the sandbox shape does not supply
+the installed package, scoped credentials, provider observations or the
+independently reviewed confirmations. Keep the synthetic rehearsal and
+real package receipts separate.
 
 ## Tested with
 
