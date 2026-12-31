@@ -5,16 +5,17 @@
  */
 import { digestJson } from '../../core/digest.ts';
 import { Refusal } from '../../core/refusal.ts';
-import type { Field, Readback } from '../receivers/contract.ts';
+import type { Field, Format, Readback } from '../receivers/contract.ts';
 import { PROFILES } from '../receivers/profiles.ts';
 import { qualify, type Report } from '../receivers/qualify.ts';
+import { checkArtifact, type ArtifactEvidence } from './artifacts.ts';
 import { runChecks, type Context } from './checks.ts';
 import { INDUSTRIES, NEEDS, type Asset, type Decision, type Industry, type IndustryReport, type Packet, type Reviewer, type Take } from './contract.ts';
 import { sameId, sourceFor, type IdOf } from './sources.ts';
 import { differences, requireFrozen } from './takes.ts';
 
 /** What came back for one format. `take` is the take the file was written from. */
-export interface Delivery { readonly take: string; readonly writer: string; readonly file?: Readback; readonly application?: Readback; readonly returned?: Readback }
+export interface Delivery { readonly take: string; readonly writer: string; readonly artifact?: ArtifactEvidence; readonly file?: Readback; readonly application?: Readback; readonly returned?: Readback }
 export interface Submission {
   readonly a: Take;
   readonly b: Take;
@@ -26,6 +27,8 @@ export interface Submission {
   readonly kind: Packet['kind'];
   readonly assets: readonly (Asset & { readonly path: string | null })[];
   readonly deliveries: Readonly<Partial<Record<string, Delivery>>>;
+  /** Expected manifest digests from the caller's frozen export record, independent of the reopened package. */
+  readonly artifactPins?: Readonly<Partial<Record<Format, string>>>;
   readonly reviewers: Readonly<Partial<Record<Industry, Reviewer>>>;
   readonly evidenceA: Context;
   readonly evidenceB: Context;
@@ -66,8 +69,22 @@ export function assessTake(s: Submission): Packet {
       const d = s.deliveries[format], used = new Set(s.b.scene.things.filter((t) => KINDS[industry].includes(t.kind)).map((t) => t.asset)), profile = PROFILES[format];
       const files = profile.fields.files === 'unsupported' ? [] : s.assets.flatMap((a) => (used.has(a.id) && a.path !== null ? [a.path] : [])), fresh = d && d.take === s.b.digest;
       if (d && !fresh) why.push(['hold', `${format}: the file was written from another take`]);
+      const pin = s.artifactPins?.[format], artifact = s.kind === 'observed' || d?.artifact || pin !== undefined
+        ? checkArtifact(fresh ? d.artifact : undefined, pin, format, s.b.digest, d?.writer ?? '') : undefined;
+      if (artifact?.state === 'NOT_RUN') next.push(`${industry}: reopen the ${format} package against its frozen manifest`);
+      if (artifact?.reason) why.push([artifact.state === 'FAIL' ? 'reject' : 'hold', `${format} artifact: ${artifact.reason}`]);
+      const readbacks: { file?: Readback; application?: Readback; returned?: Readback } = {};
+      if (fresh && (!artifact || artifact.state === 'PASS')) for (const stage of ['file', 'application', 'returned'] as const) {
+        const read = d[stage];
+        if (!read) continue;
+        if (artifact && d.artifact?.inputs?.[stage] !== artifact.manifest) {
+          why.push(['reject', `${format} ${stage}: readback has a different or missing input manifest`]);
+          continue;
+        }
+        readbacks[stage] = read;
+      }
       const r: Report = qualify(profile, {
-        source: sourceFor(s.b.scene, format, idOf, files), use, target, writer: d?.writer ?? 'nobody', ...(fresh ? { ...(d.file && { file: d.file }), ...(d.application && { application: d.application }), ...(d.returned && { returned: d.returned }) } : {}),
+        source: sourceFor(s.b.scene, format, idOf, files), use, target, writer: d?.writer ?? 'nobody', ...readbacks,
         ...(reviewer?.name && reviewer.decision ? { acceptance: { reviewer: reviewer.name, role: reviewer.role, application: target.name, version: target.version, use, decision: reviewer.decision } } : {}),
       });
       for (const c of [r.comparisons.file, r.comparisons.application, r.comparisons.returned]) if (c) {
@@ -76,7 +93,7 @@ export function assessTake(s: Submission): Packet {
       }
       losses.mandatory.push(...r.losses.mandatory.map((x) => `${format} ${x}`));
       for (const [stage, o] of Object.entries(r.stages)) if (stage !== 'accepted' && o.state !== 'PASS') { why.push([o.state === 'FAIL' ? 'reject' : 'hold', `${format} ${stage}: ${o.why}`]); if (o.state === 'NOT_RUN' && stage === 'imported') next.push(`${industry}: a run of ${target.name} ${target.version} on the ${format} file`); }
-      return { format, application: `${target.name} ${target.version}`, stages: Object.fromEntries(Object.entries(r.stages).map(([k, o]) => [k, o.state])) };
+      return { format, application: `${target.name} ${target.version}`, stages: Object.fromEntries(Object.entries(r.stages).map(([k, o]) => [k, o.state])), ...(artifact && { artifact }) };
     });
     for (const k of ['expected', 'unexpected', 'mandatory'] as const) losses[k] = [...new Set(losses[k])];
     why.push(...losses.mandatory.map((x): [Decision, string] => ['reject', x]), ...losses.unexpected.map((x): [Decision, string] => ['hold', x]));

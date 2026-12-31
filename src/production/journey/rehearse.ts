@@ -163,7 +163,11 @@ export async function rehearseHandoff(q: HandoffInput): Promise<HandoffRecord> {
     // By the state that the report gives each stage. Only a run that nobody made waits for a person. One that failed has failed.
     const stage = (state: string, of: readonly string[]) => { const heads = r.receivers.flatMap((x) => Object.entries(x.stages).flatMap(([k, v]) => (v === state && of.includes(k) ? [`${x.format} ${k}: `] : []))); return (x: string) => heads.some((h) => x.startsWith(h)); };
     const application = stage('NOT_RUN', ['imported', 'semantics', 'roundTrip']), broken = stage('FAIL', ['produced', 'parsed', 'imported', 'semantics', 'roundTrip']);
-    const failed = [...new Set([...checks, ...r.reasons.filter(broken), ...r.losses.mandatory, ...extra[i].failed])], missing = [...new Set([...r.reasons.filter((x) => !person(x) && !application(x) && !failed.includes(x)), ...extra[i].missing])];
+    const artifactFailures = r.receivers.flatMap(({ format, artifact }) => [
+      ...(artifact?.state === 'FAIL' ? [`${format} artifact: ${artifact.reason}`] : []),
+      ...r.reasons.filter((r) => r.startsWith(`${format} `) && r.endsWith('readback has a different or missing input manifest')),
+    ]);
+    const failed = [...new Set([...checks, ...r.reasons.filter(broken), ...artifactFailures, ...r.losses.mandatory, ...extra[i].failed])], missing = [...new Set([...r.reasons.filter((x) => !person(x) && !application(x) && !failed.includes(x)), ...extra[i].missing])];
     const needs = [...packet.nextEvidence.filter((x) => x.startsWith(`${i}: `)).map((x) => x.slice(i.length + 2)), ...r.reasons.filter((x) => person(x) || application(x)), 'the evidence of a run on a real project, with a decision by a named person'];
     return { technical: { state: failed.length ? 'failed' : missing.length ? 'incomplete' : 'passed', missing, failed }, professional: { state: 'blocked', needs: [...new Set(needs)] }, report: r.digest };
   };

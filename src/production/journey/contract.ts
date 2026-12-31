@@ -9,6 +9,7 @@ import type { P3 } from '../../spatial/geometry/exact.ts';
 import type { Footprint } from '../../spatial/routes/index.ts';
 import type { Site } from '../cad/contract.ts';
 import type { Format, Patch } from '../receivers/contract.ts';
+import type { ArtifactCheck } from './artifacts.ts';
 
 export interface Thing {
   readonly id: string;
@@ -71,7 +72,7 @@ export interface IndustryReport {
   readonly take: string;
   readonly checks: readonly CheckResult[];
   readonly losses: { readonly expected: readonly string[]; readonly unexpected: readonly string[]; readonly mandatory: readonly string[] };
-  readonly receivers: readonly { readonly format: Format; readonly application: string; readonly stages: Readonly<Record<string, string>> }[];
+  readonly receivers: readonly { readonly format: Format; readonly application: string; readonly stages: Readonly<Record<string, string>>; readonly artifact?: ArtifactCheck }[];
   readonly decision: Decision;
   readonly reasons: readonly string[];
   readonly digest: string;
