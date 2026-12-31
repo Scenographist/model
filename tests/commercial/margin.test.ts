@@ -156,7 +156,7 @@ function scenario(operations: Operation[], overrides: Partial<Window> = {}): Win
   };
 }
 
-const sample: Operation[] = [
+const sample: [Operation, Operation] = [
   { id: "artifact", account: "studio", bound: 100n, authorized: 100n,
     receipt: { gross: 28n, refund: 2n, discount: 1n, tax: 3n, version },
     attempts: [
@@ -185,7 +185,8 @@ test("small independent arithmetic preserves the exact ledger, idle allocation a
 });
 
 test("unknown rates, missing approval and zero usable outcomes block economics", () => {
-  const missing = evaluate(scenario(sample, { rates: { ...rates, paymentFee: undefined } }));
+  const { paymentFee: _missingFee, ...incompleteRates } = rates;
+  const missing = evaluate(scenario(sample, { rates: incompleteRates }));
   assert.deepEqual(missing.missing, ["paymentFee"]);
   assert.equal(missing.perOutcome, null);
   assert.equal(missing.p95.cost, null);
@@ -236,7 +237,7 @@ test("27 synthetic cohorts reconcile attributable outcomes across project sizes,
         unresolved: i % 6 === 1,
         receipt: accepted ? { gross: 135n, refund: 5n, discount: 0n, tax: 10n, version } : null,
         attempts: [
-          { id: `${id}/first`, outcome: ends[i % ends.length], meters, ms: 10 * scale },
+          { id: `${id}/first`, outcome: ends[i % ends.length]!, meters, ms: 10 * scale },
           ...(accepted ? [{ id: `${id}/usable`, outcome, meters: { ...meters, paymentFee: 4 }, ms: 10 * scale }] : []),
         ],
       };
