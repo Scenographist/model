@@ -294,7 +294,7 @@ def _sample_density(surface: Surface, uv: XY, tiles: tuple[Tile, ...], sx: float
             choices.append((hypot(x[0] - pixel[0], x[1] - pixel[1]) / delta, hypot(y[0] - pixel[0], y[1] - pixel[1]) / delta))
     if not choices:
         return 0, 0
-    return min(sx, max(p[0] for p in choices)), min(sy, max(p[1] for p in choices))
+    return min(sx, *(p[0] for p in choices)), min(sy, *(p[1] for p in choices))
 
 
 def _view(surface: Surface, view: Viewer, points: Array, density: Array, faces: Array) -> ViewReading:

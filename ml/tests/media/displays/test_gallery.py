@@ -120,3 +120,21 @@ def test_missing_device_and_photometry_never_invent_a_number() -> None:
     assert dark.state == "failed" and dark.regions[0].brightness == "below-stated-minimum"
     candidate = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(replace(tile(), throw_range=(1.1, 1.5)),))
     assert candidate.projectors[0].square_on_distance_m == pytest.approx((5.28, 7.2))
+
+
+def test_overlap_uses_the_worst_contributing_sampling_density() -> None:
+    full = tile()
+    c, cal = full.camera, full.calibration
+    assert cal is not None
+    lower = replace(
+        full,
+        id="lower-resolution",
+        raster=(960, 540),
+        camera=replace(c, fx=c.fx / 2, fy=c.fy / 2, cx=c.cx / 2, cy=c.cy / 2),
+        calibration=replace(cal, targets=tuple(replace(s, pixel=(s.pixel[0] / 2, s.pixel[1] / 2)) for s in cal.targets)),
+    )
+    only_high = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(full,))
+    only_low = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(lower,))
+    paired = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(full, lower))
+    assert ppd(only_low.regions[0].views[0]) < ppd(only_high.regions[0].views[0])
+    assert ppd(paired.regions[0].views[0]) == ppd(only_low.regions[0].views[0])
