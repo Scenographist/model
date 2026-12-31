@@ -212,11 +212,12 @@ export class UsageInspector {
     const all = await this.#meters({ from: back.at(-1)!.from, to: period.to }, signal), t = this.#facts.thresholds.get(project);
     if (!all) return { unavailable: 'usage-not-readable' };
     if (!t) return { unavailable: 'no-thresholds' };
+    const observedAt = this.#clock.now();
     const mine = new Set(this.#mine(project)), alerts: OutAlert[] = [], coverage: Line['coverage'][] = [];
     for (const metric of this.#metrics(all, mine)) {
-      const [now, ...earlier] = back.map((w): Sample => { const m = this.#sum(metric, { ...all, items: all.items.filter((x) => x.from >= w.from && x.to <= w.to), disputed: all.disputed.filter((x) => x.from < w.to && x.to > w.from) }, w, w.to, mine); if (w === back[0]) coverage.push(m.coverage); return { ...w, quantity: m.coverage === 'complete' ? m.quantity : null, final: !m.provisional }; });
+      const [now, ...earlier] = back.map((w): Sample => { const m = this.#sum(metric, { ...all, items: all.items.filter((x) => x.from >= w.from && x.to <= w.to), disputed: all.disputed.filter((x) => x.from < w.to && x.to > w.from) }, w, observedAt, mine); if (w === back[0]) coverage.push(m.coverage); return { ...w, quantity: m.coverage === 'complete' ? m.quantity : null, final: w.to <= observedAt && !m.provisional }; });
       const a = detect(now!, earlier, t);
-      alerts.push({ signal: 'usage', metric, state: a.state, ...(a.state === 'unknown' ? { reason: a.reason } : {}), ...(a.state === 'raised' || a.state === 'new-usage' ? { delivery: this.#alerts.raise({ project, signal: 'usage', subject: metric, occasion: String(period.from) }, t.cooldownMs) } : {}) });
+      alerts.push({ signal: 'usage', metric, state: a.state, ...(a.state === 'unknown' ? { reason: a.reason } : {}), ...(a.state === 'raised' || a.state === 'new-usage' ? { delivery: this.#alerts.raise({ project, signal: 'usage', subject: metric, occasion: `${period.from}:${period.to}` }, t.cooldownMs) } : {}) });
     }
     const gaps = this.#gaps(period);
     return { warnings: [...gaps, ...(all.torn.some((m) => this.#about(m, mine)) ? ['unreadable-meters'] : []), ...(alerts.length ? [] : ['no-meters'])], data: { ...this.#base('anomaly', period), basis: 'measured', coverage: listed(least(coverage), gaps), attribution: alerts.length ? 'resource' : 'none', hasUnallocated: false, bound: 'unknown', unknownLines: 0, lines: [], alerts } };
