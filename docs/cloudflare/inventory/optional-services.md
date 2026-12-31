@@ -22,7 +22,9 @@ await map.call('capability.inspect', { v: 1, requestId, target: inventory.projec
 
 A profile of another project or environment counts as none. `createCapabilities`
 checks the profile again, whatever its type says. Unknown fields and dates that
-do not exist are refused. An entitlement that has ended counts as unknown.
+do not exist are refused. When an entitlement ends, subsequent pages report it as
+unknown. They retain the time of the original provider observation and make no
+additional provider request.
 
 ## Five questions, five answers
 
