@@ -1,0 +1,17 @@
+{
+  "schema": "scenographist-model.affect-governance-adapter/v1",
+  "claimsPolicy": "scenographist-model.affect-claims-policy/v1",
+  "launchEvidence": "scenographist-model.commercial-readiness/v1",
+  "offerIssue": 428,
+  "launchGateIssue": 431,
+  "commercialGateRows": ["claims", "affect-claims", "release"],
+  "requiresExactApprovedCopy": true,
+  "permitsLiveCollection": false,
+  "permitsSyntheticCommercialClaims": false,
+  "sessions": {
+    "06": ["check_design:offline-fixture", "check_claim:review"],
+    "07": ["check_claim:voluntary-self-reports", "artifact_live"],
+    "09": ["check_design:aggregate-analysis", "current-source-rights"],
+    "10": ["check_claim:qualified-aggregate-prediction", "validate_commercial_text"]
+  }
+}
