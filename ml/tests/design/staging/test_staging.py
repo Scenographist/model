@@ -82,6 +82,9 @@ def test_masks_reversed_viewpoints_movement_and_frame_witnesses() -> None:
     assert report.continuous is False
     reversed_scene = replace(scene, front=(0.0, 0.0, -1.0))
     assert evaluate(reversed_scene, (cue(),), (0,)).samples[0].views[0].stage_side == "right"
+    near_centre = (View("just-left", (0.01, 1.0, 6.0)),)
+    scaled = replace(scene, front=(0.0, 0.0, 0.000002), views=near_centre)
+    assert evaluate(scaled, (cue(),), (0,)).samples[0].views[0].stage_side == "left"
 
 
 def test_moving_a_bar_recomputes_all_frames_without_moving_authored_points() -> None:

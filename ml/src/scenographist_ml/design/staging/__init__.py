@@ -347,7 +347,8 @@ def evaluate(stage: Stage, cues: tuple[Cue, ...], frames: tuple[int, ...], *, ma
     need(work <= max_work, "STAGING_BUDGET", "ray and triangle budget exceeded")
     arrays = tuple((mask.id, np.asarray(mask.faces, dtype=np.float64).reshape(-1, 3, 3)) for mask in stage.masks)
     faces = np.concatenate([a for _, a in arrays]) if arrays else np.empty((0, 3, 3))
-    left = (stage.front[2], 0.0, -stage.front[0])
+    front_length = hypot(*stage.front)
+    left = (stage.front[2] / front_length, 0.0, -stage.front[0] / front_length)
     mounted = {f.id: _mix(bars[f.bar].start, bars[f.bar].end, f.station) for f in fixtures.values()}
     samples, findings, drift = [], [], []
     failed = missing = False
