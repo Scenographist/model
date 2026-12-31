@@ -225,7 +225,7 @@
     "cpu": "AMD EPYC 9V74"
   },
   "mainCloudflareSuite": {
-    "command": "node bin/run-tests.mjs with the 157 tracked paths matching tests/cloudflare/**/*.test.ts",
+    "command": "node bin/run-tests.mjs with the 156 tracked paths matching tests/cloudflare/**/*.test.ts",
     "passed": 2203,
     "failed": 0,
     "skipped": 1,
