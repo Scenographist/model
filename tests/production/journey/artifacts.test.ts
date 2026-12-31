@@ -14,7 +14,7 @@ function fixture() {
   const a = takeA(), b = applyChange(a, change(a), []), request = complete(a, b, { kind: 'observed' });
   const artifacts = ROUTES.map(([, format, path]) => {
     const data = Buffer.from(`synthetic ${path}, revision ${b.scene.revision}`), source = Buffer.from('synthetic parts and materials');
-    const entries = [{ path, data }, { path: 'media/source.bin', data: source }];
+    const entries = [{ path, data }, { path: 'media/Échantillon source.bin', data: source }];
     const manifest = { format, take: b.digest, writer: 'export', files: entries.map(({ path, data }) => ({ path, bytes: data.length, sha256: hash(data) })) };
     const pin = digestJson(manifest);
     return { format, artifact: { manifest, entries, inputs: { file: pin, application: pin, returned: pin } }, pin };

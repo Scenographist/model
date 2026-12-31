@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { digestJson, HEX64, sha256 } from '../../core/digest.ts';
-import { safePath } from '../../policy/engine.ts';
 import { FORMATS, type Format } from '../receivers/contract.ts';
 
 const MAX_ENTRIES = 512;
 const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;
+// Match the Product receipt's member names exactly. The unpacker owns path handling.
+const memberName = z.string().min(1).max(300);
 const manifestSchema = z.strictObject({
   format: z.enum(FORMATS), take: z.string().regex(HEX64), writer: z.string().min(1).max(256),
-  files: z.array(z.strictObject({ path: z.string().refine(safePath), bytes: z.int().min(0).max(MAX_PACKAGE_BYTES), sha256: z.string().regex(HEX64) })).min(1).max(MAX_ENTRIES),
+  files: z.array(z.strictObject({ path: memberName, bytes: z.int().min(0).max(MAX_PACKAGE_BYTES), sha256: z.string().regex(HEX64) })).min(1).max(MAX_ENTRIES),
 });
 
 export interface ArtifactEvidence {
