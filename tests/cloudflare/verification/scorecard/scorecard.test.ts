@@ -119,6 +119,25 @@ test('tasks without a result, abstentions and unknown costs are counted, not hid
   const c = make('CF-P2', cost).card(); assert.deepEqual(c.metrics.find((m) => m.id === 'cost-per-verified'), { id: 'cost-per-verified', value: null, unknown: 1 }); assert.ok(c.blockers.includes('NOT_RECORDED: cost-per-verified')); assert.equal(c.decision, 'blocked');
 });
 
+test('cost per verified result rounds exact microdollars after including failed work', () => {
+  const costOf = (cases: Loose[]) => make('CF-P1', [{ id: 'cost', evidence: 'fixture', simulated: true, cases }])
+    .card().metrics.find((metric) => metric.id === 'cost-per-verified')?.value;
+  assert.equal(costOf([
+    { ...inventory(), costUsd: '0' },
+    { ...inventory(), costUsd: '0' },
+    { ...inventory(), costUsd: '0.000001', outcome: 'failed' },
+  ]), '0.000001');
+  assert.equal(costOf([
+    { ...inventory(), costUsd: '999999999.999998' },
+    { ...inventory(), costUsd: '999999999.999999' },
+  ]), '999999999.999999');
+  assert.equal(costOf([
+    { ...inventory(), costUsd: '0.000001' },
+    { ...inventory(), costUsd: '0' },
+    { ...inventory(), costUsd: '0' },
+  ]), '0.000000');
+});
+
 test('nothing at all is blocked, not passed', () => {
   for (const phase of PHASES) { const c = make(phase, []).card(); assert.deepEqual([c.decision, c.rehearsal], ['blocked', 'incomplete']); assert.ok(c.gates.every((g) => g.state === 'missing')); assert.equal(c.metrics.find((m) => m.id === 'calls-per-completed')!.value, null); }
 });
