@@ -56,6 +56,7 @@ Everything is checked again just before a run. The budget is taken before the fi
 
 The emergency stop, an unexpected effect, more calls than planned, an audit that cannot be written, a clock that goes back or jumps more than 24 hours, and a job that does not finish.
 The stop cancels waiting jobs, revokes approvals and gives a receipt. It also works while the governor writes an audit entry: a job that had not read yet reads nothing, and one that had not stored yet stores nothing. It cannot be undone. A person has to start a new governor, named in `startedBy`; its budget and cooldowns begin again.
+A job's approvals are retired when it leaves the queue. The stop receipt counts the outstanding approvals it revoked. If the stop takes effect while an approval is being recorded, the approval call returns `STOPPED`.
 A saved state is accepted only when the audit ends where the state ends, so save after every call. An older one is refused, and so is a second governor on the same audit. A policy that was withdrawn or has expired cancels its own jobs.
 
 Example of a success: a snapshot of 7 hours with a limit of 6, inside the budget, is read and stored.
