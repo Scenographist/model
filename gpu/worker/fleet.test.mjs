@@ -156,7 +156,9 @@ test('work for a GPU is never given to a node without one, and its place is not 
   await admit('gpu', scene, 'native.rays.gpu');
   // The same question for a software device is answered, and says so.
   await admit('soft', scene, 'native.rays.simulated');
-  await (await node()).agent.run(1);
-  assert.deepEqual([await outcomes('soft'), JSON.parse(await opened('soft', 'receipt')).evidence], [['succeeded'], 'simulated-gpu']);
+  const n = await node();
+  await n.agent.run(1);
   assert.deepEqual([await outcomes('gpu'), (await fleet.jobs()).find(j => j.id === 'gpu').status, await opened('gpu', 'hits')], [[], 'queued', null]);
+  assert.deepEqual(await outcomes('soft'), ['succeeded'], n.lines.join('\n'));
+  assert.equal(JSON.parse(await opened('soft', 'receipt')).evidence, 'simulated-gpu');
 });

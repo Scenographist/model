@@ -23,6 +23,8 @@ A job succeeds only if the program ended with 0, ran on the kind of device that 
 
 The receipt holds the digests of the program, the input and the output, the device and its driver, and the parameters. It holds no time, so a second attempt has the same digests as the first. Times and peak use are in the agent's own log.
 
+The recipe claims its attempt directory once before starting the native process. The agent gives a retry a fresh directory. A repeated invocation in the same directory fails, even if the earlier process left an unknown outcome. The recipe rejects changed inputs and hits past the declared ray end. It hashes the exact validated bytes it writes, creates outputs exclusively, and removes any output it created if writing the pair fails. The agent still owns artifact acceptance, publication and retry.
+
 ## Input and output
 
 JSON with rows of numbers, up to 64 MiB, in metres and candela. Points times lights is at most 4,194,304.
