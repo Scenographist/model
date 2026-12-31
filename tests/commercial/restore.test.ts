@@ -73,15 +73,18 @@ function reconcile(backup: Snapshot, evidence: Evidence, live: () => { epoch: nu
     return current.epoch === epoch && current.generation === generation;
   };
   if (!stillCurrent()) return { state: "held", reason: "concurrent-change" } as const;
+  const allows = (grant: Grant, at: number) => stillCurrent() && grant.epoch === epoch
+    && grant.generation === generation && grant.expiresAt > at && active.has(grant.project);
   const read = (grant: Grant, at: number) => {
-    if (!stillCurrent() || grant.epoch !== epoch || grant.generation !== generation || grant.expiresAt <= at
-      || !active.has(grant.project)) return [];
+    if (!allows(grant, at)) return [];
     return [...visible.values()].filter(item => item.project === grant.project).map(item => ({ ...item }));
   };
+  const proposal = (grant: Grant, at: number, offered: { id: string; project: string; generation: number }) =>
+    allows(grant, at) && offered.generation === generation && offered.project === grant.project && !proposals.has(offered.id);
   return {
     state: "reconciled", read, dispositions, durationMs, elapsedMs: performance.now() - started,
     permittedDigests: new Map([...visible].map(([id, item]) => [id, sha256(item.text)])),
-    journal: structuredClone(charges), proposalKnown: (id: string) => proposals.has(id),
+    journal: structuredClone(charges), proposal,
     losses: { catalogMs: now - backup.meta.sceneAt, assetsMs: now - backup.meta.objectsAt, queueMs: now - backup.meta.queueAt },
   } as const;
 }
@@ -115,7 +118,10 @@ test("three skewed stores recover only independently permitted objects and never
     assert.equal(a.permittedDigests.get(key(item)), independentlyHashed);
   }
   assert.equal(a.permittedDigests.size, 3);
-  assert.equal(a.proposalKnown("proposal-applied"), true);
+  const newProposal = { id: "proposal-new", project: "gallery-a", generation: 3 };
+  assert.equal(a.proposal(authorized, now, newProposal), true);
+  assert.equal(a.proposal(authorized, now, { ...newProposal, id: "proposal-applied" }), false);
+  assert.equal(a.proposal(authorized, now, { ...newProposal, generation: 1 }), false);
   assert.deepEqual([...a.dispositions], [["paid-once", "already-settled"], ["reply-unknown", "reconcile-before-retry"]]);
   assert.deepEqual(a.losses, { catalogMs: 20, assetsMs: 30, queueMs: 10 });
   const repeat = restore();
@@ -127,6 +133,7 @@ test("three skewed stores recover only independently permitted objects and never
   authority.epoch++;
   authority.tombstones.add(key(shared));
   assert.deepEqual(a.read(authorized, now), []);
+  assert.equal(a.proposal(authorized, now, newProposal), false);
   const newer = restore();
   assert.equal(newer.state, "reconciled");
   assert.deepEqual(newer.read(authorized, now), []);
