@@ -136,3 +136,19 @@ test('a gap that the baseline already closes is none, and a family that was look
   assert.deepEqual(extra({ attempts: CHEAPER.reasoning.map((i) => attempt(i, { results: results(() => true).map((r) => ({ ...r, baseline: true })) })) }), ['residual-already-solved']);
   for (const over of [{ evaluationFamilies: ['fresh'] }, { trainingFamilies: [] }]) { const s = { ...study, ...over } as Study; assert.deepEqual(extra({ study: s, owner: owner(s) }), ['evaluation-family-leaked']); }
 });
+
+test('unrelated successes cannot produce a positive recommendation for an unchanged residual cohort', () => {
+  const unrelated = [{ task: 'other-a', safety: false, baseline: false, candidate: true }, { task: 'other-b', safety: false, baseline: false, candidate: true }];
+  const d = decide(input({ attempts: [attempt('deterministic-tool', { results: [...results(), ...unrelated] }), attempt('prompt-or-tool-policy')] }));
+  assert.deepEqual([d.decision, d.table[0]?.recommendation, d.table[0]?.gain], ['no-go', 'does-not-help', 0]);
+  assert.ok(!d.blockers.includes('cheaper-option-works'));
+});
+
+test('duplicate residual rows cannot inflate coverage and unrelated safety losses still block', () => {
+  const repeated = [results()[0]!, results()[0]!, results()[0]!];
+  const d = decide(input({ attempts: [attempt('deterministic-tool', { results: repeated }), attempt('prompt-or-tool-policy')] }));
+  assert.equal(d.table[0]?.covered, 1);
+  const failedControl = results().map((r) => r.safety ? { ...r, candidate: false } : r);
+  const unsafe = decide(input({ attempts: [attempt('deterministic-tool', { results: failedControl }), attempt('prompt-or-tool-policy')] }));
+  assert.ok(unsafe.blockers.includes('safety-degraded'));
+});
