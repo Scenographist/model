@@ -1,0 +1,19 @@
+{
+  "schema": "scenographist-model.affect-consent-adapter/v1",
+  "fixtureOnly": true,
+  "purposes": ["evaluation", "research", "training"],
+  "maxSubmissionLifetimeMs": 900000,
+  "minimumCohort": 10,
+  "humanCount": 0,
+  "feedbackAffectsGalleryAccess": false,
+  "feedbackAffectsPricing": false,
+  "storesIdentityLinkage": false,
+  "freeText": false,
+  "rawExport": false,
+  "sessions": {
+    "06": ["verifyPacket", "optIn", "submit", "withdraw"],
+    "07": ["evaluationReport", "artifactLive", "pendingDeletions"],
+    "09": ["eligibleSources:research", "registerArtifact:research", "pendingDeletions"],
+    "10": ["eligibleSources:training", "registerArtifact:training", "artifactLive"]
+  }
+}
