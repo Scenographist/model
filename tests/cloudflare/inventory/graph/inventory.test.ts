@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { compileCatalog, loadFragments, loadReviewed, type Result } from '../../../../src/cloudflare/architecture/catalog/index.ts';
 import { type AssignedScope, codesOf, type CoverageReason, createInventory, failureOf, type Inventory, INVENTORY_FRAGMENT, type InventoryItem, READERS } from '../../../../src/cloudflare/inventory/graph/index.ts';
 import { ACCOUNT, counter, failure, hex, INVENTORY_OPS, page, REF_KEY, REQUEST_ID, scopeOf, type World, worker, world, ZONE } from './support/fakes.ts';
@@ -180,6 +181,37 @@ test('pages cover the list once, and a cursor fits only its own list', async () 
   const again = (await list(3)).next!;
   w.ports.clock.advance(5 * 60_000);
   await stale(list(3, again), 'an expired cursor');
+});
+
+test('a saved inspection page ends when assignments change without a new revision', async () => {
+  const scope = scopeOf({ resources: [worker('api'), worker('jobs')] });
+  const w = world(scope);
+  w.answer = provider(['api', 'jobs']);
+  const inv = inventory(w);
+  let loads = 0;
+  const inspect = (cursor?: string) => inv.session.call('inventory.list', {
+    v: 1, requestId: REQUEST_ID, target: inv.projectRef(), kind: 'worker', page: { limit: 1, ...(cursor ? { cursor } : {}) },
+  }, {
+    'inventory.list': (call, current) => inv.session.page(call, current, async () => {
+      loads++;
+      const { data } = await ask(inv, 'inventory.list', { kind: 'worker' });
+      assert.ok(data);
+      return { items: (data as { items: readonly JsonObject[] }).items, observedAt: [], warnings: [] };
+    }),
+  });
+  const first = await inspect();
+  assert.ok(first.next);
+  assert.deepEqual(shown(await inspect(first.next)), ['jobs undeclared']);
+
+  w.scope = { ...scope, resources: [worker('api')] };
+  const refused = await inspect(first.next);
+  assert.deepEqual([refused.status, refused.error?.code, refused.data], ['denied', 'STALE', undefined]);
+  assert.deepEqual([loads, w.attempts.length, w.audit.at(-1)?.outcome], [1, 1, 'STALE']);
+
+  w.scope = scope;
+  assert.equal((await inspect(first.next)).error?.code, 'STALE');
+  assert.equal((await inspect()).status, 'ok');
+  assert.deepEqual([loads, w.attempts.length], [2, 2]);
 });
 
 test('filters by alias, state and parent', async () => {

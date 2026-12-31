@@ -83,7 +83,7 @@ export interface Listed {
   readonly failure?: Answer['failure'];
 }
 
-interface Known { readonly authority: string; observations: readonly Observation[]; readonly readAt: Map<ResourceKind, number>; graph: Graph | null }
+interface Known { readonly authority: string; readonly epoch: number; observations: readonly Observation[]; readonly readAt: Map<ResourceKind, number>; graph: Graph | null }
 
 export class GraphSession {
   readonly options: SessionOptions;
@@ -108,7 +108,7 @@ export class GraphSession {
 
   #knownFor(scope: AssignedScope): Known {
     const authority = authorityOf(scope);
-    if (this.#known?.authority !== authority) this.#known = { authority, observations: [], readAt: new Map(), graph: null };
+    if (this.#known?.authority !== authority) this.#known = { authority, epoch: (this.#known?.epoch ?? 0) + 1, observations: [], readAt: new Map(), graph: null };
     return this.#known;
   }
 
@@ -201,7 +201,9 @@ export class GraphSession {
   /** What a cursor of this call is bound to. Paging and the request's own id are left out. */
   binding(call: ResolvedCall, scope: AssignedScope, graph: string, limit: number): CursorBinding {
     const { page, requestId: _r, deadlineMs: _d, ...query } = call.input as ResolvedCall['input'] & { page?: { filter?: JsonObject } };
-    return { subject: this.options.session.subject, scope, graph, query: { ...query, filter: page?.filter ?? {}, tool: call.operation }, limit };
+    // Restoring an earlier assignment cannot reopen pages from before it changed.
+    const authorityEpoch = this.#knownFor(scope).epoch;
+    return { subject: this.options.session.subject, scope, graph, query: { ...query, filter: page?.filter ?? {}, tool: call.operation, authorityEpoch }, limit };
   }
 
   /**
