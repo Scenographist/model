@@ -29,21 +29,27 @@ async function replay(kind: 'fixed' | 'sdk', client: 'library' | 'mcp') {
   });
   const counts: number[] = [];
   const cursors: string[] = [];
-  for (const { broker, read, gateway } of deployments) {
+  for (const { tenant, broker, read, gateway } of deployments) {
     assert.ok(gateway.discover().some(tool => tool.wire.name === 'dns_records'));
-    const first = await read(broker.input(1, { page: { limit: 4 } }));
-    assert.equal(first.status, 'ok');
-    assert.ok(first.next);
-    cursors.push(first.next);
-    const second = await read(broker.input(2, { page: { limit: 4, cursor: first.next } }));
-    assert.equal(second.status, 'ok');
-    assert.equal(second.next, undefined);
-    const items = (value: unknown) => (value as { items: { ref: string }[] }).items;
-    const refs = [...items(first.data), ...items(second.data)].map(item => item.ref);
-    assert.equal(refs.length, 6);
+    const expected = tenant === 'aurora' ? 6 : 3;
+    const refs: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 1; page <= Math.ceil(expected / 2); page++) {
+      const result = await read(broker.input(page, { page: { limit: 2, ...(cursor ? { cursor } : {}) } }));
+      assert.equal(result.status, 'ok');
+      const items = (result.data as { items: { ref: string }[] }).items;
+      refs.push(...items.map(item => item.ref));
+      assert.deepEqual(leaks(sim, result), []);
+      cursor = result.next;
+      if (page === 1) {
+        assert.ok(cursor);
+        cursors.push(cursor);
+      }
+    }
+    assert.equal(cursor, undefined);
+    assert.equal(refs.length, expected);
     assert.equal(new Set(refs).size, refs.length);
     counts.push(refs.length);
-    assert.deepEqual(leaks(sim, [first, second]), []);
   }
   assert.notEqual(cursors[0], cursors[1]);
   const tenantA = deployments[0]!, tenantB = deployments[1]!;
@@ -51,7 +57,7 @@ async function replay(kind: 'fixed' | 'sdk', client: 'library' | 'mcp') {
   const wrongTarget = await tenantB.read(tenantB.broker.input(3, { target: tenantA.broker.input().target }));
   assert.equal(wrongTarget.status, 'denied');
   const wrongCursor = await tenantB.read(tenantB.broker.input(4, { page: { limit: 4, cursor: cursors[0]! } }));
-  assert.ok(['denied', 'stale'].includes(wrongCursor.status) || wrongCursor.error?.code === 'STALE');
+  assert.ok(wrongCursor.status === 'denied' || wrongCursor.error?.code === 'STALE');
   assert.equal(sim.attempts.length, attempts, 'both refusals must happen before provider dispatch');
   assert.deepEqual(leaks(sim, [...deployments.flatMap(d => d.broker.audits), wrongTarget, wrongCursor]), []);
   assertNoViolations(sim);
@@ -63,8 +69,8 @@ test('the same two-project discovery and refusal trace holds across fixed REST, 
   const fixed = await replay('fixed', 'library');
   const sdk = await replay('sdk', 'library');
   const mcp = await replay('sdk', 'mcp');
-  assert.deepEqual(fixed.counts, [6, 6]);
-  assert.equal(fixed.attempts, 4);
+  assert.deepEqual(fixed.counts, [6, 3]);
+  assert.equal(fixed.attempts, 5);
   assert.deepEqual(sdk, fixed);
   assert.deepEqual(mcp, fixed);
 });
