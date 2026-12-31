@@ -53,14 +53,21 @@ function obstacles(raw: unknown, delivered: ReadonlyMap<string, Uint8Array>, tod
   for (const path of delivered.keys()) if (!byPath.has(path)) out.push(`${path}: delivered but not listed`);
   for (const d of h.dependencies) {
     const bytes = delivered.get(d.path);
-    for (const need of d.needs) if (!byPath.has(need)) out.push(`${d.path}: needs ${need}, which is not listed`);
     if (d.origin === "generated" && !d.model) out.push(`${d.path}: generated, model version unknown`);
-    if (d.restricted) for (const [surface, shown] of Object.entries(surfaces)) if (shown.includes(d.path)) out.push(`${d.path}: restricted, seen in ${surface}`);
+    if (d.restricted) {
+      if (bytes && !d.omitted) out.push(`${d.path}: restricted, delivered`);
+      for (const [surface, shown] of Object.entries(surfaces)) if (shown.includes(d.path)) out.push(`${d.path}: restricted, seen in ${surface}`);
+    }
     if (d.omitted) {
       if (bytes) out.push(`${d.path}: omitted but delivered`);
       const other = d.replacement && byPath.get(d.replacement.path);
       if (d.critical && (!other || other.omitted || !delivered.has(other.path))) out.push(`${d.path}: critical and left out with nothing in its place`);
       continue;
+    }
+    for (const need of d.needs) {
+      const target = byPath.get(need);
+      if (!target) out.push(`${d.path}: needs ${need}, which is not listed`);
+      else if (target.omitted) out.push(`${d.path}: needs ${need}, which is omitted`);
     }
     if (!bytes) out.push(`${d.path}: missing`);
     else if (hash(bytes) !== d.sha256) out.push(`${d.path}: contents differ`);
@@ -123,7 +130,11 @@ test("each gap alone stops the handoff and is named, and the corrected package p
     ["models/deck.glb: generated, model version unknown", (h) => { at(h, "models/deck.glb").model = null; }],
     ["engine/scene.glb: units unknown", (h) => { at(h, "engine/scene.glb").units = null; }],
     ["fonts/sign.otf: omitted but delivered", (_h, f) => { f.set("fonts/sign.otf", bytesOf("fonts/sign.otf")); }],
-    ["textures/oak.png: critical and left out with nothing in its place", (h, f) => { at(h, "textures/oak.png").omitted = { reason: "no licence", decision: "D8" }; f.delete("textures/oak.png"); }],
+    ["textures/oak.png: critical and left out with nothing in its place", (h, f) => {
+      at(h, "engine/scene.glb").needs = ["models/deck.glb"];
+      at(h, "textures/oak.png").omitted = { reason: "no licence", decision: "D8" };
+      f.delete("textures/oak.png");
+    }],
   ];
   for (const [problem, change] of cases) {
     const h = fixture(), f = files(h);
@@ -139,6 +150,8 @@ test("an approved replacement closes a critical omission only when it is in the 
   oak.replacement = { path: "textures/plain.png", decision: "D9" };
   h.dependencies.push({ ...oak, path: "textures/plain.png", sha256: hash(bytesOf("textures/plain.png")), omitted: null, replacement: null });
   const f = files(h);
+  assert.deepEqual(obstacles(h, f, TODAY), ["engine/scene.glb: needs textures/oak.png, which is omitted"]);
+  at(h, "engine/scene.glb").needs = ["models/deck.glb", "textures/plain.png"];
   assert.deepEqual(obstacles(h, f, TODAY), []);
   f.delete("textures/plain.png");
   assert.deepEqual(obstacles(h, f, TODAY), ["textures/oak.png: critical and left out with nothing in its place", "textures/plain.png: missing"]);
@@ -148,6 +161,25 @@ test("a restricted source is refused wherever else it can be seen", () => {
   const h = fixture();
   for (const surface of ["thumbnail", "signed link", "cached review", "support bundle"])
     assert.deepEqual(obstacles(h, files(h), TODAY, { [surface]: ["fonts/sign.otf"] }), [`fonts/sign.otf: restricted, seen in ${surface}`]);
+});
+
+test("an included restricted file blocks delivery even when its rights fields look complete", () => {
+  const h = fixture(), font = at(h, "fonts/sign.otf");
+  font.omitted = null;
+  font.rights = rights({ share: true });
+  const f = files(h);
+  assert.deepEqual(obstacles(h, f, TODAY), ["fonts/sign.otf: restricted, delivered"]);
+  assert.deepEqual(permits(h, f, TODAY, { access: true }), {
+    readOldReceipt: true, download: false, reissue: false, share: false, priorCopy: "exists, permission not established",
+  });
+});
+
+test("an authorized omission cannot leave a delivered file pointing at missing bytes", () => {
+  const h = fixture(), scene = at(h, "engine/scene.glb");
+  scene.needs.push("fonts/sign.otf");
+  assert.deepEqual(obstacles(h, files(h), TODAY), ["engine/scene.glb: needs fonts/sign.otf, which is omitted"]);
+  scene.needs.pop();
+  assert.deepEqual(obstacles(h, files(h), TODAY), []);
 });
 
 test("downloading, sharing and an earlier copy are separate, and losing one never claims the copy is gone", () => {
