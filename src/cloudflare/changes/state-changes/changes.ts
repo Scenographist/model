@@ -35,20 +35,41 @@ export async function planState(request: ChangeRequest, ctx: StateContext): Prom
   await ctx.plans.put(plan);
   return plan;
 }
+
+/** Walk the known destinations under the same bound at planning and execution. */
+async function deadLetterProblem(source: string | null | undefined, first: string | null, next: (queue: string) => Promise<string | null>): Promise<'DLQ_LOOP' | 'DLQ_CHAIN' | null> {
+  const seen = new Set([source]);
+  for (let queue = first; queue !== null; queue = await next(queue)) {
+    if (seen.has(queue)) return 'DLQ_LOOP';
+    seen.add(queue);
+    if (seen.size > 10) return 'DLQ_CHAIN';
+  }
+  return null;
+}
+
 /** Several changes, such as two queues and the consumer between them. Deletions are always planned one at a time. */
 export async function planStates(requests: readonly ChangeRequest[], ctx: StateContext): Promise<PlanSet> {
   if (requests.some((r) => r.action === 'delete')) throw new Refusal('BULK_DELETION', 'a deletion is never part of a set');
-  const goes = new Map<unknown, unknown>();
-  for (const r of requests) { const { value } = await checkVariant(r, ctx); if (r.kind === 'queue.consumer') goes.set(value?.['queueRef'], value?.['deadLetterQueueRef']); }
-  // The guard would stop a circle too, but only at its last step.
-  for (const start of goes.keys()) {
-    const seen = new Set<unknown>();
-    for (let at: unknown = start; at !== undefined && at !== null; at = goes.has(at) ? goes.get(at) : await ctx.adapter.deadLetters(String(at)).catch(() => null)) {
-      if (seen.has(at)) throw new Refusal('DLQ_LOOP', 'the dead letters of these queues would go in a circle');
-      seen.add(at);
-    }
-  }
+  for (const request of requests) await checkVariant(request, ctx);
   const set = await planSet(requests, ctx);
+  const newQueues = new Set<string>();
+  const destinations = new Map<string, string>();
+  for (const plan of set.plans) {
+    if (plan.target.kind === 'queue' && plan.action === 'create') newQueues.add(plan.target.ref);
+    if (plan.target.kind !== 'queue.consumer') continue;
+    const source = plan.dependencies.find((d) => d.path === '/queueRef')?.ref;
+    const destination = plan.dependencies.find((d) => d.path === '/deadLetterQueueRef')?.ref;
+    if (!source || !destination) throw new Refusal('DEPENDENCY_MISSING', 'a consumer needs both queues');
+    if (destinations.has(source)) throw new Refusal('SET_OVERLAP', 'the set changes more than one consumer of the same queue');
+    destinations.set(source, destination);
+  }
+  const next = async (queue: string): Promise<string | null> => destinations.get(queue) ?? (newQueues.has(queue) ? null : await ctx.adapter.deadLetters(queue));
+  for (const [source, destination] of destinations) {
+    const problem = await deadLetterProblem(source, destination, next).catch(() => 'UNREADABLE' as const);
+    if (problem === 'DLQ_LOOP') throw new Refusal(problem, 'the dead letters of these queues would go in a circle');
+    if (problem === 'DLQ_CHAIN') throw new Refusal(problem, 'the chain exceeds the limit of ten queues');
+    if (problem === 'UNREADABLE') throw new Refusal(problem, 'the dead-letter chain could not be verified');
+  }
   for (const p of set.plans) await ctx.plans.put(p);
   return set;
 }
@@ -94,12 +115,8 @@ export function stateGuard(plan: ChangePlan, ctx: Pick<StateContext, 'adapter' |
       if (!await ctx.adapter.isolatedWorker(ref, readDesired(await ctx.desired.get(plan.desiredRef), kind, plan.desiredRef).value?.['worker'])) return 'WORKER_NOT_ISOLATED';
       // Two consumers that are changed at once could close a circle that neither sees.
       if (!await holds(`consumers:${entry?.accountId ?? ''}`, plan.ref, ctx)) return 'NEIGHBOUR_OPEN';
-      const seen = new Set([source]);
-      for (let at = plan.dependencies.find((d) => d.path === '/deadLetterQueueRef')?.ref ?? null; at !== null; at = await ctx.adapter.deadLetters(at)) {
-        if (seen.has(at)) return 'DLQ_LOOP';
-        seen.add(at);
-        if (seen.size > 10) return 'DLQ_CHAIN';
-      }
+      const first = plan.dependencies.find((d) => d.path === '/deadLetterQueueRef')?.ref ?? null;
+      return deadLetterProblem(source, first, (queue) => ctx.adapter.deadLetters(queue));
     }
     return null;
   };

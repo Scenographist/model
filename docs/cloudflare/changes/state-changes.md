@@ -44,6 +44,9 @@ several deletions at once, or anything that reads customers' data.
   and is known, because Cloudflare would silently make a missing one. Circles are
   refused (`DLQ_LOOP`), and only one consumer change per account is open at a time
   (`NEIGHBOUR_OPEN`), because two at once could close a circle that neither sees.
+  Planning a set also checks the whole proposed chain before storing the plans.
+  It refuses unknown destinations, chains beyond ten queues and multiple consumer
+  changes for one queue. A queue whose creation is in the set can end the chain.
 - **Messages stay in development.** The Worker of a consumer has to be a known one
   of the isolated development environment (`WORKER_NOT_ISOLATED`).
 - **What is unknown is not overwritten.** A paused queue, an unknown dead letter
