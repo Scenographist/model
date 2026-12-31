@@ -61,19 +61,18 @@ def test_three_shots_and_reopen(num: int, den: int, samples: tuple[int, ...]) ->
         Frame(shot_id=name, source_frame=i, pixels=b"P6\n2 1\n255\n" + bytes([i, j, 0]) * 2) for j, (name, i) in enumerate(timeline.expected)
     )
     inventory = {(f.shot_id, f.source_frame): sha256(f.pixels).hexdigest() for f in frames}
-    args = {"rate": rate, "take_digest": TAKE}
-    review = reopen_ppm(timeline, frames, inventory, **args)
+    review = reopen_ppm(timeline, frames, inventory, rate=rate, take_digest=TAKE)
     assert (review.verified, review.missing, review.size) == (29, (), (2, 1))
     with pytest.raises(ValueError, match="duplicate"):
-        reopen_ppm(timeline, (*frames[:-1], frames[0]), inventory, **args)
+        reopen_ppm(timeline, (*frames[:-1], frames[0]), inventory, rate=rate, take_digest=TAKE)
     with pytest.raises(ValueError, match="missing frame"):
-        reopen_ppm(timeline, frames[:-1], inventory, **args)
-    assert reopen_ppm(timeline, frames[:-1], inventory, **args, resume=True).missing == (timeline.expected[-1],)
+        reopen_ppm(timeline, frames[:-1], inventory, rate=rate, take_digest=TAKE)
+    assert reopen_ppm(timeline, frames[:-1], inventory, rate=rate, take_digest=TAKE, resume=True).missing == (timeline.expected[-1],)
     with pytest.raises(ValueError, match="bytes differ"):
-        reopen_ppm(timeline, (replace(frames[0], pixels=frames[1].pixels), *frames[1:]), inventory, **args)
+        reopen_ppm(timeline, (replace(frames[0], pixels=frames[1].pixels), *frames[1:]), inventory, rate=rate, take_digest=TAKE)
     with pytest.raises(ValueError, match="changed clock"):
         reopen_ppm(timeline, frames, inventory, rate=Fraction(30), take_digest=TAKE)
-    assert reopen_ppm(timeline, frames, inventory, **args) == review
+    assert reopen_ppm(timeline, frames, inventory, rate=rate, take_digest=TAKE) == review
 
 
 def test_preconditions() -> None:
