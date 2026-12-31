@@ -83,6 +83,7 @@ The broker decides again and keeps its own record. Its audit reference is in `ev
 - Cleaning uses a list of patterns. It cannot recognise every secret. Closed output schemas are the main protection.
 - The server cannot tell to which project an item in an answer belongs. The broker must return only the session's own.
 - A client is told about a changed policy or a revoked session, not about a session that runs out. Its next call is refused.
+- A single-response channel does not advertise or send list-change notifications. A new `tools/list` call always reflects the current policy.
 - Audit records of the fixture are lost when the process ends. #84 must provide a durable store.
 - The launcher checks for credentials by variable name. It is not a sandbox. #106 owns isolation.
 - The scene MCP service of the product is a different service with user accounts and scene tools. Nothing here reads it, imports it or shares its tokens.
