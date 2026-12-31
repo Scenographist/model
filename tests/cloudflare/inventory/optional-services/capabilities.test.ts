@@ -155,6 +155,20 @@ test('entitlement: stated, absent and expired', async () => {
   assert.deepEqual([(await setup({}, say(false, ISO)).look('vectorize'))].map((d) => [d['entitled'], d.availability]), [['unknown', 'available']], 'an old statement decides nothing');
 });
 
+test('a continuation does not restate an expired entitlement', async () => {
+  const profile: CapabilityProfile = { ...PROFILE, entitlements: [{ capability: 'workersAI', entitled: true, validUntil: '2026-01-01T00:00:01.000Z' }] };
+  const { ask, calls, w } = setup({}, profile);
+  const first = await ask('workersAI', { page: { limit: 1 } });
+  assert.ok(first.next);
+  assert.equal((first.data as Data)['entitled'], 'yes');
+
+  w.ports.clock.advance(1_000);
+  const next = await ask('workersAI', { page: { limit: 1, cursor: first.next } });
+  const data = next.data as Data;
+  assert.deepEqual([next.status, data['entitled'], next.observedAt, calls()], ['ok', 'unknown', first.observedAt, [READ.workersAI]]);
+  assert.deepEqual(data.items.map((item) => item['model']), ['@cf/example/other']);
+});
+
 test('what one service is entitled to says nothing about another', async () => {
   for (const [i, yes] of CAPABILITIES.entries()) {
     const no = CAPABILITIES[(i + 1) % CAPABILITIES.length]!, validUntil = '2030-01-01T00:00:00.000Z';

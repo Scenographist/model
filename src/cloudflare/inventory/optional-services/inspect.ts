@@ -27,6 +27,7 @@ export function createCapabilities({ session, profile: unchecked }: CapabilityOp
   const given = unchecked === null ? null : capabilityProfile(unchecked);
   // A profile of another project or environment is no profile.
   const profile = given?.project === project && given.environment === environment ? given : null;
+  const entitlement = (capability: Capability): YesNo => profile ? entitledTo(profile, capability, session.options.clock) : 'unknown';
 
   /** Whether the last look at every assigned Worker is recent and whole, so that a missing binding means something. */
   const bindingsKnown = (scope: AssignedScope): boolean => {
@@ -63,7 +64,7 @@ export function createCapabilities({ session, profile: unchecked }: CapabilityOp
     const declared = profile?.declared?.includes(capability);
     const levels: Levels = {
       availability: 'disabled', reasons: [], documented: true, enabled: profile?.enabled.includes(capability) ?? false, configured: count > 0 || declared ? 'yes' : declared === undefined ? 'unknown' : 'no',
-      entitled: profile ? entitledTo(profile, capability, session.options.clock) : 'unknown', permission: 'unknown', observed: 'unknown', bindingsKnown: bindingsKnown(c.scope),
+      entitled: entitlement(capability), permission: 'unknown', observed: 'unknown', bindingsKnown: bindingsKnown(c.scope),
     };
     const stop = (availability: Availability, reason: string): Listed => finish({ ...levels, availability, reasons: [reason] }, []);
     if (!levels.enabled) return stop('disabled', 'not-enabled-in-profile');
@@ -115,7 +116,10 @@ export function createCapabilities({ session, profile: unchecked }: CapabilityOp
 
   const inspect: Handler = async (call, scope, read) => {
     if (call.input.target !== session.projectRef()) throw unavailable();
-    return session.page(call, scope, () => look(contextOf(scope, read), call.spec.variant as Capability));
+    const capability = call.spec.variant as Capability;
+    const answer = await session.page(call, scope, () => look(contextOf(scope, read), capability));
+    // A buffered page preserves its provider observations, while a positive entitlement can expire.
+    return answer.data['entitled'] === 'yes' ? { ...answer, data: { ...answer.data, entitled: entitlement(capability) } } : answer;
   };
   return { call: (tool, input, signal) => session.call(tool, input, { 'capability.inspect': inspect }, signal) };
 }
