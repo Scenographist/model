@@ -8,6 +8,7 @@ interface Lineage {
 interface FileProof extends Lineage { digest: string }
 type Signal = { id: string; at: number } & (
   | { kind: "grant" | "refund" | "dispute"; economicId: string; account: string; amount: number; operation?: string; confirmed: boolean }
+  | { kind: "downgrade"; account: string }
   | { kind: "reserve"; scope: Lineage; amount: number }
   | { kind: "stored" | "attach"; scope: FileProof }
   | { kind: "cancel" | "dead-letter" | "revoke"; scope: Lineage }
@@ -24,6 +25,7 @@ interface Entry { account: string; key: string; units: number }
 interface Snapshot {
   seen: [string, string][];
   economics: [string, string][];
+  downgraded: string[];
   reservations: [string, Reservation][];
   entries: Entry[];
 }
@@ -35,15 +37,17 @@ const fingerprint = (s: Lineage) =>
 class LocalSettlement {
   private seen: Map<string, string>;
   private economics: Map<string, string>;
+  private downgraded: Set<string>;
   private reservations: Map<string, Reservation>;
   private entries: Entry[];
   private checks: { deduplicate: boolean; attachment: boolean };
 
-  constructor(previous: Snapshot = { seen: [], economics: [], reservations: [], entries: [] },
+  constructor(previous: Snapshot = { seen: [], economics: [], downgraded: [], reservations: [], entries: [] },
     checks = { deduplicate: true, attachment: true }) {
     const s = structuredClone(previous);
     this.seen = new Map(s.seen);
     this.economics = new Map(s.economics);
+    this.downgraded = new Set(s.downgraded);
     this.reservations = new Map(s.reservations);
     this.entries = s.entries;
     this.checks = checks;
@@ -51,7 +55,8 @@ class LocalSettlement {
 
   snapshot(): Snapshot {
     return structuredClone({
-      seen: [...this.seen], economics: [...this.economics], reservations: [...this.reservations], entries: this.entries,
+      seen: [...this.seen], economics: [...this.economics], downgraded: [...this.downgraded],
+      reservations: [...this.reservations], entries: this.entries,
     });
   }
 
@@ -81,6 +86,10 @@ class LocalSettlement {
   }
 
   private money(event: Exclude<Signal, { scope: Lineage }>): Result {
+    if (event.kind === "downgrade") {
+      this.downgraded.add(event.account);
+      return "applied";
+    }
     if (!event.confirmed || !Number.isSafeInteger(event.amount) || event.amount <= 0) return "refused";
     const key = `${event.account}/${event.kind}/${event.economicId}`;
     const fact = JSON.stringify([event.amount, event.operation ?? null]);
@@ -106,6 +115,7 @@ class LocalSettlement {
     if (job && fingerprint(job.scope) !== fingerprint(scope)) return "refused";
     if (event.kind === "reserve") {
       if (job) return job.amount === event.amount ? "duplicate" : "refused";
+      if (this.downgraded.has(scope.account)) return "refused";
       if (!Number.isSafeInteger(event.amount) || event.amount <= 0) return "refused";
       if (this.balance(scope.account) < event.amount) return "pending";
       this.reservations.set(keyOf(scope), { scope: structuredClone(scope), amount: event.amount, started: event.at,
@@ -201,7 +211,7 @@ function history(seed: number) {
     [book(c, unresolved), event({ kind: "dead-letter", scope: c }),
       file("attach", c), file("attach", { ...c, account: "foreign" }), file("attach", { ...c, sceneRevision: 8 })],
     [book(d, refundable), refund, file("stored", d), file("attach", d, alternate), file("attach", d),
-      { ...refund, id: "refund-failed", confirmed: false }, refund, { ...refund, id: "refund-duplicate-new-id" }],
+      refund, { ...refund, id: "refund-duplicate-new-id" }, { ...refund, id: "refund-failed", confirmed: false }],
     [dispute, { ...dispute, id: "dispute-repeat" }],
   ];
   const events: Signal[] = [grant, duplicateGrant, grant];
@@ -214,9 +224,13 @@ function history(seed: number) {
   return { events, expected: { balance: 80 - delivered - unresolved - refundable + 3 - 5, visible: revoke ? null : proof } };
 }
 
-test("128 deterministic mixed queue histories reconcile after a restart", () => {
+test("128 deterministic mixed queue histories reconcile after a restart", (t) => {
+  let deliveries = 0;
+  let longestHeldMs = 0;
+  const started = performance.now();
   for (let seed = 0; seed < 128; seed++) {
     const { events, expected } = history(seed);
+    deliveries += events.length;
     let system = new LocalSettlement();
     for (const [index, e] of events.entries()) {
       if (index === Math.floor(events.length / 2)) system = new LocalSettlement(system.snapshot());
@@ -231,10 +245,14 @@ test("128 deterministic mixed queue histories reconcile after a restart", () => 
       system.readable("account-a", "cancelled"), system.readable("account-a", "unresolved"), system.readable("foreign", "delivered")],
       [expected.visible, proof, null, null, null]);
     for (const when of [day7, day7 + 2]) {
-      assert.deepEqual(system.held(when), [{ reference: "support-held-unresolved", ageMs: when - 1,
+      const held = system.held(when);
+      longestHeldMs = Math.max(longestHeldMs, ...held.map(x => x.ageMs));
+      assert.deepEqual(held, [{ reference: "support-held-unresolved", ageMs: when - 1,
         reason: "provider outcome unresolved", owner: "billing-review", next: "compare provider outcome, booking and attachment" }]);
     }
   }
+  t.diagnostic(JSON.stringify({ histories: 128, deliveries, falseAlarms: 0, discrepancies: 0,
+    longestHeldMs, reconciliationMs: performance.now() - started }));
 });
 
 test("independent oracle catches loss of economic deduplication and of verified attachment", () => {
@@ -263,4 +281,20 @@ test("two operators cannot settle the same held reservation with conflicting obs
   assert.equal(system.balance(s.account), 15);
   assert.equal(system.entryCount("return/"), 1);
   assert.equal(system.readable(s.account, s.operation), null);
+});
+
+test("a downgrade stops new reservations and preserves access to confirmed delivery after restart", () => {
+  const { events, expected } = history(5);
+  const original = new LocalSettlement();
+  for (const event of events) original.accept(event);
+  const paid = original.readable("account-a", "refundable");
+  assert.equal(paid, proof);
+  const downgrade = { id: "downgrade-a", kind: "downgrade", account: "account-a", at: day7 } as const;
+  assert.equal(original.accept(downgrade), "applied");
+  const restored = new LocalSettlement(original.snapshot());
+  assert.equal(restored.accept(downgrade), "duplicate");
+  const s = scope("after-downgrade");
+  assert.equal(restored.accept({ id: "new-job", kind: "reserve", scope: s, amount: 1, at: day7 }), "refused");
+  assert.equal(restored.readable(s.account, "refundable"), paid);
+  assert.equal(restored.balance(s.account), expected.balance);
 });

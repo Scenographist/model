@@ -23,3 +23,9 @@ and the attachment check. Product owns actual atomic writes, state and access.
 Reconcile an unresolved case against provider, quote and result evidence before
 operator approval. A rollback stops automated settlement and keeps the original
 hold, statements and evidence for independent review.
+
+The fixture also replays a downgrade through restart. New reservations are refused under the synthetic plan policy. Confirmed delivery retains its access and ledger lineage. The policy requires Product owner review before adoption.
+
+The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The named candidate is `9a2099bd0a29c51ba1af022ccee7f33de4d22256` and the observed Product main is `a40697ba2f4b3dbf68554070a7067f1f6173d56f`. Product PRs [#1612](https://github.com/Scenographist/scenographist/pull/1612), [#1616](https://github.com/Scenographist/scenographist/pull/1616) and [#1622](https://github.com/Scenographist/scenographist/pull/1622) were merged on inspection. [#1529](https://github.com/Scenographist/scenographist/pull/1529) remained open. The Model oracle runs against its own fixture, so the linked Product implementation and policy still require integrated review.
+
+Run `node bin/run-tests.mjs tests/commercial/settle.test.ts` and `npm run check`. The settlement diagnostic records real local elapsed time and synthetic reservation age and event counts. The external Stripe and Cloudflare reference URLs were unavailable from this workspace. The queue histories assume duplicate and out-of-order delivery as described in the issue. [Stripe webhooks](https://docs.stripe.com/webhooks) · [Cloudflare queue delivery](https://developers.cloudflare.com/queues/reference/delivery-guarantees/)
