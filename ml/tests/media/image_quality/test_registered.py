@@ -85,5 +85,18 @@ def test_excluded_samples_are_counted_and_cannot_hide_a_door() -> None:
     result = compare(a, b, approved=APPROVAL)
     assert result.status == "accepted"
     assert (result.transparent_pixels, result.low_confidence_pixels, result.compared_pixels) == (1, 1, 62)
+    assert result.transparent_rgb_error == pytest.approx(0.6)
+    assert result.low_confidence_rgb_error == pytest.approx(0.6)
     b.alpha[b.ids == 1] = 0.0
     assert compare(a, b, approved=APPROVAL).reasons == ("coverage-changed",)
+
+
+def test_changed_partial_transparency_rejects_even_when_both_samples_stay_transparent() -> None:
+    a, b = target(), target()
+    a.alpha[0, 0] = 0.5
+    b.alpha[0, 0] = 0.25
+    result = compare(a, b, approved=APPROVAL)
+    assert result.status == "rejected"
+    assert result.reasons == ("alpha-changed",)
+    assert result.max_alpha_error == 0.25
+    assert result.max_colour_error is None

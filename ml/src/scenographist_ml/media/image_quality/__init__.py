@@ -12,6 +12,7 @@ MAX_PIXELS = 4096 * 2304
 MIN_CONFIDENCE = 0.75
 MAX_COLOUR_ERROR = 0.025
 MAX_UNVERIFIED_DETAIL = 0.06
+MAX_ALPHA_ERROR = 1 / 255  # One code in the 8-bit delivery mask.
 HEX = re.compile(r"[a-f0-9]{64}")
 
 
@@ -47,6 +48,9 @@ class Decision:
     mean_colour_error: float | None = None
     peak_unverified_detail: float | None = None
     newly_clipped_channels: int = 0
+    max_alpha_error: float | None = None
+    transparent_rgb_error: float | None = None
+    low_confidence_rgb_error: float | None = None
 
 
 def _registered(r: Registration, approved: str) -> bool:
@@ -111,7 +115,12 @@ def compare(reference: Frame, candidate: Frame, *, approved: str) -> Decision:
     if np.any((fine.ids.reshape(shape) != coarse.ids[:, None, :, None]) & fine_eligible):
         return Decision("rejected", ("structure-changed",))
 
-    eligible = (coarse.alpha == 1) & (coarse.confidence >= MIN_CONFIDENCE)
+    alpha_error = float(np.abs(fine.alpha.reshape(shape).mean(axis=(1, 3), dtype=np.float64) - coarse.alpha).max())
+    if alpha_error > MAX_ALPHA_ERROR:
+        return Decision("rejected", ("alpha-changed",), max_alpha_error=alpha_error)
+    transparent = coarse.alpha < 1
+    low_confidence = ~transparent & (coarse.confidence < MIN_CONFIDENCE)
+    eligible = ~(transparent | low_confidence)
     if not eligible.any():
         return Decision("blocked", ("no-comparable-pixels",))
     blocks = fine.rgb.reshape((*shape, 3))
@@ -138,10 +147,13 @@ def compare(reference: Frame, candidate: Frame, *, approved: str) -> Decision:
         reasons,
         "reference-band-only",
         int(eligible.sum()),
-        int((coarse.alpha < 1).sum()),
-        int(((coarse.alpha == 1) & ~eligible).sum()),
+        int(transparent.sum()),
+        int(low_confidence.sum()),
         worst,
         float(error.mean()),
         detail,
         clipped,
+        alpha_error,
+        float(np.abs(reduced[transparent] - coarse.rgb[transparent]).max()) if transparent.any() else None,
+        float(np.abs(reduced[low_confidence] - coarse.rgb[low_confidence]).max()) if low_confidence.any() else None,
     )
