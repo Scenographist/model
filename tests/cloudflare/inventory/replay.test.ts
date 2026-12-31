@@ -2,7 +2,7 @@
 // read, and pages that come twice. The parts have tests of their own; here all inventories read one simulated project.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Fault, Simulator } from '../../../src/cloudflare/verification/simulator/index.ts';
+import type { Fault, ScriptedFault, Simulator } from '../../../src/cloudflare/verification/simulator/index.ts';
 import { assertClean, assertEffects, assertNoViolations } from '../../../src/cloudflare/verification/simulator/index.ts';
 import { type Declaration, type Facts, INVENTORY_FRAGMENT, READERS } from '../../../src/cloudflare/inventory/graph/index.ts';
 import { createStateMap, STATE_FRAGMENT, STATE_READERS, TEMPLATE_TEXTS } from '../../../src/cloudflare/inventory/state-map/index.ts';
@@ -17,13 +17,14 @@ const DECLARED: Declaration = { revision: 'c'.repeat(40), nodes: [APP, SITE, DAT
 const KINDS = ['account', 'zone', 'worker', 'pages-project', 'd1', 'r2', 'kv', 'queue', 'durable-object'];
 
 interface Seen { readonly answers: Record<string, any>; readonly nodes: Record<string, string>; readonly edges: string[]; readonly digest: string; readonly sim: Simulator; readonly attempts: number }
-async function replay({ lists, zone = true, attested = ['frontend', 'api'] }: { lists?: Fault; zone?: boolean; attested?: readonly ReleaseEvidence['component'][] } = {}): Promise<Seen> {
+async function replay({ lists, zone = true, attested = ['frontend', 'api'], faults = [] }: { lists?: Fault; zone?: boolean; attested?: readonly ReleaseEvidence['component'][]; faults?: readonly ScriptedFault[] } = {}): Promise<Seen> {
   const w = await integrated({
     fragments: [INVENTORY_FRAGMENT, WORKER_FRAGMENT, STATE_FRAGMENT], readers: { ...READERS, ...STATE_READERS, 'pages-project': readPagesProjects }, templates: TEMPLATE_TEXTS, declaration: DECLARED,
     resources: () => [{ alias: 'db-old', kind: 'd1', account: 'main', providerId: 'd1110000-0000-4000-8000-0000000000aa' }], declaredAs: { api: 'app', web: 'site', db: 'data', 'db-old': 'data-old' },
   });
   if (lists) w.sim.fault({ match: { method: 'GET', times: 1_000 }, fault: lists });
   if (!zone) w.sim.fault({ match: { path: '/zones', times: 1_000 }, fault: { kind: 'status', status: 403 } });
+  for (const fault of faults) w.sim.fault(fault);
   // The simulator's second Pages deployment and second version are live. Somebody attests what was built for each.
   const evidence = attested.map((component): ReleaseEvidence => ({ component, deployedId: w.id(component === 'api' ? 'version' : 'pages-deployment', 2), artifactId: `sha256:${(component === 'api' ? 'a' : 'b').repeat(64)}`, revision: '2'.repeat(40), builtAt: '2026-01-01T00:00:00.000Z', apiContract: 'app.api/v1', capabilityContract: 'app.capabilities/v1' }));
   const worker = createWorkerMap({ session: w.session, worker: null, pages: null, evidence: () => evidence }), state = createStateMap({ session: w.session, worker: null, history: null, schema: null }), answers: Record<string, any> = {};
@@ -66,4 +67,18 @@ test('one replay of a release, a hidden binding, a closed zone and doubled pages
   assert.ok(!closed.edges.some((e) => e.includes('routesTo') && e.endsWith('absent')));
   assert.deepEqual([closed.nodes['api'], closed.nodes['db-old'], closed.answers['release'].data.state], ['matched', 'absent', 'compatible']);
   t.diagnostic(`provider calls: ${[whole, twice, loop, closed].map((r) => r.attempts).join(', ')}; none could write`);
+});
+
+test('a throttled inventory read waits before retrying and then completes the same release graph', { skip: missing }, async (t) => {
+  const operationId = 'inventory.read-d1/default';
+  const got = await replay({ faults: [{ match: { operationId }, fault: { kind: 'status', status: 429, retryAfterSeconds: 2 } }] });
+  const attempts = got.sim.attempts.filter((entry) => entry.operationId === operationId);
+  const responses = got.sim.journal.filter((entry) => entry.operationId === operationId && entry.type === 'response');
+  assert.deepEqual(responses.map((entry) => entry.status), [429, 200]);
+  assert.equal(attempts.length, 2);
+  const wait = attempts[1]!.at - attempts[0]!.at;
+  assert.ok(wait >= 2_000, `retried after ${wait} ms`);
+  assert.deepEqual([got.answers['d1'].status, got.nodes['db-old'], got.answers['release'].data.state], ['ok', 'absent', 'compatible']);
+  assert.ok(got.edges.includes('api binds db-old: drifted') && got.edges.includes('api binds db: undeclared'));
+  t.diagnostic(`${attempts.length} D1 attempts, retry after ${wait} simulated ms, ${got.attempts} total reads`);
 });

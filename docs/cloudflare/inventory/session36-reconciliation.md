@@ -1,0 +1,24 @@
+# Discovery and resource graph verification
+
+Model base `9118f10a849f75f15d031fad2d3a1064d8cd8256`. The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The historical issue reference is `4e14073f4b0c0be226cd02ddb2e8de7794086776`, and observed Product main is `a40697ba2f4b3dbf68554070a7067f1f6173d56f`. The Wrangler declarations, deployment scripts and migration history were inspected as Git objects. They describe intended configuration and release behavior. A live release requires observed deployment and artifact evidence. [Product release script](https://github.com/Scenographist/scenographist/blob/0c3769060f444938eb1e9a7a3e7d8a85b444665f/scripts/deployment/remote.ts)
+
+| Scope | Offline acceptance at this base | Follow-up |
+| --- | --- | --- |
+| [#85](https://github.com/Scenographist/model/issues/85) Accounts, zones and graph | Duplicated and reordered pages converge. Inaccessible, moved and absent zones have distinct outcomes for authorized callers. Unassigned resources and foreign refs stay out of results. | Review saved inspection pages after an assignment change. The actual provider's list totals and Worker pagination remain unverified. |
+| [#86](https://github.com/Scenographist/model/issues/86) Workers and Pages | Named environments keep their own bindings. Split traffic retains both versions. A paired release requires evidence about the active artifacts on both sides. | Independent review of the merged route and release evidence. Provider permission groups and build-to-version attribution remain unverified. |
+| [#87](https://github.com/Scenographist/model/issues/87) D1, R2, KV, queues and Durable Objects | The pinned 35 migrations rehearse into 51 tables. D1 schema access is gated independently from metadata. Object headers, key metadata and queue dependency projections omit contents and raw keys. | Independent review of the merged projections. Actual metadata permissions and the provider's dead-letter and public-bucket fields remain unverified. |
+| [#88](https://github.com/Scenographist/model/issues/88) Optional services | Vectorize, Workers AI, AI Gateway, Workflows and Containers have synthetic fixtures. A disabled adapter sends zero requests. A Workers AI catalogue entry is not a deployment observation. | Review pagination at entitlement expiry. Container listing remains unavailable pending a verified permission declaration. Entitlement and permission behavior on an actual account remains unverified. |
+
+The [graph contract and edge semantics](graph.md), [Worker and Pages map](worker-map.md), [state projections](state-map.md), [optional services](optional-services.md), and [capability matrix](capabilities.md) define the resource families and unknown, inaccessible and absent states. The [machine-readable matrix](../../../contracts/cloudflare/inventory/capabilities/matrix.v1.json) records per-operation support and permission proposals. Unassigned identities never enter the graph. The walk limits depth to six and visits at most 200 nodes. The existing thousand-resource test returns 1,000 assigned Workers from 2,000 fixture results in ten local pages and one provider send.
+
+## Replay
+
+Run `node bin/run-tests.mjs tests/cloudflare/inventory/replay.test.ts` on Node 22.18.0. The first replay verifies a paired Worker and Pages release, shadowed binding, inaccessible zone and duplicate pages. The whole and duplicate runs each use 25 simulator sends and produce the same graph digest. The cyclic pagination run stops at 43 sends and cannot prove a missing database is absent. The closed-zone run uses 25 sends and preserves independent release evidence. Separate replay runs confirm that either release attestation by itself preserves an unknown result. [Merged replay](https://github.com/Scenographist/model/pull/322)
+
+The additional replay makes one D1 listing return a synthetic 429 with `Retry-After: 2`. The transport sends one retry after 2,000 simulated milliseconds. With 26 total sends, the graph preserves the shadowed binding and the release pair stays compatible. Every replay asserts zero provider effects, no mutating attempts, scope isolation and redaction.
+
+The base inventory and transport run passed 233 tests across 15 files with the Product pin available. `npm run check` and `npm run --silent cli -- doctor --offline --fixture` passed. Reverting this receipt and test removes the added reconciliation evidence. [Recorded exact-main checks](https://github.com/Scenographist/model/commit/9118f10a849f75f15d031fad2d3a1064d8cd8256/checks)
+
+## Acceptance
+
+The child issues and [#64](https://github.com/Scenographist/model/issues/64) still require independent review of their exact main revisions. The real-account checklist requires separate account-owner authorization and an operator. This offline evidence carries no authority to make provider calls, enable an operation or commission a host. [Operator checklist](real-account-check.md)
