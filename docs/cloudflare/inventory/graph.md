@@ -146,7 +146,8 @@ and no effect. Nothing here ran against a real account.
 - Any change to the authority drops everything that was read. The graph is then
   built again from the declaration and the new assignment. Saved inspection pages
   expire when the assignment changes, even when its policy revision and credential
-  generation stay the same. Restoring an earlier assignment requires a fresh read.
+  generation stay the same. A call refused under withdrawn scope also expires its
+  old pages. Restoring an earlier assignment requires a fresh read.
 
 ## Examples
 

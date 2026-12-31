@@ -214,6 +214,23 @@ test('a saved inspection page ends when assignments change without a new revisio
   assert.deepEqual([loads, w.attempts.length], [2, 2]);
 });
 
+test('a saved page cannot resume after a denied request under withdrawn authority', async () => {
+  for (const revoke of [(scope: AssignedScope) => ({ ...scope, allowedOps: [] }), () => null]) {
+    const scope = scopeOf({ resources: [worker('api'), worker('jobs')] });
+    const w = world(scope);
+    w.answer = provider(['api', 'jobs']);
+    const inv = inventory(w);
+    const list = (cursor?: string) => ask(inv, 'inventory.list', { kind: 'worker', page: { limit: 1, ...(cursor ? { cursor } : {}) } });
+    const first = await list();
+    assert.ok(first.next);
+    w.scope = revoke(scope);
+    assert.equal((await list(first.next)).error?.code, 'DENIED');
+    w.scope = scope;
+    assert.equal((await list(first.next)).error?.code, 'STALE');
+    assert.equal(w.attempts.length, 1);
+  }
+});
+
 test('filters by alias, state and parent', async () => {
   const w = world(scopeOf({ resources: [worker('api'), worker('gone')] }));
   w.answer = provider(['api']);

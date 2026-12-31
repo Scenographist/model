@@ -92,6 +92,7 @@ export class GraphSession {
   readonly refOf: (key: string) => string;
   readonly #lists: Cursors<Listed>;
   #known: Known | null = null;
+  #epoch = 0;
 
   constructor(options: SessionOptions) {
     this.options = options;
@@ -108,8 +109,17 @@ export class GraphSession {
 
   #knownFor(scope: AssignedScope): Known {
     const authority = authorityOf(scope);
-    if (this.#known?.authority !== authority) this.#known = { authority, epoch: (this.#known?.epoch ?? 0) + 1, observations: [], readAt: new Map(), graph: null };
+    if (this.#known?.authority !== authority) this.#known = { authority, epoch: ++this.#epoch, observations: [], readAt: new Map(), graph: null };
     return this.#known;
+  }
+
+  /** Observing a withdrawn scope invalidates saved pages even when the call will be denied. */
+  #remember(scope: AssignedScope | null): Known | null {
+    if (scope === null) {
+      this.#known = null;
+      return null;
+    }
+    return this.#knownFor(scope);
   }
 
   graph(scope: AssignedScope): Graph {
@@ -158,8 +168,7 @@ export class GraphSession {
 
   /** Throws when the session no longer has exactly this scope. */
   check(scope: AssignedScope): void {
-    const now = currentScope(this.options);
-    if (now === null || authorityOf(now) !== authorityOf(scope)) throw new Refusal('DENIED', 'the authority changed during the request');
+    if (this.#remember(currentScope(this.options))?.authority !== authorityOf(scope)) throw new Refusal('DENIED', 'the authority changed during the request');
   }
 
   /** The same refusal for a ref that never existed and for one that belongs to somebody else. */
@@ -257,6 +266,7 @@ export class GraphSession {
       error: { code, retryable: mayPass(code, warnings) },
     });
     const scope = currentScope(this.options);
+    this.#remember(scope);
     const handler = Object.hasOwn(handlers, call.spec.tool) ? handlers[call.spec.tool] : undefined;
     if (scope === null || !handler || !scope.allowedOps.includes(operationId(call.spec))) return failed('denied', 'DENIED');
     const cancelled = (): Result => failed('unavailable', 'UNAVAILABLE', ['cancelled']);
