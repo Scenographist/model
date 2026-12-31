@@ -81,8 +81,11 @@ export class Governor {
     if (!this.#s.withdrawn.includes(p.ref)) this.#s.withdrawn.push(p.ref); this.#log('withdrawn', p.ref, ''); this.#cancel((j) => j.policyDigest === digestJson(p), 'policy withdrawn');
   }
   #cancel(which: (j: Job) => boolean, why: string): void {
-    const ids: string[] = []; this.#s.jobs = this.#s.jobs.map((j) => { if (j.state !== 'waiting' || !which(j)) return j; for (const a of this.#approvals.keys()) if (a.jobId === j.id) this.#approvals.delete(a); ids.push(j.id); return { ...j, state: 'cancelled' as const, why }; });
+    const ids: string[] = []; this.#s.jobs = this.#s.jobs.map((j) => { if (j.state !== 'waiting' || !which(j)) return j; this.#retireApprovals(j.id); ids.push(j.id); return { ...j, state: 'cancelled' as const, why }; });
     for (const id of ids) this.#log('cancelled', id, why);
+  }
+  #retireApprovals(jobId: string): void {
+    for (const approval of this.#approvals.keys()) if (approval.jobId === jobId) this.#approvals.delete(approval);
   }
   #key = (x: { tenant: string; environment: string; resourceRef: string }): string => JSON.stringify([x.tenant, x.environment, x.resourceRef]);
   #spent(tenant: string, now: number): number { return this.#s.spent.filter((x) => x.key === tenant && now - x.at < DAY).reduce((n, x) => n + x.calls, 0); }
@@ -121,9 +124,14 @@ export class Governor {
     // The same words for each reason, so that nobody learns who could.
     const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase(), listed = this.#policy(j)?.approvers.includes(person) === true;
     if (!listed || same(j.proposer, person) || (j.proposer !== 'governor' && !NAMED.test(j.proposer))) throw new Refusal('DENIED', 'this person cannot approve this job');
-    this.#log('approved', jobId, person); const a = Object.freeze({ jobId, person, expiresAt: j.expiresAt }); this.#approvals.set(a, true); return a;
+    this.#log('approved', jobId, person);
+    this.#going();
+    const a = Object.freeze({ jobId, person, expiresAt: j.expiresAt }); this.#approvals.set(a, true); return a;
   }
-  #end(j: Job, state: Job['state'], why: string | null): Job { const next = { ...j, state, why }; this.#s.jobs = this.#s.jobs.map((x) => (x.id === j.id ? next : x)); return { ...next }; }
+  #end(j: Job, state: Job['state'], why: string | null): Job {
+    this.#retireApprovals(j.id);
+    const next = { ...j, state, why }; this.#s.jobs = this.#s.jobs.map((x) => (x.id === j.id ? next : x)); return { ...next };
+  }
   #drop(j: Job, why: string): Job { const out = this.#end(j, 'cancelled', why); this.#log('cancelled', j.id, why); return out; }
   #failed(j: Job): void { const k = this.#key(j), t = this.#s.tracks[k]; this.#s.tracks[k] = { failedInARow: (t?.failedInARow ?? 0) + 1, lastAttemptAt: t?.lastAttemptAt ?? this.#o.now() }; }
 

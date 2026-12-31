@@ -7,8 +7,8 @@ import { decide, evaluate, Governor, shadowMonth, SimulatedInventory, unauthoriz
 const T0 = Date.parse('2026-01-01T00:00:00Z'), MIN = 60_000, HOUR = 60 * MIN, code = (c: string) => (e: unknown) => (e as { code?: string }).code === c, read = (f: string) => JSON.parse(readFileSync(`contracts/cloudflare/governance/shadow/${f}`, 'utf8'));
 const POLICY: Policy = { ref: 'policy-1', tenant: 'aurora', environment: 'development', mode: 'restricted', owner: 'person:owner', approvers: ['person:owner', 'person:second'], optIn: { person: 'person:owner', at: T0 }, startsAt: T0, expiresAt: T0 + 720 * HOUR, staleAfterMs: 6 * HOUR, cooldownMs: 30 * MIN, maxAttempts: 3, callsPerRefresh: 10, dailyCalls: 200 };
 const REFS = ['worker-api', 'd1-main', 'kv-flags'];
-function setup(over: Partial<Policy> = {}, more: { queueLimit?: number } = {}) {
-  let now = T0, broken = false, n = 0; const audit: AuditEntry[] = [], clock = () => now, inventory = new SimulatedInventory(REFS, clock), options = { inventory, now: clock, audit: { append: (e: AuditEntry) => { if (broken) throw new Error('disk'); audit.push(e); }, last: () => audit.at(-1) ?? null }, ...more };
+function setup(over: Partial<Policy> = {}, { onAudit, ...more }: { queueLimit?: number; onAudit?: (entry: AuditEntry) => void } = {}) {
+  let now = T0, broken = false, n = 0; const audit: AuditEntry[] = [], clock = () => now, inventory = new SimulatedInventory(REFS, clock), options = { inventory, now: clock, audit: { append: (e: AuditEntry) => { if (broken) throw new Error('disk'); audit.push(e); onAudit?.(e); }, last: () => audit.at(-1) ?? null }, ...more };
   const g = new Governor(options); g.install({ ...POLICY, ...over }); now += 7 * HOUR;
   const signal = (o: Partial<Signal> = {}): Signal => ({ ref: `signal-${++n}`, tenant: 'aurora', environment: 'development', kind: 'inventory-stale', resourceRef: 'worker-api', at: now, ageMs: 7 * HOUR, ...o });
   return { g, inventory, audit, options, signal, now: clock, wait: (ms: number) => { now += ms; }, breakAudit: () => { broken = true; }, job: (o?: Partial<Signal>, gov = g) => gov.tick([signal(o)])[0]!.jobId! };
@@ -50,6 +50,37 @@ test('modes: who may run what', async () => {
   // Too late: the job has expired, and so has the approval for it.
   const late = s.g.approve(other, 'person:owner'); s.wait(15 * MIN); assert.equal((await s.g.run(other, late)).why, 'expired'); assert.throws(() => s.g.approve(other, 'person:owner'), code('DENIED')); assert.deepEqual(s.inventory.stored, ['worker-api']);
   const r = setup(); assert.equal((await r.g.run(r.job())).state, 'done');
+});
+
+test('the stop receipt revokes only approvals still attached to waiting jobs', async () => {
+  const x = setup({ mode: 'supervised' });
+  const done = x.job(), expired = x.job({ resourceRef: 'd1-main' });
+  const approved = x.g.approve(done, 'person:owner');
+  x.g.approve(done, 'person:second');
+  const tooLate = x.g.approve(expired, 'person:owner');
+  assert.equal((await x.g.run(done, approved)).state, 'done');
+  x.wait(14 * MIN);
+  const waiting = x.job({ resourceRef: 'kv-flags' });
+  x.g.approve(waiting, 'person:owner');
+  x.wait(MIN);
+  assert.equal((await x.g.run(expired, tooLate)).why, 'expired');
+  const receipt = x.g.stop('person:owner', 'emergency');
+  assert.deepEqual([receipt.jobsCancelled, receipt.approvalsRevoked], [[waiting], 1]);
+  assert.deepEqual(x.inventory.stored, ['worker-api']);
+});
+
+test('a stop during the approval audit leaves no usable approval', async () => {
+  let governor: Governor;
+  const x = setup({ mode: 'supervised' }, { onAudit: (entry) => {
+    if (entry.what === 'approved') governor.stop('person:owner', 'emergency');
+  } });
+  governor = x.g;
+  const waiting = x.job();
+  assert.throws(() => x.g.approve(waiting, 'person:owner'), code('STOPPED'));
+  assert.deepEqual(x.g.stopped?.jobsCancelled, [waiting]);
+  assert.equal(x.audit.at(-1)?.what, 'stopped');
+  await assert.rejects(x.g.run(waiting), code('STOPPED'));
+  assert.deepEqual(x.inventory.stored, []);
 });
 
 test('nothing real can be connected', () => {
