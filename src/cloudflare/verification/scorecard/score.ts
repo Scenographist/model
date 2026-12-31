@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { digestJson, GIT_SHA, HEX64 } from '../../../core/digest.ts';
 import { Refusal } from '../../../core/refusal.ts';
+import { show } from '../../signals/usage/amount.ts';
 import { CRITICAL, EVIDENCE, PHASES, type CaseResult, type Dataset, type Gate, type GateResult, type Manifest, type Metric, type Outcome, type Phase, type Run, type Scorecard, type Thresholds } from './contract.ts';
 
 export const runRef = (r: Run): string => `run_${digestJson(r)}`;
@@ -97,6 +98,11 @@ function streak(times: readonly number[], day: number): number {
 export const percentile = (values: readonly number[], p: number): number | null => (values.length ? [...values].sort((a, b) => a - b)[Math.ceil((p / 100) * values.length) - 1]! : null);
 const micro = (s: string): bigint => { const [a, b = ''] = s.split('.'); return BigInt(a!) * 1_000_000n + BigInt(b.padEnd(6, '0')); };
 const ratio = (a: number, b: number) => (b ? (a / b).toFixed(4) : null);
+/** Round the cost per completed result to the nearest microdollar, with ties rounded up. */
+const costPerResult = (total: bigint, completed: number): string => {
+  const count = BigInt(completed);
+  return show((total + count / 2n) / count, 6);
+};
 
 export interface ScoreInput { readonly phase: Phase; readonly runRefs: readonly string[]; readonly manifestRef: string; readonly thresholdVersion: string }
 export interface ScoreStore { readonly runs: ReadonlyMap<string, Run>; readonly manifests: ReadonlyMap<string, Manifest>; /** Earlier scorecards by digest. A receipt of the phase before must lead to one. */ readonly scorecards?: ReadonlyMap<string, Scorecard> }
@@ -157,7 +163,7 @@ export function score(input: ScoreInput, store: ScoreStore, now: number): Scorec
     { id: 'calls-per-completed', value: uncalled ? null : ratio(cases.reduce((s, c) => s + (c.calls ?? 0), 0), completed.length), unknown: uncalled },
     { id: 'latency-p50', value: untimed ? null : number(percentile(latencies, 50)), unknown: untimed }, { id: 'latency-p95', value: untimed ? null : number(percentile(latencies, 95)), unknown: untimed },
     // One unknown cost makes the average unknown. The failed work is part of the price.
-    { id: 'cost-per-verified', value: completed.length && !unknown ? (Number(sum) / 1e6 / completed.length).toFixed(6) : null, unknown },
+    { id: 'cost-per-verified', value: completed.length && !unknown ? costPerResult(sum, completed.length) : null, unknown },
     { id: 'recovery-p95', value: number(percentile(drills.map((c) => c.recoverySeconds), 95)), unknown: 0 }, { id: 'remediation-rate', value: ratio(drills.filter((c) => c.remediated).length, drills.length), unknown: 0 },
     { id: 'recovery-rate', value: ratio([...drills, ...deploys].filter((c) => c.recovered).length, drills.length + deploys.length), unknown: 0 }, { id: 'deployment-rate', value: ratio(deploys.filter((c) => c.deployed && c.probed).length, deploys.length), unknown: 0 },
   ];

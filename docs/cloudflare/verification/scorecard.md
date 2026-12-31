@@ -36,6 +36,7 @@ Also needed: a reviewed receipt of the phase before, an independent sign-off, a 
 - A frozen task without a result counts as wrong. Giving up counts as wrong, also on a clean security case.
 - Real and simulated cases are never added together to fill a sample.
 - An unknown cost makes the average unknown. It is not zero. Failed work is part of the price. The same holds for calls and latency: `null` is unknown, and it blocks where the phase has to record them. Calls that nobody counted also block the budget.
+- Cost per verified result divides the exact total by the number of completed cases, then rounds to the nearest microdollar. Half a microdollar rounds up.
 - A gap of more than two days between decisions starts the 30 days again.
 - Every run in the manifest must be given. A dataset may be run once, and every frozen evaluation dataset must be run.
 - A run that is left out of a gate is listed. When it fails that gate, the phase is blocked. A sandbox, shadow or production run without an authorization always blocks.
