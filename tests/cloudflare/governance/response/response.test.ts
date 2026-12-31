@@ -120,6 +120,42 @@ test('publishing needs a permission that the workflow cannot make, and never dou
   assert.equal(z.github.items.every((i) => i.title.includes(p3.marker)), true);
 });
 
+test('a remembered GitHub number is not proof of the current packet', async () => {
+  const x = setup(scenario('bad release')), incident = x.response.investigate(x.input());
+  const original = x.response.propose(incident.id).packet;
+  assert.equal((await x.publish(original)).upToDate, true);
+  x.wait(61);
+  x.response.investigate(x.input());
+  const updated = x.response.propose(incident.id).packet;
+  assert.equal(updated.marker, original.marker);
+  assert.notEqual(updated.digest, original.digest);
+
+  x.github.hidden = new Set([1, 2]);
+  assert.deepEqual(await x.publish(updated), { issue: 1, pull: 2, created: 0, upToDate: false });
+  assert.equal(x.desk.shown(updated), null);
+
+  x.github.hidden.clear();
+  x.github.items[0]!.body = `The plan under review is ${updated.planRef}.`;
+  x.github.items[1]!.body = `The plan under review is ${updated.planRef}.`;
+  assert.equal((await x.publish(updated)).upToDate, false);
+  assert.equal(x.desk.shown(updated), null);
+});
+
+test('distinct packets for the same incident do not share an in-flight publication', async () => {
+  const x = setup(scenario('bad release')), incident = x.response.investigate(x.input());
+  const original = x.response.propose(incident.id).packet;
+  x.wait(61);
+  x.response.investigate(x.input());
+  const updated = x.response.propose(incident.id).packet;
+  assert.equal(updated.marker, original.marker);
+  assert.notEqual(updated.digest, original.digest);
+
+  const first = x.publish(original);
+  await assert.rejects(x.publish(updated), code('BUSY'));
+  assert.equal((await first).upToDate, true);
+  assert.deepEqual(await x.publish(updated), { issue: 1, pull: 2, created: 0, upToDate: false });
+});
+
 test('cost and traffic changes are listed, and a missing source lowers the confidence', () => {
   const s = scenario('traffic surge'), a = setup(s), i = a.response.investigate(a.input()); assert.deepEqual(i.deltas['cost'], { value: 40, baseline: 10, ref: 'cost-1' }); assert.equal(i.sustained, true);
   const b = setup({ ...scenario('bad release'), unavailable: ['logs'] }), j = b.response.investigate(b.input()); assert.equal(j.hypotheses[0]!.confidence, 'medium'); assert.deepEqual(j.missing, ['logs']);

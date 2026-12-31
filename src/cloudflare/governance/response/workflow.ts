@@ -21,7 +21,7 @@ export interface Sent { readonly key: string; readonly state: 'open' | 'made' | 
 export interface DeskMemory { readonly sent: readonly Sent[]; readonly shown: readonly { readonly digest: string; readonly published: Published }[]; note(sent: Sent): Promise<void>; /** Null when it is not shown any more. */ show(digest: string, marker: string, published: Published | null): Promise<void> }
 /** Kept outside the workflow, by the host. The workflow can check a permission and cannot make one. */
 export class PublishingDesk {
-  #github: GitHubPort; #given = new WeakSet<object>(); #busy = new Map<string, Promise<Published>>(); #made = new Map<string, number>(); #open = new Set<string>(); #shown = new Map<string, Published>(); #memory: DeskMemory | null;
+  #github: GitHubPort; #given = new WeakSet<object>(); #busy = new Map<string, { readonly digest: string; readonly work: Promise<Published> }>(); #made = new Map<string, number>(); #open = new Set<string>(); #shown = new Map<string, Published>(); #memory: DeskMemory | null;
   /** Without a memory a restart forgets which item may be on its way. */
   constructor(github: GitHubPort, memory: DeskMemory | null = null) {
     this.#github = github; this.#memory = memory;
@@ -45,20 +45,29 @@ export class PublishingDesk {
   publish(p: Packet, permission: unknown, now: number): Promise<Published> {
     const { digest, ...rest } = p, ok = typeof permission === 'object' && permission !== null && this.#given.has(permission) ? permission as Permission : null;
     if (!ok || ok.digest !== digest || digestJson(rest) !== digest || ok.expiresAt <= now) return Promise.reject(new Refusal('DENIED', 'there is no valid permission for this packet'));
-    const running = this.#busy.get(p.marker); if (running) return running;
-    const work = this.#publish(p).finally(() => this.#busy.delete(p.marker)); this.#busy.set(p.marker, work); return work;
+    const running = this.#busy.get(p.marker);
+    if (running) return running.digest === digest ? running.work : Promise.reject(new Refusal('BUSY', 'another packet for this incident is being published'));
+    const work = this.#publish(p).finally(() => this.#busy.delete(p.marker)); this.#busy.set(p.marker, { digest, work }); return work;
   }
   /** Where this exact packet can be read, or null. An issue that shows an earlier plan does not count. */
   shown(p: Packet): Published | null { return this.#shown.get(p.digest) ?? null; }
   async #publish(p: Packet): Promise<Published> {
     let created = 0, upToDate = true;
-    const find = async (kind: 'issue' | 'pull') => {
+    const find = async (kind: 'issue' | 'pull', body: string) => {
       const key = `${kind} ${p.marker}`, there = (await this.#github.search(p.marker)).filter((x) => x.kind === kind && x.marker === p.marker).sort((a, b) => a.number - b.number)[0];
-      if (there) { await this.#memory?.note({ key, state: 'made', number: there.number }); this.#open.delete(key); this.#made.set(key, there.number); if (!there.body.includes(p.planRef)) upToDate = false; }
-      return there?.number ?? this.#made.get(key) ?? null;
+      if (there) {
+        await this.#memory?.note({ key, state: 'made', number: there.number });
+        this.#open.delete(key);
+        this.#made.set(key, there.number);
+        upToDate &&= there.body === body;
+        return there.number;
+      }
+      const remembered = this.#made.get(key) ?? null;
+      if (remembered !== null) upToDate = false;
+      return remembered;
     };
-    const ensure = async (kind: 'issue' | 'pull', make: () => Promise<number>): Promise<number> => {
-      const key = `${kind} ${p.marker}`, there = await find(kind); if (there !== null) return there;
+    const ensure = async (kind: 'issue' | 'pull', body: string, make: () => Promise<number>): Promise<number> => {
+      const key = `${kind} ${p.marker}`, there = await find(kind, body); if (there !== null) return there;
       if (this.#open.has(key)) throw new Refusal('UNKNOWN', 'an earlier answer was lost and GitHub shows nothing; a person has to look and say that it is absent');
       // Stored first. A process that dies from here on leaves a question for a person, and no second issue.
       await this.#memory?.note({ key, state: 'open', number: null });
@@ -66,16 +75,18 @@ export class PublishingDesk {
       let n: number | null = null;
       try { n = await make(); created++; } catch { /* the answer was lost, or it was refused */ }
       if (n !== null) { await this.#memory?.note({ key, state: 'made', number: n }); this.#made.set(key, n); this.#open.delete(key); return n; }
-      const after = await find(kind); if (after !== null) return after;
+      const after = await find(kind, body); if (after !== null) return after;
       throw new Refusal('UNKNOWN', 'GitHub gave no answer and shows nothing yet; look again before sending');
     };
-    const issue = await ensure('issue', () => this.#github.createIssue(p.issue, p.marker)), pull = p.draftPr ? await ensure('pull', () => this.#github.createDraft(p.draftPr!, p.marker)) : null;
+    const issue = await ensure('issue', p.issue.body, () => this.#github.createIssue(p.issue, p.marker));
+    const draft = p.draftPr;
+    const pull = draft ? await ensure('pull', draft.body, () => this.#github.createDraft(draft, p.marker)) : null;
     const out = { issue, pull, created, upToDate };
     if (upToDate) { await this.#memory?.show(p.digest, p.marker, out); this.#shown.set(p.digest, out); } else { this.#shown.delete(p.digest); await this.#memory?.show(p.digest, p.marker, null); }
     return out;
   }
 }
-/** `upToDate` is false when an issue or pull request was there already and shows an earlier plan. */
+/** `upToDate` is false when a previously created item could not be read back with the expected body. */
 export interface Published { readonly issue: number; readonly pull: number | null; readonly created: number; readonly upToDate: boolean }
 export interface Permission { readonly digest: string; readonly person: string; readonly expiresAt: number }
 
