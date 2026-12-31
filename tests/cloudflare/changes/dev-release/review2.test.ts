@@ -26,6 +26,33 @@ const upload = (w: ReleaseWorld, text: string, commit: string): string => w.lab.
 
 const newestId = async (w: ReleaseWorld): Promise<string> => w.lab.effects.filter((e) => e.what === 'upload').at(-1)?.id ?? '';
 
+test('a matching traffic projection with uncertain artifact evidence cannot verify the release', async () => {
+  const w = new ReleaseWorld();
+  const ref = await until(w, w.input(), 'traffic-deployed');
+  const version = w.lab.version(w.lab.traffic[0]!.version_id);
+  assert.ok(version);
+  const label = version.annotations['workers/message'];
+  const contradict = () => Object.assign(version.annotations, { 'workers/message': `artifact=${'f'.repeat(64)}` });
+  const restore = () => Object.assign(version.annotations, { 'workers/message': label });
+
+  const digest = (await w.adapter.read(TARGETS.deployment, 'worker.deployment')).digest;
+  contradict();
+  const uncertain = await w.adapter.read(TARGETS.deployment, 'worker.deployment');
+  assert.deepEqual([uncertain.digest, uncertain.unknownFields], [digest, ['/artifactDigest']]);
+  assert.equal(await next(w, ref), 'DEPLOYMENT_UNKNOWN');
+  assert.deepEqual([(await get(w, ref)).phase, (await get(w, ref)).receipt], ['traffic-deployed', null]);
+
+  restore();
+  assert.equal(await next(w, ref), 'SERVING');
+  contradict();
+  assert.equal(await next(w, ref), 'DEPLOYMENT_UNKNOWN');
+  assert.deepEqual([(await get(w, ref)).phase, (await get(w, ref)).receipt], ['deployment-observed', null]);
+
+  restore();
+  assert.equal(await next(w, ref), 'VERIFIED');
+  assert.deepEqual([w.lab.count('upload'), w.lab.count('traffic')], [1, 1]);
+});
+
 test('1. another release waits until a lost traffic change can no longer land', async () => {
   const w = new ReleaseWorld();
   const one = await until(w, w.input(), 'version-verified');

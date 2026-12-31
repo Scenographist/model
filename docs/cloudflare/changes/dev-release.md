@@ -123,6 +123,7 @@ and sends nothing.
 | `BUILD_OTHER_COMMANDS` | The run did not use the approved commands | Find out who changed the trigger |
 | `VERSION_MISMATCH` | `fields` names what differs | Nothing serves it. A changed artifact means the build is not reproducible |
 | `UNDECLARED_TRAFFIC_CHANGE`, `OTHER_RELEASE`, `SUPERSEDED` | Someone or something else moved traffic | Stop and find out who. Prepare a new release from what serves now |
+| `DEPLOYMENT_UNKNOWN` | Traffic or artifact evidence is incomplete, inaccessible or uncertain | Wait for a complete read. The release carries no health receipt and is held if the observation window ends |
 | `OUTCOME_UNKNOWN` and `held` | A change was sent, and nobody knows if it landed | Keep looking. The target stays reserved |
 | `UNHEALTHY`, `RELEASE_PAIR_INCOMPATIBLE` | The version serves, and it is not good | Going back is its own approved plan (#99) |
 | `SERVING_VERSION_UNKNOWN` | What serves now has no known source, or a binding this code cannot read | Deploy a known version by hand first |

@@ -353,7 +353,7 @@ export async function advance(releaseRef: string, approval: Approval | null, por
 /** Whether what a step would do is there already. */
 async function alreadyDone(r: Release, write: NonNullable<ReturnType<typeof nextWrite>>, ports: ReleasePorts): Promise<{ code: string; change: Partial<Release> } | null> {
   if (write.step === 'build') return await ports.adapter.builds(r.packet.targets.version, r.packet.identity.commit) >= Number(write.value['run']) ? { code: 'ALREADY_STARTED', change: {} } : null;
-  if (write.step === 'traffic') return await servesOurs(r, ports) ? { code: 'ALREADY_SERVING', change: {} } : null;
+  if (write.step === 'traffic') return (await servingDeployment(r, ports)).state === 'observed' ? { code: 'ALREADY_SERVING', change: {} } : null;
   const there = await ports.adapter.find(write.target, (v) => isOurs(v, write.value));
   return there ? { code: 'ALREADY_UPLOADED', change: { versionRef: there.versionRef } } : null;
 }
@@ -423,7 +423,9 @@ async function look(r: Release, ports: ReleasePorts, { fail, wait, forward }: Mo
       return live.digest === p.before.deploymentDigest ? forward('version-verified', 'STAGED') : fail('UNDECLARED_TRAFFIC_CHANGE');
     }
     case 'traffic-deployed': {
-      if (!await servesOurs(r, ports)) return fail('SUPERSEDED');
+      const live = await servingDeployment(r, ports);
+      if (live.state === 'unknown') return wait('DEPLOYMENT_UNKNOWN', LIMITS.observeMs);
+      if (live.state === 'other') return fail('SUPERSEDED');
       const probe = await ports.health.probe(r);
       return probe.servingVersionRef === r.versionRef ? forward('deployment-observed', 'SERVING') : wait('OLD_VERSION_ANSWERS', LIMITS.observeMs);
     }
@@ -436,11 +438,12 @@ async function look(r: Release, ports: ReleasePorts, { fail, wait, forward }: Mo
       if (verdict === 'failed') return fail('UNHEALTHY', probe.receipt.code ? [probe.receipt.code] : []);
       if (probe.api.revision !== p.identity.commit || probe.frontend.revision !== p.identity.commit || probe.servingVersionRef !== r.versionRef) return wait('OLD_VERSION_ANSWERS', LIMITS.healthMs);
       if (verdict !== 'verified' || pair.state !== 'compatible') return wait('HEALTH_UNKNOWN', LIMITS.healthMs);
-      const live = await servesOurs(r, ports);
-      if (!live) return fail('SUPERSEDED');
+      const live = await servingDeployment(r, ports);
+      if (live.state === 'unknown') return wait('DEPLOYMENT_UNKNOWN', LIMITS.healthMs);
+      if (live.state === 'other') return fail('SUPERSEDED');
       const body = {
         schema: RECEIPT_SCHEMA_ID, evidence: 'simulated', releaseRef: r.ref, packetDigest: r.packetDigest, recipe: p.recipe, environment: p.environment, worker: p.worker, sourceCommit: String(wanted['sourceCommit']), artifactDigest: String(wanted['artifactDigest']),
-        versionRef: r.versionRef ?? '', deploymentDigest: live, identityDigest: p.identity.digest, healthDigest: probe.receipt.digest, productEvidence: { identity: simulatedEvidence(p.identity), health: simulatedEvidence(probe.receipt) },
+        versionRef: r.versionRef ?? '', deploymentDigest: live.digest, identityDigest: p.identity.digest, healthDigest: probe.receipt.digest, productEvidence: { identity: simulatedEvidence(p.identity), health: simulatedEvidence(probe.receipt) },
         entries: r.steps.flatMap((s) => (s.entryRef && s.outcome === 'succeeded' ? [s.entryRef] : [])), preparedAt: r.history[0]?.at ?? '', healthyAt: iso(ports.clock.now()),
       } as const;
       return forward('healthy', 'VERIFIED', { receipt: { ...body, digest: digestJson(body) } });
@@ -448,11 +451,14 @@ async function look(r: Release, ports: ReleasePorts, { fail, wait, forward }: Mo
     default: return fail('RELEASE_INVALID');
   }
 }
-/** The digest of the live deployment when all traffic goes to this release. */
-async function servesOurs(r: Release, ports: ReleasePorts): Promise<string | null> {
+type ServingDeployment = { readonly state: 'unknown' } | { readonly state: 'other' } | { readonly state: 'observed'; readonly digest: string };
+
+/** Prove which deployment is serving before accepting traffic or health evidence. */
+async function servingDeployment(r: Release, ports: ReleasePorts): Promise<ServingDeployment> {
   const live = await ports.adapter.read(r.packet.targets.deployment, 'worker.deployment');
+  if (!live.complete || live.state === 'inaccessible' || live.unknownFields.length) return { state: 'unknown' };
   const ours: Value = { worker: r.packet.worker, versions: [{ versionRef: r.versionRef, percentage: 100 }], artifactDigest: r.packet.wanted.version['artifactDigest'] };
-  return live.digest === stateDigest('worker.deployment', ours) ? live.digest : null;
+  return live.state === 'present' && live.digest === stateDigest('worker.deployment', ours) ? { state: 'observed', digest: live.digest } : { state: 'other' };
 }
 
 /** For people who read a stored receipt later. */
