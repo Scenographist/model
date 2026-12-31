@@ -7,7 +7,8 @@ import { installNetworkGuard } from '../../src/net/guard.ts';
 import { listen } from '../../src/service/server.ts';
 import { needsProduct, product } from '../product/support.ts';
 import { sha256 } from '../../src/core/digest.ts';
-import { readRequest, readResponse } from '../../src/service/contract.ts';
+import { HEADERS, readRequest, readResponse } from '../../src/service/contract.ts';
+import { StatementFixture, verifiedUsage, type Exchange } from '../commercial/usage-fixture.ts';
 import { CLIENT, clientModules, installed, NOT_INSTALLED } from './client-modules.ts';
 import { cases, KEY, setup } from './support.ts';
 
@@ -27,10 +28,13 @@ async function connect(t: TestContext, respond: Parameters<typeof setup>[0], ove
   const s = await setup(respond, { now: Date.now(), ...(over.epoch && { epoch: over.epoch }) });
   const server = await listen(s.service, 'http://127.0.0.1:0');
   t.after(() => server.close());
-  const seen: string[] = [], wire: { asked: string; answered: string }[] = [], { change, wallMs, epoch: _, ...more } = over;
+  const seen: string[] = [], wire: Exchange[] = [], { change, wallMs, epoch: _, ...more } = over;
   const service: Service = {
     keyId: 'k1', key: KEY, model: base.model, accepts: 'fixture', budget: { maxInputTokens: 8000, maxOutputTokens: 512, maxWallMs: wallMs ?? 10_000, maxMemoryBytes: 8192 },
-    fetch: async (r) => { const url = new URL(r.url); seen.push(url.pathname); const asked = await r.clone().text(), out = await fetch(new Request(`${server.endpoint}${url.pathname}`, r)); wire.push({ asked, answered: await out.clone().text() }); return change ? change(out) : out; }, ...more,
+    fetch: async (r) => { const url = new URL(r.url); seen.push(url.pathname); const asked = await r.clone().text(), out = await fetch(new Request(`${server.endpoint}${url.pathname}`, r)); wire.push({ asked, answered: await out.clone().text(), requestEnvelope: {
+      keyId: r.headers.get(HEADERS.keyId) ?? '', timestampMs: r.headers.get(HEADERS.timestampMs) ?? '',
+      nonce: r.headers.get(HEADERS.nonce) ?? '', signature: r.headers.get(HEADERS.signature) ?? '',
+    }, responseSignature: out.headers.get(HEADERS.signature) ?? '' }); return change ? change(out) : out; }, ...more,
   };
   const run = (signal?: AbortSignal) => ({ userId: 'user-1', projectId: 'project-1', sceneId: scene.sceneId, baseRevision: scene.revision, ...(signal && { signal }) });
   const command = (signal?: AbortSignal) => firstPartyCommandModel(service)({}, { instruction: 'lower the ring truss by 1.5 m', mentions: [], scene, tools: [] }, run(signal));
@@ -96,4 +100,32 @@ test('a permission that ends during the run gives the product nothing, and the n
   assert.deepEqual([r.status, r.output, r.error?.code], ['failed', null, 'ADMISSION_STALE']);
   await assert.rejects(c.command(), status(503));
   assert.equal(c.s.prompts.length, 1);
+});
+
+
+test('the verified usage handoff can observe both consumers without turning fixture output into a debit', needsClient, async (t) => {
+  const table = { header: { period: '', mood: '', palette: [], performerCount: 0 }, rows: [], missing: [] };
+  const command = await connect(t, () => JSON.stringify({ answer: CALLS }));
+  const breakdown = await connect(t, () => JSON.stringify(table));
+  assert.deepEqual(await command.command(), CALLS);
+  assert.deepEqual(await breakdown.breakdown({}, { projectId: 'project-1', brief: 'A quiet gallery.', discipline: 'exhibition', fixedDimensions: [] },
+    { accountId: 'user-1', images: [] }), table);
+  const statements = new StatementFixture();
+  const tariff = { version: 'fixture-only', approved: true, inputCredit: 1, outputCredit: 1 };
+  for (const [operation, connected] of [['command', command], ['breakdown', breakdown]] as const) {
+    const exchange = connected.wire.find(x => x.asked.includes('"kind":"request"'))!;
+    const receipt = verifiedUsage(exchange, { keyId: 'k1', key: KEY });
+    assert.ok(receipt);
+    assert.deepEqual([receipt.account, receipt.project, receipt.evidence, receipt.status],
+      ['user-1', 'project-1', 'fixture', 'completed']);
+    assert.ok(receipt.measured.inputTokens > 0 && receipt.measured.outputTokens > 0);
+    const { account, project, requestId, requestSha256, model, profile, context } = receipt;
+    const reservation = { operation, attempt: 'first', account, project, requestId, requestSha256, model, profile, context,
+      price: tariff, ceiling: 8192, permissionEpoch: 1, purpose: 'customer-simulation' } as const;
+    assert.deepEqual(statements.settle(reservation, receipt, tariff, 1), { kind: 'unbilled', reason: 'fixture' });
+    const tampered = { ...exchange, answered: exchange.answered.replace(/"inputTokens":(\d+)/, (_, n) => `"inputTokens":${Number(n) + 1}`) };
+    assert.notEqual(tampered.answered, exchange.answered);
+    assert.equal(verifiedUsage(tampered, { keyId: 'k1', key: KEY }), null);
+  }
+  assert.deepEqual(statements.snapshot(), []);
 });
