@@ -120,7 +120,7 @@ test('the verified usage handoff can observe both consumers without turning fixt
       ['user-1', 'project-1', 'fixture', 'completed']);
     assert.ok(receipt.measured.inputTokens > 0 && receipt.measured.outputTokens > 0);
     const { account, project, requestId, requestSha256, model, profile, context } = receipt;
-    const reservation = { operation, attempt: 'first', account, project, requestId, requestSha256, model, profile, context,
+    const reservation = { operation, attempt: 'first', reservationId: `reserved-${operation}`, account, project, requestId, requestSha256, model, profile, context,
       price: tariff, ceiling: 8192, permissionEpoch: 1, purpose: 'customer-simulation' } as const;
     assert.deepEqual(statements.settle(reservation, receipt, tariff, 1), { kind: 'unbilled', reason: 'fixture' });
     const tampered = { ...exchange, answered: exchange.answered.replace(/"inputTokens":(\d+)/, (_, n) => `"inputTokens":${Number(n) + 1}`) };

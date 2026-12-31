@@ -22,7 +22,8 @@ function scenario(patch: Partial<ServiceResponse> = {}): Exchange {
     responseSignature: sign(KEY, "response", path, envelope, answered) };
 }
 const reserved: Reservation = {
-  operation: "fixture-operation", attempt: "fixture-attempt", account: q.caller.accountId, project: q.caller.projectId,
+  operation: "fixture-operation", attempt: "fixture-attempt", reservationId: "fixture-reservation",
+  account: q.caller.accountId, project: q.caller.projectId,
   requestId: q.requestId, requestSha256: source.requestSha256, model: q.model, profile: source.evidence.profileSha256,
   context: source.evidence.contextSha256, price: tariff, ceiling: 100, permissionEpoch: 5, purpose: "customer-simulation",
 };
@@ -43,6 +44,8 @@ test("a synthetic tariff settles one exact receipt, once, through restart and du
   const changed = verifiedUsage(scenario({ usage: { ...source.usage, inputTokens: 8, outputTokens: 3 } }), authority);
   assert.ok(changed);
   assert.deepEqual(resumed.settle(reserved, changed, tariff, 5), { kind: "held", reason: "conflict" });
+  assert.deepEqual(resumed.settle({ ...reserved, reservationId: "different-reservation" }, receipt, tariff, 5),
+    { kind: "held", reason: "conflict" });
   assert.equal(resumed.snapshot().length, 1);
 });
 
@@ -77,4 +80,26 @@ test("fixture, unpaid shadow and partial cancellation consume no customer credit
   assert.deepEqual(statement.settle(reserved, fixtureKind, tariff, 5), { kind: "unbilled", reason: "fixture" });
   assert.deepEqual(statement.settle(reserved, partial, tariff, 5), { kind: "unbilled", reason: "unfinished" });
   assert.deepEqual(statement.snapshot(), []);
+});
+
+test("queued missing evidence recovers once and preserves measured zero", (t) => {
+  const operation = { ...reserved, operation: "queued-operation", reservationId: "queued-reservation" };
+  const signed = scenario({ usage: { ...source.usage, inputTokens: 0, outputTokens: 0 } });
+  const a = new StatementFixture();
+  assert.deepEqual(a.settle(operation, null, tariff, 5), { kind: "held", reason: "missing" });
+  const resumed = new StatementFixture(a.snapshot());
+  const samples: number[] = [];
+  for (let i = 0; i < 101; i++) {
+    const started = performance.now();
+    const receipt = verifiedUsage(signed, authority);
+    assert.ok(receipt);
+    const result = resumed.settle(operation, receipt, tariff, 5);
+    samples.push(performance.now() - started);
+    assert.equal(result.kind, i === 0 ? "settled" : "replayed");
+    assert.ok("line" in result);
+    assert.equal(result.line.credits, 0);
+  }
+  assert.equal(resumed.snapshot().length, 1);
+  samples.sort((a, b) => a - b);
+  t.diagnostic(JSON.stringify({ queued: 1, recovered: 1, duplicates: 100, discrepancies: 0, p95Ms: samples[95] }));
 });

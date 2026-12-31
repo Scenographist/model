@@ -58,6 +58,7 @@ export interface Tariff {
 export interface Reservation {
   readonly operation: string;
   readonly attempt: string;
+  readonly reservationId: string;
   readonly account: string;
   readonly project: string | null;
   readonly requestId: string;
@@ -87,6 +88,7 @@ type Outcome =
 
 interface Committed {
   readonly attempt: string;
+  readonly reservationId: string;
   readonly requestId: string;
   readonly reply: string;
   readonly line: Statement;
@@ -96,11 +98,13 @@ interface Committed {
 export class StatementFixture {
   readonly #rows: Map<string, Committed>;
   readonly #requestIds: Map<string, string>;
+  readonly #reservationIds: Map<string, string>;
 
   constructor(snapshot: readonly (readonly [string, Committed])[] = []) {
     const copy = structuredClone(snapshot);
     this.#rows = new Map(copy);
     this.#requestIds = new Map(copy.map(([operation, row]) => [row.requestId, operation]));
+    this.#reservationIds = new Map(copy.map(([operation, row]) => [row.reservationId, operation]));
   }
 
   snapshot(): readonly (readonly [string, Committed])[] {
@@ -109,7 +113,7 @@ export class StatementFixture {
 
   settle(reserved: Reservation, receipt: Usage | null, tariff: Tariff, permissionEpoch: number): Outcome {
     if (!receipt) return { kind: "held", reason: "missing" };
-    if (reserved.account !== receipt.account || reserved.project !== receipt.project
+    if (!reserved.operation || !reserved.attempt || !reserved.reservationId || reserved.account !== receipt.account || reserved.project !== receipt.project
       || reserved.requestId !== receipt.requestId || reserved.requestSha256 !== receipt.requestSha256
       || reserved.model.id !== receipt.model.id || reserved.model.revision !== receipt.model.revision
       || reserved.profile !== receipt.profile || reserved.context.length !== receipt.context.length
@@ -123,16 +127,19 @@ export class StatementFixture {
     if (receipt.evidence === "fixture") return { kind: "unbilled", reason: "fixture" };
     if (receipt.status !== "completed") return { kind: "unbilled", reason: "unfinished" };
     const prior = this.#rows.get(reserved.operation);
-    if (prior) return prior.attempt === reserved.attempt && prior.requestId === receipt.requestId && prior.reply === receipt.replySha256
+    if (prior) return prior.attempt === reserved.attempt && prior.reservationId === reserved.reservationId
+      && prior.requestId === receipt.requestId && prior.reply === receipt.replySha256
       ? { kind: "replayed", line: { ...prior.line } } : { kind: "held", reason: "conflict" };
-    if (this.#requestIds.has(receipt.requestId)) return { kind: "held", reason: "conflict" };
+    if (this.#requestIds.has(receipt.requestId) || this.#reservationIds.has(reserved.reservationId)) return { kind: "held", reason: "conflict" };
     const { inputTokens, outputTokens } = receipt.measured;
     const debit = BigInt(inputTokens) * BigInt(tariff.inputCredit) + BigInt(outputTokens) * BigInt(tariff.outputCredit);
     if (debit > BigInt(reserved.ceiling)) return { kind: "held", reason: "ceiling" };
     const line: Statement = { evidence: "synthetic-only", operation: reserved.operation, inputTokens, outputTokens,
       tariff: tariff.version, credits: Number(debit) };
-    this.#rows.set(reserved.operation, { attempt: reserved.attempt, requestId: receipt.requestId, reply: receipt.replySha256, line });
+    this.#rows.set(reserved.operation, { attempt: reserved.attempt, reservationId: reserved.reservationId,
+      requestId: receipt.requestId, reply: receipt.replySha256, line });
     this.#requestIds.set(receipt.requestId, reserved.operation);
+    this.#reservationIds.set(reserved.reservationId, reserved.operation);
     return { kind: "settled", line: { ...line } };
   }
 }
