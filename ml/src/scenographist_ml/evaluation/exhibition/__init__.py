@@ -1,0 +1,1 @@
+"""Offline gallery qualification fixtures."""

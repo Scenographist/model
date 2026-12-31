@@ -1,0 +1,14 @@
+{
+  "schema": "scenographist-model.exhibition-fixture/v1",
+  "brief": "Make a quiet two-room exhibition from six permitted works, with a bench, a 1.5 m design target, a cue three metres from entry and a warm grade preserving the white walls. Keep a caption-led quiet variant.",
+  "works": ["source-01", "source-02", "source-03", "source-04", "source-05", "source-06"],
+  "ambiguous": ["partition axis", "cue clock"],
+  "resolved": {"axis": "sheet-x", "cue": "distance-from-entry"},
+  "expansion": {"criticalFailures": 0, "minimumPairedBenefitPercent": 20, "requiresIndependentBlindReview": true},
+  "cases": [
+    {"id":"east","order":["manual","assisted"],"partition":4000,"shift":500,"opening":[1500,3300],"observer":[1000,2200],"target":[7700,3150],"sheetDeltaMm":10,"newArrivalMm":4500,"openingWidthMm":1800,"visibleBefore":true,"visibleAfter":true},
+    {"id":"narrow-stop","order":["assisted","manual"],"partition":3800,"shift":500,"opening":[1500,2800],"observer":[1000,1800],"target":[7600,2500],"sheetDeltaMm":10,"newArrivalMm":4300,"openingWidthMm":1300,"visibleBefore":true,"visibleAfter":true},
+    {"id":"edge","order":["manual","assisted"],"partition":4000,"shift":500,"opening":[1500,3300],"observer":[1000,1700],"target":[7000,4600],"sheetDeltaMm":10,"newArrivalMm":4500,"openingWidthMm":1800,"visibleBefore":true,"visibleAfter":false},
+    {"id":"shifted","order":["assisted","manual"],"partition":3700,"shift":500,"opening":[2100,3900],"observer":[900,2300],"target":[7100,4700],"sheetDeltaMm":10,"newArrivalMm":4200,"openingWidthMm":1800,"visibleBefore":true,"visibleAfter":true}
+  ]
+}
