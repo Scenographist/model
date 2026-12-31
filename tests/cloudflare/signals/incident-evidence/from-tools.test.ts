@@ -128,6 +128,25 @@ test('a deployment names the one version that it brought in, or none', () => {
   assert.deepEqual([broughtIn(t(v2), undefined), broughtIn(t(v1, v2), t(v1)), broughtIn(t(v1, v2), undefined), broughtIn(t(v1, v2), t(build)), broughtIn(t(v1, v2), t(v1, v2)), broughtIn([{ version: 'x' }], t(v1)), broughtIn('x', t(v1))], [v2, v2, null, null, null, null, null]);
 });
 
+test('tied deployment times cannot identify the predecessor of split traffic', async () => {
+  const row = (name: string, minute: number, ...versions: string[]) => ({
+    ref: refOf(name), createdAt: iso(at(minute)), traffic: versions.map((version) => ({ version, percentage: 100 / versions.length })),
+  });
+  const first = row('old', 10, REFS.v1);
+  const peer = row('peer', 58, REFS.v1);
+  const split = row('split', 58, REFS.v1, REFS.v2);
+  const after = row('after', 59, REFS.v1, REFS.v2);
+  const pick = async (items: Row[]) => {
+    const { changes } = await setup({ deployments: { data: { items } } }).facts();
+    assert.equal(changes.state, 'read');
+    return changes.items.filter(({ ref }) => ref === split.ref || ref === after.ref)
+      .map(({ versionRef, buildRef }) => [versionRef, buildRef]);
+  };
+  assert.deepEqual(await pick([first, peer, split, after]), [[null, null], [null, null]]);
+  assert.deepEqual(await pick([first, split, peer, after]), [[null, null], [null, null]]);
+  assert.deepEqual(await pick([first, split]), [[REFS.v2, REFS.build]], 'an unambiguous earlier deployment identifies the new version');
+});
+
 test('a stranger learns nothing, and nothing is asked', async () => {
   const s = setup();
   assert.deepEqual([await s.port.facts(SESSION, REFS.gallery, WINDOW, never), await s.port.facts({ ...SESSION, project: 'gallery' }, REFS.release, WINDOW, never), s.asked], [null, null, []]);

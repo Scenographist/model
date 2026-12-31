@@ -89,7 +89,7 @@ no tool does. It never calls `logs.query`.
 | --- | --- | --- |
 | Requests and errors of a Worker | `error-rate`, by minute up to five hours, else by hour | Steps with `no-rows`, `open`, `unknown` or `not-retained` are not measured, so the Worker is not healthy. There are no counts for each version |
 | Backlog of a queue | `queue-backlog` | A look is one moment. It can show trouble, and never that the queue was fine in between |
-| Deployments | the views `deployments` and `pages` | Nobody states how exact their times are, so the order is `uncertain` unless the host knows it |
+| Deployments | the views `deployments` and `pages` | Nobody states how exact their times are, so the order is `uncertain` unless the host knows it. Split traffic identifies a new version only when the listing is complete and the current and preceding deployments each have a distinct timestamp |
 | Release pair | the view `release` | It is the present pair |
 | Frontend, database | nothing | They stay `unknown` |
 
