@@ -35,7 +35,9 @@ def sightline(take: Take, observer: tuple[int, int], target: tuple[int, int]) ->
     return take.opening_mm[0] <= crossing_y <= take.opening_mm[1]
 
 
-def projection(take: Take, *, quiet: bool, observer: tuple[int, int], target: tuple[int, int]) -> dict[str, object]:
+def projection(
+    take: Take, *, quiet: bool, observer: tuple[int, int], target: tuple[int, int]
+) -> dict[str, object]:
     width = take.opening_mm[1] - take.opening_mm[0]
     crossing = sightline(take, observer, target)
     return {
@@ -65,7 +67,9 @@ class Job:
     state: str
 
 
-def delivery(job: Job, take: Take, *, generation: int, revoked: set[str], already_delivered: bool) -> str:
+def delivery(
+    job: Job, take: Take, *, generation: int, revoked: set[str], already_delivered: bool
+) -> str:
     if already_delivered:
         return "duplicate"
     if (
