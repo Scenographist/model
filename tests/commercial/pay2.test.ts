@@ -10,7 +10,7 @@ interface RawPrice {
   currency: string;
   unit_amount: number;
   product: { active: boolean; metadata: Record<string, string> };
-  recurring: { interval: string; interval_count: number; usage_type: string };
+  recurring: { interval: string; interval_count?: number; usage_type?: string };
 }
 interface Page { rows: readonly RawPrice[]; more: boolean }
 interface Catalogue { revision: string; prices: readonly RawPrice[]; expiresAt: number }
@@ -63,12 +63,13 @@ function monthlyOffer(catalogue: Catalogue | null, plan: Plan, now: number): Off
   const eligible = catalogue.prices.filter(p =>
     p.active && p.product.active && p.product.metadata["tier"] === plan.tier && p.lookup_key === plan.tier
     && (p.expires === null || p.expires > now) && Number.isSafeInteger(p.unit_amount) && p.unit_amount > 0
-    && /^[a-z]{3}$/.test(p.currency) && p.recurring.interval === "month"
-    && p.recurring.interval_count === 1 && p.recurring.usage_type === "licensed");
+    && /^[a-z]{3}$/i.test(p.currency) && p.recurring.interval === "month"
+    && (p.recurring.interval_count ?? 1) === 1
+    && (p.recurring.usage_type === undefined || p.recurring.usage_type === "licensed"));
   const price = eligible.length === 1 ? eligible[0] : null;
   if (!price) return null;
   return { catalogue: catalogue.revision, expiresAt: Math.min(catalogue.expiresAt, price.expires ?? Infinity),
-    tier: plan.tier, priceId: price.id, amount: price.unit_amount, currency: price.currency, interval: "month",
+    tier: plan.tier, priceId: price.id, amount: price.unit_amount, currency: price.currency.toLowerCase(), interval: "month",
     entitlement: plan.entitlement };
 }
 
@@ -179,5 +180,7 @@ test("amounts are conserved in minor units for currencies with different precisi
     assert.equal(offer.amount / 10 ** precision, expected);
     assert.equal(offer.amount, price.unit_amount);
   }
+  const defaults = raw({ currency: "EUR", recurring: { interval: "month" } });
+  assert.deepEqual(monthlyOffer(snapshot([defaults]), studio, 0), monthlyOffer(snapshot([raw()]), studio, 0));
   assert.equal(monthlyOffer(snapshot([raw({ unit_amount: 2500.5 })]), studio, 0), null);
 });
