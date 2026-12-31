@@ -104,6 +104,19 @@ test('weights written by hand answer over the real channel, and a revoked grant 
   assert.equal(op.read(kept, ask).decision, 'rank');
   assert.throws(() => op.read(say({ evidence: { ...evidence, kind: 'model' } }), ask), /another process/, 'a fixture is no evidence about a model');
   assert.throws(() => op.read(say({ output: { ...output!, text: JSON.stringify({ ...told, servesCaller: true }) } }), ask), /wants to be shown/);
+  const receipt = told['receipt'] as RankReceipt;
+  const learned = told['learned'] as { ranked: { score: number }[] };
+  const changed = { ...learned, ranked: [{ ...learned.ranked[0], score: learned.ranked[0]!.score + 1 }, ...learned.ranked.slice(1)] };
+  const wrong = { ...receipt, scorer: { ...receipt.scorer, id: 'foreign-ranker' }, model: { ...receipt.model!, id: 'foreign-ranker' } };
+  let recorded = false;
+  const checkReceipt = learnedShadow(() => { recorded = true; });
+  assert.throws(() => checkReceipt.read(
+    say({ output: { ...output!, text: JSON.stringify({ ...told, learned: changed }) } }), ask), /another answer/);
+  assert.throws(() => checkReceipt.read(
+    say({ output: { ...output!, text: JSON.stringify({ ...told, agreement: { ...agreement, sameFirst: !agreement.sameFirst } }) } }), ask), /shadow comparison/);
+  assert.throws(() => checkReceipt.read(
+    say({ output: { ...output!, text: JSON.stringify({ ...told, receipt: wrong }) } }), ask), /checkpoint scorer/);
+  assert.equal(recorded, false);
   // Whoever owns the scene says that it moved on.
   assert.equal(await asked({ sample, current: { ...sample.sceneRevision, revision: sample.sceneRevision.revision + 1 } }), 'shadow failed STALE_REVISION');
   assert.equal(await asked(), 'shadow same null');

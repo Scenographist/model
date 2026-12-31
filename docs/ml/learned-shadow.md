@@ -23,7 +23,7 @@ The process checks all of this before it opens weights, before they score and be
 - This account and project, this machine, this source.
 - The scene that the caller calls current is the one of the sample, and the edits have the digest that the caller sent.
 
-And of the weights: the checkpoint, tensors, scale of the features, feature names, recipe, data, training grant and calibration are those of the grant. The run ended as trained and was not withdrawn. The numbers in memory are still those that were read. The first edit passes the hard checks once more.
+And of the weights: the checkpoint, tensors, scale of the features, feature names, recipe, data, training grant and calibration are those of the grant. The run ended as trained and was not withdrawn. The manifest, weights and calibration must still be readable regular files with the same bytes as on cold load. The numbers in memory are still those that were read. The first edit passes the hard checks once more.
 
 Whatever fails is a refusal with a code. It holds no learned answer, the warm weights are dropped, and no other scorer steps in. The present order stays, since it comes from elsewhere.
 
@@ -32,12 +32,14 @@ Whatever fails is a refusal with a code. It holds no learned answer, the warm we
 | `SHADOW_NOT_AUTHORIZED` | No reviewed authority, or a grant that does not hold now or not for this |
 | `CHECKPOINT_REFUSED`, `CHECKPOINT_INCOMPLETE`, `NOT_TRAINED` | Another checkpoint, or one that is not whole |
 | `NOT_CALIBRATED` | Validation found no margin at which it may answer |
-| `ARTIFACT_MISMATCH` | Weights, scale or lineage differ from the grant, or changed in memory |
+| `ARTIFACT_MISMATCH` | A checkpoint file is missing, unreadable or has changed, or weights, scale or lineage differ from the grant |
 | `CANDIDATES_CHANGED`, `STALE_REVISION` | Other edits, or the scene moved on |
 
 ## The receipt
 
 `scenographist-model.rank-receipt/v1` is the same record on both paths. It names the scorer, the scene, the digest of the edits, the digest of the answer, the runtime and the source. For learned weights it also names the model, features, scale, lineage and grant. On the deterministic path those are `null`. `evidence` is `computed`, `fixture` or `model`. A grant from anything but the reviewed authority gives `fixture`, and the production side accepts only `model`.
+
+The adapter checks the digest of the complete learned reply and checks that its scorer and scene match the receipt before recording anything. The scorer and model IDs must both be the architecture followed by a colon and the first 12 hexadecimal characters of the checkpoint digest. Before recording the comparison, the adapter verifies that it uses the `wishes/2` baseline and that the agreement matches the returned orders.
 
 ## Costs of the fixture
 
