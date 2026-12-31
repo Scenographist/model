@@ -1,0 +1,52 @@
+{
+  "schema": "scenographist-model.commercial-evidence/v1",
+  "asOf": "2026-12-31T03:26:00Z",
+  "phase": "first-staging",
+  "binding": {
+    "product": "a40697ba2f4b3dbf68554070a7067f1f6173d56f",
+    "model": "9118f10a849f75f15d031fad2d3a1064d8cd8256",
+    "environment": "isolated-staging",
+    "config": "0000000000000000000000000000000000000000000000000000000000000000",
+    "migration": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "releaseIdentity": "unverified",
+  "tariff": null,
+  "source": {
+    "type": "offline-audit",
+    "configAndMigrationPlaceholders": true,
+    "checklist": [
+      {
+        "path": "docs/billing-live-configuration-checklist.md",
+        "sha256": "ba3c98392e98f1b8175b8762c30d5ae68b85c7824441fa3d3f1f236fa24fdee7"
+      },
+      {
+        "path": "docs/first-release-evidence.md",
+        "sha256": "e6302057e019380f382638acbc9bb209e6af161e615b7ec2da73e1d916c68ed0"
+      },
+      {
+        "path": "docs/launch-readiness.md",
+        "sha256": "4f300c28b743808c261dffa498d92f0a26631cad848765bde943bafb01435e9d"
+      },
+      {
+        "path": "docs/platform-staging-qualification.md",
+        "sha256": "be532609f1bde5aef8048ec23be021e358ae40b6be2409a639386d8215e8d3ab"
+      },
+      {
+        "path": "scripts/ci/launch-readiness.test.mjs",
+        "sha256": "5c39d40f5790778fcdb8dd9e9e18e1c149540c7c8a97f5825a393bc4e0645a4d"
+      }
+    ]
+  },
+  "profiles": {
+    "manual": {
+      "includedAddOns": []
+    },
+    "paid": {
+      "includedAddOns": []
+    },
+    "assisted": {
+      "includedAddOns": []
+    }
+  },
+  "receipts": []
+}
