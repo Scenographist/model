@@ -125,15 +125,19 @@ export function factsFromTools({ tools, release, newRequestId, offByMs = null }:
       lists.push(got);
       if (!isListing(got)) continue;
       const ordered = [...got.items].sort((a, b) => timeOf(a['createdAt']) - timeOf(b['createdAt']));
+      const times = ordered.map((i) => timeOf(i['createdAt']));
       // Which deployment came before is only known from a whole list with times.
-      const sorted = !got.more && ordered.every((i) => Number.isFinite(timeOf(i['createdAt'])));
+      const sorted = !got.more && times.every(Number.isFinite);
       ordered.forEach((i, n) => {
         // Pages lists every attempt. Only a finished one changed what visitors got.
         if (component === 'frontend' && (i['stage'] !== 'deploy' || i['status'] !== 'success' || i['skipped'] !== false)) return;
         // One without a time stays in, and is reported as unreadable.
         if (!inWindow(i)) return;
-        const versionRef = component === 'worker' ? broughtIn(i['traffic'], sorted ? ordered[n - 1]?.['traffic'] : undefined) : null;
-        changes.push({ ref: i['ref'] as string, kind: 'deployment', resourceRef: ref, at: timeOf(i['createdAt']), offByMs, versionRef, buildRef: versionRef === null ? null : builds.get(versionRef) ?? null });
+        const at = times[n]!;
+        // A tie at either time leaves the preceding traffic unknown.
+        const previous = sorted && n > 0 && times[n - 2] !== times[n - 1] && times[n - 1] !== at && times[n + 1] !== at ? ordered[n - 1] : undefined;
+        const versionRef = component === 'worker' ? broughtIn(i['traffic'], previous?.['traffic']) : null;
+        changes.push({ ref: i['ref'] as string, kind: 'deployment', resourceRef: ref, at, offByMs, versionRef, buildRef: versionRef === null ? null : builds.get(versionRef) ?? null });
       });
     }
     return { releaseRef, resources, reviews, notes: [...notes].sort(), buckets: gather(metrics, buckets, { through: settled, whole: false }), changes: gather(lists, changes, { whole: true }), pair: gather(releases, pairs, { whole: true }) };
