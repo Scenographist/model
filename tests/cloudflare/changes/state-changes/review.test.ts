@@ -76,6 +76,31 @@ test('dead letters that go to an unknown queue stop the change', async () => {
   assert.equal(w.lab.writes, 0);
 });
 
+test('a set cannot review a consumer whose downstream dead-letter queue is unknown', async () => {
+  const { dead_letter_queue: _field, ...withoutDestination } = CONSUMER;
+  for (const downstream of [[{ ...CONSUMER, dead_letter_queue: 'not-ours' }], [withoutDestination], [CONSUMER, CONSUMER]]) {
+    const w = new StateWorld();
+    for (const consumer of downstream) w.lab.seed('queue.consumer', consumer, { parent: id(w, REFS.dead) });
+    const update = await w.ask('configure', REFS.consumer, consumerValue({ maxRetries: 9 }));
+    await assert.rejects(planStates([update], w.ctx), refuses('UNREADABLE'));
+    assert.equal(w.lab.writes, 0);
+  }
+});
+
+test('set planning uses the same dead-letter traversal bound as execution', async () => {
+  const w = new StateWorld();
+  const downstream = [REFS.dead, ...Array.from({ length: 10 }, (_, i) => `ref_dev-lab-chain-${String(i).padStart(6, '0')}`)];
+  const looked: string[] = [];
+  w.adapter.deadLetters = async (queue) => {
+    looked.push(queue);
+    return downstream[downstream.indexOf(queue) + 1] ?? null;
+  };
+  const update = await w.ask('configure', REFS.consumer, consumerValue({ maxRetries: 9 }));
+  await assert.rejects(planStates([update], w.ctx), refuses('DLQ_CHAIN'));
+  assert.deepEqual(looked, downstream.slice(0, 9));
+  assert.equal(w.lab.writes, 0);
+});
+
 test('a bucket that someone made again under the same name is not ours', async () => {
   const w = new StateWorld();
   w.world.policyNow = { ...w.world.policyNow, destructive: true };

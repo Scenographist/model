@@ -237,13 +237,16 @@ export class StateAdapter implements Provider, Observer {
     return null;
   }
 
-  /** Where the dead letters of a queue go, by handle. Null when they go nowhere. Throws when they go to a queue nobody knows. */
+  /** Where the dead letters go. Null means the provider reported no destination. */
   async deadLetters(queueRef: string): Promise<string | null> {
     const queue = await this.#entry(queueRef, 'queue');
-    const c = (await this.#consumers({ ...queue, kind: 'queue.consumer', queueRef }))[0];
+    const consumers = await this.#consumers({ ...queue, kind: 'queue.consumer', queueRef });
+    if (consumers.length > 1) throw new Error('the queue has more than one consumer');
+    const [c] = consumers;
     if (!c) return null;
     const name = c['dead_letter_queue'];
-    if (typeof name !== 'string' || !name) return null;
+    if (name === null) return null;
+    if (typeof name !== 'string' || !name) throw new Error('the dead letter destination was not reported');
     const next = await this.#p.directory.named('queue', queue.accountId, name);
     if (!next) throw new Error('the dead letters go to an unknown queue');
     return next.ref;
