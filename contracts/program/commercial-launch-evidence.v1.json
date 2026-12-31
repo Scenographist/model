@@ -35,6 +35,28 @@
         "path": "scripts/ci/launch-readiness.test.mjs",
         "sha256": "5c39d40f5790778fcdb8dd9e9e18e1c149540c7c8a97f5825a393bc4e0645a4d"
       }
+    ],
+    "references": [
+      {
+        "url": "https://github.com/Scenographist/model/pull/433",
+        "state": "merged",
+        "class": "synthetic-browser-receipt"
+      },
+      {
+        "url": "https://github.com/Scenographist/scenographist/pull/1656",
+        "state": "merged",
+        "class": "merged-browser-test"
+      },
+      {
+        "url": "https://github.com/Scenographist/scenographist/pull/1643",
+        "state": "merged",
+        "class": "guarded-staging-script"
+      },
+      {
+        "url": "https://github.com/Scenographist/scenographist/issues/1330",
+        "state": "open",
+        "class": "owner-decision-pending"
+      }
     ]
   },
   "profiles": {
