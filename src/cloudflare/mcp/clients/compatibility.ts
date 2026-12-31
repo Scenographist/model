@@ -92,9 +92,36 @@ export function clientRun(source: string): Run {
     evidence: { file: CLAUDE_FILE, serverCommit: e.serverCommit, scriptSha256: e.scriptSha256, resultsSha256: sha256(source) },
   };
 }
+export const CODEX_FILE = 'contracts/cloudflare/mcp/clients/codex-run.v1.json';
+const CODEX_EVIDENCE: Schema = object({
+  v: { const: 1 }, day: text('^\\d{4}-\\d{2}-\\d{2}$', 10), node: VERSION, scriptSha256: HEX, serverCommit: COMMIT,
+  client: { const: 'codex' }, version: text('^\\d+\\.\\d+\\.\\d+(-[A-Za-z0-9.-]+)?$', 64),
+  model: { const: 'scripted' }, network: { const: 'loopback-only' }, protocol: text('^\\d{4}-\\d{2}-\\d{2}$', 10),
+  tools: list(NAME, 16), callsReceived: list(NAME, 8),
+  calls: list(object({ status: STATUS, code: { anyOf: [STATUS, { type: 'null' }] }, sameAnswers: { type: 'boolean' } }), 8),
+});
+
+export function codexRun(source: string): Run {
+  const e = JSON.parse(source) as {
+    readonly version: string; readonly day: string; readonly protocol: string; readonly scriptSha256: string; readonly serverCommit: string;
+    readonly tools: readonly string[]; readonly callsReceived: readonly string[];
+    readonly calls: readonly { readonly status: string; readonly code: string | null; readonly sameAnswers: boolean }[];
+  };
+  if (!validate(CODEX_EVIDENCE, e).valid) throw new Refusal('COMPATIBILITY_EVIDENCE', 'the record of the Codex run does not have the closed form');
+  const agreed = e.tools.join() === SEEN.tools && e.callsReceived.join() === 'inventory_list,inventory_list'
+    && e.calls.length === 2 && e.calls.every((call) => call.sameAnswers)
+    && e.calls[0]?.status === 'ok' && e.calls[0]?.code === null
+    && e.calls[1]?.status === 'denied' && e.calls[1]?.code === 'DENIED';
+  return {
+    client: 'codex', kind: 'client', model: 'scripted', version: e.version, protocol: e.protocol, day: e.day,
+    how: 'tests/cloudflare/mcp/clients/codex-run.py: isolated app-server discovery, a permitted read and a refused read on the fixture server without a model turn',
+    outcome: agreed ? 'agreed' : 'differed',
+    evidence: { file: CODEX_FILE, serverCommit: e.serverCommit, scriptSha256: e.scriptSha256, resultsSha256: sha256(source) },
+  };
+}
 const held = (file: string): string => readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
 /** Real runs that were recorded. Simulated runs are not here: `simulatedRuns` reads them from the suite. */
-export const REAL_RUNS: readonly Run[] = [...sdkRuns(held(SDK_FILE)), clientRun(held(CLAUDE_FILE))];
+export const REAL_RUNS: readonly Run[] = [...sdkRuns(held(SDK_FILE)), clientRun(held(CLAUDE_FILE)), codexRun(held(CODEX_FILE))];
 export function simulatedRuns(r: Report): Run[] {
   return [...new Map(r.transcripts.map((t) => [t.client, t.protocol]))].map(([client, protocol]) => ({
     client, kind: 'simulated', version: null, protocol, day: null, how: 'src/cloudflare/mcp/clients/suite.ts', outcome: [...r.differences, ...r.unexpected].some((d) => d.client === client) ? 'differed' : 'agreed',
