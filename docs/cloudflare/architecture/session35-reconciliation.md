@@ -16,6 +16,10 @@ The Model repository owns TypeScript fixtures, a closed operation catalogue, sch
 
 The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The issue's historical Product audit is `4e14073f4b0c0be226cd02ddb2e8de7794086776`. Observed Product main is `a40697ba2f4b3dbf68554070a7067f1f6173d56f`. The receipt records Wrangler and SDK lock integrity alongside exact Product Git text hashes. Product source was read only. [Product's release entry point](https://github.com/Scenographist/scenographist/blob/a40697ba2f4b3dbf68554070a7067f1f6173d56f/scripts/deployment/operate.ts)
 
+## Delivery dependencies
+
+Catalogue [#73](https://github.com/Scenographist/model/issues/73) and transport [#82](https://github.com/Scenographist/model/issues/82) are closed. The typed MCP gateway [#94](https://github.com/Scenographist/model/issues/94) runs in the offline composition and its issue remains open. Identity depends on [#75](https://github.com/Scenographist/model/issues/75), operation policy [#83](https://github.com/Scenographist/model/issues/83), and audit [#84](https://github.com/Scenographist/model/issues/84). Policy and audit are closed. The simulator feeds open conformance [#102](https://github.com/Scenographist/model/issues/102) and qualification [#103](https://github.com/Scenographist/model/issues/103). Reuse those contracts and their exact digests in follow-on sessions.
+
 ## Offline acceptance
 
 | Case | Receipt |

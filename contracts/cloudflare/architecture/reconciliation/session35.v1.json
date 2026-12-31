@@ -225,7 +225,7 @@
     "cpu": "AMD EPYC 9V74"
   },
   "mainCloudflareSuite": {
-    "command": "node bin/run-tests.mjs with the 198 tracked paths matching tests/cloudflare/**/*.test.ts",
+    "command": "node bin/run-tests.mjs with the 157 tracked paths matching tests/cloudflare/**/*.test.ts",
     "passed": 2203,
     "failed": 0,
     "skipped": 1,
@@ -363,5 +363,49 @@
       ],
       "remaining": "Named sandbox host, independent package reproduction and activation evidence remain pending."
     }
-  }
+  },
+  "dependencies": [
+    {
+      "issue": 73,
+      "parent": 62,
+      "state": "closed",
+      "proof": "Registered operation catalogue, generated schema and exact examples."
+    },
+    {
+      "issue": 82,
+      "parent": 62,
+      "state": "closed",
+      "proof": "Bounded transport, cursor ownership, retry and redaction."
+    },
+    {
+      "issue": 83,
+      "parent": 63,
+      "state": "closed",
+      "proof": "Exact scope checks and independently supplied one-use approval."
+    },
+    {
+      "issue": 84,
+      "parent": 63,
+      "state": "closed",
+      "proof": "Durable redacted intent, provider outcome and restart recovery."
+    },
+    {
+      "issue": 94,
+      "parent": 62,
+      "state": "open",
+      "proof": "Typed MCP gateway runs offline; hosted workflow evidence remains open."
+    },
+    {
+      "issue": 102,
+      "parent": 69,
+      "state": "open",
+      "proof": "Synthetic conformance runs; providers and independently accepted evidence remain open."
+    },
+    {
+      "issue": 103,
+      "parent": 69,
+      "state": "open",
+      "proof": "All phase decisions are recorded; qualifying measurements and sign-off remain open."
+    }
+  ]
 }
