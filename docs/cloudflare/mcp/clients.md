@@ -1,13 +1,13 @@
 # Clients of the Cloudflare connector
 
-Issue #101. One set of conversations that every client must hold in the same way, settings to copy, and an honest table of what was really tested. **One real program has been run: Claude Code 2.1.358, with a script in place of the model. Codex has not. All four clients in the suite are simulated.**
+Issue #101. All four clients in the parity suite are simulated. Separate recorded runs exercise the installed Claude Code and Codex programs against the local fixture, without a model turn.
 
 ## What is known
 
 | Client | How it connects | State | What that rests on |
 | --- | --- | --- | --- |
 | Claude Code 2.1.358 | stdio | Program tested, no model (`tested-without-model`) | The installed program against the running fixture server. The script is `tests/cloudflare/mcp/clients/claude-code-run.mjs`, the record `contracts/cloudflare/mcp/clients/claude-code-run.v1.json` |
-| Codex | stdio | **Blocked.** Simulated only | The program is not installed where this was built. Its source: openai/codex at `69820490` |
+| Codex 0.172.0-alpha.2 | stdio | Program tested without a model for discovery and two reads (`tested-without-model`) | Network-isolated app-server probe at Model commit `9118f10a849f75f15d031fad2d3a1064d8cd8256`. Record: `contracts/cloudflare/mcp/clients/codex-run.v1.json` |
 | Local MLX model | `ToolBridge`, no MCP | **Blocked.** Simulated only, mlx-lm and a model are not installed where this was built | Answer format in the source of mlx-lm 0.32.2. No model was loaded |
 | Own orchestration | `Gateway.invoke` | Simulated only | Our own code |
 | MCP TypeScript SDK 1.32.3 and 2.6.0 | stdio | SDK tested | Official libraries against the running fixture server. The script is `tests/cloudflare/mcp/clients/sdk-run.mjs`, the record `contracts/cloudflare/mcp/clients/sdk-runs.v1.json` |
@@ -37,7 +37,17 @@ A second run starts `tests/cloudflare/mcp/clients/jobs-server.mjs`, the same ser
 - A call that never answers ends in the program after its own limit (`MCP_TOOL_TIMEOUT`, three seconds here). It sends `notifications/cancelled`, and the server stops the call. The model reads a text of the program and no structured error, so it learns nothing about a possible effect. A change is therefore always a job here, and `job_get` says what became of it.
 - When the session is revoked, the server says that the list has changed, and the program reads it again. A call after that gets `Unknown tool` and no data. This is a protocol error, so the model does not see the code `DENIED`, which the server sent in `data`.
 
-**Not tested:** which tools a model would choose, a person who stops a call, other versions and other systems. For Codex, install it on such a machine, start it with the published settings in an empty home folder, and record the same steps.
+The run covers this client version and platform. Model-selected tools and a stop initiated by a person still need separate evidence.
+
+## The run of Codex
+
+```bash
+unshare -rn python3 tests/cloudflare/mcp/clients/codex-run.py "$(command -v codex)" /path/to/clean/model
+```
+
+Use the recorded Model commit for the fixture server. The harness requires an isolated Linux network namespace, uses an empty temporary Codex home, and loads the published launcher. The app-server negotiated MCP `2025-06-18` and listed four tools. It made exactly two inventory calls. The assigned synthetic project returned `ok` and the other synthetic project returned `DENIED` without data. Structured and text results matched for both calls.
+
+Codex pagination, cancellation, revocation, and model-selected calls still need evidence from the program. The local MLX run still needs compatible hardware and an authorized model.
 
 ## The suite
 

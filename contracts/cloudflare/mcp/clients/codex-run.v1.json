@@ -1,0 +1,34 @@
+{
+  "v": 1,
+  "client": "codex",
+  "day": "2026-12-31",
+  "node": "22.18.0",
+  "version": "0.172.0-alpha.2",
+  "serverCommit": "9118f10a849f75f15d031fad2d3a1064d8cd8256",
+  "scriptSha256": "3cc6d05e6a4713939eefc8dce11b75d16d6bb016348aa75af7cab5f4695fc56a",
+  "model": "scripted",
+  "network": "loopback-only",
+  "protocol": "2025-06-18",
+  "tools": [
+    "change_plan",
+    "inventory_list",
+    "logs_summary",
+    "worker_inspect"
+  ],
+  "calls": [
+    {
+      "status": "ok",
+      "code": null,
+      "sameAnswers": true
+    },
+    {
+      "status": "denied",
+      "code": "DENIED",
+      "sameAnswers": true
+    }
+  ],
+  "callsReceived": [
+    "inventory_list",
+    "inventory_list"
+  ]
+}

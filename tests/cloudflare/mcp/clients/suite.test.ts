@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { sha256 } from '../../../../src/core/digest.ts';
 import type { JsonObject } from '../../../../src/core/json-schema.ts';
 import { ToolBridge } from '../../../../src/cloudflare/mcp/clients/bridge.ts';
-import { CLAUDE_FILE, clientRun, REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
+import { CLAUDE_FILE, CODEX_FILE, clientRun, codexRun, REAL_RUNS, SDK_FILE, sdkRuns, simulatedRuns, verdict, type Run } from '../../../../src/cloudflare/mcp/clients/compatibility.ts';
 import { CLIENTS, sameMeaning } from '../../../../src/cloudflare/mcp/clients/contract.ts';
 import { clientFor, converse } from '../../../../src/cloudflare/mcp/clients/harness.ts';
 import { contractFiles } from '../../../../src/cloudflare/mcp/clients/publish.ts';
@@ -234,8 +234,9 @@ test('the templates hold no credential and start only the reviewed server', () =
 
 test('a simulation is never called tested', async () => {
   const report = await runSuite([scenario('reads')]), sims = simulatedRuns(report), RUNS = [...sims, ...REAL_RUNS];
-  for (const c of CLIENTS) assert.equal(verdict(c, RUNS), c === 'claude-code' ? 'tested-without-model' : 'simulated-only');
+  for (const c of CLIENTS) assert.equal(verdict(c, RUNS), c === 'claude-code' || c === 'codex' ? 'tested-without-model' : 'simulated-only');
   assert.equal(verdict('claude-code', sims), 'simulated-only', 'without the recorded run of the program');
+  assert.equal(verdict('codex', sims), 'simulated-only');
   const odd = simulatedRuns({ ...report, differences: [{ scenario: 'reads', step: 0, client: 'codex', field: 'code' }] });
   assert.deepEqual([verdict('codex', odd), verdict('mlx', odd)], ['simulated-differs', 'simulated-only'], 'a simulation says nothing about the real program, also when it fails');
   assert.equal(verdict('mcp-typescript-sdk-2', RUNS), 'sdk-tested');
@@ -271,6 +272,22 @@ test('the run of the real Claude Code counts as far as its record goes', () => {
   for (const [k, v] of Object.entries({ exit: 1, tools: ['job_get'], submitted: 'ok', waiting: 'ok', finished: 'unknown', cancelled: 'done', tooLong: 'ok', cancelSent: false, beforeRevocation: 'denied', listsRead: 1, afterRevocation: 'ok', callsReceived: ['job_get'] })) assert.equal(clientRun(JSON.stringify({ ...e, jobs: { ...jobs, [k]: v } })).outcome, 'differed', k);
   for (const [k, v] of Object.entries({ sends: 2, effects: 2, stopped: 0, revoked: false })) assert.equal(clientRun(JSON.stringify({ ...e, jobs: { ...jobs, server: { ...server, [k]: v } } })).outcome, 'differed', k);
   for (const bad of [{ ...e, jobs: {} }, { ...e, note: 'x' }, { ...e, model: 'hosted' }, { ...e, client: 'codex' }, { ...e, serverCommit: 'main' }, { ...e, protocol: 'none' }, { ...e, network: 'open' }]) assert.throws(() => clientRun(JSON.stringify(bad)), /COMPATIBILITY_EVIDENCE/);
+});
+
+test('the real Codex record qualifies only its observed fixture calls without a model', () => {
+  const at = (f: string) => readFileSync(new URL(`../../../../${f}`, import.meta.url), 'utf8');
+  const source = at(CODEX_FILE), e = JSON.parse(source) as { scriptSha256: string; calls: JsonObject[] };
+  assert.equal(e.scriptSha256, sha256(at('tests/cloudflare/mcp/clients/codex-run.py')));
+  const real = codexRun(source);
+  assert.deepEqual([real.kind, real.model, real.outcome, real.protocol], ['client', 'scripted', 'agreed', '2025-06-18']);
+  assert.equal(verdict('codex', [real]), 'tested-without-model');
+  for (const wrong of [
+    { calls: e.calls.slice(0, 1) },
+    { callsReceived: ['inventory_list', 'inventory_list', 'inventory_list'] },
+    { calls: [e.calls[0], { status: 'ok', code: null, sameAnswers: true }] },
+    { calls: [{ ...e.calls[0], sameAnswers: false }, e.calls[1]] },
+  ]) assert.equal(codexRun(JSON.stringify({ ...e, ...wrong })).outcome, 'differed');
+  for (const bad of [{ network: 'open' }, { model: 'hosted' }, { unexpected: true }]) assert.throws(() => codexRun(JSON.stringify({ ...e, ...bad })), /COMPATIBILITY_EVIDENCE/);
 });
 
 test('a fixed value may be written as const or as enum, and nothing else may differ', () => {
