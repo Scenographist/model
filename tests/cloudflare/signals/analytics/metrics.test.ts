@@ -123,6 +123,18 @@ test('sampled, unsampled and unstated are kept apart', async () => {
   for (const bad of [0.5, null, 'ten']) assert.deepEqual(states(await setup([http(0, 200, 5, bad)]).look('http-status', span(0, 1))), ['unknown']);
 });
 
+test('only sampling from the requested window counts, and incomplete coverage is not exact', async () => {
+  const outside = await setup([http(0, 200, 6), http(3, 200, 30, 25)]).look('http-status');
+  assert.deepEqual([outside.completeness, outside.sampling, outside.total], ['partial', { method: 'adaptive', state: 'unknown' }, undefined]);
+
+  const sampled = await setup([http(0, 200, 6, 3), http(3, 200, 30, 25)]).look('http-status');
+  assert.deepEqual(sampled.sampling, { method: 'adaptive', state: 'estimated', interval: 3 });
+
+  const crowded = Array.from({ length: ROW_LIMIT - 1 }, (_, i) => event(1, `action_${i.toString(2).replaceAll('0', 'a').replaceAll('1', 'b')}`, 1));
+  const limited = await setup([event(0, 'block', 6), ...crowded]).look('security-events');
+  assert.deepEqual([states(limited), limited.sampling, limited.total], [['measured', 'unknown', 'unknown'], { method: 'adaptive', state: 'unknown' }, undefined]);
+});
+
 test('a malformed point makes its own step unknown, not zero', async () => {
   for (const [name, sum] of Object.entries({ negative: { requests: -1, errors: 0 }, text: { requests: '5', errors: 0 }, missing: { requests: 5 }, fraction: { requests: 1.5, errors: 0 }, impossible: { requests: 5, errors: 6 } })) {
     const r = await setup([invocations(0, 1, 0), invocations(1, 0, 0, { sum }), invocations(2, 2, 0)]).ask('requests');

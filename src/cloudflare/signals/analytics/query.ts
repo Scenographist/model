@@ -122,10 +122,11 @@ export function createMetrics({ session, maxCalls = 100 }: MetricsOptions): Metr
       const all = [asked.coverage, coverage];
       const facts = beside(points, step, all, lost || open);
       const total = SERIES[name].total as readonly string[];
+      const covered = !lost && all.every((c) => c.state === 'complete');
       // Open steps are left out of a total. Lost ones forbid it.
-      const whole = !lost && all.every((c) => c.state === 'complete') && good.length > 0;
-      const seen = highest(rows);
-      const sampling = seen > 1 ? { state: 'estimated', interval: seen } : seen && !broken && !holes ? { state: 'exact', interval: seen } : { state: 'unknown' };
+      const whole = covered && good.length > 0;
+      const seen = highest(rows.filter((r) => r.at >= askedFrom && r.at < to));
+      const sampling = seen > 1 ? { state: 'estimated', interval: seen } : seen === 1 && covered ? { state: 'exact', interval: seen } : { state: 'unknown' };
       const folded = whole && total.length ? FOLD[name](good).fields : {};
       return {
         items: points.map((p) => ({ at: new Date(p.at).toISOString(), state: p.state, ...p.fields })), observedAt: [coverage.observedAt], warnings,
