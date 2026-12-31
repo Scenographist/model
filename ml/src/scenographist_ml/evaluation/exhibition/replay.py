@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass, replace
 from fractions import Fraction
+from typing import TypedDict
 
 
 @dataclass(frozen=True)
@@ -35,9 +36,22 @@ def sightline(take: Take, observer: tuple[int, int], target: tuple[int, int]) ->
     return take.opening_mm[0] <= crossing_y <= take.opening_mm[1]
 
 
-def projection(
-    take: Take, *, quiet: bool, observer: tuple[int, int], target: tuple[int, int]
-) -> dict[str, object]:
+class Projection(TypedDict):
+    sheet_x_mm: Fraction
+    section_opening_mm: int
+    arrival_mm: int
+    route: str
+    visible: bool
+    station_cue_mm: int
+    frame: int
+    frame_seconds: Fraction
+    walls: str
+    display_grade: str
+    speech: str | None
+    caption: str
+
+
+def projection(take: Take, *, quiet: bool, observer: tuple[int, int], target: tuple[int, int]) -> Projection:
     width = take.opening_mm[1] - take.opening_mm[0]
     crossing = sightline(take, observer, target)
     return {
@@ -67,9 +81,7 @@ class Job:
     state: str
 
 
-def delivery(
-    job: Job, take: Take, *, generation: int, revoked: set[str], already_delivered: bool
-) -> str:
+def delivery(job: Job, take: Take, *, generation: int, revoked: set[str], already_delivered: bool) -> str:
     if already_delivered:
         return "duplicate"
     if (

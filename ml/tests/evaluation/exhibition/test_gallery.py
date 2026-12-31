@@ -5,13 +5,13 @@ import shutil
 import subprocess
 from collections.abc import Mapping
 from dataclasses import replace
-from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 from struct import iter_unpack
 from typing import Any, cast
 
 import pytest
+
 from scenographist_ml.evaluation.exhibition.media import render
 from scenographist_ml.evaluation.exhibition.replay import (
     Job,
@@ -56,11 +56,7 @@ def test_counterbalanced_gallery_and_absolute_cue(index: int) -> None:
         accepted = before.move(case["shift"], approved=True)
         a = projection(before, quiet=False, observer=observer, target=target)
         b = projection(accepted, quiet=False, observer=observer, target=target)
-        assert (
-            Fraction(b["sheet_x_mm"]) - Fraction(a["sheet_x_mm"])
-            == case["sheetDeltaMm"]
-            == 10
-        )  # type: ignore[arg-type]
+        assert b["sheet_x_mm"] - a["sheet_x_mm"] == case["sheetDeltaMm"] == 10
         assert [a["visible"], b["visible"]] == [
             case["visibleBefore"],
             case["visibleAfter"],
@@ -100,9 +96,7 @@ def test_withdrawal_late_failure_duplicate_and_expiry() -> None:
     )
     job = Job(take.project, 2, 7, take.works, 20, 21, "completed")
 
-    def decide(
-        candidate: Job, revoked: set[str] | None = None, retried: bool = False
-    ) -> str:
+    def decide(candidate: Job, revoked: set[str] | None = None, retried: bool = False) -> str:
         return delivery(
             candidate,
             take,
@@ -125,7 +119,7 @@ def test_decode_original_fixture_media(tmp_path: Path) -> None:
     ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
     if ffmpeg is None or ffprobe is None:
         pytest.skip("local FFmpeg or FFprobe is unavailable")
-    still, clip = render(tmp_path, ffmpeg)
+    still, clip = render(tmp_path)
 
     def decode(path: Path) -> list[dict[str, Any]]:
         info = subprocess.check_output(
@@ -220,9 +214,5 @@ def test_decode_original_fixture_media(tmp_path: Path) -> None:
         ],
         timeout=30,
     )
-    first_cue = next(
-        index
-        for index, (sample,) in enumerate(iter_unpack("<h", decoded_audio))
-        if abs(sample) > 600
-    )
+    first_cue = next(index for index, (sample,) in enumerate(iter_unpack("<h", decoded_audio)) if abs(sample) > 600)
     assert abs(first_cue - 48000) <= 48000 // 25

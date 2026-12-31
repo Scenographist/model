@@ -1,14 +1,16 @@
 """Produce original, local software fixture media using the installed FFmpeg."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
 
-def render(directory: Path, ffmpeg: str) -> tuple[Path, Path]:
+def render(directory: Path) -> tuple[Path, Path]:
     """Draw a fixture plate and excerpt with a one-shot cue and an accessible caption."""
-    still, clip, caption = (
-        directory / name for name in ("gallery.png", "gallery.mp4", "gallery.srt")
-    )
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        raise RuntimeError("local FFmpeg is unavailable")
+    still, clip, caption = (directory / name for name in ("gallery.png", "gallery.mp4", "gallery.srt"))
     caption.write_text(
         "1\n00:00:01,000 --> 00:00:02,000\nLook across the opening\n",
         encoding="utf-8",
@@ -24,7 +26,8 @@ def render(directory: Path, ffmpeg: str) -> tuple[Path, Path]:
         "1",
         "-y",
     ]
-    subprocess.run(
+    # Fixed filters and locally generated paths, with no shell or user input.
+    subprocess.run(  # noqa: S603
         [
             *common,
             "-f",
@@ -42,7 +45,8 @@ def render(directory: Path, ffmpeg: str) -> tuple[Path, Path]:
         check=True,
         timeout=30,
     )
-    subprocess.run(
+    # Fixed filters and locally generated paths, with no shell or user input.
+    subprocess.run(  # noqa: S603
         [
             *common,
             "-f",
