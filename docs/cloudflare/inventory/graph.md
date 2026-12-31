@@ -144,7 +144,10 @@ and no effect. Nothing here ran against a real account.
 - A cursor is a random handle bound to the subject, authority, graph, query and
   page size. It ends after five minutes, and when anything in its list changes.
 - Any change to the authority drops everything that was read. The graph is then
-  built again from the declaration and the new assignment.
+  built again from the declaration and the new assignment. Saved inspection pages
+  expire when the assignment changes, even when its policy revision and credential
+  generation stay the same. A call refused under withdrawn scope also expires its
+  old pages. Restoring an earlier assignment requires a fresh read.
 
 ## Examples
 
