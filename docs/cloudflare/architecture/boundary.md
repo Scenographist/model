@@ -1,7 +1,7 @@
 # Connector boundary (#72)
 
-Status: proposed. Where the broker runs is **not decided** (see
-[Host decision](#host-decision)).
+Status: offline boundary implemented. The owner selected the sandbox host shape.
+The machine, account and operating decisions remain open (see [Host decision](#host-decision)).
 
 The connector has one core and two thin ways in: an MCP adapter for agents and a
 library for applications. The third integration, ChatGPT's, stays outside: a
@@ -11,7 +11,7 @@ outside this repository may ever hold a credential or reach Cloudflare.
 
 ```
  agent ── stdio MCP adapter ──┐
-                              ├─► BrokerPort.call(envelope, session, signal) ─► core ─► [host: undecided] ─► Cloudflare
+                              ├─► BrokerPort.call(envelope, session, signal) ─► core ─► [separate sandbox host: commissioning pending] ─► Cloudflare
  application ── library ──────┘        ▲
                                        └ session: issued by the host, never by a model
  operator ── ChatGPT integration ─► its own provider session. Research only. No path to the core.
@@ -159,20 +159,21 @@ deployment is affected, because nothing is shared.
 | Product repository, isolated package | Next to the deployment code | Shares its CI, secrets and reviewers with the product |
 | This repository | None | Not allowed: it is offline, and `requireHost` refuses it |
 
-Recommendation: a separate package with its own operating system identity.
-[The decision packet](host-decision.md) compares the machines and stores, and lists what the owner has to answer.
+The owner accepted option A in [the host decision packet](host-decision.md). It uses a separate package, one process, one sandbox project, and a durable local file journal.
 
 | Field | Value |
 | --- | --- |
-| Decision | **Open** |
-| Decided by | |
-| Date | |
-| Public record | |
+| Decision | Separate package, one process, local file journal, one sandbox project |
+| Decided by | Repository owner, as recorded in #72 |
+| Date | 26 December 2026 UTC |
+| Public record | [Host decision receipt](https://github.com/Scenographist/model/issues/72#issuecomment-8105892191) |
 
-Until the owner fills this in, `requireHost(null)` refuses, and everything that
-could have an effect stays blocked. Merging this document does not decide it.
+Commissioning still requires the named machine and account, budget responsibility,
+operators and revocation authority, independently protected copies and journal head,
+recovery limits and retention. The sandbox host shape is recorded separately from
+the [activation checklist](../../../contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json).
+An absent host record still makes `requireHost(null)` refuse.
 
 ## Roll back
 
-Revert the pull request. It adds files in its own directories, and changes no
-manifest, CLI, pin or product file. No live state exists.
+Revert this documentation update to restore the earlier decision packet. The recorded owner decision remains linked in #72, and the offline broker behavior is unchanged by this record.
