@@ -38,7 +38,7 @@ export class McpServer {
   readonly #gateway: Gateway;
   readonly #send: Send;
   readonly #page: number;
-  readonly #capabilities: JsonObject;
+  readonly #capabilities: { readonly tools: { readonly listChanged?: true } };
   readonly #inFlight = new Map<Id, AbortController>();
   readonly #listeners = new Set<Id>();
   /** Listeners that asked for nothing this server sends. */
@@ -104,7 +104,7 @@ export class McpServer {
         case 'server/discover': return wrap({ supportedVersions: MODERN_VERSIONS, capabilities: this.#capabilities, instructions: INSTRUCTIONS }, true);
         case 'tools/list': return wrap(this.#list(p), true);
         case 'tools/call': return wrap(await this.#call(p, signal));
-        case 'subscriptions/listen': if ((this.#capabilities['tools'] as JsonObject)['listChanged']) return this.#listen(id, p); throw new RpcError(RPC.method, 'Method not found');
+        case 'subscriptions/listen': if (this.#capabilities.tools.listChanged) return this.#listen(id, p); throw new RpcError(RPC.method, 'Method not found');
         default: throw new RpcError(RPC.method, 'Method not found');
       }
     }
@@ -167,7 +167,7 @@ export class McpServer {
     return null;
   }
   #changed(): void {
-    if (this.#closed) return;
+    if (this.#closed || !this.#capabilities.tools.listChanged) return;
     const now = this.#digest();
     if (now === this.#listing) return;
     this.#listing = now;

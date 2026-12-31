@@ -14,8 +14,8 @@ const args = (n: number, o: object = {}): object => ({ v: 1, requestId: `0000000
 const init = (version = '2025-11-25', id: number | string = 'i'): JsonObject => ({ jsonrpc: '2.0', id, method: 'initialize', params: { protocolVersion: version, capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
 const tick = async (): Promise<void> => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 
-function setup(o: Parameters<typeof fixtureWorld>[0] = {}, pageSize?: number) {
-  const w = fixtureWorld(o), sent: Any[] = [], server = new McpServer({ gateway: w.gateway, send: (m) => sent.push(m as Any), ...(pageSize ? { pageSize } : {}) });
+function setup(o: Parameters<typeof fixtureWorld>[0] = {}, pageSize?: number, listChanged = true) {
+  const w = fixtureWorld(o), sent: Any[] = [], server = new McpServer({ gateway: w.gateway, send: (m) => sent.push(m as Any), listChanged, ...(pageSize ? { pageSize } : {}) });
   const ask = async (m: unknown): Promise<Any | undefined> => { const from = sent.length; await server.receive(m); return sent[from]; };
   const modern = (id: number | string, method: string, params: object = {}): Promise<Any | undefined> => ask({ jsonrpc: '2.0', id, method, params: { ...params, _meta: meta } });
   const legacy = async (): Promise<void> => { await ask(init()); await ask({ jsonrpc: '2.0', method: 'notifications/initialized' }); };
@@ -154,6 +154,18 @@ test('list changes reach only those who asked, and only when the list differs', 
   old.sent.length = 0;
   old.policy.set([]);
   assert.deepEqual(old.sent, [{ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }]);
+});
+
+test('a single-response channel refreshes discovery without sending change notifications', async () => {
+  const s = setup({}, undefined, false);
+  assert.deepEqual((await s.ask(init()))?.['result'].capabilities, { tools: {} });
+  await s.ask({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  assert.equal((await s.modern('listen', 'subscriptions/listen', { notifications: { toolsListChanged: true } }))?.['error'].code, -32601);
+  s.sent.length = 0;
+  s.policy.set(['inventory.list']);
+  assert.deepEqual(s.sent, []);
+  const refreshed = await s.ask({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  assert.deepEqual(refreshed?.['result'].tools.map((tool: Any) => tool['name']), ['inventory_list']);
 });
 
 test('framing holds a bounded amount and survives any split', () => {
