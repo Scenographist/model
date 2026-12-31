@@ -231,14 +231,17 @@ test("27 synthetic cohorts reconcile attributable outcomes across project sizes,
       const meters: Meters = { d1Writes: scale, queueMs: multiplier, r2ByteHours: scale * multiplier };
       if (profile !== "manual") meters.inputTokens = scale * 5;
       if (profile === "rendering") Object.assign(meters, { modelLoadMs: 5, workMs: scale * 5, support: 1 });
-      const outcome = profile === "rendering" ? "verified-artifact" : "accepted-scene";
+      const released: Attempt = {
+        id: `${id}/usable`, outcome: profile === "rendering" ? "verified-artifact" : "accepted-scene",
+        meters: { ...meters, paymentFee: 4 }, ms: 10 * scale,
+      };
       return {
         id, account: i % 2 ? "gallery" : "studio", bound: 360n, authorized: 400n,
         unresolved: i % 6 === 1,
         receipt: accepted ? { gross: 135n, refund: 5n, discount: 0n, tax: 10n, version } : null,
         attempts: [
           { id: `${id}/first`, outcome: ends[i % ends.length]!, meters, ms: 10 * scale },
-          ...(accepted ? [{ id: `${id}/usable`, outcome, meters: { ...meters, paymentFee: 4 }, ms: 10 * scale }] : []),
+          ...(accepted ? [released] : []),
         ],
       };
     });
