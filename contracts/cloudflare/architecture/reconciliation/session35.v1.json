@@ -1,0 +1,411 @@
+{
+  "schema": "scenographist-model.cloudflare-offline-reconciliation/v1",
+  "observedAt": "2026-12-31T04:00:33Z",
+  "modelMain": "9118f10a849f75f15d031fad2d3a1064d8cd8256",
+  "product": [
+    {
+      "arm": "supported pin",
+      "commit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+      "versions": {
+        "cloudflare": {
+          "version": "5.2.0",
+          "direct": false,
+          "integrity": "sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A=="
+        },
+        "wrangler": {
+          "version": "4.171.1",
+          "direct": true,
+          "integrity": "sha512-oNxKYoWvdbeplwx7SxfgZBDj4ODGsp0h53Ickuv/I4PpQ4zQqjgp1MZIJnl3V+NpTXp4WJS58STIFmN6ASZg6g=="
+        },
+        "@modelcontextprotocol/sdk": {
+          "version": null,
+          "direct": false,
+          "integrity": null
+        }
+      },
+      "files": [
+        {
+          "path": "package-lock.json",
+          "sha256": "8c635aafc7c62f77a41c0cbf916eb5e674063905fa89ec07f8ac1f0a4deb6a8a"
+        },
+        {
+          "path": "wrangler.toml",
+          "sha256": "dd18398c5998f04ee159e5112c26cd1c07b6a1f8850a18bb26883aedb8398873"
+        },
+        {
+          "path": "scripts/deployment/preflight.ts",
+          "sha256": "7e479117141b18dc46ea16429f10e0d23382cc4550f2ffcbb8fb22746dc22056"
+        },
+        {
+          "path": "scripts/deployment/remote.ts",
+          "sha256": "2e45e7c99a61961328224413e5881a34e33e5fb31cfc8446a63017de704d60f8"
+        },
+        {
+          "path": "scripts/deployment/operate.ts",
+          "sha256": "3bf95987affaa87dae38438bcdb81034b51300b752154026962cc901e69ba84a"
+        },
+        {
+          "path": "scripts/deployment/receipt.ts",
+          "sha256": "aed171493b96a483fc732774a83e714e2050806b9e03c912a802156b5906e13f"
+        },
+        {
+          "path": "worker/services/mcp/server.ts",
+          "sha256": "9c0b6c2cc6276c6aebef2765708d7d1646774a59f2bb40723034882f5e9ca187"
+        },
+        {
+          "path": "docs/intelligence/authority.md",
+          "sha256": "0ae113b20dabc201688f304bdad0476953f4e854b85109bf7217ae4b0982d238"
+        },
+        {
+          "path": "docs/intelligence/owner-commissioning.md",
+          "sha256": "cd06283215e58a8600588e1bc2a1305f87889c7bcc8565787a12d91fb022adb4"
+        },
+        {
+          "path": "docs/intelligence/qualification-levels.md",
+          "sha256": "35465cfd594cab36bcdaec50327846def4bcae1873966df79cd396ad83e6c952"
+        },
+        {
+          "path": "scripts/intelligence/sealed-eval.mjs",
+          "sha256": "16f38806b514ba2d1f50d89a72d7f28f7a854f918508ac0be3593b6d8e003a75"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "sha256": "ab6509241e716055278837d677eb96093f35a054ee65e6684d4aa7a3ad8a3e25"
+        }
+      ]
+    },
+    {
+      "arm": "historical audit",
+      "commit": "4e14073f4b0c0be226cd02ddb2e8de7794086776",
+      "versions": {
+        "cloudflare": {
+          "version": "5.2.0",
+          "direct": false,
+          "integrity": "sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A=="
+        },
+        "wrangler": {
+          "version": "4.171.1",
+          "direct": true,
+          "integrity": "sha512-oNxKYoWvdbeplwx7SxfgZBDj4ODGsp0h53Ickuv/I4PpQ4zQqjgp1MZIJnl3V+NpTXp4WJS58STIFmN6ASZg6g=="
+        },
+        "@modelcontextprotocol/sdk": {
+          "version": null,
+          "direct": false,
+          "integrity": null
+        }
+      },
+      "files": [
+        {
+          "path": "package-lock.json",
+          "sha256": "8c635aafc7c62f77a41c0cbf916eb5e674063905fa89ec07f8ac1f0a4deb6a8a"
+        },
+        {
+          "path": "wrangler.toml",
+          "sha256": "dd18398c5998f04ee159e5112c26cd1c07b6a1f8850a18bb26883aedb8398873"
+        },
+        {
+          "path": "scripts/deployment/preflight.ts",
+          "sha256": "7e479117141b18dc46ea16429f10e0d23382cc4550f2ffcbb8fb22746dc22056"
+        },
+        {
+          "path": "scripts/deployment/remote.ts",
+          "sha256": "2e45e7c99a61961328224413e5881a34e33e5fb31cfc8446a63017de704d60f8"
+        },
+        {
+          "path": "scripts/deployment/operate.ts",
+          "sha256": "3bf95987affaa87dae38438bcdb81034b51300b752154026962cc901e69ba84a"
+        },
+        {
+          "path": "scripts/deployment/receipt.ts",
+          "sha256": "aed171493b96a483fc732774a83e714e2050806b9e03c912a802156b5906e13f"
+        },
+        {
+          "path": "worker/services/mcp/server.ts",
+          "sha256": "9c0b6c2cc6276c6aebef2765708d7d1646774a59f2bb40723034882f5e9ca187"
+        },
+        {
+          "path": "docs/intelligence/authority.md",
+          "sha256": "0ae113b20dabc201688f304bdad0476953f4e854b85109bf7217ae4b0982d238"
+        },
+        {
+          "path": "docs/intelligence/owner-commissioning.md",
+          "sha256": "cd06283215e58a8600588e1bc2a1305f87889c7bcc8565787a12d91fb022adb4"
+        },
+        {
+          "path": "docs/intelligence/qualification-levels.md",
+          "sha256": "35465cfd594cab36bcdaec50327846def4bcae1873966df79cd396ad83e6c952"
+        },
+        {
+          "path": "scripts/intelligence/sealed-eval.mjs",
+          "sha256": "16f38806b514ba2d1f50d89a72d7f28f7a854f918508ac0be3593b6d8e003a75"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "sha256": "ab6509241e716055278837d677eb96093f35a054ee65e6684d4aa7a3ad8a3e25"
+        }
+      ]
+    },
+    {
+      "arm": "observed main",
+      "commit": "a40697ba2f4b3dbf68554070a7067f1f6173d56f",
+      "versions": {
+        "cloudflare": {
+          "version": "5.2.0",
+          "direct": false,
+          "integrity": "sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A=="
+        },
+        "wrangler": {
+          "version": "4.171.1",
+          "direct": true,
+          "integrity": "sha512-oNxKYoWvdbeplwx7SxfgZBDj4ODGsp0h53Ickuv/I4PpQ4zQqjgp1MZIJnl3V+NpTXp4WJS58STIFmN6ASZg6g=="
+        },
+        "@modelcontextprotocol/sdk": {
+          "version": null,
+          "direct": false,
+          "integrity": null
+        }
+      },
+      "files": [
+        {
+          "path": "package-lock.json",
+          "sha256": "07df4a35d86178d95ede43c4a8c9ac07e0f018e31211da0d46a179c958d3114f"
+        },
+        {
+          "path": "wrangler.toml",
+          "sha256": "f00a3b7ababc03b8813e0a6aadecfde69ce2013360ba2a9457ca4f48d8919fa5"
+        },
+        {
+          "path": "scripts/deployment/preflight.ts",
+          "sha256": "75f7b2b8ad5dd5a6ebd51925c7c15fe26c94094100073c13ca493dc0279e6bd5"
+        },
+        {
+          "path": "scripts/deployment/remote.ts",
+          "sha256": "52138b8b0adab7523bd93ee7fac74574fea8680d6f9861b91585a9d9249f4786"
+        },
+        {
+          "path": "scripts/deployment/operate.ts",
+          "sha256": "371ab2a709b574283322254bf41424d770015ead2b07d926544d50d065c7c84c"
+        },
+        {
+          "path": "scripts/deployment/receipt.ts",
+          "sha256": "f264819d57151b82cfe6ffd64f3426aec7ecad4b1dc50765fe09a1dfa85436e9"
+        },
+        {
+          "path": "worker/services/mcp/server.ts",
+          "sha256": "f4e9ac03c2185b0775474ea3ca19fbb5979b8f77fbf9136172e70c951a32a0ed"
+        },
+        {
+          "path": "docs/intelligence/authority.md",
+          "sha256": "0ae113b20dabc201688f304bdad0476953f4e854b85109bf7217ae4b0982d238"
+        },
+        {
+          "path": "docs/intelligence/owner-commissioning.md",
+          "sha256": "cd06283215e58a8600588e1bc2a1305f87889c7bcc8565787a12d91fb022adb4"
+        },
+        {
+          "path": "docs/intelligence/qualification-levels.md",
+          "sha256": "ea150c8db0c715906444b7a7dca6d93ec1b65fd387378aa78f4878ee086558d6"
+        },
+        {
+          "path": "scripts/intelligence/sealed-eval.mjs",
+          "sha256": "295b0d6b4cea5576a482525a08d7e5292e21bf950fc7a7bd860dac285da5c461"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "sha256": "be7e73e86342b8edbab19a4a3e3aab907d0fc9fb64a02c0401cfe7400a06ceff"
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "mode": "offline-synthetic",
+    "runtime": "Node 22.18.0 / npm 10.9.9",
+    "platform": "Linux x86_64",
+    "availableCpus": 5,
+    "cpu": "AMD EPYC 9V74"
+  },
+  "mainCloudflareSuite": {
+    "command": "node bin/run-tests.mjs with the 156 tracked paths matching tests/cloudflare/**/*.test.ts",
+    "passed": 2203,
+    "failed": 0,
+    "skipped": 1,
+    "skipReason": "all-branches integration tree required"
+  },
+  "pageBenchmark": {
+    "observations": 9,
+    "rowsPerRun": 1000,
+    "callsPerRun": 10,
+    "p50Ms": 15.822191000000032,
+    "p95Ms": 39.41147500000001,
+    "sampledRssHighWaterKiB": 123912,
+    "cpuMicroseconds": {
+      "user": 187126,
+      "system": 71043
+    },
+    "traceDigest": "5c75b84d9a47fd62d66cf0849a7a5e0c36d998d6d625385dc40fadb583dd7cb8"
+  },
+  "fixtureSha256": {
+    "contracts/cloudflare/architecture/boundary/trace.v1.json": "1111a7cdcb37c9382e9e701feddc47f00de3af9afe3843fd2a9d22c27be8ac91",
+    "contracts/cloudflare/architecture/catalog/reviewed.v1.json": "39822a532ea92fb12175ea0a5b78a9c17702f7505b275d4e136aa1dfd8fa926b",
+    "contracts/cloudflare/architecture/catalog/catalog.v1.json": "2885fb75916afc7e56784561d94b7ebfa9afa9cf65cada79b5b7c0ca1d7a7391",
+    "contracts/cloudflare/architecture/broker-release/package.v1.json": "ceb6874aaf5b7789d36908dec040dd825ba2d8dd2a2d81510e9a393931f26483",
+    "contracts/cloudflare/architecture/broker-release/activation-checklist.v1.json": "6d99a380494744c4326a2713d97154cc14e4a3e69b90178818f09116ae6d109c",
+    "contracts/cloudflare/verification/simulator/reference.json": "3cd09531af589f730bfa754213b2f2bed6cb1371364ca9e406d4347de36139c2",
+    "contracts/cloudflare/verification/scorecard/thresholds.v1.json": "80fdc79c216bf7df6ddb53ca74538a971d7cd9d3b06f8666259933830483274a",
+    "contracts/cloudflare/identity/policy/decision.v1.schema.json": "2543ff23d80df64ce46ce1a4812a8ee5275b4214a90c9151fd52205be3170c18"
+  },
+  "phaseDecisions": {
+    "CF-P1": "blocked",
+    "CF-P2": "blocked",
+    "CF-P3": "failed",
+    "CF-P4": "blocked",
+    "CF-P5": "failed"
+  },
+  "issues": {
+    "62": {
+      "url": "https://github.com/Scenographist/model/issues/62",
+      "state": "open",
+      "diffs": [],
+      "remaining": "Independent phase evidence and linked implementation acceptance remain pending."
+    },
+    "63": {
+      "url": "https://github.com/Scenographist/model/issues/63",
+      "state": "open",
+      "diffs": [],
+      "remaining": "Linked acceptance, real provider scope attestation and operator ownership remain pending."
+    },
+    "69": {
+      "url": "https://github.com/Scenographist/model/issues/69",
+      "state": "open",
+      "diffs": [],
+      "remaining": "Authorized phase measurements and independent scorecard judgments remain pending."
+    },
+    "72": {
+      "url": "https://github.com/Scenographist/model/issues/72",
+      "state": "open",
+      "diffs": [
+        {
+          "url": "https://github.com/Scenographist/model/pull/112",
+          "merge": "6850d5be1cb563eb00bec5f231d229162e093e7d",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/162",
+          "merge": "0fe3f30fb424d6139bca44ddd58ce7005f390efa",
+          "onObservedMain": true
+        }
+      ],
+      "remaining": "Commissioning details remain open even though the sandbox architecture option was recorded."
+    },
+    "74": {
+      "url": "https://github.com/Scenographist/model/issues/74",
+      "state": "open",
+      "diffs": [
+        {
+          "url": "https://github.com/Scenographist/model/pull/111",
+          "merge": "21125fdc7b54d9df1027a9d232d6a7239f6115ab",
+          "onObservedMain": true
+        }
+      ],
+      "remaining": "Confirm independent acceptance of the verified main-tree receipt."
+    },
+    "75": {
+      "url": "https://github.com/Scenographist/model/issues/75",
+      "state": "open",
+      "diffs": [
+        {
+          "url": "https://github.com/Scenographist/model/pull/110",
+          "merge": "72a3ec29e0c38c929af8e4a1fd365fa3e711b52e",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/212",
+          "merge": "a1ab3708f8b51458a85184d993c687c27a1e90ad",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/368",
+          "merge": "9383d0833d27d970ae2da03d8b341c5853288409",
+          "onObservedMain": true
+        }
+      ],
+      "remaining": "Confirm independent review of the merged identity inspection registration and host wiring."
+    },
+    "106": {
+      "url": "https://github.com/Scenographist/model/issues/106",
+      "state": "open",
+      "diffs": [
+        {
+          "url": "https://github.com/Scenographist/model/pull/134",
+          "merge": "889483b1e732d6b9f751d0a41a58d682b7215965",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/153",
+          "merge": "c97823d7de9275e3153fc24c3990aa3b186c4e21",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/174",
+          "merge": "6b1e2e9ba70c3d8e1f64d70d098df0bc18cc0c8d",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/193",
+          "merge": "26909698585d50accdcf4a2e3b74436b0055505c",
+          "onObservedMain": true
+        },
+        {
+          "url": "https://github.com/Scenographist/model/pull/415",
+          "merge": "3a417aad0d129df9735bcff6fe3b5b23bd00f74b",
+          "onObservedMain": true
+        }
+      ],
+      "remaining": "Named sandbox host, independent package reproduction and activation evidence remain pending."
+    }
+  },
+  "dependencies": [
+    {
+      "issue": 73,
+      "parent": 62,
+      "state": "closed",
+      "proof": "Registered operation catalogue, generated schema and exact examples."
+    },
+    {
+      "issue": 82,
+      "parent": 62,
+      "state": "closed",
+      "proof": "Bounded transport, cursor ownership, retry and redaction."
+    },
+    {
+      "issue": 83,
+      "parent": 63,
+      "state": "closed",
+      "proof": "Exact scope checks and independently supplied one-use approval."
+    },
+    {
+      "issue": 84,
+      "parent": 63,
+      "state": "closed",
+      "proof": "Durable redacted intent, provider outcome and restart recovery."
+    },
+    {
+      "issue": 94,
+      "parent": 62,
+      "state": "open",
+      "proof": "Typed MCP gateway runs offline; hosted workflow evidence remains open."
+    },
+    {
+      "issue": 102,
+      "parent": 69,
+      "state": "open",
+      "proof": "Synthetic conformance runs; providers and independently accepted evidence remain open."
+    },
+    {
+      "issue": 103,
+      "parent": 69,
+      "state": "open",
+      "proof": "All phase decisions are recorded; qualifying measurements and sign-off remain open."
+    }
+  ]
+}
