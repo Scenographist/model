@@ -1,0 +1,1757 @@
+{
+  "schema": "scenographist-model.programme-reconciliation/v1",
+  "source": {
+    "collectedAt": "2026-12-31T03:26:00Z",
+    "modelMain": "9118f10a849f75f15d031fad2d3a1064d8cd8256",
+    "productMain": "a40697ba2f4b3dbf68554070a7067f1f6173d56f",
+    "supportedProductPin": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+    "reportedIssueCount": 229,
+    "reportedPullRequestCount": 367,
+    "diffAttribution": "Exact anchored issue references or issue number in pull request title. Issue closure and merged code carry no authority."
+  },
+  "programmes": [
+    {
+      "issue": 1,
+      "name": "engineering programme",
+      "children": [
+        {
+          "issue": 2,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/2",
+          "issueState": "closed",
+          "scope": "[P0] [M0] Bootstrap the model workspace and offline contract test runner",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 3,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/3",
+          "issueState": "closed",
+          "scope": "[P0] [M0] Pin product inputs and generate the source, test and deployment map",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 4,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/4",
+          "issueState": "open",
+          "scope": "[P0] [M0] Reconcile Drive research waves with the master register and product catalogue",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 5,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/5",
+          "issueState": "closed",
+          "scope": "[P0] [M0] Enforce input quarantine, data classification and zero-egress policy",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 6,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/6",
+          "issueState": "closed",
+          "scope": "[P0] [M0] Adapt signed admissions and refuse unsupported research or checkpoint types",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/158",
+              "head": "df340c23c31bc235f5478c58e65a84759e9fa2a8",
+              "merge": "eadb0d146d5209711e5e1bda8907daf234804386",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 7,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/7",
+          "issueState": "open",
+          "scope": "[P0] [M0] Specify blind evaluation splits and independent scoring contracts",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 8,
+          "group": "M0 · Repository, evidence and trust boundaries",
+          "url": "https://github.com/Scenographist/model/issues/8",
+          "issueState": "open",
+          "scope": "[P0] [M0] Bind canonical Scene, SceneBatch and revision semantics to model adapters",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 9,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/9",
+          "issueState": "open",
+          "scope": "[P0] [M1] Consume the pinned symbol graph and measure retrieval coverage",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/492",
+              "head": "8c997417ceb94d42f91942110a0024a1e97312e3",
+              "merge": "08d08b2e67507d38e0d03e7034fa651b4a407964",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 10,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/10",
+          "issueState": "open",
+          "scope": "[P0] [M1] Build exact, lexical and semantic retrieval with source-level permissions",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/521",
+              "head": "2514de63c118373e23197a20cf35f18c022bf057",
+              "merge": "ed43fe764ed724814418e87e51fb35efd6a370be",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 11,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/11",
+          "issueState": "closed",
+          "scope": "[P0] [M1] Connect a local inference gateway to the fixture-only product runtime",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 12,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/12",
+          "issueState": "closed",
+          "scope": "[P1] [M1] Create the checkpoint registry and a measured model selection policy",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 13,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/13",
+          "issueState": "open",
+          "scope": "[P1] [M1] Benchmark memory, context and latency across local inference backends",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 14,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/14",
+          "issueState": "open",
+          "scope": "[P0] [M1] Deliver a read-only repository assistant with verifiable citations",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/493",
+              "head": "7f9ec762302604ce242ddbbb06412fd284fadfcd",
+              "merge": "30deaa3df0b80cec387dd79c6c4015926a22768c",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 15,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/15",
+          "issueState": "open",
+          "scope": "[P1] [M1] Read verified repairs and revoke stale engineering memory",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 41,
+          "group": "M1 · Local inference and grounded retrieval",
+          "url": "https://github.com/Scenographist/model/issues/41",
+          "issueState": "closed",
+          "scope": "[P1] [M1] Implement a llama.cpp adapter behind a disabled activation gate",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 16,
+          "group": "M2 · Supervised engineering",
+          "url": "https://github.com/Scenographist/model/issues/16",
+          "issueState": "open",
+          "scope": "[P0] [M2] Map specialist responsibilities to measured routing and fenced worktrees",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/376",
+              "head": "91361d1683fd8af89c0c63e36f41e09efdc323b1",
+              "merge": "5f743ec9e34e1bbeb47aaa13a6d7b46e20018a11",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 17,
+          "group": "M2 · Supervised engineering",
+          "url": "https://github.com/Scenographist/model/issues/17",
+          "issueState": "open",
+          "scope": "[P0] [M2] Rehearse isolated code changes and test generation with the product broker",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 18,
+          "group": "M2 · Supervised engineering",
+          "url": "https://github.com/Scenographist/model/issues/18",
+          "issueState": "open",
+          "scope": "[P0] [M2] Assemble advisory CI evidence without changing product gates",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 19,
+          "group": "M2 · Supervised engineering",
+          "url": "https://github.com/Scenographist/model/issues/19",
+          "issueState": "open",
+          "scope": "[P1] [M2] Generate an independent patch review and a human-gated draft PR packet",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 20,
+          "group": "M3 · Scene and spatial reasoning",
+          "url": "https://github.com/Scenographist/model/issues/20",
+          "issueState": "open",
+          "scope": "[P0] [M3] Project a revision-bound Experience Graph from canonical product records",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/524",
+              "head": "7000dda3f75624f606db8f50a26fd57a11bb8235",
+              "merge": "19160b8abc0f72428711ae13a240ff12397d6b19",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 21,
+          "group": "M3 · Scene and spatial reasoning",
+          "url": "https://github.com/Scenographist/model/issues/21",
+          "issueState": "open",
+          "scope": "[P0] [M3] Freeze immutable scene fixtures and independently checked expectations",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 22,
+          "group": "M3 · Scene and spatial reasoning",
+          "url": "https://github.com/Scenographist/model/issues/22",
+          "issueState": "open",
+          "scope": "[P0] [M3] Verify typed edit proposals, before-and-after diffs and safe undo",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/526",
+              "head": "3a7d0175348cff1a385dcd0d49e69c0609383f7f",
+              "merge": "7d0d71ffa29ac81db702900918dbc0780aaf6cf7",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 23,
+          "group": "M3 · Scene and spatial reasoning",
+          "url": "https://github.com/Scenographist/model/issues/23",
+          "issueState": "open",
+          "scope": "[P0] [M3] Benchmark geometry predicates, transforms, mesh topology and numerical error",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 24,
+          "group": "M3 · Scene and spatial reasoning",
+          "url": "https://github.com/Scenographist/model/issues/24",
+          "issueState": "open",
+          "scope": "[P1] [M3] Measure swept clearance, visibility and visitor-route feasibility",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/530",
+              "head": "eee78c12fb04d9e1ca77c8d15e698a74b1aed1d2",
+              "merge": "a3886789a90332acb5c5830684dc2564616d3158",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 25,
+          "group": "M3 · Scene and spatial reasoning",
+          "url": "https://github.com/Scenographist/model/issues/25",
+          "issueState": "open",
+          "scope": "[P1] [M3] Answer scene questions with revision, evidence and spatial witnesses",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/525",
+              "head": "5d1e386b08eb4c8fcfc9e095a86f7698cef41491",
+              "merge": "4c784855294ea89b5182121b10a245d7f3060bd2",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 26,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/26",
+          "issueState": "open",
+          "scope": "[P1] [M4] Reproduce viewport and offline renders with device-specific comparisons",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/191",
+              "head": "e3f92d4eaff9a941c8f33a8ba5b64255361f28b7",
+              "merge": "02c3636eeea743c5ff45d646d8fa5eddc933c48a",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 27,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/27",
+          "issueState": "closed",
+          "scope": "[P2] [M4] Specify an isolated GPU job adapter and exercise its lifecycle with fakes",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 28,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/28",
+          "issueState": "open",
+          "scope": "[P1] [M4] Compare CAD and BIM fidelity using independent geometry and semantic checks",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 29,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/29",
+          "issueState": "open",
+          "scope": "[P1] [M4] Grade seven exchange formats against named receiver profiles",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/197",
+              "head": "c0bf7d1be62ca58b9bc7474d7838e975979c8913",
+              "merge": "40e59c81b82eb08762d77e6d9e8e7d46e2241f35",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 30,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/30",
+          "issueState": "open",
+          "scope": "[P1] [M4] Replay cue, audio and sensor events across both product clocks",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 31,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/31",
+          "issueState": "open",
+          "scope": "[P1] [M4] Verify simulation, acoustics and lighting claims against independent references",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 32,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/32",
+          "issueState": "open",
+          "scope": "[P0] [M4] Trace asset permissions and invalidate affected package approvals",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 33,
+          "group": "M4 · Production and receiver validation",
+          "url": "https://github.com/Scenographist/model/issues/33",
+          "issueState": "open",
+          "scope": "[P1] [M4] Rehearse a second revision through four professional handoff paths",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/576",
+              "head": "ebd78cf90c774b7c044e610141f44e12de6653ff",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 34,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/34",
+          "issueState": "open",
+          "scope": "[P2] [M5] Ground drawing and image observations without inferring unsupported dimensions",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 35,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/35",
+          "issueState": "open",
+          "scope": "[P2] [M5] Rank constraint-preserving design alternatives and explain infeasibility",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 36,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/36",
+          "issueState": "open",
+          "scope": "[P1] [M5] Prepare the supervised fifty-task pilot and qualification decision",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 37,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/37",
+          "issueState": "open",
+          "scope": "[P1] [M5] Compare specialist models, tools and routing on matched blind tasks",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 38,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/38",
+          "issueState": "open",
+          "scope": "[P1] [M5] Publish a local evaluation dashboard for quality, effort and cost",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 39,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/39",
+          "issueState": "open",
+          "scope": "[P2] [M5] Convert verified gaps into a bounded research and regression queue",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 40,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/40",
+          "issueState": "open",
+          "scope": "[P3] [M5] Decide whether adaptation adds value beyond retrieval and deterministic tools",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 42,
+          "group": "M5 · Specialist qualification and improvement",
+          "url": "https://github.com/Scenographist/model/issues/42",
+          "issueState": "open",
+          "scope": "[P1] [M5] Rehearse the first authorized local model run and rollback without real weights",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        }
+      ]
+    },
+    {
+      "issue": 211,
+      "name": "native architecture",
+      "children": [
+        {
+          "issue": 215,
+          "group": "Session 1 — Python ML and owned scene/cue specialist",
+          "url": "https://github.com/Scenographist/model/issues/215",
+          "issueState": "open",
+          "scope": "[NATIVE-A1] [P0] Bootstrap real Python ML package, reproducible environments and tensor execution",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 226,
+          "group": "Session 1 — Python ML and owned scene/cue specialist",
+          "url": "https://github.com/Scenographist/model/issues/226",
+          "issueState": "open",
+          "scope": "[NATIVE-A2] [P0] Implement rights-cleared synthetic scene/cue dataset and feature schema for planner/ranker",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 233,
+          "group": "Session 1 — Python ML and owned scene/cue specialist",
+          "url": "https://github.com/Scenographist/model/issues/233",
+          "issueState": "open",
+          "scope": "[NATIVE-A3] [P0] Implement interpretable deterministic planner/ranker baselines and constrained action vocabulary",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 243,
+          "group": "Session 1 — Python ML and owned scene/cue specialist",
+          "url": "https://github.com/Scenographist/model/issues/243",
+          "issueState": "open",
+          "scope": "[NATIVE-A4] [P0] Build first owned compact PyTorch scene/cue ranker with gated training and reproducible checkpoint",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 246,
+          "group": "Session 1 — Python ML and owned scene/cue specialist",
+          "url": "https://github.com/Scenographist/model/issues/246",
+          "issueState": "open",
+          "scope": "[NATIVE-A5] [P1] Implement tool-grounded structured scene planner and optional foundation-model adaptation study",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 236,
+          "group": "Session 1 — Python ML and owned scene/cue specialist",
+          "url": "https://github.com/Scenographist/model/issues/236",
+          "issueState": "open",
+          "scope": "[NATIVE-A6] [P2] Implement multimodal drawing, image and scene-reference model adapters with grounded witnesses",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 217,
+          "group": "Session 2 — Rust spatial/geometry and CAD",
+          "url": "https://github.com/Scenographist/model/issues/217",
+          "issueState": "closed",
+          "scope": "[NATIVE-B1] [P0] Establish native Rust workspace, typed geometry buffers and bounded compute interface",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/254",
+              "head": "be25fd2fb0bb9282dde96114feaca85fd90c5d9e",
+              "merge": "3613d8545c3748beb84a5a7f486b8264dd93a9ba",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 221,
+          "group": "Session 2 — Rust spatial/geometry and CAD",
+          "url": "https://github.com/Scenographist/model/issues/221",
+          "issueState": "closed",
+          "scope": "[NATIVE-B2] [P0] Port measured robust mesh topology and geometric predicates to Rust with independent oracles",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/255",
+              "head": "9e60c8b25554936cc10e20649745e0e12fa2a9c5",
+              "merge": "13d930d9d2fd0ceb043180e41cef46f922c26946",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 223,
+          "group": "Session 2 — Rust spatial/geometry and CAD",
+          "url": "https://github.com/Scenographist/model/issues/223",
+          "issueState": "open",
+          "scope": "[NATIVE-B3] [P1] Implement native BVH/spatial indexes, ray queries and swept-clearance primitives",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/278",
+              "head": "eaf8b3aac075f298401979e9eaa2f81a9eb0eecb",
+              "merge": "0b798a1f7a09317d94dd708f0ac3f2690b929735",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/380",
+              "head": "e9ad03606b23450ec267cde6381417a63f1a0bd9",
+              "merge": "ca017ce6853f2348b46a48f569ca358e955e11e7",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/531",
+              "head": "65c7da59c969b11f63c853ff0166915c09b921f4",
+              "merge": "aa8b41b86f431929c0f5c9c107787bfd001257a8",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 224,
+          "group": "Session 2 — Rust spatial/geometry and CAD",
+          "url": "https://github.com/Scenographist/model/issues/224",
+          "issueState": "open",
+          "scope": "[NATIVE-B4] [P1] Build native revision-bound Experience Graph projection and batch spatial query engine",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/263",
+              "head": "caad6ad606138577f98880dbda4b58b6b5db3d31",
+              "merge": "eaf8b3aac075f298401979e9eaa2f81a9eb0eecb",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/379",
+              "head": "f6041d7eb69e334ab4956d2a35c72150c773dd39",
+              "merge": "6fd0d1972a68c32fdc94dc405715e6c8858a7c9d",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/382",
+              "head": "9ff0c78e3e3db2a595af0e482ef4a4f65ac91558",
+              "merge": "ea0479098fa899ea02f1322208ff9344c52cdb0a",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/527",
+              "head": "e7f72bae0174c7296bc6ec0b6707bad50b28e4e2",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 230,
+          "group": "Session 2 — Rust spatial/geometry and CAD",
+          "url": "https://github.com/Scenographist/model/issues/230",
+          "issueState": "open",
+          "scope": "[NATIVE-B5] [P1] Implement native constraint and layout alternative solver for scene/cue proposals",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/284",
+              "head": "90c2fd9d01902466c0dc8077ef3f8cbdac2761c9",
+              "merge": "d4ac152c5651da6db67ae63f956508969d03f2d9",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 231,
+          "group": "Session 2 — Rust spatial/geometry and CAD",
+          "url": "https://github.com/Scenographist/model/issues/231",
+          "issueState": "open",
+          "scope": "[NATIVE-B6] [P2] Bridge mature CAD/BIM and mesh libraries to native compute with bounded interoperability",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/286",
+              "head": "53141862b3c5c2c51f2e7c59d55829263e2a0405",
+              "merge": "bdc599e7aa0583f2914f671557128303e283932b",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 219,
+          "group": "Session 3 — Native model runtimes and admission",
+          "url": "https://github.com/Scenographist/model/issues/219",
+          "issueState": "open",
+          "scope": "[NATIVE-C1] [P0] Design and implement signed native model/runtime admission and revocation boundary",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/418",
+              "head": "369f2fa88295dcda54307d7c3a1de799a92ecbd5",
+              "merge": "340257271b7482a4f5f777d29427bf8b4338bef4",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 225,
+          "group": "Session 3 — Native model runtimes and admission",
+          "url": "https://github.com/Scenographist/model/issues/225",
+          "issueState": "open",
+          "scope": "[NATIVE-C2] [P0] Implement local native inference supervisor, runtime capability handshake and isolation",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/484",
+              "head": "389f52212e1c85091a3be7d2e5f941f54986b421",
+              "merge": "795454ce9082d3a21e5b1bc5621e812db871ca11",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 232,
+          "group": "Session 3 — Native model runtimes and admission",
+          "url": "https://github.com/Scenographist/model/issues/232",
+          "issueState": "open",
+          "scope": "[NATIVE-C3] [P0] Implement operational llama.cpp GGUF backend with local CPU/Metal/CUDA profiles",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 234,
+          "group": "Session 3 — Native model runtimes and admission",
+          "url": "https://github.com/Scenographist/model/issues/234",
+          "issueState": "open",
+          "scope": "[NATIVE-C4] [P1] Implement Apple Silicon MLX/MLX-LM inference adapter with unified-memory budget",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 235,
+          "group": "Session 3 — Native model runtimes and admission",
+          "url": "https://github.com/Scenographist/model/issues/235",
+          "issueState": "open",
+          "scope": "[NATIVE-C5] [P1] Implement vLLM NVIDIA inference adapter with isolated serving and bounded batching",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 247,
+          "group": "Session 3 — Native model runtimes and admission",
+          "url": "https://github.com/Scenographist/model/issues/247",
+          "issueState": "open",
+          "scope": "[NATIVE-C6] [P1] Implement qualified runtime selection, warm model lifecycle and cross-backend benchmark gate",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/485",
+              "head": "131add48abd7bd6068764b8e7baf8139308b76e5",
+              "merge": "35366fba10cd6aee4c2f04577ca8100e646fce25",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 216,
+          "group": "Session 4 — GPU compute, rendering and simulation",
+          "url": "https://github.com/Scenographist/model/issues/216",
+          "issueState": "open",
+          "scope": "[NATIVE-D1] [P0] Audit native GPU spike and create capability measurement/dispatch foundation",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 237,
+          "group": "Session 4 — GPU compute, rendering and simulation",
+          "url": "https://github.com/Scenographist/model/issues/237",
+          "issueState": "open",
+          "scope": "[NATIVE-D2] [P1] Port one profiled batch spatial workload to portable WGSL/wgpu with CPU oracle",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 239,
+          "group": "Session 4 — GPU compute, rendering and simulation",
+          "url": "https://github.com/Scenographist/model/issues/239",
+          "issueState": "open",
+          "scope": "[NATIVE-D3] [P1] Implement real renderer adapters and reproducible render comparison (native offline, viewport reference)",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 238,
+          "group": "Session 4 — GPU compute, rendering and simulation",
+          "url": "https://github.com/Scenographist/model/issues/238",
+          "issueState": "open",
+          "scope": "[NATIVE-D4] [P1] Implement scientific lighting, sound and simulation reference adapters with native acceleration boundary",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 241,
+          "group": "Session 4 — GPU compute, rendering and simulation",
+          "url": "https://github.com/Scenographist/model/issues/241",
+          "issueState": "open",
+          "scope": "[NATIVE-D5] [P1] Implement native temporal/cue replay and scientific audiovisual signal-analysis primitives",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 244,
+          "group": "Session 4 — GPU compute, rendering and simulation",
+          "url": "https://github.com/Scenographist/model/issues/244",
+          "issueState": "open",
+          "scope": "[NATIVE-D6] [P1] Package native GPU/CPU job workers and lease/receipt bridge without provisioning",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/377",
+              "head": "87b384f0fa014aa06ac09af5e68134c532e07071",
+              "merge": "b9429d486ad5faf970380dc136208132231d68fb",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 218,
+          "group": "Session 5 — Research retrieval and native intelligence",
+          "url": "https://github.com/Scenographist/model/issues/218",
+          "issueState": "open",
+          "scope": "[NATIVE-E1] [P0] Build rights-aware research/dataset ingestion bridge for Python and native indexing",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/265",
+              "head": "902c8c639838827d6f4697bb1a83d8cf4f22508e",
+              "merge": "dc25890d9fd98abfec88c3a3a08b2841b7c309cf",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/373",
+              "head": "43d2e34a6c55b537a8a13c3809b62d1e6ac5fd1b",
+              "merge": "1b36fd42365e040432a515ab7e76e39712237702",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 228,
+          "group": "Session 5 — Research retrieval and native intelligence",
+          "url": "https://github.com/Scenographist/model/issues/228",
+          "issueState": "open",
+          "scope": "[NATIVE-E2] [P1] Profile and implement native polyglot symbol index pilot with Rust structural search",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/494",
+              "head": "c67b000ee9f26fb39fe58d50a8029e1dce631b29",
+              "merge": "9da74edc6901de69bcc0b834959b377f3a1711d8",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 229,
+          "group": "Session 5 — Research retrieval and native intelligence",
+          "url": "https://github.com/Scenographist/model/issues/229",
+          "issueState": "open",
+          "scope": "[NATIVE-E3] [P1] Implement Python embedding and reranking engine with revisioned artifact and batching contracts",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/277",
+              "head": "e98d38bdd94fbcf303aa24e6540c9a87c458ee8f",
+              "merge": "5b33af0b8843fa708659089dea275c54061083af",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/523",
+              "head": "2d0d8d3f9db2ef64bd3793c86a1168991a8d06aa",
+              "merge": "383511f0bf3c51e01b621610bf28f0e58f79cdf4",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 240,
+          "group": "Session 5 — Research retrieval and native intelligence",
+          "url": "https://github.com/Scenographist/model/issues/240",
+          "issueState": "open",
+          "scope": "[NATIVE-E4] [P1] Implement native vector/hybrid retrieval and conservative evidence-sufficiency gate",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/270",
+              "head": "f0bdbc14b7584c2cac3b6e5265a6573c72b084b8",
+              "merge": "adb117c07b65c0814d3f1f4fcb0a31ce0c0ce3f5",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 242,
+          "group": "Session 5 — Research retrieval and native intelligence",
+          "url": "https://github.com/Scenographist/model/issues/242",
+          "issueState": "open",
+          "scope": "[NATIVE-E5] [P1] Integrate spatial/visual/research retrieval with typed scene witnesses and planner context",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/283",
+              "head": "6a6c239dd8bc69e32e02ba8caac2bfe7501e5bea",
+              "merge": "3a49154dc3a5ab99bdd0b46ba7f10a295fb9458d",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            },
+            {
+              "url": "https://github.com/Scenographist/model/pull/518",
+              "head": "ba8fb78bd71b1f4e728d886ff15400d0edcb86a4",
+              "merge": "eeb02d5771dde7b2a720b54c9400cf251518bca1",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 245,
+          "group": "Session 5 — Research retrieval and native intelligence",
+          "url": "https://github.com/Scenographist/model/issues/245",
+          "issueState": "open",
+          "scope": "[NATIVE-E6] [P1] Connect verified memory and specialist routing to native tools and measured learning receipts",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/285",
+              "head": "c2d60ec9c35a3f352a525ca73c10dd5895ed6610",
+              "merge": "fbe8cfcb7d14cf072fbb85842e4bbe3953e3df3c",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 213,
+          "group": "Session 6 — Architecture, CI, evaluation and cutover",
+          "url": "https://github.com/Scenographist/model/issues/213",
+          "issueState": "closed",
+          "scope": "[NATIVE-F1] [P0] Freeze native architecture ADR, subsystem ownership and staged migration map",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 222,
+          "group": "Session 6 — Architecture, CI, evaluation and cutover",
+          "url": "https://github.com/Scenographist/model/issues/222",
+          "issueState": "closed",
+          "scope": "[NATIVE-F2] [P0] Implement versioned Python/Rust/TypeScript data-plane protocol with bounded local IPC",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 214,
+          "group": "Session 6 — Architecture, CI, evaluation and cutover",
+          "url": "https://github.com/Scenographist/model/issues/214",
+          "issueState": "open",
+          "scope": "[NATIVE-F3] [P0] Reconcile product pin and native contract baseline without weakening compatibility tests",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/482",
+              "head": "12a4c9913ba4afec7970ebf4e7aaddc852e20977",
+              "merge": "4b0be67c44bd337963810e56c3f8fd90ef4754b5",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 220,
+          "group": "Session 6 — Architecture, CI, evaluation and cutover",
+          "url": "https://github.com/Scenographist/model/issues/220",
+          "issueState": "open",
+          "scope": "[NATIVE-F4] [P0] Add multi-language CI, dependency integrity and reproducible artifact build gates",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/480",
+              "head": "ba745a66043b79a8ed12ac9b7d6749c1d525ebf8",
+              "merge": "beaa83a7e17984220bd63822bc2093cda0c25683",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 227,
+          "group": "Session 6 — Architecture, CI, evaluation and cutover",
+          "url": "https://github.com/Scenographist/model/issues/227",
+          "issueState": "open",
+          "scope": "[NATIVE-F5] [P0] Build independent native/ML benchmark and quality qualification matrix",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 248,
+          "group": "Session 6 — Architecture, CI, evaluation and cutover",
+          "url": "https://github.com/Scenographist/model/issues/248",
+          "issueState": "open",
+          "scope": "[NATIVE-F6] [P0] Integrate first-party native model service with product and execute staged cutover/rollback qualification",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 287,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/287",
+          "issueState": "open",
+          "scope": "[INT-01] [P0] Rehearse the combined native PR stack against immutable inputs and report exactly what ran",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/481",
+              "head": "0e69839a2508fbf6de88ed377768f99d45d05ee8",
+              "merge": "5a573a69f5140b89f13da73c7a6a3b7b189f586f",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 288,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/288",
+          "issueState": "open",
+          "scope": "[ML-01] [P0] Make training cancellation, revocation and checkpoint publication atomic",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 289,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/289",
+          "issueState": "open",
+          "scope": "[SVC-01] [P0] Preserve request, cancellation and replay decisions across local service restarts",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/488",
+              "head": "f44d2ebe1e5d36bf5061f6aaaf8acc67e6ec81db",
+              "merge": "62ec985f8dfc2325e736ce78a58b862327dca50e",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 290,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/290",
+          "issueState": "open",
+          "scope": "[SPATIAL-01] [P0] Round-trip solver alternatives through Python ranking and product preview with stable operation IDs",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/312",
+              "head": "572c05b001f8196e886d4d19fe579af360bf1897",
+              "merge": "7b9d1182fe4ed2172cf9e546bef4fdbe4b9c7698",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 291,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/291",
+          "issueState": "open",
+          "scope": "[EVAL-01] [P0] Bridge independent designer preferences to the product ranker evaluation and resolve comparator drift",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 292,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/292",
+          "issueState": "open",
+          "scope": "[VISION-01] [P1] Build registered RGB, depth, normals and object-ID fixtures for spatial image evaluation",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 293,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/293",
+          "issueState": "open",
+          "scope": "[KNOW-01] [P0] Invalidate withdrawn evidence across the live retrieval, planner and memory chain",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 294,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/294",
+          "issueState": "open",
+          "scope": "[OPS-01] [P0] Verify native promotion evidence and preserve a tripped route across restarts",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 295,
+          "group": "New deliverables",
+          "url": "https://github.com/Scenographist/model/issues/295",
+          "issueState": "open",
+          "scope": "[PLAN-01] [P1] Evaluate multi-step scenography requests with a shared forest scene and explicit clarification choices",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        }
+      ]
+    },
+    {
+      "issue": 438,
+      "name": "experience programme",
+      "children": [
+        {
+          "issue": 439,
+          "group": "M0 · Restore a reliable baseline",
+          "url": "https://github.com/Scenographist/model/issues/439",
+          "issueState": "open",
+          "scope": "[IMG1] [P0] Validate each raster dimension before conversion, allocation or image comparison",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/474",
+              "head": "d6f32b1ea8c2b5dc9c3f1c664f9cb6cc1f43057c",
+              "merge": "89499d95118339ad76c41e6752458a86ec37d133",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 440,
+          "group": "M0 · Restore a reliable baseline",
+          "url": "https://github.com/Scenographist/model/issues/440",
+          "issueState": "open",
+          "scope": "[ENG1] [P0] Trace an architecture change from a requirement to code, contracts, workflows and regression tests",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/495",
+              "head": "2f416eadaabf557a68f08a20a5bfcb61e3d7d710",
+              "merge": "df904cf9cbe27ab93c5efb4a7e0da93f0044df7e",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 441,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/441",
+          "issueState": "open",
+          "scope": "[ENG2] [P1] Compare architecture options and generate a reviewable migration, failure and rollback plan",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 442,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/442",
+          "issueState": "open",
+          "scope": "[ENG3] [P1] Benchmark the engineering assistant on previously unseen defects and cross-language repairs",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 443,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/443",
+          "issueState": "open",
+          "scope": "[DIM1] [P0] Define typed 1D–5D experience coordinates, units, evidence and ambiguity rules",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 444,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/444",
+          "issueState": "open",
+          "scope": "[DIM2] [P0] Connect 1D route stations to calibrated 2D plans, sections, 3D geometry and camera pixels",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/535",
+              "head": "512eea7be0e8572fe9f039b18eb457aa6b4acf90",
+              "merge": "bce5ded7487fa1bc9c875b25b960ce4c882ea864",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 445,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/445",
+          "issueState": "open",
+          "scope": "[DIM3] [P0] Replay 4D changes at exact times and visitor events across scene, sound, light and video",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 446,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/446",
+          "issueState": "open",
+          "scope": "[DIM4] [P1] Compare 5D visitor scenarios and explain cross-dimensional consequences of each edit",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/536",
+              "head": "db27b1dcdfad7bfa9e25cc02e817376617e801f0",
+              "merge": "fbc6dc8b5be3b4b39df2d5631d5b6bd52246d98a",
+              "state": "merged",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 447,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/447",
+          "issueState": "open",
+          "scope": "[DIM5] [P0] Build independent dimensional reasoning tests and a curriculum that detects plausible but wrong designs",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 448,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/448",
+          "issueState": "open",
+          "scope": "[AI1] [P0] Qualify a specialist portfolio for engineering, spatial reasoning and creative tasks",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/486",
+              "head": "29d62af6f275028b7a9d875a119ff4036c2e2af5",
+              "merge": "109ba65f2d77a8baacf1fa6ff7e77f91890e46e5",
+              "state": "merged",
+              "onObservedMain": true,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Link the independent reviewer and reproduce the applicable receipt at this exact main revision."
+        },
+        {
+          "issue": 449,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/449",
+          "issueState": "open",
+          "scope": "[AI2] [P0] Negotiate scoped multimodal evidence and typed creative proposals with the product service",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 450,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/450",
+          "issueState": "open",
+          "scope": "[AI3] [P0] Turn a creative brief into editable alternatives, focused questions and a reversible preview",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 451,
+          "group": "M1 · Engineering, dimensional reasoning and model admission",
+          "url": "https://github.com/Scenographist/model/issues/451",
+          "issueState": "open",
+          "scope": "[AI4] [P1] Retrieve visual, material, spatial and sound references with purpose-specific rights and usable evidence",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 452,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/452",
+          "issueState": "open",
+          "scope": "[SPACE1] [P1] Reconstruct an editable venue shell from drawings, photos and measured anchors",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 453,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/453",
+          "issueState": "open",
+          "scope": "[SPACE2] [P1] Generate alternative architectural layouts and set designs from spatial requirements",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 454,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/454",
+          "issueState": "open",
+          "scope": "[SPACE3] [P1] Compose lighting, blocking, audience sightlines and scene changes for a stage or exhibition",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/578",
+              "head": "b45dafbdfc3e7fc8a080a87264a2f210c6b49222",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 455,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/455",
+          "issueState": "open",
+          "scope": "[STYLE1] [P1] Keep an art direction consistent across scenery, materials, lighting, stills, video and sound",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 456,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/456",
+          "issueState": "open",
+          "scope": "[STYLE2] [P1] Compile reusable experience templates with editable slots, constraints and reversible adaptation",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 472,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/472",
+          "issueState": "open",
+          "scope": "[DIM6] [P1] Show one edit across a linked route, plan, 3D view, timeline and scenario comparison in Studio",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/538",
+              "head": "db5d9e91e5e775bf57d100a44bf7f9ddc3b17262",
+              "merge": "8d0d456324222ce9951cbd8b704055e65cc76666",
+              "state": "merged",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 473,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/473",
+          "issueState": "open",
+          "scope": "[DIM7] [P2] Build parametric forms and explore multidimensional design fields through sections, slices and projections",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/537",
+              "head": "fc24fa1271eaea920b9de64891ea6309157b66c6",
+              "merge": "db27b1dcdfad7bfa9e25cc02e817376617e801f0",
+              "state": "merged",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 457,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/457",
+          "issueState": "open",
+          "scope": "[PIX1] [P0] Choose resolution and framing for stills, print, film, LED walls, projections and XR",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 458,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/458",
+          "issueState": "open",
+          "scope": "[PIX2] [P1] Judge image quality, layout fidelity and upscaling without rewarding invented detail",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 459,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/459",
+          "issueState": "open",
+          "scope": "[PIX3] [P1] Build a non-destructive colour grading and display proof pipeline for scene, film and exhibition",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 460,
+          "group": "M2 · Editable design and visual quality",
+          "url": "https://github.com/Scenographist/model/issues/460",
+          "issueState": "open",
+          "scope": "[PIX4] [P1] Plan projection mapping, LED canvases, sightlines and per-surface media quality",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/579",
+              "head": "cacd1c7c9de7abc98094c84a39bf2b1ada3888a0",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 461,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/461",
+          "issueState": "open",
+          "scope": "[AV1] [P1] Compose an editable audioscape from zones, movement, portal states and licensed stems",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/580",
+              "head": "4aa4810867a8cd291e7f42af3c1d498de8f6a708",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 462,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/462",
+          "issueState": "open",
+          "scope": "[AV2] [P1] Turn an experience into a shot list, camera path, frame-accurate edit and synchronized deliverables",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/581",
+              "head": "d2a25a85c5d6cede499485da0e123e8290935000",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 463,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/463",
+          "issueState": "open",
+          "scope": "[AV3] [P1] Design bounded visual effects and composite them against registered depth, masks and motion",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/582",
+              "head": "723a7a779e9dac17ebbe3ac8793f0990e3e75bf4",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 464,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/464",
+          "issueState": "open",
+          "scope": "[AV4] [P1] Coordinate story beats, interactions and accessible alternatives across sound, image, light and movement",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/583",
+              "head": "b338797ad45a8b52cad381328cda2eb2b7f9ba2e",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 465,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/465",
+          "issueState": "open",
+          "scope": "[GEN1] [P1] Produce a real editable scenic object and rendered still from one approved design recipe",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 466,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/466",
+          "issueState": "open",
+          "scope": "[GAL1] [P1] Let a creator curate, edit and reopen a private multi-room exhibition from their own collection",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 467,
+          "group": "M3 · Multisensory work and creator-owned exhibitions",
+          "url": "https://github.com/Scenographist/model/issues/467",
+          "issueState": "open",
+          "scope": "[GAL2] [P1] Publish a selected exhibition take to a revocable visitor view without exposing the private workspace",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 468,
+          "group": "M4 · Walkthrough and release evidence",
+          "url": "https://github.com/Scenographist/model/issues/468",
+          "issueState": "open",
+          "scope": "[XR1] [P1] Compile a traversable world with accessible stops, streaming budgets and collision checks",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/584",
+              "head": "1eafeb36db73bab1b5df7201dcb3afb001333a92",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 469,
+          "group": "M4 · Walkthrough and release evidence",
+          "url": "https://github.com/Scenographist/model/issues/469",
+          "issueState": "open",
+          "scope": "[XR2] [P1] Take a gallery from the browser into VR and back with a measured headset compatibility matrix",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/585",
+              "head": "84c6a60c72e8110a2a8926ab182eb8add89906f9",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 470,
+          "group": "M4 · Walkthrough and release evidence",
+          "url": "https://github.com/Scenographist/model/issues/470",
+          "issueState": "open",
+          "scope": "[XR3] [P1] Preview a design at 1:1 in AR with independent alignment checks and a plan fallback",
+          "diffs": [
+            {
+              "url": "https://github.com/Scenographist/model/pull/586",
+              "head": "2bce3b9218fa3438214ba84ed27f542ec69da4eb",
+              "merge": null,
+              "state": "open",
+              "onObservedMain": false,
+              "reviewDecision": null
+            }
+          ],
+          "qualification": "unverified",
+          "blocker": "Complete independent candidate review and verify the resulting revision on main."
+        },
+        {
+          "issue": 471,
+          "group": "M4 · Walkthrough and release evidence",
+          "url": "https://github.com/Scenographist/model/issues/471",
+          "issueState": "open",
+          "scope": "[PILOT] [P0] Prove one designer can author, revise and walk a two-room exhibition from a single brief",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        },
+        {
+          "issue": 550,
+          "group": "Extensions · affect and visitor experience",
+          "url": "https://github.com/Scenographist/model/issues/550",
+          "issueState": "open",
+          "scope": "[AFF11] [P1] Integrate an affect-inspector, voluntary visitor panel and scenario comparison into the gallery pilot",
+          "diffs": [],
+          "qualification": "unverified",
+          "blocker": "Supply a scoped implementation or verification diff and an independent acceptance receipt."
+        }
+      ]
+    }
+  ]
+}
