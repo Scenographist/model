@@ -95,9 +95,11 @@ input for it. `operations.ts` works it out from records of the operations, see
 [below](#what-one-operation-costs).
 
 **A budget** can be `reached` on incomplete data and never `within`. Currencies
-are not converted. **An anomaly** needs enough finished earlier windows of the
-same length, a ratio and a smallest rise, all set by the owner. The first
-answer that shows an alert says `new`, later ones `repeat`. A budget step
+are not converted. **An anomaly** needs a finished current window, enough
+finished earlier windows of the same length, and the ratio and minimum rise set
+by the owner. Both endpoints identify an alert window. The first answer that
+delivers the alert says `new` and later reads of that window say `repeat`.
+The configured cooldown still applies to other windows for the metric. A budget step
 includes the lower ones, so a correction downwards is no new alert. The state itself is in
 every answer, so nothing is lost if one answer does not arrive. The memory of
 alerts is lost at a restart.

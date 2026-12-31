@@ -15,8 +15,8 @@ import type { Charge } from '../../../../src/cloudflare/signals/usage/usage.ts';
 import { contractFiles } from '../../../../src/cloudflare/signals/usage/publish.ts';
 
 const NEVER = new AbortController().signal;
-function setup(facts: Partial<Facts> = {}) {
-  const clock = new ManualClock(PERIOD.to + DAY), w = usageWorld(clock, facts);
+function setup(facts: Partial<Facts> = {}, now = PERIOD.to + DAY) {
+  const clock = new ManualClock(now), w = usageWorld(clock, facts);
   const inspect = async (kind: Kind, project = 'stage', period = PERIOD): Promise<{ data: UsageData; warnings: readonly string[] }> => {
     const r = await w.inspector.inspect(project, kind, period, NEVER);
     assert.ok('data' in r, JSON.stringify(r));
@@ -195,6 +195,26 @@ test('a rise is reported once, then the cooldown holds', async () => {
   assert.deepEqual([await at(10), await at(10), await at(11)], [['raised', undefined, 'new'], ['raised', undefined, 'repeat'], ['raised', undefined, 'cooldown']]);
   s.clock.advance(6 * 3_600_000);
   assert.deepEqual(await at(17), ['raised', undefined, 'new']);
+});
+
+test('an unfinished window cannot alert even when the source marks its meters final', async () => {
+  const window = hour(10), s = setup({}, window.to - 1);
+  s.source.meterList = HOURLY;
+  const alert = async () => (await s.inspect('anomaly', 'stage', window)).data.alerts.find((a) => a.metric === 'workers.requests');
+  assert.deepEqual(await alert(), { signal: 'usage', metric: 'workers.requests', state: 'unknown', reason: 'window-not-final' });
+  s.clock.advance(1);
+  assert.deepEqual(await alert(), { signal: 'usage', metric: 'workers.requests', state: 'raised', delivery: 'new' });
+});
+
+test('anomaly delivery distinguishes windows that start together but have different lengths', async () => {
+  const s = setup();
+  s.source.meterList = HOURLY;
+  const short = hour(10), long = { from: short.from, to: hour(11).to };
+  const look = async (period: typeof short) => (await s.inspect('anomaly', 'stage', period)).data.alerts.find((a) => a.metric === 'workers.requests')?.delivery;
+  assert.equal(await look(short), 'new');
+  assert.equal(await look(long), 'cooldown');
+  s.clock.advance(6 * 3_600_000);
+  assert.deepEqual([await look(short), await look(long), await look(long)], ['repeat', 'new', 'repeat']);
 });
 
 test('through the server: a grant is needed, and another project is refused', async () => {
