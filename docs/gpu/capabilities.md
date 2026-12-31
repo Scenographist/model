@@ -68,10 +68,12 @@ cd <product> && node --import tsx <model>/gpu/product-kernels.mjs <sceno-gpu bin
 | The memory is not there | `OUT_OF_MEMORY` or `DEVICE_LOST`, and never an output. For a software device this is checked against the free memory of the machine first. **llvmpipe can end the whole process here**, so a worker needs a process of its own |
 | Shader does not compile or does not fit | `INVALID_SHADER`, and the device still works |
 | Device lost | `DEVICE_LOST`, also for every later job |
-| Not finished at the deadline | `TIMED_OUT`, and the device is given up because its work may still run |
+| Not finished at the deadline | `TIMED_OUT`. A submitted job that fails to finish polling in time also makes that device unavailable for reuse. |
 | Cancelled | `CANCELLED`, at the next batch |
 
 Every refusal means that there is no output. A batch that has started runs to its end, so callers keep batches short.
+
+The ray query uses one deadline for input preparation, device execution, readback and f64 correction. The empty batch path checks cancellation, device loss and the deadline too. The device test induces a loss on the software adapter and verifies that the timed-out, cancelled and lost queries return no answer. A CPU unit test fixes the clock at the deadline during correction and before publication, so it can check both boundaries without estimating them from a previous run.
 
 ## Which device to use
 

@@ -194,55 +194,30 @@ fn odd_sizes_empty_batches_and_extreme_directions() {
 }
 
 #[test]
+fn an_empty_batch_still_needs_a_live_device_and_time() {
+    let e = engine();
+    assert_eq!(nearest_device(&e, &[], &[], Duration::ZERO, &Cancel::default()).unwrap_err().code(), "TIMED_OUT");
+    e.destroy();
+    assert_eq!(
+        nearest_device(&e, &[], &[], Duration::from_secs(60), &Cancel::default()).unwrap_err().code(),
+        "DEVICE_LOST"
+    );
+}
+
+#[test]
 fn a_cancelled_and_a_lost_run_give_no_answers() {
     let (e, mut random) = (engine(), Random(4));
-    let (rays, boxes) = room(&mut random, 20_000, 2000, 1.0, 0.0);
+    let (rays, boxes) = room(&mut random, 129, 17, 1.0, 0.0);
+    agree(&e, &rays, &boxes, "before cancellation and device loss");
     let cancel = Cancel::default();
     cancel.cancel();
-    let code = |e: &Engine, time, cancel: &Cancel| nearest_device(e, &rays, &boxes, time, cancel).unwrap_err().code();
-    assert_eq!(code(&e, Duration::from_secs(60), &cancel), "CANCELLED");
-    // Every ray here is left to the host, and that work counts too.
-    let far = |v: [f64; 3]| v.map(|x| x + 1e9);
-    let (r, b): (Vec<_>, Vec<_>) = (
-        rays.iter().map(|r| Ray { origin: far(r.origin), ..*r }).collect(),
-        boxes.iter().map(|b| Aabb { min: far(b.min), max: far(b.max) }).collect(),
-    );
-    on_device(&e, &r, &b); // The first run also compiles the shader.
-    let whole = on_device(&e, &r, &b).1;
-    assert!(whole.undecided > 10_000, "{}", whole.undecided);
-    // The limit falls into the host's part. Another run may be faster or slower, so it is tried until the host is the one
-    // that stops. An answer after the limit is wrong at any speed. A device that ran out of time is not used again.
-    let stopped_by_host = (0..20).any(|_| {
-        let limit = whole.device.total + (whole.total - whole.device.total) / 3;
-        match nearest_device(&engine(), &r, &b, limit, &Cancel::default()) {
-            Ok((_, report)) => {
-                assert!(report.total <= limit + Duration::from_millis(1), "{:?} for {limit:?}", report.total);
-                false
-            }
-            Err(e) => {
-                assert_eq!(e.code(), "TIMED_OUT");
-                e.to_string().contains("the host did not finish")
-            }
-        }
-    });
-    assert!(stopped_by_host, "the host's part never ran out of time");
-    // Rays that the device decides count from call to result as well, with the packing before and the checks after.
-    // A limit between what the device needs and what the whole call needs must never give a late answer.
-    let many = room(&mut random, 2_000_000, 1, 1.0, 0.0);
-    on_device(&e, &many.0, &many.1);
-    let whole = on_device(&e, &many.0, &many.1).1;
-    for k in 1..=9 {
-        let limit = whole.total * (10 + k) / 20;
-        match nearest_device(&engine(), &many.0, &many.1, limit, &Cancel::default()) {
-            Ok((_, report)) => {
-                assert!(report.total <= limit + Duration::from_millis(1), "{:?} for {limit:?}", report.total)
-            }
-            Err(e) => assert_eq!(e.code(), "TIMED_OUT"),
-        }
-    }
-    assert_eq!(nearest_cpu(&rays, &boxes[..1], usize::MAX, &Cancel::default()).unwrap().len(), 20_000);
+    let code = |time, cancel: &Cancel| nearest_device(&e, &rays, &boxes, time, cancel).unwrap_err().code();
+    assert_eq!(code(Duration::from_secs(60), &cancel), "CANCELLED");
+    // The fixed-clock unit test covers expiry during f64 correction and just before publication.
+    assert_eq!(code(Duration::ZERO, &Cancel::default()), "TIMED_OUT");
+    agree(&e, &rays, &boxes, "a deadline before submission leaves the device available");
     e.destroy();
-    assert_eq!(code(&e, Duration::from_secs(60), &Cancel::default()), "DEVICE_LOST");
+    assert_eq!(code(Duration::from_secs(60), &Cancel::default()), "DEVICE_LOST");
 }
 
 /// Rays as they come in a room: in the plane of a face, one step of f64 beside it, and hardly turned out of it.

@@ -194,6 +194,16 @@ fn fits_device(r: &Ray) -> bool {
     r.direction.iter().all(|d| *d == 0.0 || d.abs() >= 1.0 / MAX_COORDINATE)
 }
 
+fn check_host(cancel: &Cancel, now: Instant, until: Instant) -> Result<(), Refusal> {
+    if cancel.is_cancelled() {
+        return Err(Refusal::Cancelled);
+    }
+    if now >= until {
+        return Err(Refusal::TimedOut("the host did not finish before the deadline".into()));
+    }
+    Ok(())
+}
+
 /// The same answers as `nearest_cpu`, bit for bit. The device proposes, and f64 fills in what it could not decide.
 pub fn nearest_device(
     engine: &Engine,
@@ -206,20 +216,21 @@ pub fn nearest_device(
     let Some(until) = start.checked_add(deadline) else {
         return Err(Refusal::BadInput("a deadline past the end of the clock".into()));
     };
-    let in_time = || {
-        if Instant::now() > until {
-            Err(Refusal::TimedOut("the host did not finish before the deadline".into()))
-        } else {
-            Ok(())
-        }
-    };
-    check(rays, boxes)?;
-    if cancel.is_cancelled() {
-        return Err(Refusal::Cancelled);
+    let check_host_now = || check_host(cancel, Instant::now(), until);
+    if let Some(why) = engine.lost() {
+        return Err(Refusal::Lost(why));
     }
+    check(rays, boxes)?;
+    check_host_now()?;
     let checked = start.elapsed();
     if rays.is_empty() || boxes.is_empty() {
-        return Ok((vec![None; rays.len()], Report { total: start.elapsed(), ..Default::default() }));
+        let answers = vec![None; rays.len()];
+        if let Some(why) = engine.lost() {
+            return Err(Refusal::Lost(why));
+        }
+        let end = Instant::now();
+        check_host(cancel, end, until)?;
+        return Ok((answers, Report { total: end - start, ..Default::default() }));
     }
 
     let put = |out: &mut Vec<u8>, v: f64| out.extend_from_slice(&(v as f32).to_le_bytes());
@@ -255,10 +266,9 @@ pub fn nearest_device(
             }
         })
         .collect();
-    in_time()?;
+    check_host_now()?;
     let packed = start.elapsed();
-    let deadline = until.saturating_duration_since(Instant::now());
-    let (out, device) = engine.run(
+    let (out, device) = engine.run_before(
         &Job {
             shader: SHADER,
             entry: "main",
@@ -268,14 +278,38 @@ pub fn nearest_device(
             deadline,
         },
         cancel,
+        until,
     )?;
 
+    let (answers, mut report) = finish(rays, boxes, &out, cancel, check_host_now)?;
+    if let Some(why) = engine.lost() {
+        return Err(Refusal::Lost(why));
+    }
+    let end = Instant::now();
+    check_host(cancel, end, until)?;
+    report.check = checked;
+    report.pack = packed - checked;
+    report.device = device;
+    report.total = end - start;
+    Ok((answers, report))
+}
+
+fn finish(
+    rays: &[Ray],
+    boxes: &[Aabb],
+    out: &[u8],
+    cancel: &Cancel,
+    mut check: impl FnMut() -> Result<(), Refusal>,
+) -> Result<(Vec<Option<Hit>>, Report), Refusal> {
+    if out.len() != rays.len() * 8 {
+        return Err(Refusal::Device("the device did not return one record per ray".into()));
+    }
     let back = Instant::now();
     let mut open = Vec::new();
     let mut answers = Vec::with_capacity(rays.len());
     for (i, (r, a)) in rays.iter().zip(out.chunks_exact(8)).enumerate() {
         if i % 1024 == 0 {
-            in_time()?;
+            check()?;
         }
         if cancel.is_cancelled() {
             return Err(Refusal::Cancelled);
@@ -301,27 +335,13 @@ pub fn nearest_device(
     if !open.is_empty() {
         let columns = Columns::new(boxes);
         for i in &open {
-            in_time()?;
-            if cancel.is_cancelled() {
-                return Err(Refusal::Cancelled);
-            }
+            check()?;
             answers[*i] = columns.nearest(&rays[*i]);
         }
     }
-    in_time()?;
+    check()?;
     let correct = back.elapsed() - validate;
-    Ok((
-        answers,
-        Report {
-            check: checked,
-            pack: packed - checked,
-            device,
-            validate,
-            correct,
-            total: start.elapsed(),
-            undecided: open.len(),
-        },
-    ))
+    Ok((answers, Report { validate, correct, undecided: open.len(), ..Default::default() }))
 }
 
 #[cfg(test)]
@@ -335,6 +355,36 @@ mod tests {
     }
     fn one(r: Ray, boxes: &[Aabb]) -> Option<Hit> {
         nearest_cpu(&[r], boxes, 1, &Cancel::default()).unwrap()[0]
+    }
+
+    #[test]
+    fn correction_and_publish_obey_a_fixed_deadline_and_cancellation() {
+        let rays = [ray([0.0, 0.5, 0.5], [1.0, 0.0, 0.0])];
+        let boxes = [cube([2.0, 0.0, 0.0])];
+        // A single record the shader left undecided. The exact hit is two units down the ray.
+        let undecided = [0, 0, 0, 0, 1, 0, 0, 0];
+        let (found, report) = finish(&rays, &boxes, &undecided, &Cancel::default(), || Ok(())).unwrap();
+        assert_eq!(found, [Some(Hit { index: 0, t: 2.0 })]);
+        assert_eq!(report.undecided, 1);
+        for (stop, cancelled, code) in [(2, false, "TIMED_OUT"), (3, false, "TIMED_OUT"), (3, true, "CANCELLED")] {
+            let start = Instant::now();
+            let until = start + Duration::from_secs(60);
+            let cancel = Cancel::default();
+            let mut visits = 0;
+            let stopped = finish(&rays, &boxes, &undecided, &cancel, || {
+                visits += 1;
+                let at = if visits == stop && !cancelled { until } else { start };
+                if visits == stop && cancelled {
+                    cancel.cancel();
+                }
+                check_host(&cancel, at, until)
+            });
+            assert_eq!(stopped.unwrap_err().code(), code);
+            assert_eq!(visits, stop);
+        }
+        for bytes in [&undecided[..7], &[]] {
+            assert_eq!(finish(&rays, &boxes, bytes, &Cancel::default(), || Ok(())).unwrap_err().code(), "DEVICE_ERROR");
+        }
     }
 
     #[test]
