@@ -1,0 +1,47 @@
+{
+  "schema": "scenographist-model.dimensions/v1",
+  "graph": {
+    "contract": "scenographist-model.experience-graph/v1",
+    "digest": "4cfa688887c8512e261d129b3817319a907339ecc753521018d348dd461358d8"
+  },
+  "projectId": "project-1",
+  "sceneId": "scene-1",
+  "revision": 3,
+  "takeId": "take-1",
+  "policy": "1111111111111111111111111111111111111111111111111111111111111111",
+  "frames": [],
+  "clocks": [
+    {
+      "id": "show",
+      "unit": "tick",
+      "perSecond": "48000",
+      "event": null
+    }
+  ],
+  "variants": [
+    {
+      "id": "soundscape",
+      "name": "soundscape",
+      "status": "known",
+      "choices": [
+        "standard",
+        "quiet"
+      ],
+      "bounds": null,
+      "sources": []
+    },
+    {
+      "id": "gain",
+      "name": "gain",
+      "status": "known",
+      "choices": [],
+      "bounds": {
+        "unit": "one",
+        "least": "0",
+        "most": "1"
+      },
+      "sources": []
+    }
+  ],
+  "claims": []
+}

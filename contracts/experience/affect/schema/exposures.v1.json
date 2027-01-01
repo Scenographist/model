@@ -1,0 +1,107 @@
+[
+  {
+    "schema": "scenographist-model.affect-exposure/v1",
+    "projectId": "project-1",
+    "sceneId": "scene-1",
+    "revision": 3,
+    "takeId": "take-1",
+    "takeSha256": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "graphSha256": "4cfa688887c8512e261d129b3817319a907339ecc753521018d348dd461358d8",
+    "routeId": "route-1",
+    "stationId": "stop-1",
+    "roomId": "zone-a",
+    "clock": {
+      "id": "show",
+      "start": "0",
+      "end": "48000"
+    },
+    "scenario": {
+      "id": "standard",
+      "variantId": "soundscape",
+      "value": "standard",
+      "unit": null
+    },
+    "modality": "physical",
+    "profiles": {
+      "render": null,
+      "device": null,
+      "audio": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    "instrument": {
+      "id": "synthetic-affect",
+      "version": "1",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "policySha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  {
+    "schema": "scenographist-model.affect-exposure/v1",
+    "projectId": "project-1",
+    "sceneId": "scene-1",
+    "revision": 3,
+    "takeId": "take-1",
+    "takeSha256": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "graphSha256": "4cfa688887c8512e261d129b3817319a907339ecc753521018d348dd461358d8",
+    "routeId": "route-1",
+    "stationId": "stop-2",
+    "roomId": "zone-b",
+    "clock": {
+      "id": "show",
+      "start": "48000",
+      "end": "96000"
+    },
+    "scenario": {
+      "id": "quiet",
+      "variantId": "soundscape",
+      "value": "quiet",
+      "unit": null
+    },
+    "modality": "desktop",
+    "profiles": {
+      "render": "4444444444444444444444444444444444444444444444444444444444444444",
+      "device": "5555555555555555555555555555555555555555555555555555555555555555",
+      "audio": "6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    "instrument": {
+      "id": "synthetic-affect",
+      "version": "1",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "policySha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  {
+    "schema": "scenographist-model.affect-exposure/v1",
+    "projectId": "project-1",
+    "sceneId": "scene-1",
+    "revision": 3,
+    "takeId": "take-1",
+    "takeSha256": "6802456d37c6722c2b0bb7387925d333594900d769f59e6583df4416e5cf92c6",
+    "graphSha256": "4cfa688887c8512e261d129b3817319a907339ecc753521018d348dd461358d8",
+    "routeId": "route-1",
+    "stationId": "stop-2",
+    "roomId": "zone-b",
+    "clock": {
+      "id": "show",
+      "start": "96000",
+      "end": "144000"
+    },
+    "scenario": {
+      "id": "half-gain",
+      "variantId": "gain",
+      "value": "1/2",
+      "unit": "one"
+    },
+    "modality": "VR",
+    "profiles": {
+      "render": "7777777777777777777777777777777777777777777777777777777777777777",
+      "device": "8888888888888888888888888888888888888888888888888888888888888888",
+      "audio": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "instrument": {
+      "id": "synthetic-affect",
+      "version": "1",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "policySha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  }
+]

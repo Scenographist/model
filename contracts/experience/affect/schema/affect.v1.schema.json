@@ -1,0 +1,975 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scenographist affect v1",
+  "description": "Wire structure. Authorization, numeric relationships and matching an existing presentation require the Python reader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "kind",
+    "state",
+    "exposure",
+    "locale",
+    "readings",
+    "evidence"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scenographist-model.affect/v1"
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "kind": {
+      "enum": [
+        "affect-target",
+        "affect-observation",
+        "affect-hypothesis",
+        "experience-rating",
+        "aggregate-estimate"
+      ]
+    },
+    "state": {
+      "enum": [
+        "authored",
+        "measured-physical",
+        "hypothesis",
+        "self-reported",
+        "aggregate-estimated"
+      ]
+    },
+    "exposure": {
+      "$ref": "#/$defs/exposure"
+    },
+    "locale": {
+      "$ref": "#/$defs/locale"
+    },
+    "readings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "$ref": "#/$defs/reading"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "cohortId": {
+      "$ref": "#/$defs/id"
+    },
+    "sampleSize": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 9007199254740991
+    },
+    "intervals": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 24,
+      "items": {
+        "$ref": "#/$defs/interval"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "affect-target"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "authored"
+          }
+        },
+        "required": [],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "rationale"
+              ]
+            },
+            {
+              "required": [
+                "cohortId"
+              ]
+            },
+            {
+              "required": [
+                "sampleSize"
+              ]
+            },
+            {
+              "required": [
+                "intervals"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "affect-observation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "measured-physical"
+          }
+        },
+        "required": [],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "rationale"
+              ]
+            },
+            {
+              "required": [
+                "cohortId"
+              ]
+            },
+            {
+              "required": [
+                "sampleSize"
+              ]
+            },
+            {
+              "required": [
+                "intervals"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "affect-hypothesis"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "hypothesis"
+          },
+          "rationale": {}
+        },
+        "required": [
+          "rationale"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "cohortId"
+              ]
+            },
+            {
+              "required": [
+                "sampleSize"
+              ]
+            },
+            {
+              "required": [
+                "intervals"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "experience-rating"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "self-reported"
+          }
+        },
+        "required": [],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "rationale"
+              ]
+            },
+            {
+              "required": [
+                "cohortId"
+              ]
+            },
+            {
+              "required": [
+                "sampleSize"
+              ]
+            },
+            {
+              "required": [
+                "intervals"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "aggregate-estimate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "aggregate-estimated"
+          },
+          "cohortId": {},
+          "sampleSize": {},
+          "intervals": {}
+        },
+        "required": [
+          "cohortId",
+          "sampleSize",
+          "intervals"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "rationale"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "number": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]{0,17})(\\.[0-9]{1,18}|/[1-9][0-9]{0,18})?$"
+    },
+    "instrument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "$ref": "#/$defs/id"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "exposure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "projectId",
+        "sceneId",
+        "takeId",
+        "routeId",
+        "stationId",
+        "roomId",
+        "revision",
+        "takeSha256",
+        "graphSha256",
+        "policySha256",
+        "clock",
+        "scenario",
+        "modality",
+        "profiles",
+        "instrument"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-exposure/v1"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "sceneId": {
+          "$ref": "#/$defs/id"
+        },
+        "takeId": {
+          "$ref": "#/$defs/id"
+        },
+        "routeId": {
+          "$ref": "#/$defs/id"
+        },
+        "stationId": {
+          "$ref": "#/$defs/id"
+        },
+        "roomId": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "takeSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "graphSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "policySha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "clock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "start": {
+              "$ref": "#/$defs/number"
+            },
+            "end": {
+              "$ref": "#/$defs/number"
+            }
+          }
+        },
+        "scenario": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "variantId",
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "variantId": {
+              "$ref": "#/$defs/id"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "modality": {
+          "enum": [
+            "physical",
+            "render",
+            "desktop",
+            "VR",
+            "AR"
+          ]
+        },
+        "profiles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "render",
+            "device",
+            "audio"
+          ],
+          "properties": {
+            "render": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "device": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "audio": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "instrument": {
+          "$ref": "#/$defs/instrument"
+        }
+      }
+    },
+    "locale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "original",
+        "display",
+        "translationEvidenceId"
+      ],
+      "properties": {
+        "original": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+        },
+        "display": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+        },
+        "translationEvidenceId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "kind",
+        "projectId",
+        "exposureSha256",
+        "source"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-evidence-ref/v1"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "author-intent",
+            "physical-measurement",
+            "hypothesis-basis",
+            "visitor-report",
+            "aggregate-qualification",
+            "research",
+            "translation"
+          ]
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "exposureSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record",
+            "id",
+            "digest",
+            "pointer"
+          ],
+          "properties": {
+            "record": {
+              "$ref": "#/$defs/id"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "pointer": {
+              "type": "string",
+              "maxLength": 300,
+              "pattern": "^(/([^~/]|~[01])*)*$"
+            }
+          }
+        }
+      }
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "unit",
+        "lower",
+        "upper",
+        "step",
+        "polarity"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "continuous",
+            "ordinal"
+          ]
+        },
+        "unit": {
+          "enum": [
+            "one",
+            "lx",
+            "dB",
+            "degC",
+            "s"
+          ]
+        },
+        "lower": {
+          "$ref": "#/$defs/number"
+        },
+        "upper": {
+          "$ref": "#/$defs/number"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "polarity": {
+          "enum": [
+            "higher-more",
+            "higher-less"
+          ]
+        }
+      }
+    },
+    "value": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/number"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "awe",
+                  "curiosity",
+                  "being-moved",
+                  "joy",
+                  "calm",
+                  "tension",
+                  "boredom",
+                  "confusion",
+                  "wonder",
+                  "playfulness",
+                  "contemplation",
+                  "mixed",
+                  "none"
+                ]
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^custom:[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+              }
+            ]
+          },
+          "uniqueItems": true
+        }
+      ]
+    },
+    "reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "construct",
+        "state",
+        "scale",
+        "value",
+        "reason",
+        "alternatives"
+      ],
+      "properties": {
+        "construct": {
+          "enum": [
+            "valence",
+            "arousal",
+            "perceived-agency",
+            "aesthetic-emotions",
+            "awe",
+            "curiosity",
+            "being-moved",
+            "joy",
+            "calm",
+            "tension",
+            "boredom",
+            "confusion",
+            "comfort",
+            "atmosphere",
+            "immersion",
+            "presence",
+            "belonging",
+            "soundscape",
+            "intent-fit",
+            "overall-rating",
+            "illuminance",
+            "sound-level",
+            "temperature",
+            "reverberation"
+          ]
+        },
+        "state": {
+          "enum": [
+            "present",
+            "unknown",
+            "withheld",
+            "not-applicable",
+            "contradictory",
+            "missing"
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scale"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "unmeasured",
+                "unresolved",
+                "access-restricted",
+                "withdrawn",
+                "outside-scope",
+                "conflicting-evidence",
+                "not-collected",
+                "opt-out",
+                "unavailable"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alternatives": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "evidenceId"
+            ],
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/value"
+              },
+              "evidenceId": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "present"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/value"
+              },
+              "reason": {
+                "type": "null"
+              },
+              "alternatives": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "unknown"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "reason": {
+                "enum": [
+                  "unmeasured",
+                  "unresolved"
+                ]
+              },
+              "alternatives": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "withheld"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "reason": {
+                "enum": [
+                  "access-restricted",
+                  "withdrawn"
+                ]
+              },
+              "alternatives": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not-applicable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "reason": {
+                "enum": [
+                  "outside-scope"
+                ]
+              },
+              "alternatives": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "contradictory"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "reason": {
+                "enum": [
+                  "conflicting-evidence"
+                ]
+              },
+              "alternatives": {
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "missing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "reason": {
+                "enum": [
+                  "not-collected",
+                  "opt-out",
+                  "unavailable"
+                ]
+              },
+              "alternatives": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "construct": {
+                "const": "aesthetic-emotions"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scale": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "scale": {
+                "$ref": "#/$defs/scale"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "construct",
+        "lower",
+        "upper",
+        "confidence"
+      ],
+      "properties": {
+        "construct": {
+          "$ref": "#/$defs/id"
+        },
+        "lower": {
+          "$ref": "#/$defs/number"
+        },
+        "upper": {
+          "$ref": "#/$defs/number"
+        },
+        "confidence": {
+          "$ref": "#/$defs/number"
+        }
+      }
+    }
+  }
+}
