@@ -16,6 +16,7 @@ from scenographist_ml.dimensions.fields.field import (
     Position,
     Projector,
     SampleBox,
+    TickGap,
     along,
     compare_at,
     isovalue,
@@ -174,3 +175,46 @@ def test_large_grids_wrong_units_categories_stale_reads_and_cancellation_refuse(
 
     with pytest.raises(Refusal, match="CANCELLED"):
         sliced(source, BASE, (GridAxis("x", F(1), F(1), 2),), GATE, stop=stop)
+
+
+def test_exact_time_gap_is_masked_in_point_slice_and_comparison() -> None:
+    calls: list[object] = []
+
+    def counted(p: object) -> F:
+        calls.append(p)
+        return F(7, 3)
+
+    source = replace(field(), time_gaps=(TickGap(10, 12), TickGap(14, 14)), evaluate=counted)
+    cells = sliced(source, BASE, (GridAxis("tick", 9, 1, 7),), GATE)
+    assert [cell.value for cell in cells] == [F(7, 3), None, None, None, F(7, 3), None, F(7, 3)]
+    assert [cell.reason for cell in cells] == [None, "TIME_GAP", "TIME_GAP", "TIME_GAP", None, "TIME_GAP", None]
+    gap = replace(BASE, tick=12)
+    assert sample(source, gap, GATE).status == "unavailable"
+    assert compare_at(source, gap, F(3, 4), GATE).difference is None
+    assert len(calls) == 3
+    with pytest.raises(Refusal, match="DOMAIN_REFUSED"):
+        replace(source, time_gaps=(TickGap(10, 12), TickGap(12, 14)))
+    with pytest.raises(Refusal, match="DOMAIN_REFUSED"):
+        replace(source, time_gaps=(TickGap(4 * TICK, 4 * TICK + 1),))
+    with pytest.raises(Refusal, match="TICK_REFUSED"):
+        TickGap(12, 10)
+
+
+def test_uncertainty_can_reach_a_spatial_gap_without_the_centre_entering_it() -> None:
+    hole = SampleBox((Interval(F(1), F(2)), Interval(F(1), F(2)), Interval(F(1), F(2))))
+    point = replace(BASE, xyz=(F(3, 4), F(1), F(3, 2)))
+    source = field((hole,))
+    assert sample(source, replace(point, position_error_m=0.24), GATE).status == "synthetic"
+    assert sample(source, replace(point, position_error_m=0.25), GATE).reason == "DOMAIN_HOLE"
+    corner = replace(point, xyz=(F(3, 4), F(3, 4), F(3, 2)))
+    # Both coordinate gaps are 1/4, so the distance to the hole is sqrt(2)/4.
+    assert sample(source, replace(corner, position_error_m=0.35), GATE).status == "synthetic"
+    assert sample(source, replace(corner, position_error_m=0.36), GATE).reason == "DOMAIN_HOLE"
+
+
+def test_slice_keeps_station_provenance_only_for_the_original_position() -> None:
+    station = along(BASE, ROUTE, F(5))
+    temporal = sliced(field(), station, (GridAxis("tick", TICK, TICK, 2),), GATE)
+    spatial = sliced(field(), station, (GridAxis("x", 3, 1, 2),), GATE)
+    assert [c.point.route for c in temporal] == [ROUTE.digest, ROUTE.digest]
+    assert [c.point.route for c in spatial] == [ROUTE.digest, None]

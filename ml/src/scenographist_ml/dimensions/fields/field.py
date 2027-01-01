@@ -4,7 +4,7 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
-from itertools import combinations, product
+from itertools import combinations, pairwise, product
 from typing import Literal, Protocol
 
 from ...canonical import MAX_SAFE_INTEGER
@@ -98,6 +98,29 @@ class SampleBox:
     def contains(self, xyz: XYZ) -> bool:
         return all(axis.contains(v) for axis, v in zip(self.axes, xyz, strict=True))
 
+    def overlaps(self, xyz: XYZ, radius: float) -> bool:
+        if not radius:
+            return self.contains(xyz)
+        # The nearest point in the box is the coordinate-wise clamp. Compare
+        # exact squared distances against the supplied binary-float radius.
+        offsets = (max(axis.lo - v, v - axis.hi, Fraction(0)) for axis, v in zip(self.axes, xyz, strict=True))
+        return sum(d * d for d in offsets) <= Fraction.from_float(radius) ** 2
+
+
+@dataclass(frozen=True, slots=True)
+class TickGap:
+    """An unavailable interval of exact score ticks, including both endpoints."""
+
+    first: int
+    last: int
+
+    def __post_init__(self) -> None:
+        need(
+            type(self.first) is int and type(self.last) is int and 0 <= self.first <= self.last <= MAX_SAFE_INTEGER,
+            "TICK_REFUSED",
+            "give ordered whole ticks for the missing interval",
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Position:
@@ -131,6 +154,7 @@ class Field:
     holes: tuple[SampleBox, ...]
     # A trusted local implementation. Authored input cannot submit executable expressions.
     evaluate: Callable[[Normalized], Fraction]
+    time_gaps: tuple[TickGap, ...] = ()
 
     def __post_init__(self) -> None:
         start, end = self.ticks
@@ -139,7 +163,12 @@ class Field:
             "TICK_REFUSED",
             "author an ordered exact score interval",
         )
-        need(len(self.holes) <= 32, "DOMAIN_REFUSED", "too many missing regions")
+        need(len(self.holes) <= 32 and len(self.time_gaps) <= 32, "DOMAIN_REFUSED", "too many missing regions")
+        need(
+            all(start <= gap.first and gap.last <= end for gap in self.time_gaps) and all(a.last < b.first for a, b in pairwise(self.time_gaps)),
+            "DOMAIN_REFUSED",
+            "missing tick intervals must be ordered, disjoint and inside the authored time domain",
+        )
         need(
             all((self.id, self.project, self.take, self.frame, self.quantity))
             and len(self.source) == 64
@@ -181,7 +210,9 @@ def _cell(field: Field, p: Position) -> Cell:
     start, end = field.ticks
     need(type(p.tick) is int and start <= p.tick <= end, "OFF_DOMAIN", "the sample time is outside the authored interval")
     at = Normalized((x, y, z), Fraction(p.tick - start, end - start), field.parameter.normalize(p.q))
-    if any(h.contains(p.xyz) for h in field.holes):
+    if any(gap.first <= p.tick <= gap.last for gap in field.time_gaps):
+        return Cell(p, field.id, field.source, field.quantity, "unavailable", None, "TIME_GAP")
+    if any(h.overlaps(p.xyz, p.position_error_m) for h in field.holes):
         return Cell(p, field.id, field.source, field.quantity, "unavailable", None, "DOMAIN_HOLE")
     value = field.evaluate(at)
     if not isinstance(value, Fraction):
@@ -192,7 +223,7 @@ def _cell(field: Field, p: Position) -> Cell:
 def sample(field: Field, point: Position, gate: ReadGate) -> Cell:
     _scope(field, gate)
     result = _cell(field, point)
-    gate.check()
+    _scope(field, gate)
     return result
 
 
@@ -200,7 +231,7 @@ def compare_at(field: Field, point: Position, q: Parameter, gate: ReadGate) -> P
     _scope(field, gate)
     before, after = _cell(field, point), _cell(field, replace(point, q=q))
     difference = None if before.value is None or after.value is None else bounded(after.value - before.value)
-    gate.check()
+    _scope(field, gate)
     return ParameterComparison(before, after, difference)
 
 
@@ -228,12 +259,8 @@ def _on_slice(point: Position, coordinates: dict[Dimension, Fraction]) -> Positi
     x, y, z = point.xyz
     tick = coordinates.get("tick", Fraction(point.tick))
     need(tick.denominator == 1, "TICK_REFUSED", "a grid cannot round a time to a tick")
-    return replace(
-        point,
-        xyz=(coordinates.get("x", x), coordinates.get("y", y), coordinates.get("z", z)),
-        tick=int(tick),
-        q=coordinates.get("q", point.q),
-    )
+    xyz = (coordinates.get("x", x), coordinates.get("y", y), coordinates.get("z", z))
+    return replace(point, xyz=xyz, tick=int(tick), q=coordinates.get("q", point.q), route=point.route if xyz == point.xyz else None)
 
 
 def sliced(
@@ -270,9 +297,9 @@ def sliced(
     for i, values in enumerate(product(*(axis.values() for axis in axes))):
         if i % CHUNK == 0:
             stop()
-            gate.check()
+            _scope(field, gate)
         result.append(_cell(field, _on_slice(fixed, dict(zip(names, values, strict=True)))))
-    gate.check()
+    _scope(field, gate)
     return tuple(result)
 
 
