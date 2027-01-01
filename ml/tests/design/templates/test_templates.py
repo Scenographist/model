@@ -9,11 +9,11 @@ from typing import Any, cast
 import pytest
 
 from scenographist_ml.canonical import Json, digest_of, parse_json, sha256_hex
-from scenographist_ml.design.art_direction import Direction, Setting, View, ViewPlan, compile_view
+from scenographist_ml.design.art_direction import Direction, ReferenceChoice, Setting, View, ViewPlan, compile_view
 from scenographist_ml.design.templates import Binding, Preview, Room, adapt, read_recipe
 from scenographist_ml.errors import Refusal
 from scenographist_ml.planner.solver import NativeSolver
-from scenographist_ml.retrieval.design_assets import AssetVersion, Reference, Scope
+from scenographist_ml.retrieval.design_assets import AssetVersion, Reference, Request, Scope
 
 ROOT = Path(__file__).resolve().parents[4]
 DATA = ROOT / "contracts/experience/design/templates"
@@ -396,3 +396,78 @@ def test_native_room_and_route_labels_do_not_conflict_with_product_ids(native: N
         style=style_of(scene, room),
     )
     assert bounds(fitted), fitted.questions
+
+
+def test_rechecks_approved_style_when_preparing_and_releasing_the_template(native: NativeSolver) -> None:
+    recipe = read_recipe(json.dumps(RECIPES["gallery-aperture"]))
+    scene = scene_of("exhibit")
+    room = room_of(scene)
+    choice = ReferenceChoice(ASSET, Request("sound"), "ambience-placement")
+    direction = Direction(
+        PROJECT, "tidal", 2,
+        (
+            Setting("palette", "brand", "lock", PROJECT, "srgb:#18564f", "Synthetic approval"),
+            Setting("sound", "reference", "project", PROJECT, "Room tone direction", "Original reference", reference=choice),
+        ),
+    )  # fmt: skip
+    view = compile_view(direction, scene, View("design", room.id, "day", "scene", frozenset()), CATALOGUE, SCOPE, decide=grants)
+    binding = replace(binding_of(scene), media={"ambience": OTHER})
+
+    def already_withdrawn(scope: Scope, asset: AssetVersion) -> bool:
+        return asset != SOURCE and grants(scope, asset)
+
+    held = adapt(recipe, scene, room, binding, scope=SCOPE, catalogue=CATALOGUE, decide=already_withdrawn, solver=native, style=view)
+    assert held.questions == ("art-direction reference authority changed",)
+    assert held.style_digest is None and held.request is None and held.instance is None
+
+    retired = False
+
+    def withdrawn_during_substitution(scope: Scope, asset: AssetVersion) -> bool:
+        nonlocal retired
+        if asset == OTHER:
+            retired = True
+        return grants(scope, asset) and (asset != SOURCE or not retired)
+
+    late = adapt(recipe, scene, room, binding, scope=SCOPE, catalogue=CATALOGUE, decide=withdrawn_during_substitution, solver=native, style=view)
+    assert late.questions == held.questions and late.style_digest is None and late.request is None and late.instance is None
+    assert late.proof is not None and late.media[0].reference is not None
+    assert late.media[0].reference.asset == OTHER
+    assert SOURCE.asset_id not in str(late.to_json())
+
+
+def test_withdrawal_during_later_slot_withholds_only_dependent_media(native: NativeSolver) -> None:
+    raw = deepcopy(RECIPES["gallery-aperture"])
+    raw["slots"][1]["required"] = True
+    raw["slots"].append(raw["slots"][1] | {"id": "second-ambience"})
+    recipe = read_recipe(json.dumps(raw))
+    scene = scene_of("exhibit")
+    room = room_of(scene)
+    binding = replace(binding_of(scene), media={"ambience": ASSET, "second-ambience": OTHER})
+    retired = False
+
+    def current(scope: Scope, asset: AssetVersion) -> bool:
+        nonlocal retired
+        if asset == OTHER:
+            retired = True
+        return grants(scope, asset) and (asset != SOURCE or not retired)
+
+    result = adapt(recipe, scene, room, binding, scope=SCOPE, catalogue=CATALOGUE, decide=current, solver=native, style=style_of(scene, room))
+    retired_slot, independent = result.media
+    assert retired_slot.reference is None and retired_slot.status == "placeholder"
+    assert independent.reference is not None and independent.reference.asset == OTHER
+    assert result.questions == ("ambience: authorized media unavailable",)
+    assert result.request is None and result.instance is None and result.proof is not None
+
+
+def test_template_substitution_cannot_ignore_an_authorized_derivative_conflict(native: NativeSolver) -> None:
+    recipe = read_recipe(json.dumps(RECIPES["gallery-aperture"]))
+    scene = scene_of("exhibit")
+    room = room_of(scene)
+    binding = replace(binding_of(scene), substitute=frozenset({"ambience"}))
+    conflicting = replace(CATALOGUE[0], derivative_uses=frozenset())
+    result = adapt(
+        recipe, scene, room, binding, scope=SCOPE, catalogue=(*CATALOGUE, conflicting), decide=grants, solver=native, style=style_of(scene, room),
+    )  # fmt: skip
+    assert bounds(result)
+    assert result.media[0].reference is not None and result.media[0].reference.asset == OTHER
+    assert ASSET.asset_id not in str(result.to_json())

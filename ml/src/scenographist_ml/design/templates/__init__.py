@@ -9,7 +9,7 @@ from ...canonical import Json, digest_of
 from ...errors import Refusal, need
 from ...planner.solver import Solver
 from ...retrieval.design_assets import AssetVersion, Decide, Reference, ReleasedReference, Scope, find, resolve_reference
-from ..art_direction import ViewPlan, edit_request, scene_objects
+from ..art_direction import ViewPlan, check_view_references, edit_request, scene_objects
 from .room import FitProof, Pose, Room, Solid, certify, metres, solid
 from .schema import MAX_MM, CueSlot, MediaSlot, ObjectSlot, Recipe, Size, StyleSlot, read_recipe
 
@@ -126,11 +126,17 @@ def _media(slot: MediaSlot, binding: Binding, catalogue: Sequence[Reference], sc
         if isinstance(released, ReleasedReference):
             return Media(slot.id, "selected", released)
     if slot.id in binding.substitute:
-        eligible = [r for r in catalogue if slot.use in r.derivative_uses and r.attribution and all(c.strip() for c in r.attribution)]
-        for match in find(eligible, scope, slot.request, decide):
+        for match in find(catalogue, scope, slot.request, decide, derivative_use=slot.use):
             released = resolve_reference(catalogue, scope, slot.request, match.asset, decide, derivative_use=slot.use)
             if isinstance(released, ReleasedReference):
                 return Media(slot.id, "substituted", released)
+    return Media(slot.id, "placeholder", None, slot.request.dimensions_mm)
+
+
+def _recheck_media(slot: MediaSlot, item: Media, catalogue: Sequence[Reference], scope: Scope, decide: Decide) -> Media:
+    ref = item.reference
+    if ref is None or resolve_reference(catalogue, scope, slot.request, ref.asset, decide, derivative_use=slot.use) == ref:
+        return item
     return Media(slot.id, "placeholder", None, slot.request.dimensions_mm)
 
 
@@ -333,8 +339,12 @@ def adapt(
         return replace(preview, questions=("room dimensions below the template minimum",))
 
     cues, requirements = [], []
-    style_ready = style and style.scene_digest == scene_digest and style.view.space == room.id and not style.questions
-    style_roles = {s.role for s in style.settings} if style and style_ready else set()
+    current_style = (
+        style if style is not None and style.scene_digest == scene_digest and style.view.space == room.id and not style.questions else None
+    )
+    if current_style is not None and check_view_references(current_style, catalogue, scope, decide) is not current_style:
+        return replace(preview, questions=("art-direction reference authority changed",))
+    style_roles = {s.role for s in current_style.settings} if current_style is not None else set()
     active_cues = _cues(scene)
     for slot in recipe.slots:
         if isinstance(slot, StyleSlot) and slot.role not in style_roles:
@@ -345,7 +355,7 @@ def adapt(
                 cues.append((slot.id, cue))
             elif slot.required or cue is not None:
                 requirements.append(f"{slot.id}: bind a current scene cue")
-    preview = replace(preview, style_digest=style.style_digest if style and style_ready else None, cues=tuple(cues))
+    preview = replace(preview, style_digest=current_style.style_digest if current_style is not None else None, cues=tuple(cues))
     media_slots = tuple(s for s in recipe.slots if isinstance(s, MediaSlot))
     try:
         existing, placements, preserved, questions = _place(recipe, scene, room, binding=binding, prior=prior)
@@ -381,7 +391,14 @@ def adapt(
             actions.append({"type": "rotate", "id": item.object_id, "rotation": item.pose.rotation()})
             fields.setdefault(item.object_id, []).append("rotation")
     check()
-    media = tuple(_media(s, binding, catalogue, scope, decide) for s in media_slots)
+    selected = tuple(_media(s, binding, catalogue, scope, decide) for s in media_slots)
+    check()
+    media = tuple(_recheck_media(slot, item, catalogue, scope, decide) for slot, item in zip(media_slots, selected, strict=True))
+    if current_style is not None and check_view_references(current_style, catalogue, scope, decide) is not current_style:
+        return replace(
+            preview, style_digest=None, media=media, preserved=tuple(preserved),
+            questions=("art-direction reference authority changed",), proof=proof,
+        )  # fmt: skip
     unavailable = tuple(
         f"{slot.id}: authorized media unavailable" for slot, item in zip(media_slots, media, strict=True) if slot.required and item.reference is None
     )

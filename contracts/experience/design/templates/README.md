@@ -55,3 +55,14 @@ checkout with the pinned Product Git object and run
 
 Revert the implementation commit to roll back. Templates and instance data
 use caller-owned storage. They need no schema migration in Product.
+
+
+An approved style view is checked against the template's current use and
+catalogue before fitting and again before release. Missing current approval
+withholds the edit and instance without exposing the retired reference.
+Substitution checks the complete authorized descriptor set before ranking
+derivative candidates. The final pass rechecks each selected or substituted
+asset and its lineage. A late withdrawal leaves a dimensional placeholder
+for that slot. An unavailable required slot withholds the edit, while
+unrelated authorized media remain visible in the review. Preparing a fresh
+preview can consider alternative assets again.
