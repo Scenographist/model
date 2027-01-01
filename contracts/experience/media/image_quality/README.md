@@ -7,3 +7,13 @@ The reference uses the box average on an exact integer grid to compare the same 
 The fixed analytical fixture limits are 0.025 maximum channel difference in linear light and 0.06 maximum detail residual inside one coarse cell. Minimum confidence is 0.75. Added white clipping, excessive local colour error and new detail outside the reference bandwidth have separate outcomes. An exact repeated-pixel rescale can pass at the reference bandwidth. This result gives no credit for reconstructed textures, lettering or geometry.
 
 From `ml`, run `uv run --locked pytest tests/media/image_quality`. The synthetic perturbations cover missing and moved geometry, sharpened noise, added lettering, clipped highlights and benign enlargement. Designer/profile calibration, production thresholds, a rights-cleared render corpus and any learned enhancement route require separate evidence and review. Rollback is a revert of this isolated package and its fixtures.
+
+
+For a coarser candidate, the verdict describes the candidate's sample band.
+The comparator also checks native reference variation around each box average.
+A residual greater than 0.06 on comparable samples is a synthetic
+`native-detail-lost` failure even when the average matches exactly. For a finer
+candidate, newly clipped channels are counted on the fine grid so an average
+cannot hide a clipped highlight. The detail scans use at most 256 × 256
+pixels of expanded reference at once. These fixed analytical limits are
+separate from a calibrated production quality policy.

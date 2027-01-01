@@ -100,3 +100,39 @@ def test_changed_partial_transparency_rejects_even_when_both_samples_stay_transp
     assert result.reasons == ("alpha-changed",)
     assert result.max_alpha_error == 0.25
     assert result.max_colour_error is None
+
+
+def test_downsampling_reports_reference_detail_that_an_exact_average_hides() -> None:
+    candidate = target()
+    smooth = upscale(candidate)
+    accepted = compare(smooth, candidate, approved=APPROVAL)
+    assert accepted.status == "accepted" and accepted.detail == "candidate-band-only"
+    assert accepted.peak_lost_reference_detail == 0
+    # Positive and negative linework cancel in the independent four-pixel box average.
+    fine = upscale(candidate)
+    fine.rgb[0, 0] = 0.2
+    fine.rgb[0, 1] = 0.6
+    lost = compare(fine, candidate, approved=APPROVAL)
+    assert lost.status == "rejected" and lost.reasons == ("native-detail-lost",)
+    assert lost.max_colour_error == pytest.approx(0, abs=1e-7)
+    assert lost.peak_lost_reference_detail == pytest.approx(0.2)
+    assert lost.peak_unverified_detail == 0
+
+
+def test_a_clipped_fine_pixel_is_not_hidden_by_its_box_average() -> None:
+    reference = target()
+    reference.rgb[0, 0] = 0.96
+    fine = upscale(reference)
+    fine.rgb[0, 0] = 1
+    comparison = compare(reference, fine, approved=APPROVAL)
+    assert comparison.status == "rejected" and comparison.reasons == ("new-clipping",)
+    assert comparison.newly_clipped_channels == 3
+    assert comparison.max_colour_error == pytest.approx(0.01)
+
+
+@pytest.mark.parametrize("bad", [None, "0008", (2**31 - 1, 0, 8, 8)])
+def test_bad_common_region_never_produces_scores(bad: Any) -> None:
+    frame = replace(target(), registration=replace(REG, region=bad))
+    result = compare(frame, frame, approved=APPROVAL)
+    assert result.status == "blocked" and result.reasons == ("registration-mismatch",)
+    assert result.max_colour_error is None and result.peak_lost_reference_detail is None
