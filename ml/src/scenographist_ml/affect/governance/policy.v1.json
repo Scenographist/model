@@ -1,0 +1,21 @@
+{
+  "schema": "scenographist-model.affect-claims-policy/v1",
+  "intentions": ["awe", "belonging", "calm", "contemplation", "curiosity", "mixed", "playfulness", "tension", "unease", "wonder"],
+  "activities": ["aggregate-analysis", "authored-design", "physical-reading", "structured-feedback"],
+  "alwaysRequiredAccessibility": ["pause", "leave"],
+  "accessibilityByCondition": {
+    "audio": ["captions", "quietPath"],
+    "motion": ["reducedIntensity"],
+    "intense": ["quietPath", "reducedIntensity"],
+    "immersive": ["nonHeadset", "previewLimits", "reducedIntensity"]
+  },
+  "claims": {
+    "authored-intent": {"subject": "design", "checks": ["author-intent"]},
+    "research-supported-hypothesis": {"subject": "design", "checks": ["research-qualified", "source-rights", "scope-applicable"]},
+    "measured-physical": {"subject": "conditions", "checks": ["recorded-measurement", "instrument-calibrated", "source-rights"]},
+    "voluntary-self-reports": {"subject": "cohort", "checks": ["voluntary-consent", "privacy-review", "source-rights"]},
+    "qualified-aggregate-prediction": {"subject": "cohort", "checks": ["voluntary-consent", "privacy-review", "source-rights", "independent-qualification", "calibrated", "held-out", "scope-applicable"]}
+  },
+  "commercialReadinessRows": ["claims", "affect-claims", "release"],
+  "alwaysDisallowed": ["biometric-emotion-inference", "covert-tracking", "individual-emotion-profiling", "sensitive-trait-targeting", "emotional-manipulation", "coerced-feedback", "universal-outcome", "medical-effect", "safety-certification"]
+}
