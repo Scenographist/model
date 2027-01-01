@@ -1,8 +1,8 @@
 """From the room to the pixels of a stored picture, and as far back as a pixel goes: to a line, until something gives the depth."""
 
 import math
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 from ...canonical import Json, digest_of
 from ...errors import Refusal, need
@@ -81,18 +81,42 @@ class View:
         need(p.frame == self.source and len(p.at) == 3, "WRONG_FRAME", f"{self.id} takes places of {self.source}")
         pixel = from_source(_pixel(self.camera, p.at, self.near), self.frame, self.crops)
 
-        def seen(v: Sequence[float]) -> Place:
-            return _pixel(_moved(self.camera, v[3:]), tuple(a + b for a, b in zip(p.at, v[:3], strict=True)), self.near)
-
-        off = _spread(seen, [p.error, p.error, p.error, *self._parts()]) + self.doubt.pixel
+        need(math.isfinite(p.error) and p.error >= 0, "NUMBER_REFUSED", "invalid position uncertainty")
+        c = self.camera
+        relative = tuple(a - b for a, b in zip(p.at, c.position, strict=True))
+        moved = p.error + self.doubt.place + _orientation_delta(self.doubt) * math.hypot(*relative)
+        off = self.doubt.pixel
+        if moved:
+            ahead = self.ahead(p.at)
+            depth_min = ahead - moved
+            need(depth_min >= self.near and depth_min > 1e-9, "TOO_UNCERTAIN", "possible depth crosses the near plane")
+            right, up, _ = _axes(c)
+            # For a camera coordinate q/d, all jointly possible ratios differ by
+            # at most r * (1 + |q/d|) / (d-r), where r bounds each coordinate change.
+            dx = c.fx * moved * (1 + abs(math.sumprod(right, relative)) / ahead) / depth_min
+            dy = c.fy * moved * (1 + abs(math.sumprod(up, relative)) / ahead) / depth_min
+            off += math.hypot(dx, dy)
+        self._inside(pixel, off)
         return arrive(p, self, self.target, pixel, error=off)
 
     def back(self, p: Point) -> Point:
         raise Refusal("DEPTH_NEEDED", "a pixel is a line in the room; give a depth or a plane")
 
-    def _parts(self) -> list[float]:
-        d = self.doubt
-        return [d.place, d.place, d.place, d.yaw, d.pitch]
+    def _inside(self, pixel: Pixel, radius: float) -> None:
+        need(math.isfinite(radius) and radius >= 0, "NUMBER_REFUSED", "invalid image uncertainty")
+        width, height = (self.crops[-1][2], self.crops[-1][3]) if self.crops else (self.frame.width, self.frame.height)
+        x, y = pixel
+        need(radius <= min(x, y, width - x, height - y), "TOO_UNCERTAIN", "the image does not cover the uncertainty footprint")
+
+    def _uncertain_ray(self, p: Point) -> tuple[Place, Place, float]:
+        origin, ray = self.ray(p)
+        need(math.isfinite(p.error) and p.error >= 0, "NUMBER_REFUSED", "invalid pixel uncertainty")
+        radius = p.error + self.doubt.pixel
+        self._inside((p.at[0], p.at[1]), radius)
+        # EXIF transforms and crops preserve pixel distances. Angular error
+        # rotates the nominal ray and the pixel offset contributes its own length.
+        spread = _orientation_delta(self.doubt) * math.hypot(*ray) + radius / min(self.camera.fx, self.camera.fy)
+        return origin, ray, spread
 
     def ray(self, p: Point) -> tuple[Place, Place]:
         """Where the line of a pixel starts, and its direction with a length of one metre along the axis of the lens."""
@@ -132,31 +156,16 @@ def _pixel(c: Camera, at: Place, near: float) -> Pixel:
     return found
 
 
-def _moved(c: Camera, by: Sequence[float]) -> Camera:
-    x, y, z = (a + b for a, b in zip(c.position, by[:3], strict=True))
-    return replace(c, position=(x, y, z), yaw=c.yaw + by[3], pitch=c.pitch + by[4])
+def _orientation_delta(doubt: Doubt) -> float:
+    """Maximum chord per unit length under a yaw and pitch change."""
+    angle = min(180.0, doubt.yaw + doubt.pitch)
+    return 2 * math.sin(math.radians(angle) / 2)
 
 
 def _ray(c: Camera, upright: Pixel) -> tuple[Place, Place]:
     right, up, ahead = _axes(c)
     a, b = (upright[0] - c.cx) / c.fx, -(upright[1] - c.cy) / c.fy
     return c.position, tuple(a * r + b * u + f for r, u, f in zip(right, up, ahead, strict=True))
-
-
-def _spread(answer: Callable[[Sequence[float]], Place], parts: Sequence[float]) -> float:
-    """How far the answer moves if each part is off by its largest error, one after the other, added up. To first order a bound."""
-    still = answer([0.0] * len(parts))
-    total = 0.0
-    for i, by in enumerate(parts):
-        if by:
-            moved = 0.0
-            for sign in (-by, by):
-                try:
-                    moved = max(moved, math.dist(answer([sign if k == i else 0.0 for k in range(len(parts))]), still))
-                except Refusal:
-                    raise Refusal("TOO_UNCERTAIN", "within its error the answer is somewhere else altogether") from None
-            total += moved
-    return total
 
 
 def at_depth(view: View, p: Point, metres: float, error: float, *, purpose: str = "") -> Point:
@@ -168,7 +177,10 @@ def at_depth(view: View, p: Point, metres: float, error: float, *, purpose: str 
         "a bounded depth in front of the lens",
     )
     need(view.near <= metres - error and metres + error <= FARTHEST, "TOO_UNCERTAIN", "the depth interval crosses a supported limit")
-    return _resolved(view, p, lambda o, d, by: tuple(a + b * (metres + by) for a, b in zip(o, d, strict=True)), error)
+    origin, ray, spread = view._uncertain_ray(p)
+    found = tuple(a + b * metres for a, b in zip(origin, ray, strict=True))
+    radius = view.doubt.place + error * math.hypot(*ray) + (metres + error) * spread
+    return arrive(p, view, view.source, found, error=radius)
 
 
 def on_plane(view: View, p: Point, plane: Rigid, *, error: float = 0.0, steepest: float = 1.0, purpose: str = "") -> Point:
@@ -181,33 +193,35 @@ def on_plane(view: View, p: Point, plane: Rigid, *, error: float = 0.0, steepest
     need(
         math.isfinite(error) and error >= 0 and math.isfinite(steepest) and 0 < steepest <= 90, "PLANE_REFUSED", "invalid plane error or angle limit"
     )
-    n = plane.normal
-
-    def meet(o: Place, d: Place, by: float) -> Place:
-        down = math.sumprod(n, d)
-        need(abs(down) >= math.sin(math.radians(steepest)) * math.hypot(*d), "PLANE_TOO_FLAT", "the line runs along the plane")
-        t = (math.sumprod(n, [a - b for a, b in zip(plane.origin, o, strict=True)]) + by) / down
-        need(t >= view.near and t * math.hypot(*d) <= FARTHEST, "BEHIND_THE_LENS", "the plane is not in front of the camera there")
-        return tuple(a + b * t for a, b in zip(o, d, strict=True))
-
-    origin, ray = view.ray(p)
-    nominal = meet(origin, ray, 0.0)
+    normal = plane.normal
+    unit = math.hypot(*normal)
+    n = tuple(v / unit for v in normal)
+    origin, ray, spread = view._uncertain_ray(p)
+    length = math.hypot(*ray)
+    cosine_limit = math.sin(math.radians(steepest))
+    denominator = math.sumprod(n, ray)
+    need(abs(denominator) >= cosine_limit * length, "PLANE_TOO_FLAT", "the line runs along the plane")
+    depth = math.sumprod(n, [a - b for a, b in zip(plane.origin, origin, strict=True)]) / denominator
+    need(depth >= view.near and depth * length <= FARTHEST, "BEHIND_THE_LENS", "the plane is not in front of the camera there")
+    nominal = tuple(a + b * depth for a, b in zip(origin, ray, strict=True))
     sheet = plane.back(Point(view.source, nominal))
-    # With the authored normal held fixed, the plane's positional error may move
-    # the intersection along this ray. Its calibration remains a separate witness.
-    found = _resolved(view, p, meet, error + plane.off(sheet.at))
+
+    minimum = abs(denominator) - spread
+    reach = length + spread
+    need(minimum >= cosine_limit * reach, "TOO_UNCERTAIN", "a possible ray runs along the plane")
+    # Keep the authored normal fixed. With survey controls, the plane's positional
+    # error can grow by at most 2e / control spacing as the intersection moves.
+    growth = 0.0 if plane.controls is None else 2 * plane.error / (plane.scale * math.dist(*plane.controls))
+    coupling = growth * reach / minimum
+    need(coupling < 1, "TOO_UNCERTAIN", "plane calibration uncertainty has no finite intersection bound")
+    shift = view.doubt.place + depth * spread
+    numerator = error + plane.off(sheet.at) + shift
+    depth_error = (numerator + growth * shift) / (minimum * (1 - coupling))
+    need(
+        depth - depth_error >= view.near and (depth + depth_error) * reach <= FARTHEST,
+        "TOO_UNCERTAIN",
+        "the possible intersection crosses a supported depth limit",
+    )
+    found = arrive(p, view, view.source, nominal, error=shift + depth_error * reach)
     plane.back(found)
     return arrive(found, plane, view.source, found.at, error=found.error)
-
-
-def _resolved(view: View, p: Point, meet: Callable[[Place, Place, float], Place], error: float) -> Point:
-    need(p.frame == view.target and len(p.at) == 2, "WRONG_FRAME", f"{view.id} turns back pixels of {view.target}")
-    need(math.isfinite(p.error) and p.error >= 0, "NUMBER_REFUSED", "invalid pixel uncertainty")
-    upright = to_source((p.at[0], p.at[1]), view.frame, view.crops)
-
-    def found(v: Sequence[float]) -> Place:
-        o, d = _ray(_moved(view.camera, v[2:7]), (upright[0] + v[0], upright[1] + v[1]))
-        return meet(o, d, v[7])
-
-    pixel = p.error + view.doubt.pixel
-    return arrive(p, view, view.source, found([0.0] * 8), error=_spread(found, [pixel, pixel, *view._parts(), error]))

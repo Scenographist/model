@@ -1,13 +1,14 @@
 """Independent survey, clip and frame round-trip witnesses."""
 
 from dataclasses import replace
+from math import dist as math_dist
 from math import hypot
 from random import Random
 
 import pytest
 
 from scenographist_ml.dimensions.projection.chain import Point, Region, Rigid
-from scenographist_ml.dimensions.projection.view import View, at_depth, on_plane
+from scenographist_ml.dimensions.projection.view import Doubt, View, at_depth, on_plane
 from scenographist_ml.vision.camera import Camera
 from scenographist_ml.vision.frame import Frame
 
@@ -79,3 +80,42 @@ def test_seeded_pinhole_round_trip_through_oriented_nested_crops(orientation: in
         pixel = lens.forward(point)
         assert pixel.at == pytest.approx(expected, abs=1e-10)
         assert at_depth(lens, pixel, depth, 0).at == pytest.approx(point.at, abs=1e-11)
+
+
+def test_combined_position_uncertainty_can_cross_the_camera_near_plane() -> None:
+    lens = replace(camera(), doubt=Doubt(place=0.08))
+    # Each radius is smaller than the 0.15 m clearance. Together they can put
+    # the point at depth 1.15 - 0.08 - 0.08 = 0.99 m, before the near plane.
+    assert code(lambda: lens.forward(Point("world", (0.0, 0.0, -1.15), 0.08))) == "TOO_UNCERTAIN"
+
+
+def test_projected_and_inverse_uncertainty_need_the_registered_crop() -> None:
+    lens = replace(camera(), crops=((355.0, 275.0, 20.0, 20.0),))
+    assert lens.forward(Point("world", (0.0, 0.0, -5.0))).at == (5.0, 5.0)
+    # A shift of 0.05 m at 5 m depth is six horizontal pixels.
+    assert code(lambda: lens.forward(Point("world", (0.0, 0.0, -5.0), 0.05))) == "TOO_UNCERTAIN"
+    assert code(lambda: at_depth(lens, Point("pixels", (5.0, 5.0), 5.01), 5.0, 0.0)) == "TOO_UNCERTAIN"
+    assert at_depth(lens, Point("pixels", (5.0, 5.0), 5.0), 5.0, 0.0).error == pytest.approx(5 * 5 / 600)
+
+
+def test_perspective_bound_covers_simultaneous_lateral_and_depth_changes() -> None:
+    lens = replace(camera(), doubt=Doubt(place=0.1))
+    point = Point("world", (1.0, 0.0, -5.0), 0.1)
+    projected = lens.forward(point)
+    # Move the camera left by 0.1 m and the point forward by 0.1 m
+    # simultaneously. The independent pinhole calculation uses x/z.
+    expected = 360 + 600 * 1.1 / 4.9
+    assert abs(expected - projected.at[0]) <= projected.error
+
+
+def test_depth_and_plane_bounds_include_joint_pixel_position_and_depth_error() -> None:
+    lens = replace(camera(), doubt=Doubt(place=0.1, pixel=1.0))
+    pixel = Point("pixels", (480.0, 360.0), 2.0)
+    depth = at_depth(lens, pixel, 5.0, 0.1)
+    # Choose the allowed end of each interval. Actual x gains 0.1 m from
+    # camera translation plus (123/600) * 5.1 m from the displaced pixel.
+    true_depth_point = (0.1 + (123 / 600) * 5.1, -0.51, -5.1)
+    assert math_dist(depth.at, true_depth_point) <= depth.error
+    plane = replace(SHEET, origin=(0.0, 0.0, -5.0), axes=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), regions=())
+    hit = on_plane(lens, pixel, plane, error=0.1)
+    assert math_dist(hit.at, true_depth_point) <= hit.error
