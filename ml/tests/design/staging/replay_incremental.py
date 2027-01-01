@@ -32,7 +32,12 @@ def main() -> None:
         )
     )
     for revision, originally_authored, standby_start, start, verdict, state in cases:
-        draft = replace(originally_authored, score={**originally_authored.score, "revision": revision})
+        route = originally_authored.route_question
+        if route is not None:
+            geometry = route["scene"]
+            assert isinstance(geometry, dict)
+            route = {**route, "revision": revision, "scene": {**geometry, "revision": revision}}
+        draft = replace(originally_authored, score={**originally_authored.score, "revision": revision}, route_question=route)
         admitted = replace(grant(draft), revision=revision)
         report = prepare(draft, admitted, current(admitted))
         source = parse_json(canonical(draft.score))
