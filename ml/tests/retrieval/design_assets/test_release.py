@@ -7,6 +7,8 @@ from scenographist_ml.retrieval.design_assets import (
     ReleasedReference,
     Request,
     Scope,
+    find,
+    prepare_template,
     resolve_reference,
 )
 
@@ -73,3 +75,33 @@ def test_ambiguous_descriptor_and_withdrawal() -> None:
         derivative_use="material-substitution",
     ) == Placeholder(None)
     assert checked == 2
+
+
+def test_saved_slot_rechecks_fit_ambiguity_and_source_before_return() -> None:
+    def allowed(_: Scope, __: AssetVersion) -> bool:
+        return True
+
+    sized = replace(ITEM, dimensions_mm=(300, 450, 12), size_resolved=True)
+    desired = replace(REQUEST, dimensions_mm=(300, 450, 12))
+    wrong = replace(desired, dimensions_mm=(450, 300, 12))
+    assert prepare_template([sized], SCOPE, wrong, ASSET, allowed) == Placeholder(wrong.dimensions_mm)
+    assert prepare_template([sized, replace(sized, size_resolved=False)], SCOPE, desired, ASSET, allowed) == Placeholder(desired.dimensions_mm)
+    assert prepare_template([sized, sized], SCOPE, desired, ASSET, allowed) == sized
+    opens = iter((True, False))
+
+    def withdrawing(_: Scope, asset: AssetVersion) -> bool:
+        return next(opens) if asset == SOURCE else True
+
+    assert prepare_template([sized], SCOPE, desired, ASSET, withdrawing) == Placeholder(desired.dimensions_mm)
+
+
+def test_substitution_ranking_checks_all_authorized_descriptors_before_derivative_facets() -> None:
+    def allowed(_: Scope, __: AssetVersion) -> bool:
+        return True
+
+    use = "material-substitution"
+    conflict = replace(ITEM, title="Unlicensed treatment", derivative_uses=frozenset())
+    other = replace(ITEM, asset=replace(ASSET, asset_id="second-surface"))
+    blank_credit = replace(ITEM, asset=replace(ASSET, asset_id="blank-credit"), attribution=(" ",))
+    assert find([ITEM, conflict, other, blank_credit], SCOPE, REQUEST, allowed, derivative_use=use) == (other,)
+    assert find([ITEM], replace(SCOPE, action="preview"), REQUEST, allowed, derivative_use=use) == ()

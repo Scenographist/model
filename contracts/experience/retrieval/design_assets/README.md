@@ -37,3 +37,12 @@ returns the same dimensional placeholder.
 Consumers resolve again when assembling a new preview or export and must
 obtain the original through the product media policy. The result is a
 point-in-time receipt and grants no future use.
+
+
+Saved-slot metadata must match its current dimensional and modality facets.
+Preparing this metadata still requires current source authority. Use-specific
+consumers pass `derivative_use` to `find` before selecting a substitute and
+call `resolve_reference` to release it. Authorization and descriptor
+agreement are checked before filtering for attribution and permitted
+derivatives. A conflicting authorized descriptor with narrower rights can
+therefore withhold a version even when another descriptor advertises a fit.
