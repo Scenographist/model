@@ -12,6 +12,8 @@ MAX_PIXELS = 4096 * 2304
 MIN_CONFIDENCE = 0.75
 MAX_COLOUR_ERROR = 0.025
 MAX_UNVERIFIED_DETAIL = 0.06
+MAX_LOST_NATIVE_DETAIL = 0.06
+_DETAIL_TILE = 256
 MAX_ALPHA_ERROR = 1 / 255  # One code in the 8-bit delivery mask.
 HEX = re.compile(r"[a-f0-9]{64}")
 
@@ -40,7 +42,7 @@ class Frame:
 class Decision:
     status: Literal["accepted", "blocked", "rejected"]
     reasons: tuple[str, ...]
-    detail: Literal["reference-band-only"] | None = None
+    detail: Literal["reference-band-only", "candidate-band-only"] | None = None
     compared_pixels: int = 0
     transparent_pixels: int = 0
     low_confidence_pixels: int = 0
@@ -51,18 +53,22 @@ class Decision:
     max_alpha_error: float | None = None
     transparent_rgb_error: float | None = None
     low_confidence_rgb_error: float | None = None
+    peak_lost_reference_detail: float | None = None
 
 
 def _registered(r: Registration, approved: str) -> bool:
     return (
-        all(isinstance(s, str) and HEX.fullmatch(s) is not None for s in (r.scene, r.camera, r.geometry, r.receipt))
+        isinstance(r, Registration)
+        and all(isinstance(s, str) and HEX.fullmatch(s) is not None for s in (r.scene, r.camera, r.geometry, r.receipt))
         and r.receipt == approved
         and r.transform == "aligned-box/v1"
         and type(r.revision) is int
         and r.revision >= 0
+        and isinstance(r.region, tuple)
         and len(r.region) == 4
         and all(type(n) is int and 0 <= n < 2**31 for n in r.region)
         and min(r.region[2:]) > 0
+        and max(r.region[0] + r.region[2], r.region[1] + r.region[3]) <= 2**31
     )
 
 
@@ -84,6 +90,32 @@ def _valid(frame: Frame) -> bool:
         (frame.ids >= -1).all()
         and all(np.isfinite(a).all() and (a >= 0).all() and (a <= 1).all() for a in (frame.rgb, frame.alpha, frame.confidence))
     )
+
+
+def _fine_detail(
+    fine: NDArray[np.float32],
+    reduced: NDArray[np.float64],
+    eligible: NDArray[np.bool_],
+    scale: int,
+    clipping_reference: NDArray[np.float32] | None,
+) -> tuple[float, int]:
+    """Inspect fine pixels without materializing an image-sized expanded reference."""
+    peak = 0.0
+    clipped = 0
+    height, width = eligible.shape
+    for top in range(0, height, _DETAIL_TILE):
+        y = slice(top, min(top + _DETAIL_TILE, height))
+        rows = np.arange(y.start, y.stop) // scale
+        for left in range(0, width, _DETAIL_TILE):
+            x = slice(left, min(left + _DETAIL_TILE, width))
+            columns = np.arange(x.start, x.stop) // scale
+            index = (rows[:, None], columns[None, :])
+            pixels = fine[y, x]
+            inside = eligible[y, x, None]
+            peak = max(peak, float(np.max(np.abs(pixels - reduced[index]), where=inside, initial=0)))
+            if clipping_reference is not None:
+                clipped += int(np.count_nonzero((clipping_reference[index] < 1 - MAX_COLOUR_ERROR) & (pixels >= 1) & inside))
+    return peak, clipped
 
 
 def compare(reference: Frame, candidate: Frame, *, approved: str) -> Decision:
@@ -130,30 +162,36 @@ def compare(reference: Frame, candidate: Frame, *, approved: str) -> Decision:
     error = np.abs(wanted - got)
     worst = float(error.max())
     clipped = int(np.count_nonzero((wanted < 1 - MAX_COLOUR_ERROR) & (got >= 1)))
-    detail = 0.0
-    if candidate_finer:
-        detail = float(np.max(np.abs(blocks - reduced[:, None, :, None, :]), where=fine_eligible[..., None], initial=0))
+    invented, lost = 0.0, None
+    if scale > 1:
+        peak, clipped_fine = _fine_detail(fine.rgb, reduced, fine_eligible.reshape((fine_h, fine_w)), scale, coarse.rgb if candidate_finer else None)
+        if candidate_finer:
+            invented, clipped = peak, clipped_fine
+        else:
+            lost = peak
     reasons = tuple(
         note
         for tripped, note in (
             (clipped > 0, "new-clipping"),
             (worst > MAX_COLOUR_ERROR, "regional-colour-error"),
-            (detail > MAX_UNVERIFIED_DETAIL, "unverified-detail"),
+            (invented > MAX_UNVERIFIED_DETAIL, "unverified-detail"),
+            (lost is not None and lost > MAX_LOST_NATIVE_DETAIL, "native-detail-lost"),
         )
         if tripped
     )
     return Decision(
         "rejected" if reasons else "accepted",
         reasons,
-        "reference-band-only",
+        "reference-band-only" if lost is None else "candidate-band-only",
         int(eligible.sum()),
         int(transparent.sum()),
         int(low_confidence.sum()),
         worst,
         float(error.mean()),
-        detail,
+        invented,
         clipped,
         alpha_error,
         float(np.abs(reduced[transparent] - coarse.rgb[transparent]).max()) if transparent.any() else None,
         float(np.abs(reduced[low_confidence] - coarse.rgb[low_confidence]).max()) if low_confidence.any() else None,
+        lost,
     )
