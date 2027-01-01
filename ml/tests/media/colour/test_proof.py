@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from scenographist_ml.errors import Refusal
-from scenographist_ml.media.colour import CONFIG_SHA256, Grade, Locks, Metadata, Source, proof
+from scenographist_ml.media.colour import CONFIG_SHA256, WIDE_CONFIG_SHA256, Grade, Locks, Metadata, Source, proof
 
 LOCKS = Locks("a" * 64, "b" * 64, "c" * 64, "d" * 64)
 LINEAR = Metadata("rec709", "D65", "linear", "full", "straight", "beauty")
@@ -77,3 +77,44 @@ def test_wrong_config_missing_metadata_data_maps_and_invalid_samples() -> None:
     for value in [-0.01, float("nan"), float("inf")]:
         with pytest.raises(Refusal, match="SAMPLE_REFUSED"):
             proof(source([[value, 0, 0]]), Grade(0, (1, 1, 1)), CONFIG_SHA256)
+
+
+def test_display_p3_reference_patches_preserve_working_and_alpha() -> None:
+    raw = source([[1, 0, 0], [0.18, 0.18, 0.18], [0, 0, 0]], [1, 0.5, 0])
+    result = proof(raw, Grade(0, (1, 1, 1)), WIDE_CONFIG_SHA256, display="display-p3")
+    # Independent reference: Rec.709 red maps through D65 XYZ to linear P3
+    # (0.82246197, 0.03319420, 0.01708263), then apply the piecewise sRGB transfer.
+    assert result.rgb8.tolist() == [[[234, 51, 35], [118, 118, 118], [0, 0, 0]]]
+    assert result.delivery == Metadata("display-p3", "D65", "srgb", "full", "straight", "beauty")
+    np.testing.assert_array_equal(result.linear, raw.rgb)
+    np.testing.assert_array_equal(result.alpha, raw.alpha)
+    srgb = proof(raw, Grade(0, (1, 1, 1)), WIDE_CONFIG_SHA256)
+    assert srgb.recipe_sha256 != result.recipe_sha256
+    recovered = proof(
+        Source(result.rgb8, result.alpha, result.delivery, raw.locks, raw.camera), Grade(0, (1, 1, 1)), WIDE_CONFIG_SHA256, display="display-p3"
+    )
+    np.testing.assert_array_equal(recovered.rgb8, result.rgb8)
+    np.testing.assert_array_equal(recovered.alpha, raw.alpha)
+    assert recovered.above_white_channels == recovered.below_black_channels == 0
+
+
+def test_srgb_preview_reports_out_of_gamut_p3_and_leaves_linear_values_intact() -> None:
+    raw = source([[1, 0, 0], [1, 0, 0]], [1, 0])
+    raw = replace(raw, metadata=replace(LINEAR, primaries="display-p3"))
+    result = proof(raw, Grade(0, (1, 1, 1)), WIDE_CONFIG_SHA256)
+    # Independent reference from the inverse D65 XYZ Rec.709 basis for the P3 red primary.
+    np.testing.assert_allclose(result.linear[0, 0], [1.22494018, -0.04205695, -0.01963755], atol=1e-8, rtol=0)
+    assert result.rgb8[0, 0].tolist() == [255, 0, 0]
+    assert (result.above_white_channels, result.below_black_channels) == (1, 2)
+    assert raw.rgb[0, 0].tolist() == [1, 0, 0]
+    assert result.locks == raw.locks
+
+
+def test_profile_approval_and_scene_revision_are_checked() -> None:
+    raw = source([[1, 1, 1]])
+    with pytest.raises(Refusal, match="CONFIG_REFUSED"):
+        proof(raw, Grade(0, (1, 1, 1)), CONFIG_SHA256, display="display-p3")
+    with pytest.raises(Refusal, match="STALE_COLOUR_SCENE"):
+        proof(raw, Grade(0, (1, 1, 1)), WIDE_CONFIG_SHA256, expected_scene="9" * 64)
+    with pytest.raises(Refusal, match="COLOUR_UNSUPPORTED"):
+        proof(replace(raw, metadata=replace(LINEAR, transfer="pq")), Grade(0, (1, 1, 1)), WIDE_CONFIG_SHA256, display="display-p3")
