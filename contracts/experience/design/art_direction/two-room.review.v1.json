@@ -2,7 +2,7 @@
   "west-aperture": {
     "schema": "scenographist-model.art-direction-view/v1",
     "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
-    "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
     "view": {
       "id": "west-aperture",
       "space": "west",
@@ -24,6 +24,7 @@
         "target": "tide-studio",
         "source": "Authored composition",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -34,6 +35,7 @@
         "target": "tide-studio",
         "source": "Authored finish",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -44,6 +46,7 @@
         "target": "tide-studio",
         "source": "Authored grade",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -54,6 +57,7 @@
         "target": "clay-west",
         "source": "Approved palette",
         "fallback": false,
+        "subject": "clay-west",
         "reference": {
           "id": "clay-swatch",
           "revision": "3",
@@ -74,6 +78,7 @@
         "target": "tide-studio",
         "source": "Brand approval",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -84,6 +89,7 @@
         "target": "tide-studio",
         "source": "Authored target in thousandths",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -94,6 +100,7 @@
         "target": "wall-west",
         "source": "Existing white wall",
         "fallback": false,
+        "subject": "wall-west",
         "reference": null
       },
       {
@@ -104,6 +111,7 @@
         "target": "tide-studio",
         "source": "Authored shapes",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -114,6 +122,7 @@
         "target": "tide-studio",
         "source": "Authored sound direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -124,6 +133,7 @@
         "target": "tide-studio",
         "source": "Authored texture",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -134,6 +144,7 @@
         "target": "tide-studio",
         "source": "Authored scale in mm",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -144,6 +155,7 @@
         "target": "tide-studio",
         "source": "Authored typography direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -154,6 +166,7 @@
         "target": "tide-studio",
         "source": "Authored video direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       }
     ],
@@ -163,7 +176,7 @@
       "sceneId": "tideline",
       "projectId": "tide-studio",
       "baseRevision": 4,
-      "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+      "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
       "intent": "Apply approved art direction",
       "mayChange": {
         "clay-west": [
@@ -197,7 +210,7 @@
   "west-alt": {
     "schema": "scenographist-model.art-direction-view/v1",
     "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
-    "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
     "view": {
       "id": "west-alt",
       "space": "west",
@@ -219,6 +232,7 @@
         "target": "tide-studio",
         "source": "Authored composition",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -229,6 +243,7 @@
         "target": "tide-studio",
         "source": "Authored finish",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -239,6 +254,7 @@
         "target": "tide-studio",
         "source": "Authored grade",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -249,6 +265,7 @@
         "target": "clay-west",
         "source": "Approved palette",
         "fallback": false,
+        "subject": "clay-west",
         "reference": {
           "id": "clay-swatch",
           "revision": "3",
@@ -269,6 +286,7 @@
         "target": "tide-studio",
         "source": "Brand approval",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -279,6 +297,7 @@
         "target": "tide-studio",
         "source": "Authored target in thousandths",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -289,6 +308,7 @@
         "target": "wall-west",
         "source": "Existing white wall",
         "fallback": false,
+        "subject": "wall-west",
         "reference": null
       },
       {
@@ -299,6 +319,7 @@
         "target": "tide-studio",
         "source": "Authored shapes",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -309,6 +330,7 @@
         "target": "tide-studio",
         "source": "Authored sound direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -319,6 +341,7 @@
         "target": "tide-studio",
         "source": "Authored texture",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -329,6 +352,7 @@
         "target": "tide-studio",
         "source": "Authored scale in mm",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -339,6 +363,7 @@
         "target": "tide-studio",
         "source": "Authored typography direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -349,6 +374,7 @@
         "target": "tide-studio",
         "source": "Authored video direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       }
     ],
@@ -358,7 +384,7 @@
       "sceneId": "tideline",
       "projectId": "tide-studio",
       "baseRevision": 4,
-      "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+      "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
       "intent": "Apply approved art direction",
       "mayChange": {
         "clay-west": [
@@ -392,7 +418,7 @@
   "east-aperture": {
     "schema": "scenographist-model.art-direction-view/v1",
     "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
-    "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
     "view": {
       "id": "east-aperture",
       "space": "east",
@@ -415,6 +441,7 @@
         "target": "tide-studio",
         "source": "Authored composition",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -425,6 +452,7 @@
         "target": "tide-studio",
         "source": "Authored finish",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -435,6 +463,7 @@
         "target": "lamp-east",
         "source": "Warm focus",
         "fallback": false,
+        "subject": "lamp-east",
         "reference": null
       },
       {
@@ -445,6 +474,7 @@
         "target": "east-aperture",
         "source": "East film grade",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -455,6 +485,7 @@
         "target": "clay-east",
         "source": "Approved palette",
         "fallback": false,
+        "subject": "clay-east",
         "reference": null
       },
       {
@@ -465,6 +496,7 @@
         "target": "tide-studio",
         "source": "Brand approval",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -475,6 +507,7 @@
         "target": "tide-studio",
         "source": "Authored target in thousandths",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -485,6 +518,7 @@
         "target": "wall-east",
         "source": "Existing white wall",
         "fallback": false,
+        "subject": "wall-east",
         "reference": null
       },
       {
@@ -495,6 +529,7 @@
         "target": "tide-studio",
         "source": "Authored shapes",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -505,6 +540,7 @@
         "target": "tide-studio",
         "source": "Authored sound direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -515,6 +551,7 @@
         "target": "tide-studio",
         "source": "Authored texture",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -525,6 +562,7 @@
         "target": "tide-studio",
         "source": "Authored scale in mm",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -535,6 +573,7 @@
         "target": "tide-studio",
         "source": "Authored typography direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -545,6 +584,7 @@
         "target": "tide-studio",
         "source": "Authored video direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       }
     ],
@@ -554,7 +594,7 @@
       "sceneId": "tideline",
       "projectId": "tide-studio",
       "baseRevision": 4,
-      "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+      "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
       "intent": "Apply approved art direction",
       "mayChange": {
         "clay-east": [
@@ -619,7 +659,7 @@
   "east-day": {
     "schema": "scenographist-model.art-direction-view/v1",
     "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
-    "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
     "view": {
       "id": "east-day",
       "space": "east",
@@ -642,6 +682,7 @@
         "target": "tide-studio",
         "source": "Authored composition",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -652,6 +693,7 @@
         "target": "tide-studio",
         "source": "Authored finish",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -662,6 +704,7 @@
         "target": "east",
         "source": "East grade",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -672,6 +715,7 @@
         "target": "clay-east",
         "source": "Approved palette",
         "fallback": false,
+        "subject": "clay-east",
         "reference": null
       },
       {
@@ -682,6 +726,7 @@
         "target": "tide-studio",
         "source": "Brand approval",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -692,6 +737,7 @@
         "target": "tide-studio",
         "source": "Authored target in thousandths",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -702,6 +748,7 @@
         "target": "wall-east",
         "source": "Existing white wall",
         "fallback": false,
+        "subject": "wall-east",
         "reference": null
       },
       {
@@ -712,6 +759,7 @@
         "target": "tide-studio",
         "source": "Authored shapes",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -722,6 +770,7 @@
         "target": "tide-studio",
         "source": "Authored sound direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -732,6 +781,7 @@
         "target": "tide-studio",
         "source": "Authored texture",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -742,6 +792,7 @@
         "target": "tide-studio",
         "source": "Authored scale in mm",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -752,6 +803,7 @@
         "target": "tide-studio",
         "source": "Authored typography direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -762,6 +814,7 @@
         "target": "tide-studio",
         "source": "Authored video direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       }
     ],
@@ -771,7 +824,7 @@
       "sceneId": "tideline",
       "projectId": "tide-studio",
       "baseRevision": 4,
-      "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+      "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
       "intent": "Apply approved art direction",
       "mayChange": {
         "clay-east": [
@@ -805,7 +858,7 @@
   "east-audio": {
     "schema": "scenographist-model.art-direction-view/v1",
     "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
-    "sceneDigest": "3b461d142b40bca3e273b6b93f2320e938d1674d89735c2862fe27363f2a55a4",
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
     "view": {
       "id": "east-audio",
       "space": "east",
@@ -828,6 +881,7 @@
         "target": "tide-studio",
         "source": "Authored composition",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -838,6 +892,7 @@
         "target": "tide-studio",
         "source": "Authored finish",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -848,6 +903,7 @@
         "target": "lamp-east",
         "source": "Warm focus",
         "fallback": false,
+        "subject": "lamp-east",
         "reference": null
       },
       {
@@ -858,6 +914,7 @@
         "target": "east",
         "source": "East grade",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -868,6 +925,7 @@
         "target": "clay-east",
         "source": "Approved palette",
         "fallback": false,
+        "subject": "clay-east",
         "reference": null
       },
       {
@@ -878,6 +936,7 @@
         "target": "tide-studio",
         "source": "Brand approval",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -888,6 +947,7 @@
         "target": "tide-studio",
         "source": "Authored target in thousandths",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -898,6 +958,7 @@
         "target": "wall-east",
         "source": "Existing white wall",
         "fallback": false,
+        "subject": "wall-east",
         "reference": null
       },
       {
@@ -908,6 +969,7 @@
         "target": "tide-studio",
         "source": "Authored shapes",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -918,6 +980,7 @@
         "target": "tide-studio",
         "source": "Authored sound direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -928,6 +991,7 @@
         "target": "tide-studio",
         "source": "Authored texture",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -938,6 +1002,7 @@
         "target": "tide-studio",
         "source": "Authored scale in mm",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -948,6 +1013,7 @@
         "target": "tide-studio",
         "source": "Authored typography direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       },
       {
@@ -958,6 +1024,7 @@
         "target": "tide-studio",
         "source": "Authored video direction",
         "fallback": false,
+        "subject": null,
         "reference": null
       }
     ],

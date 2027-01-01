@@ -42,6 +42,49 @@
         }
       ],
       "locked": false
+    },
+    "playback-score": {
+      "cues": [
+        {
+          "changes": [
+            {
+              "curve": "step",
+              "points": [
+                {
+                  "at": 0,
+                  "value": 1
+                }
+              ],
+              "trackId": "reveal-track"
+            }
+          ],
+          "id": "clay-reveal",
+          "order": 0,
+          "trigger": {
+            "at": 96000,
+            "type": "time"
+          }
+        }
+      ],
+      "durationTicks": 480000,
+      "frameRate": {
+        "den": 1,
+        "num": 25
+      },
+      "loop": null,
+      "ticksPerSecond": 48000,
+      "tracks": [
+        {
+          "base": 0,
+          "id": "reveal-track",
+          "param": "level",
+          "target": {
+            "id": "clay-west",
+            "kind": "object"
+          }
+        }
+      ],
+      "version": 2
     }
   },
   "objects": [

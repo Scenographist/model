@@ -24,42 +24,58 @@ PROJECT = "tide-studio"
 SCOPE = Scope(PROJECT, "author", "derive", "exhibition-preview", "curators", "dock", "gb")
 ASSET = AssetVersion(PROJECT, "clay-swatch", "3", "a" * 64)
 SOURCE = AssetVersion(PROJECT, "clay-source", "7", "b" * 64)
-CATALOGUE = (Reference(ASSET, (SOURCE,), "material", "Clay swatch", attribution=("Original synthetic swatch",),
-                       derivative_uses=frozenset({"material-substitution"})),)
+CATALOGUE = (
+    Reference(
+        ASSET, (SOURCE,), "material", "Clay swatch", attribution=("Original synthetic swatch",), derivative_uses=frozenset({"material-substitution"})
+    ),
+)
 CHOICE = ReferenceChoice(ASSET, Request("material"), "material-substitution")
 WEST = View("west-aperture", "west", "day", "still", frozenset({"clay-west", "wall-west", "mark-west"}), "camera-west")
 EAST = View("east-aperture", "east", "night", "video", frozenset({"clay-east", "wall-east", "mark-east", "lamp-east"}), "camera-east")
-STUDIO = Direction(PROJECT, "tidal", 2, (
-    Setting("palette", "brand", "project", PROJECT, "srgb:#002233", "Studio draft"),
-    Setting("palette", "brand", "shot", EAST.id, "srgb:#ffffff", "Shot draft"),
-    Setting("palette", "brand", "lock", PROJECT, "srgb:#18564f", "Brand approval"),
-    Setting("scene-paint", "wall", "lock", "wall-west", "chalk", "Existing white wall"),
-    Setting("scene-paint", "wall", "lock", "wall-east", "chalk", "Existing white wall"),
-    Setting("material", "display", "object", "clay-west", "umber", "Approved palette", reference=CHOICE, fallback="stone"),
-    Setting("material", "display", "object", "clay-east", "umber", "Approved palette"),
-    Setting("fixture-light", "accent", "object", "lamp-east", "srgb:#ffd1a2", "Warm focus", variant="night"),
-    Setting("grade", "balance", "project", PROJECT, "warm mids, neutral highlights", "Authored grade"),
-    Setting("grade", "balance", "space", "east", "keep deep teal neutral", "East grade"),
-    Setting("grade", "balance", "shot", EAST.id, "retain white wall as neutral reference", "East film grade"),
-    Setting("shape", "motif", "project", PROJECT, "round apertures", "Authored shapes"),
-    Setting("finish", "display", "project", PROJECT, "unglazed matte", "Authored finish"),
-    Setting("roughness", "display", "project", PROJECT, 600, "Authored target in thousandths"),
-    Setting("texture-scale", "grain", "project", PROJECT, 40, "Authored scale in mm"),
-    Setting("texture", "grain", "project", PROJECT, "fine unglazed striations", "Authored texture"),
-    Setting("typography", "label", "project", PROJECT, "humanist sans, flush left", "Authored typography direction"),
-    Setting("composition", "subject", "project", PROJECT, "centre clay beneath the aperture", "Authored composition"),
-    Setting("video", "motion", "project", PROJECT, "slow lateral movement", "Authored video direction"),
-    Setting("sound", "ambience", "project", PROJECT, "sparse brushed-clay ambience", "Authored sound direction"),
-), ("Preserve signage and marks", "Keep cue durations and physical dimensions"))
+STUDIO = Direction(
+    PROJECT,
+    "tidal",
+    2,
+    (
+        Setting("palette", "brand", "project", PROJECT, "srgb:#002233", "Studio draft"),
+        Setting("palette", "brand", "shot", EAST.id, "srgb:#ffffff", "Shot draft"),
+        Setting("palette", "brand", "lock", PROJECT, "srgb:#18564f", "Brand approval"),
+        Setting("scene-paint", "wall", "lock", "wall-west", "chalk", "Existing white wall"),
+        Setting("scene-paint", "wall", "lock", "wall-east", "chalk", "Existing white wall"),
+        Setting("material", "display", "object", "clay-west", "umber", "Approved palette", reference=CHOICE, fallback="stone"),
+        Setting("material", "display", "object", "clay-east", "umber", "Approved palette"),
+        Setting("fixture-light", "accent", "object", "lamp-east", "srgb:#ffd1a2", "Warm focus", variant="night"),
+        Setting("grade", "balance", "project", PROJECT, "warm mids, neutral highlights", "Authored grade"),
+        Setting("grade", "balance", "space", "east", "keep deep teal neutral", "East grade"),
+        Setting("grade", "balance", "shot", EAST.id, "retain white wall as neutral reference", "East film grade"),
+        Setting("shape", "motif", "project", PROJECT, "round apertures", "Authored shapes"),
+        Setting("finish", "display", "project", PROJECT, "unglazed matte", "Authored finish"),
+        Setting("roughness", "display", "project", PROJECT, 600, "Authored target in thousandths"),
+        Setting("texture-scale", "grain", "project", PROJECT, 40, "Authored scale in mm"),
+        Setting("texture", "grain", "project", PROJECT, "fine unglazed striations", "Authored texture"),
+        Setting("typography", "label", "project", PROJECT, "humanist sans, flush left", "Authored typography direction"),
+        Setting("composition", "subject", "project", PROJECT, "centre clay beneath the aperture", "Authored composition"),
+        Setting("video", "motion", "project", PROJECT, "slow lateral movement", "Authored video direction"),
+        Setting("sound", "ambience", "project", PROJECT, "sparse brushed-clay ambience", "Authored sound direction"),
+    ),
+    ("Preserve signage and marks", "Keep cue durations and physical dimensions"),
+)
 
 
 def allows(scope: Scope, asset: AssetVersion) -> bool:
     return scope == SCOPE and asset in (ASSET, SOURCE)
 
 
-@pytest.mark.parametrize("view", [WEST, replace(WEST, id="west-alt", camera="camera-west-alt"), EAST,
-                                  replace(EAST, id="east-day", variant="day", medium="scene"),
-                                  replace(EAST, id="east-audio", camera=None, medium="sound")])
+@pytest.mark.parametrize(
+    "view",
+    [
+        WEST,
+        replace(WEST, id="west-alt", camera="camera-west-alt"),
+        EAST,
+        replace(EAST, id="east-day", variant="day", medium="scene"),
+        replace(EAST, id="east-audio", camera=None, medium="sound"),
+    ],
+)
 def test_one_style_across_room_view_time_and_media(view: View) -> None:
     plan = compile_view(STUDIO, SCENE, view, CATALOGUE, SCOPE, decide=allows)
     assert plan.scene_digest == digest_of(SCENE)
@@ -71,7 +87,7 @@ def test_one_style_across_room_view_time_and_media(view: View) -> None:
     assert colors.get("accent") == ("srgb:#ffd1a2" if view.variant == "night" else None)
     if view == EAST:
         assert {s.value for s in plan.settings if s.channel == "grade"} == {"retain white wall as neutral reference"}
-    measured = {(s.channel, s.role, s.target): s.value for s in plan.settings}
+    measured = {(s.channel, s.role, s.subject or s.target): s.value for s in plan.settings}
     observed = Observation(plan.digest, "1" * 64, view.subjects, measured)
     assert compare_view(plan, observed, "1" * 64) == ()
     assert "subject identities differ" in compare_view(plan, replace(observed, subjects=frozenset({"wall-west", "replacement"})), "1" * 64)
@@ -116,11 +132,33 @@ def test_locked_palette_conflict_and_physical_protections() -> None:
 def replay() -> dict[str, Json]:
     return {
         view.id: compile_view(STUDIO, SCENE, view, CATALOGUE, SCOPE, decide=allows).to_json()
-        for view in (WEST, replace(WEST, id="west-alt", camera="camera-west-alt"), EAST,
-                     replace(EAST, id="east-day", variant="day", medium="scene"),
-                     replace(EAST, id="east-audio", camera=None, medium="sound"))
+        for view in (
+            WEST,
+            replace(WEST, id="west-alt", camera="camera-west-alt"),
+            EAST,
+            replace(EAST, id="east-day", variant="day", medium="scene"),
+            replace(EAST, id="east-audio", camera=None, medium="sound"),
+        )
     }
 
 
 def test_checked_in_example_reproduces() -> None:
     assert digest_of(replay()) == digest_of(parse_json(FIXTURE.with_name("two-room.review.v1.json").read_bytes()))
+
+
+def test_per_subject_values_and_shot_precedence_without_ambiguous_names() -> None:
+    view = replace(WEST, subjects=WEST.subjects | {"clay-east"})
+    shape = (
+        Setting("finish", "vessel", "project", PROJECT, "matte", "Default"),
+        Setting("finish", "vessel", "object", "clay-west", "gloss", "View sample"),
+        Setting("finish", "vessel", "object", "clay-east", "satin", "View sample"),
+    )
+    direction = replace(STUDIO, settings=shape)
+    two = compile_view(direction, SCENE, view, (), SCOPE, decide=allows)
+    assert two.questions == ()
+    assert {s.subject: s.value for s in two.settings} == {None: "matte", "clay-west": "gloss", "clay-east": "satin"}
+    shot = Setting("finish", "vessel", "shot", view.id, "diffuse", "Photographic direction")
+    lock = Setting("finish", "vessel", "lock", "clay-west", "gloss", "Keep west vessel")
+    direction = replace(direction, settings=(*shape, shot, lock))
+    layered = compile_view(direction, SCENE, view, (), SCOPE, decide=allows)
+    assert {s.subject: s.value for s in layered.settings} == {None: "diffuse", "clay-west": "gloss", "clay-east": "diffuse"}
