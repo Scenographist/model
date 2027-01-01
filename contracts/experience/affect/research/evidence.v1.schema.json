@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Affect research claim metadata v1",
+  "description": "Body of one research projection claim. Full-text review and purpose-specific authorization are external to this shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "citation",
+    "sourceKind",
+    "scope",
+    "study",
+    "evidenceClass",
+    "result",
+    "limitations",
+    "rights"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sceno.model.affect-research-evidence/v1"
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference",
+        "revision",
+        "sourceSha256",
+        "methodsLocation",
+        "resultLocation"
+      ],
+      "properties": {
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "methodsLocation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resultLocation": {
+          "$ref": "#/$defs/location"
+        }
+      }
+    },
+    "sourceKind": {
+      "enum": [
+        "primary",
+        "review",
+        "expert",
+        "hypothesis"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "population",
+        "context",
+        "medium",
+        "exposure",
+        "comparator",
+        "construct"
+      ],
+      "properties": {
+        "domain": {
+          "enum": [
+            "environmental-psychology",
+            "architectural-perception",
+            "neuroarchitecture",
+            "aesthetic-emotions",
+            "soundscape",
+            "light",
+            "color",
+            "spatial-proportions",
+            "materials",
+            "immersion",
+            "visitor-agency"
+          ]
+        },
+        "population": {
+          "$ref": "#/$defs/term"
+        },
+        "context": {
+          "$ref": "#/$defs/term"
+        },
+        "medium": {
+          "$ref": "#/$defs/term"
+        },
+        "exposure": {
+          "$ref": "#/$defs/term"
+        },
+        "comparator": {
+          "$ref": "#/$defs/term"
+        },
+        "construct": {
+          "$ref": "#/$defs/term"
+        }
+      }
+    },
+    "study": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "design",
+        "methods",
+        "instrument",
+        "sampleSize",
+        "sampleUnit",
+        "confounds"
+      ],
+      "properties": {
+        "design": {
+          "enum": [
+            "randomized-experiment",
+            "quasi-experiment",
+            "observational",
+            "systematic-review",
+            "expert-opinion",
+            "design-hypothesis"
+          ]
+        },
+        "methods": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/note"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instrument": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/term"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sampleSize": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sampleUnit": {
+          "anyOf": [
+            {
+              "enum": [
+                "participants",
+                "studies",
+                "sites"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confounds": {
+          "$ref": "#/$defs/notes"
+        }
+      }
+    },
+    "evidenceClass": {
+      "enum": [
+        "causal",
+        "correlational",
+        "expert-opinion",
+        "untested-hypothesis"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direction",
+        "interval",
+        "uncertainty"
+      ],
+      "properties": {
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "positive",
+                "negative",
+                "no-effect-detected",
+                "inconclusive"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "estimate",
+                "lower",
+                "upper",
+                "confidence",
+                "measure"
+              ],
+              "properties": {
+                "estimate": {
+                  "type": "number"
+                },
+                "lower": {
+                  "type": "number"
+                },
+                "upper": {
+                  "type": "number"
+                },
+                "confidence": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "exclusiveMaximum": 1
+                },
+                "measure": {
+                  "$ref": "#/$defs/term"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/note"
+        }
+      }
+    },
+    "limitations": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/notes"
+        },
+        {
+          "minItems": 1
+        }
+      ]
+    },
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reading",
+        "citation",
+        "reproduction",
+        "training"
+      ],
+      "properties": {
+        "reading": {
+          "$ref": "#/$defs/right"
+        },
+        "citation": {
+          "$ref": "#/$defs/right"
+        },
+        "reproduction": {
+          "$ref": "#/$defs/right"
+        },
+        "training": {
+          "$ref": "#/$defs/right"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "term": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "not": {
+        "enum": [
+          "unknown",
+          "any",
+          "unspecified"
+        ]
+      }
+    },
+    "location": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/note"
+      }
+    },
+    "right": {
+      "enum": [
+        "allowed",
+        "denied",
+        "unknown",
+        "revoked"
+      ]
+    }
+  }
+}

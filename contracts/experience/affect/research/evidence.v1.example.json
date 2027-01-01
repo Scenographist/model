@@ -1,0 +1,51 @@
+{
+  "schema": "sceno.model.affect-research-evidence/v1",
+  "citation": {
+    "reference": "fixture:room-a",
+    "revision": "fictional-edition-1",
+    "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "methodsLocation": "Methods, section 2",
+    "resultLocation": "Results, Table 1"
+  },
+  "sourceKind": "primary",
+  "scope": {
+    "domain": "soundscape",
+    "population": "synthetic-adults",
+    "context": "small-gallery",
+    "medium": "headphones",
+    "exposure": "soft-water-playback",
+    "comparator": "silence",
+    "construct": "reported-calm"
+  },
+  "study": {
+    "design": "randomized-experiment",
+    "methods": "Invented randomized playback groups.",
+    "instrument": "fictional-calm-rating",
+    "sampleSize": 24,
+    "sampleUnit": "participants",
+    "confounds": [
+      "Playback level is fixed in the fictional exercise."
+    ]
+  },
+  "evidenceClass": "causal",
+  "result": {
+    "direction": "positive",
+    "interval": {
+      "estimate": 2,
+      "lower": 1,
+      "upper": 3,
+      "confidence": 0.95,
+      "measure": "rating-point-difference"
+    },
+    "uncertainty": "Invented interval for a contract fixture."
+  },
+  "limitations": [
+    "Synthetic example. There are no participants and no measured effect."
+  ],
+  "rights": {
+    "reading": "allowed",
+    "citation": "allowed",
+    "reproduction": "denied",
+    "training": "denied"
+  }
+}

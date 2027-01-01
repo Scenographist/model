@@ -1,0 +1,7 @@
+[
+  {"terms": {}, "status": "conflict", "matches": [], "conflicts": ["fixture:room-a", "fixture:room-b"], "outOfScope": 1},
+  {"terms": {"medium": "loudspeakers"}, "status": "available", "matches": ["fixture:room-c"], "conflicts": [], "outOfScope": 2},
+  {"terms": {"context": "outdoor-plaza"}, "status": "no-applicable-evidence", "matches": [], "conflicts": [], "outOfScope": 3},
+  {"terms": {"population": "novice-adolescents"}, "status": "no-applicable-evidence", "matches": [], "conflicts": [], "outOfScope": 3},
+  {"terms": {"comparator": "ambient-music"}, "status": "no-applicable-evidence", "matches": [], "conflicts": [], "outOfScope": 3}
+]
