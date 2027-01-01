@@ -23,6 +23,7 @@ type State = Literal["sampled", "hold", "failed"]
 EPS = 1e-10
 MAX_WORK = 250_000
 GRID = 5
+_CONTROL_PLANE_TOL_M = 0.001
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +55,7 @@ class Surface:
 class Content:
     raster: tuple[int, int]
     crop: Rect
+    pixel_aspect: Fraction = Fraction(1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +74,7 @@ class Region:
     minimum_lux: float | None = None
     calibrated_lux: float | None = None
     photometry_source: str | None = None
+    minimum_ppd: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +88,7 @@ class Calibration:
     source: str
     targets: tuple[Sight, ...]
     max_error_px: float
+    surface_revision: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +120,7 @@ class ViewReading:
     visible_samples: int
     samples: int
     worst_ppd: float | None
+    worst_ppd_xy: XY | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,7 +160,13 @@ def _point(x: Point) -> bool:
 
 
 def _rect(r: Rect) -> bool:
-    return 0 <= r.left < r.right <= 1 and 0 <= r.top < r.bottom <= 1
+    return (
+        isinstance(r, Rect)
+        and all(type(value) in (float, int) for value in (r.left, r.top, r.right, r.bottom))
+        and 0 <= r.left < r.right <= 1
+        and 0 <= r.top < r.bottom <= 1
+        and (r.right - r.left) * (r.bottom - r.top) > 0
+    )
 
 
 def _raster(shape: tuple[int, int]) -> bool:
@@ -163,7 +174,7 @@ def _raster(shape: tuple[int, int]) -> bool:
 
 
 def _digest(value: str) -> bool:
-    return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
 def _coord(array: Array) -> Point:
@@ -201,12 +212,15 @@ def _clip(poly: Polygon, edges: Polygon) -> Polygon:
 
 
 def _area(poly: Polygon) -> float:
-    return sum(a * d - b * c for (a, b), (c, d) in zip(poly, poly[1:] + poly[:1], strict=True)) / 2
+    if len(poly) < 3:
+        return 0
+    x, y = poly[0]
+    return sum((a - x) * (d - y) - (b - y) * (c - x) for (a, b), (c, d) in zip(poly[1:-1], poly[2:], strict=True)) / 2
 
 
 def _cover(parts: tuple[Polygon, ...], bounds: Rect, content: Rect) -> tuple[float, float]:
-    clipped = tuple(q for p in parts if _area(q := _clip(_clip(p, bounds.polygon()), content.polygon())) > EPS)
-    area = _area(bounds.polygon())
+    area = (bounds.right - bounds.left) * (bounds.bottom - bounds.top)
+    clipped = tuple(q for p in parts if _area(q := _clip(_clip(p, bounds.polygon()), content.polygon())) > EPS * area)
     gross = sum(_area(p) for p in clipped)
     net = 0.0
     for n in range(1, len(clipped) + 1):
@@ -225,6 +239,8 @@ def _tile(surface: Surface, tile: Tile) -> ProjectorReading:
         return ProjectorReading(tile.id, "unsupported-mirror", (), None, ())
     if tile.throw_range is None or cal is None:
         return unknown
+    if cal.surface_revision is not None and cal.surface_revision != surface.revision:
+        return ProjectorReading(tile.id, "stale-control-registration", (), None, ())
     low, high = tile.throw_range
     width = float(surface.width) * (tile.region.right - tile.region.left)
     allowed_distance = (low * width, high * width)
@@ -233,6 +249,12 @@ def _tile(surface: Surface, tile: Tile) -> ProjectorReading:
     pixels = tuple(project(camera, s.place) for s in cal.targets)
     if any(p is None for p in pixels):
         return ProjectorReading(tile.id, "control-behind-projector", (), None, ())
+    offsets = np.asarray([s.place for s in cal.targets]) - np.asarray(surface.centre)
+    if np.max(np.abs(offsets @ np.asarray(surface.normal))) > _CONTROL_PLANE_TOL_M:
+        return ProjectorReading(tile.id, "controls-off-surface-plane", (), None, ())
+    coordinates = offsets @ np.asarray([surface.right, surface.up]).T
+    if len(np.unique(coordinates, axis=0)) < 4 or np.linalg.matrix_rank(coordinates - coordinates[0], tol=EPS) != 2:
+        return ProjectorReading(tile.id, "controls-do-not-span-plane", (), None, ())
     worst = max(hypot(p[0] - s.pixel[0], p[1] - s.pixel[1]) for p, s in zip(pixels, cal.targets, strict=True) if p is not None)
     if worst > cal.max_error_px:
         return ProjectorReading(tile.id, "calibration-residual", (), worst, ())
@@ -313,7 +335,8 @@ def _view(surface: Surface, view: Viewer, points: Array, density: Array, faces: 
         if np.all(spread > EPS):
             angular.append(float(1 / spread.max()))
     angle = float(np.degrees(np.arccos(cosines)).max())
-    return ViewReading(view.id, float(ranges.min()), angle, int(seen.sum()), len(points), min(angular) if len(angular) == 2 else None)
+    sampled_axes = (angular[0], angular[1]) if len(angular) == 2 else None
+    return ViewReading(view.id, float(ranges.min()), angle, int(seen.sum()), len(points), min(sampled_axes) if sampled_axes else None, sampled_axes)
 
 
 def _brightness(region: Region) -> str:
@@ -338,6 +361,7 @@ def _valid_tile(tile: Tile) -> bool:
             cal is None
             or (
                 _digest(cal.source)
+                and (cal.surface_revision is None or _digest(cal.surface_revision))
                 and 4 <= len(cal.targets) <= 32
                 and 0 < cal.max_error_px <= 100
                 and len({s.name for s in cal.targets}) == len(cal.targets)
@@ -357,6 +381,7 @@ def plan(
     tiles: tuple[Tile, ...] = (),
     occluders: tuple[Triangle, ...] = (),
     max_work: int = MAX_WORK,
+    expected_revision: str | None = None,
 ) -> Plan:
     """Plan one planar surface, using exact frustum polygons and sampled line-of-sight witnesses."""
     error = "DISPLAY_REFUSED"
@@ -364,6 +389,11 @@ def plan(
         surface.units == "m" and _digest(surface.revision) and all(_point(v) for v in (surface.centre, surface.right, surface.up, surface.normal)),
         error,
         "surface needs metre coordinates and a frozen revision",
+    )
+    need(
+        expected_revision is None or expected_revision == surface.revision,
+        "STALE_DISPLAY",
+        "the surface belongs to a different frozen scene revision",
     )
     need(
         all(isinstance(x, Fraction) and Fraction(1, 1000) <= x <= 1000 for x in (surface.width, surface.height))
@@ -375,10 +405,12 @@ def plan(
     basis = np.asarray([surface.right, surface.up, surface.normal])
     need(bool(np.allclose(basis @ basis.T, np.eye(3), rtol=0, atol=EPS) and np.linalg.det(basis) > 0), error, "surface basis is mirrored or skewed")
     need(
-        (led is not None) != bool(tiles) and _raster(content.raster) and _rect(content.crop),
+        (led is not None) != bool(tiles) and _raster(content.raster) and _rect(content.crop)
+        and isinstance(content.pixel_aspect, Fraction)
+        and 0 < content.pixel_aspect.numerator <= 65536 and content.pixel_aspect.denominator <= 65536,
         error,
-        "one display type and a valid content aperture are required",
-    )
+        "one display type, a valid content aperture and an exact pixel aspect are required",
+    )  # fmt: skip
     work = len(regions) * GRID * GRID * (len(viewers) + len(tiles)) * max(1, len(occluders))
     need(
         type(max_work) is int
@@ -401,6 +433,7 @@ def plan(
     need(
         all(
             _rect(r.bounds)
+            and (r.minimum_ppd is None or (type(r.minimum_ppd) in (float, int) and isfinite(r.minimum_ppd) and r.minimum_ppd > 0))
             and all(x is None or (isfinite(x) and x >= 0) for x in (r.minimum_lux, r.calibrated_lux))
             and (
                 (r.calibrated_lux is None and r.photometry_source is None)
@@ -409,7 +442,7 @@ def plan(
             for r in regions
         ),
         error,
-        "invalid region or photometry",
+        "invalid region, photometry or angular sampling requirement",
     )
     need(
         all(
@@ -422,8 +455,9 @@ def plan(
     crop, w, h = content.crop, float(surface.width), float(surface.height)
     source_fraction = (crop.right - crop.left) * (crop.bottom - crop.top)
     pixels_x, pixels_y = content.raster[0] * (crop.right - crop.left), content.raster[1] * (crop.bottom - crop.top)
-    size = min(w / pixels_x, h / pixels_y)
-    margin_x, margin_y = max(0.0, (1 - pixels_x * size / w) / 2), max(0.0, (1 - pixels_y * size / h) / 2)
+    aspect = float(content.pixel_aspect)
+    size = min(w / (pixels_x * aspect), h / pixels_y)
+    margin_x, margin_y = max(0.0, (1 - pixels_x * aspect * size / w) / 2), max(0.0, (1 - pixels_y * size / h) / 2)
     fit = Rect(margin_x, margin_y, 1 - margin_x, 1 - margin_y)
     if surface.warp_metres:
         return Plan(surface.revision, surface.id, "hold", None, None, None, fit, (), (), ("unsupported-warp",), 0, source_fraction)
@@ -443,18 +477,23 @@ def plan(
                 raster = cabinets[0] * cx, cabinets[1] * cy
             else:
                 raster = floor(x), floor(y)
-            active = raster[0] * pitch, raster[1] * pitch
-            if active != (surface.width, surface.height):
-                findings.append("active-area-needs-confirmation")
+            if _raster(raster):
+                active = raster[0] * pitch, raster[1] * pitch
+                if active != (surface.width, surface.height):
+                    findings.append("active-area-needs-confirmation")
+            else:
+                findings.append("active-raster-unresolved")
+                raster = None
     optics = tuple(_tile(surface, t) for t in tiles)
     findings.extend(f"{t.id}: {t.reason}" for t in optics if t.reason)
     physical_known = all(t.reason is None for t in optics) and (led is None or active == (surface.width, surface.height))
     good = tuple(t for t, r in zip(tiles, optics, strict=True) if r.reason is None)
     parts = tuple(t.footprint for t in optics if t.footprint) if tiles else (Rect(0, 0, 1, 1).polygon(),)
     faces = np.asarray(occluders, dtype=np.float64).reshape(-1, 3, 3)
-    sx, sy = 1 / size, 1 / size
+    sx, sy = 1 / (size * aspect), 1 / size
     if led and led.pitch_m:
-        sx = sy = min(sx, float(1 / led.pitch_m))
+        pitch_density = float(1 / led.pitch_m)
+        sx, sy = min(sx, pitch_density), min(sy, pitch_density)
     reports = []
     failed = any(t.reason in ("incompatible-throw", "calibration-residual", "projector-behind-surface", "control-behind-projector") for t in optics)
     held = not physical_known
@@ -487,9 +526,18 @@ def plan(
                 findings.append(f"{region.id}: missing calibrated illuminance")
                 held = True
             for source, eye in zip(viewers, eyes, strict=True):
-                if source.required and eye.visible_samples != eye.samples:
+                if not source.required:
+                    continue
+                if eye.visible_samples != eye.samples:
                     findings.append(f"{region.id}/{eye.id}: blocked or outside viewing angle")
                     failed = True
+                if region.minimum_ppd is not None:
+                    if eye.worst_ppd is None:
+                        findings.append(f"{region.id}/{eye.id}: sampling density unresolved")
+                        held = True
+                    elif eye.worst_ppd < region.minimum_ppd:
+                        findings.append(f"{region.id}/{eye.id}: below required pixels per degree")
+                        failed = True
         reports.append(
             RegionReading(region.id, cover, overlap, None if cover is None else 1 - cover, sum(lit) if physical_known else None, brightness, eyes)
         )

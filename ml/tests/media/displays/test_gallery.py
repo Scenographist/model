@@ -1,5 +1,6 @@
 from dataclasses import replace
 from fractions import Fraction as F
+from math import atan, degrees
 
 import pytest
 
@@ -138,3 +139,55 @@ def test_overlap_uses_the_worst_contributing_sampling_density() -> None:
     paired = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(full, lower))
     assert ppd(only_low.regions[0].views[0]) < ppd(only_high.regions[0].views[0])
     assert ppd(paired.regions[0].views[0]) == ppd(only_low.regions[0].views[0])
+
+
+def test_pixel_aspect_keeps_surface_framing_and_exposes_anisotropic_detail() -> None:
+    format_with_wide_pixels = Content((960, 1080), FULL, F(2))
+    centre = replace(TITLE, bounds=Rect(0.5 - 1e-6, 0.5 - 1e-6, 0.5 + 1e-6, 0.5 + 1e-6))
+    report = plan(RECT, format_with_wide_pixels, VIEWERS, (centre,), led=Led(F("0.0025")), expected_revision=RECT.revision)
+    assert report.state == "sampled" and report.content_rect == FULL and report.raster == (1920, 1080)
+    assert report.regions[0].geometric_coverage == pytest.approx(1.0)
+    front = report.regions[0].views[0]
+    # At centre a native content sample spans 5 mm horizontally and 2.5 mm vertically.
+    expected = (1 / degrees(atan(0.005 / 4)), 1 / degrees(atan(0.0025 / 4)))
+    assert front.worst_ppd_xy == pytest.approx(expected, rel=3e-7)
+    assert front.worst_ppd == pytest.approx(expected[0], rel=3e-7)
+    required = replace(centre, minimum_ppd=20)
+    rejected = plan(RECT, format_with_wide_pixels, VIEWERS, (required,), led=Led(F("0.0025")))
+    assert rejected.state == "failed"
+    assert rejected.findings == ("subtitles/front: below required pixels per degree",)
+    unknown = plan(RECT, format_with_wide_pixels, VIEWERS, (required,), led=Led(None))
+    assert unknown.state == "hold" and unknown.regions[0].views[0].worst_ppd_xy is None
+    with pytest.raises(Refusal, match="pixel aspect"):
+        plan(RECT, replace(format_with_wide_pixels, pixel_aspect=F(-1)), VIEWERS, (centre,), led=Led(F("0.0025")))
+
+
+def test_current_surface_and_planar_control_registration() -> None:
+    projector = tile()
+    controls = projector.calibration
+    assert controls is not None
+    old = replace(projector, calibration=replace(controls, surface_revision="0" * 64))
+    stale = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(old,))
+    assert stale.state == "hold" and stale.regions[0].geometric_coverage is None
+    assert stale.projectors[0].reason == "stale-control-registration"
+    with pytest.raises(Refusal, match="STALE_DISPLAY"):
+        plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(projector,), expected_revision="0" * 64)
+
+    x_points = (-1.0, -0.5, 0.5, 1.0)
+    collinear = tuple(Sight(f"line-{i}", (x, 0, 0), (960 + x * 400, 540), 0.25) for i, x in enumerate(x_points))
+    line = replace(projector, calibration=replace(controls, targets=collinear))
+    refused = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(line,))
+    assert refused.state == "hold" and refused.projectors[0].reason == "controls-do-not-span-plane"
+    off = replace(controls.targets[0], place=(-2.4, 1.35, 0.01))
+    off_plane = replace(projector, calibration=replace(controls, targets=(off, *controls.targets[1:])))
+    held = plan(RECT, MEDIA, VIEWERS, (TITLE,), tiles=(off_plane,))
+    assert held.state == "hold" and held.projectors[0].reason == "controls-off-surface-plane"
+
+
+@pytest.mark.parametrize(("width", "pitch"), [(F("0.001"), F("0.0025")), (F(800), F("0.00001"))])
+def test_unresolved_led_axes_are_held_before_surface_quality_claims(width: F, pitch: F) -> None:
+    surface = replace(RECT, width=width)
+    held = plan(surface, MEDIA, (Viewer("far", (0.0, 0.0, 1000.0)),), (TITLE,), led=Led(pitch))
+    assert held.state == "hold" and held.raster is None and held.active_metres is None
+    assert "active-raster-unresolved" in held.findings
+    assert held.regions[0].views[0].worst_ppd is None
