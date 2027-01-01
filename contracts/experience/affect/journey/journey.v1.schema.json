@@ -1,0 +1,1374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scenographist authored emotional journey contracts v1",
+  "description": "Wire shapes. Model readers verify take, graph, rights, cross-dimensional coordinates and playback bounds.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/journey"
+    },
+    {
+      "$ref": "#/$defs/view"
+    },
+    {
+      "$ref": "#/$defs/comparison"
+    },
+    {
+      "$ref": "#/$defs/rehearsal"
+    },
+    {
+      "$ref": "#/$defs/edit"
+    },
+    {
+      "$ref": "#/$defs/cueReview"
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "tick": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "fraction": {
+      "type": "string",
+      "pattern": "^-?[0-9]+([./][0-9]+)?$",
+      "maxLength": 41
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projectId",
+        "sceneId",
+        "revision",
+        "takeId",
+        "takeSha256",
+        "graphSha256",
+        "dimensionsSha256",
+        "policySha256"
+      ],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "sceneId": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/tick"
+        },
+        "takeId": {
+          "$ref": "#/$defs/id"
+        },
+        "takeSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "graphSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "dimensionsSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "policySha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/tick"
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "timelineSha256",
+        "clockId",
+        "end"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "timelineSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "clockId": {
+          "$ref": "#/$defs/id"
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "variantId",
+        "value",
+        "unit",
+        "modality"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "variantId": {
+          "$ref": "#/$defs/id"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modality": {
+          "enum": [
+            "physical",
+            "render",
+            "desktop",
+            "VR",
+            "AR"
+          ]
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenarioId",
+        "recordId",
+        "sha256",
+        "weight",
+        "priority",
+        "certainty",
+        "rationale"
+      ],
+      "properties": {
+        "scenarioId": {
+          "$ref": "#/$defs/id"
+        },
+        "recordId": {
+          "$ref": "#/$defs/id"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "weight": {
+          "$ref": "#/$defs/fraction"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "certainty": {
+          "enum": [
+            "tentative",
+            "specified",
+            "unspecified"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "cue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "channel",
+        "trackRef",
+        "window",
+        "essential"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "channel": {
+          "enum": [
+            "light",
+            "audio",
+            "video",
+            "interaction"
+          ]
+        },
+        "trackRef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "essential": {
+          "type": "boolean"
+        }
+      }
+    },
+    "beat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "phase",
+        "essentialId",
+        "stopRef",
+        "zoneRef",
+        "window",
+        "stationClaim",
+        "routeSpanClaims",
+        "planClaims",
+        "worldClaims",
+        "objectRefs",
+        "cues",
+        "targets"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "phase": {
+          "enum": [
+            "entry",
+            "anticipation",
+            "threshold",
+            "reveal",
+            "exploration",
+            "dwell",
+            "climax",
+            "quiet",
+            "transition",
+            "reflection",
+            "exit"
+          ]
+        },
+        "essentialId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stopRef": {
+          "$ref": "#/$defs/ref"
+        },
+        "zoneRef": {
+          "$ref": "#/$defs/ref"
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "stationClaim": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "routeSpanClaims": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "planClaims": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "worldClaims": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ]
+        },
+        "objectRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cue"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/target"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      }
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pathId",
+        "decisionBeatId",
+        "continuationBeatId"
+      ],
+      "properties": {
+        "pathId": {
+          "$ref": "#/$defs/id"
+        },
+        "decisionBeatId": {
+          "$ref": "#/$defs/id"
+        },
+        "continuationBeatId": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "routeRef",
+        "accessAlternatives",
+        "scenarioIds",
+        "branch",
+        "beats"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "routeRef": {
+          "$ref": "#/$defs/ref"
+        },
+        "accessAlternatives": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "step-free",
+              "quiet",
+              "captions",
+              "seated",
+              "reduced-motion",
+              "non-headset"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "scenarioIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/branch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/beat"
+          },
+          "minItems": 2,
+          "maxItems": 64
+        }
+      }
+    },
+    "journey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "revision",
+        "score",
+        "scenarios",
+        "essentialIds",
+        "paths"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-journey/v1"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "score": {
+          "$ref": "#/$defs/score"
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scenario"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "essentialIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      }
+    },
+    "coordinate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "frameId",
+        "axes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "known",
+            "assumed",
+            "unavailable",
+            "withheld"
+          ]
+        },
+        "frameId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "axes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/fraction"
+          },
+          "maxProperties": 3
+        }
+      }
+    },
+    "viewBeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "phase",
+        "essentialId",
+        "stopRef",
+        "zoneRef",
+        "window",
+        "stationClaim",
+        "routeSpanClaims",
+        "planClaims",
+        "worldClaims",
+        "objectRefs",
+        "cues",
+        "routeStation",
+        "routeSegmentM",
+        "plan",
+        "world",
+        "targetStatus",
+        "authoredTargets",
+        "authorConflicts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "phase": {
+          "enum": [
+            "entry",
+            "anticipation",
+            "threshold",
+            "reveal",
+            "exploration",
+            "dwell",
+            "climax",
+            "quiet",
+            "transition",
+            "reflection",
+            "exit"
+          ]
+        },
+        "essentialId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stopRef": {
+          "$ref": "#/$defs/ref"
+        },
+        "zoneRef": {
+          "$ref": "#/$defs/ref"
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "stationClaim": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "routeSpanClaims": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "planClaims": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "worldClaims": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ]
+        },
+        "objectRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cue"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "routeStation": {
+          "$ref": "#/$defs/coordinate"
+        },
+        "routeSegmentM": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/fraction"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan": {
+          "$ref": "#/$defs/coordinate"
+        },
+        "world": {
+          "$ref": "#/$defs/coordinate"
+        },
+        "targetStatus": {
+          "enum": [
+            "missing",
+            "unresolved",
+            "authored"
+          ]
+        },
+        "authoredTargets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scenarioId",
+              "recordId",
+              "sha256",
+              "weight",
+              "priority",
+              "certainty",
+              "rationale",
+              "readings",
+              "locale",
+              "basis"
+            ],
+            "properties": {
+              "scenarioId": {
+                "$ref": "#/$defs/id"
+              },
+              "recordId": {
+                "$ref": "#/$defs/id"
+              },
+              "sha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "weight": {
+                "$ref": "#/$defs/fraction"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "certainty": {
+                "enum": [
+                  "tentative",
+                  "specified",
+                  "unspecified"
+                ]
+              },
+              "rationale": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "readings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "minItems": 0,
+                "maxItems": 24
+              },
+              "locale": {
+                "type": "object"
+              },
+              "basis": {
+                "const": "authored"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "authorConflicts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "minItems": 0,
+          "maxItems": 24
+        }
+      }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "journeySha256",
+        "revision",
+        "score",
+        "pathId",
+        "routeRef",
+        "scenario",
+        "accessAlternatives",
+        "branch",
+        "basis",
+        "beats",
+        "essentialCoverage",
+        "at",
+        "activeBeatIds",
+        "activeCues",
+        "continuations"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-journey-view/v1"
+        },
+        "journeySha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "score": {
+          "$ref": "#/$defs/score"
+        },
+        "pathId": {
+          "$ref": "#/$defs/id"
+        },
+        "routeRef": {
+          "$ref": "#/$defs/ref"
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenario"
+        },
+        "accessAlternatives": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "step-free",
+              "quiet",
+              "captions",
+              "seated",
+              "reduced-motion",
+              "non-headset"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/branch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "basis": {
+          "const": "authored"
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/viewBeat"
+          },
+          "minItems": 2,
+          "maxItems": 64
+        },
+        "essentialCoverage": {
+          "type": "object",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "enum": [
+              "authored",
+              "unresolved"
+            ]
+          }
+        },
+        "at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tick"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "activeBeatIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "activeCues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "beatId",
+              "ref",
+              "channel",
+              "trackRef",
+              "window",
+              "essential"
+            ],
+            "properties": {
+              "beatId": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "channel": {
+                "enum": [
+                  "light",
+                  "audio",
+                  "video",
+                  "interaction"
+                ]
+              },
+              "trackRef": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ref"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "window": {
+                "$ref": "#/$defs/window"
+              },
+              "essential": {
+                "type": "boolean"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 1024
+        },
+        "continuations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pathId",
+              "branch"
+            ],
+            "properties": {
+              "pathId": {
+                "$ref": "#/$defs/id"
+              },
+              "branch": {
+                "$ref": "#/$defs/branch"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 12
+        }
+      }
+    },
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pathId",
+        "scenario",
+        "essentialCoverage",
+        "accessAlternatives"
+      ],
+      "properties": {
+        "pathId": {
+          "$ref": "#/$defs/id"
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenario"
+        },
+        "essentialCoverage": {
+          "type": "object",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "enum": [
+              "authored",
+              "unresolved"
+            ]
+          }
+        },
+        "accessAlternatives": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "step-free",
+              "quiet",
+              "captions",
+              "seated",
+              "reduced-motion",
+              "non-headset"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 6,
+          "uniqueItems": true
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "journeySha256",
+        "revision",
+        "basis",
+        "before",
+        "after",
+        "beatChanges",
+        "dimensionalComparison"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-journey-comparison/v1"
+        },
+        "journeySha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "basis": {
+          "const": "authored"
+        },
+        "before": {
+          "$ref": "#/$defs/side"
+        },
+        "after": {
+          "$ref": "#/$defs/side"
+        },
+        "beatChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "identity",
+              "id",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "identity": {
+                "enum": [
+                  "beat",
+                  "essential"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "before": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/viewBeat"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "after": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/viewBeat"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "dimensionalComparison": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "axis",
+                "scoreTick",
+                "changedDimensions"
+              ],
+              "properties": {
+                "axis": {
+                  "$ref": "#/$defs/id"
+                },
+                "scoreTick": {
+                  "$ref": "#/$defs/tick"
+                },
+                "changedDimensions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 0,
+                  "maxItems": 64
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "rehearsal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "journeySha256",
+        "revision",
+        "score",
+        "pathId",
+        "scenarioId",
+        "basis",
+        "essentialCoverage",
+        "beats"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-journey-rehearsal/v1"
+        },
+        "journeySha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "score": {
+          "$ref": "#/$defs/score"
+        },
+        "pathId": {
+          "$ref": "#/$defs/id"
+        },
+        "scenarioId": {
+          "$ref": "#/$defs/id"
+        },
+        "basis": {
+          "const": "replayed"
+        },
+        "essentialCoverage": {
+          "type": "object",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "enum": [
+              "authored",
+              "unresolved"
+            ]
+          }
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "beatId",
+              "cues"
+            ],
+            "properties": {
+              "beatId": {
+                "$ref": "#/$defs/id"
+              },
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ref",
+                    "channel",
+                    "status",
+                    "marks"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "channel": {
+                      "enum": [
+                        "light",
+                        "audio",
+                        "video",
+                        "interaction"
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "emitted",
+                        "not-emitted"
+                      ]
+                    },
+                    "marks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "wallTick",
+                          "scoreTick"
+                        ],
+                        "properties": {
+                          "wallTick": {
+                            "$ref": "#/$defs/tick"
+                          },
+                          "scoreTick": {
+                            "$ref": "#/$defs/tick"
+                          }
+                        }
+                      },
+                      "minItems": 0,
+                      "maxItems": 200000
+                    }
+                  }
+                },
+                "minItems": 0,
+                "maxItems": 16
+              }
+            }
+          },
+          "minItems": 2,
+          "maxItems": 64
+        }
+      }
+    },
+    "edit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "revision",
+        "beforeSha256",
+        "afterSha256",
+        "before",
+        "after"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-journey-edit/v1"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "beforeSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "afterSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "before": {
+          "$ref": "#/$defs/journey"
+        },
+        "after": {
+          "$ref": "#/$defs/journey"
+        }
+      }
+    },
+    "cueReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "journeySha256",
+        "reportSha256",
+        "verdict",
+        "findingCodes"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-journey-cue-review/v1"
+        },
+        "journeySha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "reportSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "verdict": {
+          "enum": [
+            "refused",
+            "ask",
+            "conflict",
+            "manual",
+            "spatial",
+            "nothing"
+          ]
+        },
+        "findingCodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        }
+      }
+    }
+  }
+}
