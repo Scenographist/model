@@ -24,3 +24,26 @@ until a receiving path supports them.
 Roll back by reopening the original take and its pinned frame inventory. Keep planned and
 approved inventories separate. Approval of a digest identifies bytes and does not grant
 distribution rights.
+
+## Frame-rate conversion and synchronized cue review
+
+Call `conform(timeline, delivery_rate, links=...)` on a compiled edit. At each absolute
+delivery-frame start, select the source frame active at that exact rational timestamp.
+Preserve shot order and both references during an overlap. The original source frames,
+handles and audio boundaries stay editable. Report any shot that the delivery grid never
+samples and give the planned content end, delivered video end and actual audio sample end.
+The last video frame may extend beyond the content by less than one frame. This recipe
+uses frame holds and drops. It does not interpolate image pixels, retime audio, or encode
+a file.
+
+A cue link names its shot, used-frame offset, deterministic tie order and optional
+sample observation on the same origin. The report retains the intended cue time, first
+eligible delivery frame, nearest 48 kHz sample and exact signed residuals. Unknown
+audio observations and unsampled video cues stay explicit. Sample observations are
+offline adapter evidence and do not establish device synchronization.
+
+A shot can also declare strictly increasing `pose_frames` ending at the last used frame.
+`camera_at` interpolates the declared positions and focus points. A shot without
+dated poses keeps its original path and returns no interpolated pose. Sub-frame focus
+visibility and professional receiver behavior require review. Roll back by restoring
+the original edit and frame inventory and regenerating the delivery manifest.
