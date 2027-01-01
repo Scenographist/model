@@ -163,6 +163,12 @@ def certify(
         if min(a.heights[1], b.heights[1]) <= max(a.heights[0], b.heights[0]):
             continue
         separations.append({"kind": "separation", "id": f"separation-{len(separations)}", "objects": [a.id, b.id], "minM": 0.001})
+    reserved = {b.id for b in relevant}
+    room_id, route_id = "__template_room", "__template_route"
+    while room_id in reserved:
+        room_id += "_"
+    while route_id in reserved:
+        route_id += "_"
     failures: list[str] = []
     anchors = dict(recipe.anchors)
     for route in recipe.routes:
@@ -174,11 +180,11 @@ def certify(
                 "revision": scene["revision"],
                 "units": "m",
                 "scaleSource": "measured",
-                "rooms": [{"id": "__template_room", "outline": outline}],
+                "rooms": [{"id": room_id, "outline": outline}],
                 "portals": [],
                 "cues": [],
                 "solids": [b.descriptor(floor) for b in relevant],
-                "routes": [{"id": "__template_route", "points": points}],
+                "routes": [{"id": route_id, "points": points}],
             },
             "revision": scene["revision"],
             "freedoms": [],
@@ -188,7 +194,7 @@ def certify(
                 {
                     "kind": "route",
                     "id": "visitor-path",
-                    "routeId": "__template_route",
+                    "routeId": route_id,
                     "footprint": {"diameterM": recipe.passage / 1000, "marginM": 0, "heightM": recipe.headroom / 1000},
                 },
             ],

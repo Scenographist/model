@@ -378,3 +378,21 @@ def test_new_slot_boxes_get_distinct_ids_and_never_adopt_an_existing_id(native: 
     )
     assert conflict.questions == ("display: instance box ID already exists",)
     assert conflict.request is None
+
+
+def test_native_room_and_route_labels_do_not_conflict_with_product_ids(native: NativeSolver) -> None:
+    recipe = read_recipe(json.dumps(RECIPES["gallery-aperture"]))
+    scene = scene_of("exhibit", box("__template_room", "case", 3, 4), box("__template_route", "case", -3, 4))
+    room = room_of(scene)
+    fitted = adapt(
+        recipe,
+        scene,
+        room,
+        binding_of(scene),
+        scope=SCOPE,
+        catalogue=(),
+        decide=grants,
+        solver=native,
+        style=style_of(scene, room),
+    )
+    assert bounds(fitted), fitted.questions
