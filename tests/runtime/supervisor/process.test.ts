@@ -80,7 +80,8 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
   });
 
   const refusals: [string, WorkerRigOptions, string, RegExp][] = [
-    ['the process ends at once', { mode: 'exit' }, 'RUNTIME_UNREACHABLE', /ended:crashed/],
+    // Either the child exit event or the failing usage sample can be observed first. Both end the runtime and count as a crash.
+    ['the process ends at once', { mode: 'exit' }, 'RUNTIME_UNREACHABLE', /ended:(?:crashed|unwatchable)(?:,|$)/],
     ['it never listens', { mode: 'silent', limits: { startMs: 1500 } }, 'START_TIMEOUT', /refused:START_TIMEOUT$/],
     ['its socket is a link', { mode: 'link', limits: { startMs: 1500 } }, 'START_TIMEOUT', /refused:START_TIMEOUT$/],
     ['it says that it failed', { mode: 'failed' }, 'HARDWARE_UNSUPPORTED', /ended:requested/],
@@ -92,7 +93,9 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
   for (const [name, options, code, log] of refusals) it(`does not become ready when ${name}`, async () => {
     const r = rig(options);
     assert.equal(await refusal(r.gateway.load()), code);
-    assert.match(events(r.supervisor).join(), log);
+    const recorded = events(r.supervisor);
+    assert.match(recorded.join(), log);
+    assert.ok(!recorded.includes('ready'), 'a refused startup never reports readiness');
     assert.equal(r.gateway.state, 'closed');
   });
 
