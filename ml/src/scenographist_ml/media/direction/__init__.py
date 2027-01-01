@@ -54,6 +54,7 @@ class Shot:
     reveal: str | None = None
     audio: Audio | None = None
     caption: str | None = None
+    pose_frames: tuple[int, ...] = ()  # Offsets from the first used source frame.
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -127,6 +128,14 @@ def _intersects(start: Vec, end: Vec, box: Box, margin: float) -> bool:
 def _camera(shot: Shot, plan: Plan) -> None:
     if not 2 <= len(shot.path) <= 128 or not all(0 < mm <= 1_000 for mm in (*shot.sensor_mm, shot.lens_mm)):
         raise ValueError(f"{shot.id}: invalid path or optics")
+    if shot.pose_frames and (
+        len(shot.pose_frames) != len(shot.path)
+        or any(type(frame) is not int for frame in shot.pose_frames)
+        or shot.pose_frames[0] != 0
+        or shot.pose_frames[-1] != shot.count - 1
+        or any(a >= b for a, b in pairwise(shot.pose_frames))
+    ):
+        raise ValueError(f"{shot.id}: pose frames must span the shot with strictly increasing offsets")
     for pose in shot.path:
         if not _position(pose.position_m) or not _position(pose.target_m) or pose.position_m == pose.target_m:
             raise ValueError(f"{shot.id}: invalid pose")
