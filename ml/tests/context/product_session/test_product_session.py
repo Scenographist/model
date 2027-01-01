@@ -341,3 +341,27 @@ def test_an_answer_can_not_be_the_question() -> None:
         "SESSION_SHAPE",
         lambda: compact(docs, manifest, talk.earlier, scope=talk.scope(), history=0, allowed=talk.allowed.intersection, origin=talk.origin),
     )
+
+
+@pytest.mark.parametrize(("field", "value"), [("sessionId", "another-session"), ("generation", 1)])
+def test_an_answer_with_a_receipt_from_another_scope_is_withheld(field: str, value: str | int) -> None:
+    talk = Talk(7)
+    asked = talk.say("user", "Which work should we review?")
+    receipt = talk.ask("Any update?").manifest
+    answer = talk.say("assistant", "An answer with another scope", {**receipt, field: value})
+    got = talk.ask("Any update?")
+    ids = {turn["id"] for turn in part(got, "turns")}
+    assert asked in ids
+    assert answer not in ids
+    assert "An answer with another scope" not in str(got.documents)
+
+
+def test_fork_only_keeps_the_exact_trusted_ancestor_generation() -> None:
+    parent = Talk(7)
+    parent.say("user", "Which work should we review?")
+    receipt = parent.ask("Any update?").manifest
+    answer = parent.say("assistant", "The earlier answer", receipt)
+    child = parent.fork()
+    assert answer in {t["id"] for t in part(child.ask("Any update?"), "turns")}
+    child.inherited = ()
+    assert answer not in {t["id"] for t in part(child.ask("Any update?"), "turns")}

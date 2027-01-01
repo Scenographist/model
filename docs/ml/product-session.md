@@ -30,7 +30,8 @@ An edit of the scene ends old answers. It doesn't touch what a person decided.
 
 ## What the caller gives
 
-- `earlier`: the stored manifest of each answer, and `None` for the words of a person.
+- `earlier` holds the stored manifest of each answer and `None` for the words of a person. Each manifest must match the request project, session and integer generation.
+- `inherited` lists exact ancestor scopes authorized by the caller for a fork. The caller verifies lineage from Product state. A previous generation of the active session requires a fresh answer.
 - `origin`: the message behind each memory and pin. The product has it as `from` and `message`. **Deleted entries are needed too**, because an old answer may have seen one. The product doesn't keep those yet; until it does, such answers are left out.
 - `corrected`: messages whose memory was replaced or taken back.
 - `allowed`: the check of rights. It must look at the current state on every call.
@@ -53,6 +54,14 @@ The rule asks for 30% fewer tokens at 20 and 50 turns. It is 67% and 85%. Middle
 **The first held-out run failed.** With `rule.v2.json`, 6 forbidden facts were shown at 50 turns (`measured.v2.first.json`). A withdrawn text had travelled through a pin or a memory into a later answer that never saw the source. The trail now goes through both. `rule.v3.json` has new conversations, and the text of "protected lines" now says that such a memory or pin has to be replaced.
 
 An even earlier version had its own input format, and was dropped when the product's was published. It is in the history of this branch.
+
+## Scope regression replay
+
+The Session 18 replay uses Model base `e0468a31979646708df6bd526796991e26bd75fd`. The two regression cases first reproduced an answer surviving a foreign session or cleared generation. The corrected reducer withholds both. The fork control preserves an inherited answer with the exact authorized ancestor generation.
+
+The same 600 development conversations reproduced the table above. For 5, 20 and 50 turns the compaction p50/p95 were 0.6/0.8, 1.8/2.2 and 4.2/4.6 ms on the shared Linux x86-64 runner with Python 3.13.5. The benchmark process peaked at 18 MiB RSS. The predeclared 30% reduction gate applied to 20 and 50 turns. Estimated input fell by 67.0% and 84.7% respectively, with zero protected lines or open questions lost and zero forbidden witnesses shown. Model time to first token requires a connected inference runtime.
+
+The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The projection fixture comes from the draft [Product #1630](https://github.com/Scenographist/scenographist/pull/1630) at `18e1506e62c7fd997f684520e13711f63dac26e6`. Live integration depends on that projection and verified fork lineage from Product.
 
 ## Limits
 
