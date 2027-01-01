@@ -3,7 +3,7 @@
 from dataclasses import replace
 from importlib import import_module
 
-from scenographist_ml.canonical import canonical, digest_of, parse_json
+from scenographist_ml.canonical import Json, canonical, digest_of, parse_json
 from scenographist_ml.design.staging.handoff import prepare
 
 from .test_handoff import brief, current, grant, score
@@ -12,7 +12,7 @@ from .test_handoff import brief, current, grant, score
 def main() -> None:
     incremental = import_module("scenographist_ml.evaluation.cue_incremental")
     fast = incremental.Incremental()
-    witnesses = []
+    witnesses: list[Json] = []
     cases = (
         (7, 24_000, False, 12, "nothing"),
         (8, 24_001, False, 12, "nothing"),
