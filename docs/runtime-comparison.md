@@ -57,9 +57,21 @@ Two runtimes are compared only when weights, tokenizer, template, quantization, 
 - a receipt with missing scope fields, incomplete metrics, a changed digest, a failed request or an evidence class that disagrees with the profile. Older receipts that omit the grant digest or effective output cap need a new run to qualify;
 - too slow to start, to write or to stop, too large, or over the time for the task. The slow end counts for starting and stopping: the 95th percentile, or the slowest of fewer than 20.
 
-Money is not compared. Nothing here measures what an answer costs, and a guess would look like a measurement.
+Among eligible options, the lowest estimated completion time wins. The estimate adds first-load time for a cold runtime, median time to first text and the requested output budget at the measured median decode rate. When times tie, lower observed process RSS wins, followed by option ID to make the decision reproducible. Verified model size remains an input to admission and memory fit. If no option qualifies, selection abstains.
 
-Of what is left, the smallest model wins. A larger one never wins for being faster or already loaded. Between ways to serve one size, the loaded one wins, then the faster one, then the name. If nothing is left, the answer is to abstain.
+The estimate covers latency and process memory observations. Monetary cost, energy and accelerator memory need separate measurements. Available timing values must be nonnegative and decode rate and peak process RSS must be positive.
+
+## Reproduce the current qualification checks
+
+```bash
+npm run --silent cli -- runtime-llama-cpp --offline --probe /path/to/llama-server
+python3 -I ml/src/scenographist_ml/runtime/mlx_backend.py --probe
+python3 -I ml/src/scenographist_ml/runtime/vllm_backend.py --probe
+npm run --silent cli -- runtime-bench --offline
+npm run --silent cli -- runtime-bench --offline --fixture
+```
+
+On the Linux x86-64 Cloud host, the confined llama-server CPU probe returned build `b1-7b923e6`, an empty accelerator list and no model. CPU model evaluation is blocked by the Product pin and unreviewed admission authority. Metal is unavailable on this host for both llama.cpp and MLX. CUDA is unavailable for both llama.cpp and vLLM. The MLX and vLLM stand-ins exercise the Python worker and starter protocols through actual confined subprocesses. Device behavior, model load, inference throughput, model-quality outcomes and accelerator memory remain unmeasured.
 
 ## Loaded models
 
