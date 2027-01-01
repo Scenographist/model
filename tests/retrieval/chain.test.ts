@@ -101,3 +101,36 @@ test("a named declaration stays in front, and the order of the links changes not
   const one = await chain(world({ [q]: { cue: 4, lamp: 3 } }, { named: ["lamp"] }).search, links(...edges), q), two = await chain(world({ [q]: { cue: 4, lamp: 3 } }, { named: ["lamp"] }).search, links(...edges.toReversed()), q);
   assert.deepEqual([ids(one)[0], one], ["lamp", two]);
 });
+
+test("every traversal hop checks current authority before reading neighboring evidence", async () => {
+  const q = "how is a cue delayed";
+  const w = world({ [q]: { cue: 4 } });
+  let checks = 0;
+  const search = { ...w.search, still: async () => {
+    if (++checks === 2) throw Object.assign(new Error("withdrawn between hops"), { code: "access-withdrawn" });
+  } };
+  const graph = links(["cue", "uses", "clock"], ["clock", "uses", "tick"]);
+  const expanded: string[] = [];
+  await assert.rejects(chain(search, { ...graph, of: (id) => {
+    expanded.push(id);
+    return graph.of(id);
+  } }, q, { hops: 2 }), code("access-withdrawn"));
+  assert.equal(checks, 2);
+  assert.deepEqual(expanded, ["cue", "clock"]);
+});
+
+test("a budget that returns no citations cannot support an answer", async () => {
+  const q = "how is a cue delayed";
+  const answer = await chain(world({ [q]: { cue: 4 } }).search, links(), q, { texts: 0 });
+  assert.equal(answer.support, "weak");
+  assert.deepEqual(answer.hits, []);
+  assert.equal(answer.cut, true);
+});
+
+test("an index of a hub keeps every incident link and ignores self-links", () => {
+  const edges = Array.from({ length: 3_000 }, (_, i): Link => ({ from: "hub", kind: "uses", to: `leaf-${i}` }));
+  const built = linksFrom([...edges.toReversed(), { from: "hub", kind: "uses", to: "hub" }], SHA);
+  assert.equal(built.of("hub").length, edges.length);
+  assert.deepEqual(built.of("leaf-3"), [edges[3]]);
+  assert.deepEqual(built.of("hub"), linksFrom(edges, SHA).of("hub"));
+});
