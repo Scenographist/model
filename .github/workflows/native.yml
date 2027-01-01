@@ -98,14 +98,21 @@ jobs:
           cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/grant-python-metadata.json"
           python3 check_licences.py < "$RUNNER_TEMP/grant-python-metadata.json"
           cargo build --release --locked
-      - if: needs.plan.outputs.python == 'true'
+      - name: Install locked Python dependencies
+        if: needs.plan.outputs.python == 'true'
+        working-directory: ml
+        run: uv sync --locked
+      - name: Check Python lint, formatting and types
+        if: needs.plan.outputs.python == 'true'
         working-directory: ml
         run: |
-          uv sync --locked
           uv run --locked ruff check .
           uv run --locked ruff format --check .
           uv run --locked mypy
-          uv run --locked pytest
+      - name: Run the locked Python test suite
+        if: needs.plan.outputs.python == 'true'
+        working-directory: ml
+        run: uv run --locked pytest
       - name: Import the built wheel outside the checkout
         if: needs.plan.outputs.python == 'true'
         working-directory: ml
