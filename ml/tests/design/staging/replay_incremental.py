@@ -3,7 +3,7 @@
 from dataclasses import replace
 from importlib import import_module
 
-from scenographist_ml.canonical import canonical, parse_json
+from scenographist_ml.canonical import canonical, digest_of, parse_json
 from scenographist_ml.design.staging.handoff import prepare
 
 from .test_handoff import brief, current, grant, score
@@ -28,18 +28,18 @@ def main() -> None:
         report = prepare(draft, admitted, current(admitted))
         source = parse_json(canonical(draft.score))
         receipt = incremental.Scope(
-            admitted.project, admitted.scene, revision, incremental.digest_of(source), admitted.grant_sha256, admitted.policy_sha256
+            admitted.project, admitted.scene, revision, digest_of(source), admitted.grant_sha256, admitted.policy_sha256
         )
         request = {
             "schema": "sceno.model.cue-request/v1",
             "base": {"projectId": receipt.project, "sceneId": receipt.scene, "revision": receipt.revision, "sha256": receipt.scene_sha256},
             "cues": [
-                {"cue": "standby", "at": {"value": 0, "unit": "frame", "rate": [24, 1]}},
                 {"cue": "reveal", "at": {"value": start, "unit": "frame", "rate": [24, 1]}},
+                {"cue": "standby", "at": {"value": 0, "unit": "frame", "rate": [24, 1]}},
             ],
         }
         got = fast.evaluate(source, request, None, None, scope=receipt, current=lambda: receipt)  # noqa: B023 - synchronous verification
-        assert got.report == report.timing and report.timing["verdict"] == verdict
+        assert got.report == report.timing and report.timing["verdict"] == verdict, witnesses
         witnesses.append({"revision": revision, "state": report.state, "timingSha256": got.report["sha256"], "path": got.mode})
     print(canonical(witnesses))
 
