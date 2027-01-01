@@ -98,8 +98,21 @@ def _cleared(ref: Reference, scope: Scope, decide: Decide) -> bool:
         return False
 
 
-def find(catalogue: Iterable[Reference], scope: Scope, question: Request, decide: Decide) -> tuple[Reference, ...]:
+def _attributed_for(ref: Reference, use: str | None) -> bool:
+    return bool(ref.attribution) and all(credit.strip() for credit in ref.attribution) and (use is None or use in ref.derivative_uses)
+
+
+def find(
+    catalogue: Iterable[Reference],
+    scope: Scope,
+    question: Request,
+    decide: Decide,
+    *,
+    derivative_use: str | None = None,
+) -> tuple[Reference, ...]:
     """Apply project, purpose and fit filters before ranking. Recheck before returning up to five matches."""
+    if derivative_use is not None and (scope.action != "derive" or not derivative_use.strip()):
+        return ()
     words = _words(question.words)
     ranked: list[tuple[int, Reference]] = []
     authorised: dict[AssetVersion, set[Reference]] = {}
@@ -111,7 +124,7 @@ def find(catalogue: Iterable[Reference], scope: Scope, question: Request, decide
             continue
         (ref,) = descriptors
         shared = len(words & _words(ref.title))
-        if _fits(ref, question) and (shared or not words):
+        if _fits(ref, question) and (shared or not words) and (derivative_use is None or _attributed_for(ref, derivative_use)):
             ranked.append((shared, ref))
     ranked.sort(key=lambda hit: (-hit[0], hit[1].asset.asset_id, hit[1].asset.revision, hit[1].asset.sha256))
     released: list[Reference] = []
@@ -123,15 +136,22 @@ def find(catalogue: Iterable[Reference], scope: Scope, question: Request, decide
     return tuple(released)
 
 
+def _exact(catalogue: Iterable[Reference], scope: Scope, question: Request, selected: AssetVersion, decide: Decide) -> Reference | None:
+    if selected.project != scope.project:
+        return None
+    matches = {ref for ref in catalogue if ref.asset == selected and _cleared(ref, scope, decide)}
+    if len(matches) != 1:
+        return None
+    (ref,) = matches
+    return ref if _fits(ref, question) else None
+
+
 def prepare_template(
     catalogue: Iterable[Reference], scope: Scope, question: Request, selected: AssetVersion, decide: Decide
 ) -> Reference | Placeholder:
-    """Resolve the exact saved revision again before reuse. A placeholder contains only the requested dimensions."""
-    if scope.action == "derive" and selected.project == scope.project:
-        for ref in catalogue:
-            if ref.asset == selected and _cleared(ref, scope, decide):
-                return ref
-    return Placeholder(question.dimensions_mm)
+    """Prepare exact metadata for a saved slot. Render or apply through the use-specific release."""
+    ref = _exact(catalogue, scope, question, selected, decide) if scope.action == "derive" else None
+    return ref if ref is not None and _cleared(ref, scope, decide) else Placeholder(question.dimensions_mm)
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,16 +177,9 @@ def resolve_reference(
 ) -> ReleasedReference | Placeholder:
     """Release attributed evidence for the exact revision and current purpose."""
     missing = Placeholder(question.dimensions_mm)
-    if selected.project != scope.project or (scope.action == "derive" and not derivative_use):
+    if scope.action == "derive" and (derivative_use is None or not derivative_use.strip()):
         return missing
-    matches = {ref for ref in catalogue if ref.asset == selected and _cleared(ref, scope, decide)}
-    if len(matches) != 1:
-        return missing
-    (ref,) = matches
-    if not _fits(ref, question) or not ref.attribution or any(not credit.strip() for credit in ref.attribution):
-        return missing
-    if derivative_use is not None and derivative_use not in ref.derivative_uses:
-        return missing
-    if not _cleared(ref, scope, decide):
+    ref = _exact(catalogue, scope, question, selected, decide)
+    if ref is None or not _attributed_for(ref, derivative_use) or not _cleared(ref, scope, decide):
         return missing
     return ReleasedReference(ref.asset, ref.modality, ref.attribution, scope.action, scope.purpose, derivative_use)
