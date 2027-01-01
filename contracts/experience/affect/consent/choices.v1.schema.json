@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic visitor consent choices v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "evaluation", "research", "training"],
+  "properties": {
+    "schema": {"const": "scenographist-model.affect-consent/v1"},
+    "evaluation": {"type": "boolean"},
+    "research": {"type": "boolean"},
+    "training": {"type": "boolean"}
+  },
+  "if": {"properties": {"evaluation": {"const": false}}},
+  "then": {"properties": {"research": {"const": false}, "training": {"const": false}}}
+}
