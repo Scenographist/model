@@ -30,3 +30,7 @@ npm run check
 ```
 
 All source material is synthetic. Production vector classification and a live Product importer remain outside this rehearsal. Real survey accuracy, unlabeled or unsupported drawing layers, and any physical or regulatory use remain unqualified. The proposal may be discarded, and the optional model module can be reverted without migrating Product scenes. This slice uses the existing locked dependencies.
+
+## Opening clearance evidence
+
+An opening can carry independently checked clear-height readings from authorized sections. The proposal keeps the full envelope for agreeing readings, with source and witness IDs. Non-overlapping readings remain disputed. An unregistered plan keeps the opening IDs and any separately qualified section heights, with plan widths and positions unresolved. Measured plan spans include the summed positional uncertainty of their two jamb anchors. Clearance bounds are for design review within the calibrated frames.
