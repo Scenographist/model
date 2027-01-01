@@ -42,18 +42,25 @@ const pick = ({ need = {}, ...more }: Omit<Partial<SelectInput>, 'need'> & { nee
 const chosen = (s: Selection): string => (s.outcome === 'selected' ? s.option : s.reason);
 const codes = (s: Selection, id = 'small-a'): readonly string[] => s.rejected.find((r) => r.option === id)?.codes ?? [];
 
-test('the smallest qualified model wins, then what is loaded, then speed, whatever the order', () => {
-  // The large one is faster and scored higher.
-  assert.equal(chosen(pick()), 'small-b');
-  assert.equal(chosen(pick({ options: [A, B, L] })), 'small-b');
+test('measured completion time wins across qualified builds, including startup when cold', () => {
+  assert.equal(chosen(pick()), 'large-a');
+  assert.equal(chosen(pick({ options: [A, B, L] })), 'large-a');
   assert.deepEqual(pick(), pick());
-  const warm = pick({ warm: new Set([A.admission.cacheKey(), L.admission.cacheKey()]) });
+  const warm = pick({ warm: new Set([A.admission.cacheKey()]) });
   assert.deepEqual([chosen(warm), warm.outcome === 'selected' && warm.warm, warm.outcome === 'selected' && warm.expectedMs], ['small-a', true, 100 + 16 * 20]);
-  assert.equal(chosen(pick({ options: [L] })), 'large-a');
-  const same = [receipt([cell(A), cell(B)])];
-  assert.deepEqual([chosen(pick({ receipts: same })), chosen(pick({ receipts: same, options: [B, A] }))], ['small-a', 'small-a']);
+  const slowWarm = pick({ options: [A, L], warm: new Set([A.admission.cacheKey()]), receipts: [receipt([cell(A), cell(L, { first: 10, load: 100, decode: 500 })])] });
+  assert.equal(chosen(slowWarm), 'large-a');
+  const unmeasured = pick({ receipts: [receipt([cell(A), cell(B, { decode: 60 })])] });
+  assert.deepEqual([chosen(unmeasured), codes(unmeasured, 'large-a')], ['small-b', ['NOT_MEASURED']]);
   const s = pick();
   assert.equal(s.outcome === 'selected' && s.evidence, 'synthetic');
+});
+
+test('equal completion estimates favor lower observed memory, then stable option id', () => {
+  const lessMemory = [receipt([cell(A, { peakBytes: available(2 * GIB) }), cell(L)])];
+  assert.equal(chosen(pick({ options: [A, L], receipts: lessMemory })), 'large-a');
+  const same = [receipt([cell(A), cell(B)])];
+  assert.deepEqual([chosen(pick({ receipts: same })), chosen(pick({ receipts: same, options: [B, A] }))], ['small-a', 'small-a']);
 });
 
 test('without a fresh, whole and complete measurement of the same thing here, an option is out', () => {
@@ -89,6 +96,9 @@ test('budgets, device memory and the form of the answer are limits, not wishes',
   assert.deepEqual(out({ maxCancelMs: 49 }), ['TOO_SLOW_TO_STOP']);
   // An answer that nobody managed to stop was not measured.
   assert.deepEqual(out({}, { receipts: [receipt([{ ...cell(A), metrics: { ...cell(A).metrics, cancelMs: summarize([]) } }])] }), ['METRIC_MISSING']);
+  assert.deepEqual(out({}, { receipts: [receipt([cell(A, { load: -1 })])] }), ['METRIC_INVALID']);
+  assert.deepEqual(out({}, { receipts: [receipt([cell(A, { peakBytes: available(0) })])] }), ['METRIC_INVALID']);
+  assert.deepEqual(out({ minDecodeTokensPerSecond: 0 }, { receipts: [receipt([cell(A, { decode: 0 })])] }), ['METRIC_INVALID']);
   assert.deepEqual(out({ maxMemoryBytes: GIB - 1 }), ['OVER_MEMORY_BUDGET']);
   assert.deepEqual(out({}, { receipts: [receipt([cell(A, { load: 60_000 })])] }), ['OVER_BUDGET']);
   assert.deepEqual(out({ concurrency: 2 }).includes('TOO_FEW_LANES'), true);
@@ -143,7 +153,7 @@ test('another project, purpose, machine or model is refused, and so is anything 
   const s = pick({ options: [{ ...real, build: 'small-a' }] });
   assert.ok(codes(s).includes('REAL_MODEL_DISABLED'));
   assert.deepEqual(out({ results: [] }), ['NOT_EVALUATED']);
-  // A build without a size is out and does not count as the smallest.
+  // The router still requires verified model sizing as a qualification input.
   const unsized = fixtureCandidate({ id: 'small', builds: [{ ...small.builds[0]!, memoryBytes: { status: 'unknown', reason: 'nobody measured it' } }] });
   const s2 = pick({ options: [A, L], registry: fixtureRegistry([unsized, large]) });
   assert.deepEqual([chosen(s2), codes(s2).length > 0], ['large-a', true]);

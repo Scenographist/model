@@ -1,6 +1,6 @@
 // Chooses the runtime for one request, or says why none will do. Permission,
-// machine, format and measurements decide first; then the smallest model that
-// the router qualifies. The same inputs always give the same choice.
+// machine, format and qualification decide what may run. Measured execution
+// cost decides which eligible option to use.
 import type { Summary } from '../../bench/hardware/receipt.ts';
 import type { ServingCell, ServingReceipt } from '../../bench/hardware/serving.ts';
 import type { NativeAdmission, NativePurpose } from '../../admission/native-grant.ts';
@@ -108,7 +108,7 @@ function sameModel({ registry }: SelectInput, o: RuntimeOption): boolean {
 
 export function selectRuntime(input: SelectInput): Selection {
   const { need, options, machine, registry, results, withdrawals = null, warm } = input;
-  const needDigest = digestJson(need), rejected: Refused[] = [], fit: (Extract<Selection, { outcome: 'selected' }> & { candidate: string })[] = [];
+  const needDigest = digestJson(need), rejected: Refused[] = [], fit: (Extract<Selection, { outcome: 'selected' }> & { peakBytes: number })[] = [];
   if (!options.length) return { needDigest, rejected, outcome: 'abstain', reason: 'NO_OPTION' };
   if (new Set(options.map((o) => o.id)).size !== options.length) throw new RangeError('two options have the same id');
   for (const o of options) {
@@ -135,11 +135,10 @@ export function selectRuntime(input: SelectInput): Selection {
     else if (judged.outcome === 'abstain' && judged.reason !== 'UNRESOLVED_TIE') codes.add(judged.reason);
     else if (!registry.registry.roles[need.task.role].includes(o.candidate)) codes.add('NO_CANDIDATE');
     else modelBytes = valueOf(registry.registry.candidates.find((c) => c.id === o.candidate)!.builds.find((b) => b.id === o.build)?.memoryBytes ?? { status: 'unknown', reason: '' }) ?? 0;
-    // An unknown size must not count as the smallest.
     if (!modelBytes && !codes.size) codes.add('SIZE_UNKNOWN');
 
     const m = measurement(input, o, digest);
-    let expectedMs = 0;
+    let cost: { expectedMs: number; peakBytes: number } | null = null;
     if (typeof m === 'string') codes.add(m);
     else {
       const { cell } = m, { firstTextMs, decodeTokensPerSecond, cancelMs } = cell.metrics, slowEnd = (s: Summary) => (s.p95.state === 'available' ? s.p95 : s.max);
@@ -150,21 +149,22 @@ export function selectRuntime(input: SelectInput): Selection {
       const slow = slowEnd(firstTextMs), stopping = slowEnd(cancelMs);
       const loading = isWarm ? 0 : cell.firstLoadMs.state === 'available' ? cell.firstLoadMs.value : null;
       if (slow.state === 'unavailable' || stopping.state === 'unavailable' || firstTextMs.p50.state === 'unavailable' || decodeTokensPerSecond.p50.state === 'unavailable' || cell.peakBytes.state === 'unavailable' || loading === null) codes.add('METRIC_MISSING');
+      else if (slow.value < 0 || stopping.value < 0 || firstTextMs.p50.value < 0 || loading < 0 || decodeTokensPerSecond.p50.value <= 0 || cell.peakBytes.value <= 0) codes.add('METRIC_INVALID');
       else {
         if (slow.value > need.maxFirstTextMs) codes.add('TOO_SLOW_TO_START');
         if (stopping.value > need.maxCancelMs) codes.add('TOO_SLOW_TO_STOP');
         if (decodeTokensPerSecond.p50.value < need.minDecodeTokensPerSecond) codes.add('TOO_SLOW');
         if (Math.max(cell.peakBytes.value, profile.memory.requiredBytes) > need.maxMemoryBytes) codes.add('OVER_MEMORY_BUDGET');
-        expectedMs = loading + firstTextMs.p50.value + (need.outputTokens * 1000) / decodeTokensPerSecond.p50.value;
+        const expectedMs = loading + firstTextMs.p50.value + (need.outputTokens * 1000) / decodeTokensPerSecond.p50.value;
         if (expectedMs > need.task.maxSeconds * 1000) codes.add('OVER_BUDGET');
+        cost = { expectedMs, peakBytes: cell.peakBytes.value };
       }
     }
-    if (codes.size || typeof m === 'string') rejected.push({ option: o.id, codes: [...codes].sort() });
-    else fit.push({ needDigest, rejected, outcome: 'selected', option: o.id, key, warm: isWarm, modelBytes, expectedMs, receipt: m.receipt, evidence: m.cell.state === 'measured' ? 'measured' : 'synthetic', candidate: o.candidate });
+    if (codes.size || typeof m === 'string' || cost === null) rejected.push({ option: o.id, codes: [...codes].sort() });
+    else fit.push({ needDigest, rejected, outcome: 'selected', option: o.id, key, warm: isWarm, modelBytes, ...cost, receipt: m.receipt, evidence: m.cell.state === 'measured' ? 'measured' : 'synthetic' });
   }
   if (!fit.length) return { needDigest, rejected, outcome: 'abstain', reason: 'NONE_ELIGIBLE' };
-  // The smallest model first. Being loaded, and then speed, decide only between ways to serve one of that size.
-  fit.sort((a, b) => a.modelBytes - b.modelBytes || Number(b.warm) - Number(a.warm) || a.expectedMs - b.expectedMs || (a.option < b.option ? -1 : 1));
-  const { candidate: _candidate, ...best } = fit[0]!;
+  fit.sort((a, b) => a.expectedMs - b.expectedMs || a.peakBytes - b.peakBytes || (a.option < b.option ? -1 : 1));
+  const { peakBytes: _peakBytes, ...best } = fit[0]!;
   return best;
 }
