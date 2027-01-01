@@ -34,6 +34,13 @@ class Plane:
 
 
 @dataclass(frozen=True, kw_only=True)
+class Motion:
+    previous: Registration
+    backward_px: Plane  # Current pixel to previous pixel, integer (dx, dy).
+    valid: Plane  # 1 for a corresponding visible surface, 0 at cuts and disocclusions.
+
+
+@dataclass(frozen=True, kw_only=True)
 class Picture:
     registered: Registration
     rgb: Plane
@@ -41,6 +48,8 @@ class Picture:
     transmission: Plane
     protected: Plane
     masks: Mapping[str, Plane]
+    motion: Motion | None = None
+    illumination: Plane | None = None  # Scene-linear RGB multipliers in [0, 1].
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -67,6 +76,7 @@ class Composite:
     registered: Registration
     rgb: Array
     passes: tuple[tuple[str, Array], ...]
+    screen_effect_delta: float | None = None  # Max channel change of (output - reference) from the previous frame.
 
 
 def read_pass(raw: Mapping[str, object]) -> Pass:
@@ -101,7 +111,7 @@ def _path(graph: Graph) -> tuple[Pass, ...]:
     if len(nodes) != len(graph.nodes) or "reference" in nodes:
         raise ValueError("ambiguous effect identity")
     for node in graph.nodes:
-        if node.operation not in {"over", "haze", "particles"} or node.parent not in (nodes.keys() | {"reference"}):
+        if node.operation not in {"over", "haze", "particles", "tracked-over"} or node.parent not in (nodes.keys() | {"reference"}):
             raise ValueError("unknown operation or parent")
         if (
             not 0 <= node.opacity <= 1
@@ -126,49 +136,103 @@ def _path(graph: Graph) -> tuple[Pass, ...]:
     return tuple(reversed(sequence))
 
 
-def _planes(graph: Graph, pictures: tuple[Picture, ...], path: tuple[Pass, ...]) -> None:
+def _check_plane(plane: Plane, registered: Registration, shape: tuple[int, ...], low: float, high: float) -> None:
+    if plane.registered != registered or plane.samples.shape != shape or plane.samples.dtype != np.dtype("float64"):
+        raise ValueError("plane registration does not match frame")
+    if not np.isfinite(plane.samples).all() or plane.samples.min() < low or plane.samples.max() > high:
+        raise ValueError("plane samples out of bounds")
+
+
+def _check_motion(motion: Motion, current: Registration, previous: Registration | None, shape: tuple[int, int]) -> None:
+    if previous is None or motion.previous != previous:
+        raise ValueError("motion must reference the immediately preceding registration")
+    _check_plane(motion.backward_px, current, (*shape, 2), -max(shape), max(shape))
+    _check_plane(motion.valid, current, shape, 0, 1)
+    for array in (motion.backward_px.samples, motion.valid.samples):
+        if not np.equal(np.floor(array), array).all():
+            raise ValueError("motion requires whole pixels and a binary validity plane")
+
+
+def _planes(
+    graph: Graph,
+    pictures: tuple[Picture, ...],
+    path: tuple[Pass, ...],
+    *,
+    tracked: bool,
+    reduced_motion: bool,
+) -> None:
     registrations = graph.registrations
     if len(registrations) != len(pictures):
         raise ValueError("dropped or duplicated frame")
     first = registrations[0]
     shape = first.height, first.width
-    if min(shape) < 1 or shape[0] * shape[1] > MAX_PIXELS or len(registrations) * shape[0] * shape[1] * (1 + len(path)) > MAX_WORK:
+    work = len(registrations) * (1 + len(path)) + sum(
+        3 * (picture.motion is not None) + 3 * (picture.illumination is not None) for picture in pictures
+    )
+    if any(type(axis) is not int for axis in shape) or min(shape) < 1 or shape[0] * shape[1] > MAX_PIXELS or work * shape[0] * shape[1] > MAX_WORK:
         raise ValueError("effect texture or work budget")
-    if not first.take or not first.scene or not first.camera or first.frame < 0:
+    if not first.take or not first.scene or not first.camera or type(first.frame) is not int or first.frame < 0:
         raise ValueError("incomplete frame identity")
+    mask_names = {node.mask for node in path}
     for i, (registered, picture) in enumerate(zip(registrations, pictures, strict=True)):
         if (
             (registered.take, registered.scene, registered.camera) != (first.take, first.scene, first.camera)
             or registered != picture.registered
             or not registered.pose
+            or type(registered.frame) is not int
             or registered.frame != first.frame + i
             or (registered.height, registered.width) != shape
             or registered.depth_unit != "m"
             or registered.transfer != "scene-linear"
         ):
             raise ValueError("mismatched frame registration or transfer")
-        mask_names = {node.mask for node in path}
         if len(picture.masks) > MAX_MASKS or not mask_names <= picture.masks.keys():
             raise ValueError("missing mask or mask budget")
         planes = [(picture.rgb, (*shape, 3), 0.0, 16.0), (picture.depth, shape, 1e-6, 10_000.0)]
         planes.extend((plane, shape, 0.0, 1.0) for plane in (picture.transmission, picture.protected, *picture.masks.values()))
         for plane, dimensions, low, high in planes:
-            if plane.registered != registered or plane.samples.shape != dimensions or plane.samples.dtype != np.dtype("float64"):
-                raise ValueError("plane registration does not match frame")
-            if not np.isfinite(plane.samples).all() or plane.samples.min() < low or plane.samples.max() > high:
-                raise ValueError("plane samples out of bounds")
+            _check_plane(plane, registered, dimensions, low, high)
+        if tracked and (picture.illumination is None or (i and not reduced_motion and picture.motion is None)):
+            raise ValueError("tracked effect requires registered illumination and valid motion")
+        if picture.illumination is not None:
+            _check_plane(picture.illumination, registered, (*shape, 3), 0, 1)
+        if picture.motion is not None:
+            _check_motion(picture.motion, registered, registrations[i - 1] if i else None, shape)
+
+
+def _track_mask(motion: Motion, current: Array, previous: Array) -> Array:
+    height, width = current.shape
+    y, x = np.indices((height, width))
+    dx, dy = motion.backward_px.samples.astype(np.int64).transpose(2, 0, 1)
+    x, y = x + dx, y + dy
+    valid = (motion.valid.samples == 1) & (0 <= x) & (x < width) & (0 <= y) & (y < height)
+    history = previous[np.clip(y, 0, height - 1), np.clip(x, 0, width - 1)]
+    return np.where(valid, np.minimum(current, history), 0.0)
 
 
 def composite(graph: Graph, pictures: tuple[Picture, ...], *, enabled: bool = True, reduced_motion: bool = False) -> tuple[Composite, ...]:
     """Validate all passes and frames atomically before allocating output buffers."""
     path = _path(graph)
-    _planes(graph, pictures, path)
+    tracked = enabled and any(node.operation == "tracked-over" for node in path)
+    _planes(graph, pictures, path, tracked=tracked, reduced_motion=reduced_motion)
     output = []
+    previous: Picture | None = None
+    previous_delta: Array | None = None
     for picture in pictures:
         rgb = picture.rgb.samples
         passes = []
         for node in path if enabled else ():
-            opacity = node.opacity * picture.masks[node.mask].samples * (1 - picture.protected.samples)
+            mask = picture.masks[node.mask].samples
+            color = np.asarray(node.rgb)
+            if node.operation == "tracked-over":
+                illumination = picture.illumination
+                assert illumination is not None  # noqa: S101  validated before composing
+                color = color * illumination.samples
+                if not reduced_motion and previous is not None:
+                    motion = picture.motion
+                    assert motion is not None  # noqa: S101  validated before composing
+                    mask = _track_mask(motion, mask, previous.masks[node.mask].samples)
+            opacity = node.opacity * mask * (1 - picture.protected.samples)
             visible = np.where(picture.depth.samples >= node.depth_m, 1, picture.transmission.samples)
             opacity *= visible
             if node.operation == "haze":
@@ -177,7 +241,10 @@ def composite(graph: Graph, pictures: tuple[Picture, ...], *, enabled: bool = Tr
                 frame = graph.registrations[0].frame if reduced_motion else picture.registered.frame
                 rng = np.random.default_rng([node.seed, frame])
                 opacity *= rng.random(opacity.shape) < 0.125
-            rgb = rgb * (1 - opacity[..., None]) + np.asarray(node.rgb) * opacity[..., None]
+            rgb = rgb * (1 - opacity[..., None]) + color * opacity[..., None]
             passes.append((node.id, rgb))
-        output.append(Composite(registered=picture.registered, rgb=rgb, passes=tuple(passes)))
+        delta = rgb - picture.rgb.samples
+        change = float(np.abs(delta - previous_delta).max()) if previous_delta is not None else None
+        output.append(Composite(registered=picture.registered, rgb=rgb, passes=tuple(passes), screen_effect_delta=change))
+        previous, previous_delta = picture, delta
     return tuple(output)
