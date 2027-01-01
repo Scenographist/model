@@ -1,5 +1,6 @@
 """Original two-room rehearsal shared by golden reference and export tests."""
 
+import wave
 from dataclasses import replace
 from fractions import Fraction
 from hashlib import sha256
@@ -281,6 +282,11 @@ def export_fixture(directory: Path) -> None:
         (directory / f"{frame.shot_id}-{frame.source_frame}.ppm").write_bytes(frame.pixels)
     stereo = audio.preview(plan.sound, plan.listener, stock.stems).stereo
     np.save(directory / "sound-48000-stereo.npy", stereo, allow_pickle=False)
+    assert np.abs(stereo).max() < 1  # The original synthetic fixture leaves headroom before PCM conversion.
+    pcm = np.rint(stereo * 32767).astype("<i2")
+    with wave.open(str(directory / "sound-48000-stereo.wav"), "wb") as file:
+        file.setparams((2, 2, 48_000, 0, "NONE", "not compressed"))
+        file.writeframes(pcm.tobytes())
     for result in fx.composite(plan.effects[0].graph, stock.effects[0].pictures):
         np.save(directory / f"effect-{result.registered.frame}.npy", result.rgb, allow_pickle=False)
 
@@ -290,4 +296,8 @@ def test_export(tmp_path: Path) -> None:
     export_fixture(target)
     assert len(list(target.glob("*.ppm"))) == 15
     assert np.load(target / "sound-48000-stereo.npy", allow_pickle=False).shape == (14000, 2)
+    with wave.open(str(target / "sound-48000-stereo.wav"), "rb") as file:
+        assert (file.getnchannels(), file.getframerate(), file.getnframes()) == (2, 48000, 14000)
+        pcm = np.frombuffer(file.readframes(14000), dtype="<i2").reshape(-1, 2)
+    assert np.flatnonzero(pcm.any(axis=1)).tolist() == [4000, 4002]
     assert np.load(target / "effect-5.npy", allow_pickle=False).shape == (2, 3, 3)

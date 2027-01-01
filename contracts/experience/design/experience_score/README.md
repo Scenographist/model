@@ -56,3 +56,20 @@ an original non-musical 48 kHz stereo array and two original scene-linear effect
 Use a fresh scratch export directory. Compare previous and modified packets by their
 canonical digests and revert an edit by reopening the previous plan and approved inputs.
 The receiver must still validate asset rights and its actual decoding and synchronization.
+
+The fixture also writes an original 16-bit stereo WAV alongside the unchanged float
+samples. The independently stated scheduled subset and two-sample offset can be
+checked with the existing Rust cue and signal code. From the model root run:
+
+```sh
+cargo build --manifest-path native/crates/sceno-temporal/Cargo.toml --locked --offline --release
+temporal_target=native/crates/sceno-temporal/target/release
+rustc --edition 2024 -L "dependency=$temporal_target/deps" \
+  --extern "sceno_temporal=$temporal_target/libsceno_temporal.rlib" \
+  ml/tests/design/experience_score/native_av_reference.rs -o .scratch/native-av-reference
+.scratch/native-av-reference
+```
+
+The native check covers ordered scheduled cues, level and signal offset. The full
+editable packet uses the merged Product-matched timeline for richer trigger semantics
+such as manual holds and visitor events.
