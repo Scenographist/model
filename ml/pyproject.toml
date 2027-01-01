@@ -71,5 +71,6 @@ ignore = ["PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004", "RUF036", "RUF0
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-q --strict-markers -p no:cacheprovider"
+# Test directories can use the same filename for separate feature suites.
+addopts = "-q --strict-markers --import-mode=importlib -p no:cacheprovider"
 filterwarnings = ["error"]
