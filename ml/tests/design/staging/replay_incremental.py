@@ -23,7 +23,7 @@ def main() -> None:
     for revision, other_tick, collision, start, verdict in cases:
         draft = brief()
         scene = {**score(camera_tick=other_tick, collision=collision), "revision": revision}
-        draft = replace(draft, cues=(draft.cues[0], replace(draft.cues[1], start=start)), score=scene)
+        draft = replace(draft, cues=(replace(draft.cues[0], end=start), replace(draft.cues[1], start=start)), score=scene)
         admitted = replace(grant(draft), revision=revision)
         report = prepare(draft, admitted, current(admitted))
         source = parse_json(canonical(draft.score))
