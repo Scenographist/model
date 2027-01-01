@@ -1,14 +1,16 @@
 """Generate bounded topology studies and ask the existing native solver to confirm them."""
 
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from itertools import combinations, islice, product
+from math import prod
 from random import Random
 
 from ...canonical import Json, canonical, digest_of, sha256_hex
 from ...errors import Refusal, need
 from ...planner.solver import UNCHANGED, Solver, confirm, solve
-from .oracle import Witness, check, shell_refusals, squared_distance
+from .oracle import Witness, check, shell_refusals, squared_distance, unknown_clearances
 from .programme import MAX_LAYOUTS, Point, Programme, Rectangle
 
 
@@ -29,6 +31,15 @@ class Option:
 
 
 @dataclass(frozen=True, slots=True)
+class Coverage:
+    catalogue: int
+    geometric: int
+    native_confirmed: int
+    unvisited: int
+    rejection_counts: tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Study:
     status: str
     programme: str
@@ -37,6 +48,7 @@ class Study:
     evaluated: int
     bounded: bool
     witness: tuple[Witness, ...]
+    coverage: Coverage | None = None
 
 
 def _native_question(programme: Programme, positions: Mapping[str, Point], seed: int) -> bytes:
@@ -58,13 +70,14 @@ def _native_question(programme: Programme, positions: Mapping[str, Point], seed:
     ]
     portals: list[Json] = []
     for door in programme.openings:
-        if door.width:
+        width = door.usable_width
+        if width:
             portals.append(
                 {
                     "id": door.id,
                     "rooms": ["__layout/entry", "__layout/rear"],
                     "provenance": "authored",
-                    "jambs": [[(door.x + shift * door.width / 2) / 1000, programme.divider / 1000] for shift in (-1, 1)],
+                    "jambs": [[(door.x + shift * width / 2) / 1000, programme.divider / 1000] for shift in (-1, 1)],
                 }
             )
     routes: list[Json] = [
@@ -159,6 +172,8 @@ def _drawing(programme: Programme, positions: Mapping[str, Point], question: str
             "openings": openings,
             "routes": [asdict(r) for r in programme.routes],
             "blocks": boxes,
+            "zones": [asdict(zone) for zone in programme.zones],
+            "shellEvidence": programme.shell_evidence,
         },
         {"planeZMm": programme.divider, "ceilingMm": programme.ceiling, "openings": openings},
         boxes,
@@ -183,23 +198,34 @@ def study(programme: Programme, solver: Solver, *, expected_revision: int, seed:
     if conflicts:
         return Study("infeasible", programme_digest, programme.revision, (), 0, False, conflicts)
 
+    unknown = unknown_clearances(programme)
+    if unknown:
+        return Study("unmeasured", programme_digest, programme.revision, (), 0, False, unknown)
+
     random = Random(seed)  # noqa: S311 - repeatable catalogue traversal
     movable = sorted((b for b in programme.blocks if not b.locked), key=lambda b: b.id)
     fixed = {b.id: b.start for b in programme.blocks if b.locked}
     choices = [random.sample(sorted(b.sites), len(b.sites)) for b in movable]
-    candidates = list(islice(product(*choices), cap + 1))
+    catalogue = prod(len(sites) for sites in choices)
+    candidates = islice(product(*choices), cap)
+    evaluated = geometric = confirmed = 0
+    rejects: Counter[str] = Counter()
     options: dict[tuple[tuple[str, str], ...], Option] = {}
     last: tuple[Witness, ...] = ()
-    for combination in candidates[:cap]:
+    for combination in candidates:
         stop()
+        evaluated += 1
         positions = {**fixed, **{b.id: at for b, at in zip(movable, combination, strict=True)}}
         last = check(programme, positions)
         if last:
+            rejects.update({witness.rule for witness in last})
             continue
+        geometric += 1
         raw = _native_question(programme, positions, seed)
         found = solve(solver, raw, stop)
         if len(found.alternatives) != 1 or found.alternatives[0].id != UNCHANGED:
             last = (Witness("native-" + found.status, (programme.scene,)),)
+            rejects.update(witness.rule for witness in last)
             continue
         try:
             receipt = confirm(solver, raw, found.alternatives, stop)
@@ -207,7 +233,9 @@ def study(programme: Programme, solver: Solver, *, expected_revision: int, seed:
             if error.code != "SOLVER_REFUSED":
                 raise
             last = (Witness("native-confirmation", (programme.scene,)),)
+            rejects.update(witness.rule for witness in last)
             continue
+        confirmed += 1
         option = _drawing(programme, positions, sha256_hex(raw), receipt)
         previous = options.get(option.topology)
         if previous is None or _order(option) < _order(previous):
@@ -218,9 +246,10 @@ def study(programme: Programme, solver: Solver, *, expected_revision: int, seed:
         programme_digest,
         programme.revision,
         ranked,
-        min(len(candidates), cap),
-        len(candidates) > cap,
+        evaluated,
+        evaluated < catalogue,
         () if ranked else last,
+        Coverage(catalogue, geometric, confirmed, catalogue - evaluated, tuple(sorted(rejects.items()))),
     )
 
 

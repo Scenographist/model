@@ -52,6 +52,25 @@ class Opening:
     x: int
     width: int | None
     clear_height: int | None
+    width_bounds: Point | None = None
+    height_bounds: Point | None = None
+
+    @property
+    def width_range(self) -> Point | None:
+        return self.width_bounds if self.width_bounds is not None else (self.width, self.width) if self.width is not None else None
+
+    @property
+    def height_range(self) -> Point | None:
+        return (
+            self.height_bounds
+            if self.height_bounds is not None
+            else ((self.clear_height, self.clear_height) if self.clear_height is not None else None)
+        )
+
+    @property
+    def usable_width(self) -> int | None:
+        bounds = self.width_range
+        return bounds[0] if bounds is not None else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +106,13 @@ class Preference:
 
 
 @dataclass(frozen=True, slots=True)
+class Zone:
+    id: str
+    object_id: str
+    bounds: Rectangle
+
+
+@dataclass(frozen=True, slots=True)
 class Programme:
     scene: str
     revision: int
@@ -102,6 +128,8 @@ class Programme:
     views: tuple[View, ...]
     nearby: tuple[Nearby, ...] = ()
     preferences: tuple[Preference, ...] = ()
+    zones: tuple[Zone, ...] = ()
+    shell_evidence: str | None = None
 
     @property
     def floor(self) -> Rectangle:
@@ -110,7 +138,13 @@ class Programme:
     def validate(self) -> None:
         ids = [block.id for block in self.blocks]
         doors = {door.id: door for door in self.openings}
-        names = [*ids, *(door.id for door in self.openings), *(route.id for route in self.routes), *(view.id for view in self.views)]
+        names = [
+            *ids,
+            *(door.id for door in self.openings),
+            *(route.id for route in self.routes),
+            *(view.id for view in self.views),
+            *(zone.id for zone in self.zones),
+        ]
         need(all(names) and len(set(names)) == len(names), "BRIEF_REFUSED", "ids must be present and unique")
         need(all(not name.startswith("__layout/") for name in names), "BRIEF_REFUSED", "the shell namespace is reserved")
         need(0 <= self.revision < 2**53 and bool(self.scene), "BRIEF_REFUSED", "the scene or its revision is invalid")
@@ -122,7 +156,12 @@ class Programme:
             "too many blocks or movable blocks",
         )
         need(
-            len(self.openings) <= 16 and len(self.routes) <= 16 and len(self.views) <= 16 and len(self.nearby) <= 32 and len(self.preferences) <= 32,
+            len(self.openings) <= 16
+            and len(self.routes) <= 16
+            and len(self.views) <= 16
+            and len(self.nearby) <= 32
+            and len(self.preferences) <= 32
+            and len(self.zones) <= 32,
             "LIMIT_REFUSED",
             "too many rules",
         )
@@ -151,6 +190,13 @@ class Programme:
                 f"invalid opening {door.id}",
             )
             need(door.clear_height is None or 0 <= door.clear_height <= self.ceiling, "BRIEF_REFUSED", f"invalid opening height for {door.id}")
+            for bounds, nominal in ((door.width_range, door.width), (door.height_range, door.clear_height)):
+                if bounds is not None:
+                    need(
+                        all(type(value) is int for value in bounds) and nominal is not None and 0 <= bounds[0] <= nominal <= bounds[1] <= 100_000,
+                        "BRIEF_REFUSED",
+                        f"invalid measurement interval for {door.id}",
+                    )
             previous = door.x + width // 2
         for route in self.routes:
             need(route.opening in doors and route.radius > 0 and route.clear_height > 0, "BRIEF_REFUSED", f"invalid route {route.id}")
@@ -175,3 +221,14 @@ class Programme:
             )
         for goal in self.preferences:
             need(goal.target in ids and 0 <= goal.weight <= 1_000, "BRIEF_REFUSED", "invalid placement preference")
+
+        for zone in self.zones:
+            zone_bounds = zone.bounds
+            need(
+                zone.object_id in ids
+                and self.floor.contains(zone_bounds)
+                and zone_bounds.left < zone_bounds.right
+                and zone_bounds.near < zone_bounds.far,
+                "BRIEF_REFUSED",
+                f"invalid functional zone {zone.id}",
+            )

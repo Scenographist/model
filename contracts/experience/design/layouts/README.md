@@ -40,3 +40,20 @@ Twenty seeded gallery studies at each size, cap 16. The timed path includes conf
 The timing worker came from `91258d963e884ae5ed9e6bb8f06328c527a7667f` and had SHA-256 `aca6ca6e8c8c80e1aa1aaf7fde256bdeaba6a424ac421d866439c6087f2f36f4`. The [measurement receipt](measurements.v1.json) records programme digests and seeds. Broader architectural programmes, geometry imports and asset-aware proposals await compatible reviewed inputs. The operating surface here is original, measured synthetic shells.
 
 To roll back, remove the layout-study package, replay script and fixtures. The existing native solver contract and product operation schema are reused directly.
+
+## Surveyed venue handoff
+
+The layout study can bind to the existing venue proposal reviewed in [#553](https://github.com/Scenographist/model/pull/553) and [#632](https://github.com/Scenographist/model/pull/632). The caller supplies the currently admitted proposal digest, source revision, Product scene revision and a live scope check. The design subset expects two measured coplanar rectangles with a shared orthogonal divider and an explicit map from surveyed doors to its fixed authored openings. Geometry is checked in whole millimetres. The binding returns the site-space origin so the caller can verify the centred Product layout frame before preview. Other contours or floor offsets require a separately qualified layout path. Current plans use nominal surveyed wall footprints subject to the supplied maximum wall error. Clearances carry conservative lower and upper bounds.
+
+A route is confirmable only when its required clearance is below the lower bound. If it exceeds a surveyed upper bound the study gives the obstructing fixed opening and both dimensions. Missing, disputed or borderline values stay undecided and generate no native question. Functional zones can constrain an object's full envelope. The exact geometric oracle preserves zoning, protected circulation and visibility before a candidate can reach native confirmation.
+
+Each bounded result records the catalogue size, visited count, geometry checks passed, native confirmations, unvisited count and rejection counts by rule. A zero-result catalogue is an exhausted study. A bounded miss, a native rejection and a proved fixed obstruction carry different evidence. Each accepted option still supplies the native question and confirmation digests and reversible Product operations.
+
+Rehearse the optional integration with the venue producer from #632 present in the checkout:
+
+```sh
+cd ml
+uv run --locked python -m tests.design.layouts.venue_replay --program ../native/target/release/sceno-native
+```
+
+The two-room fixture is original and synthetic. The historical benchmark and example files above retain their source receipts. The recorded native answers were refreshed on current main. Advisory spatial checks require qualified evidence for real venues, construction and accessibility decisions.
