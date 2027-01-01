@@ -1,0 +1,435 @@
+{
+  "id": "tideline",
+  "projectId": "tide-studio",
+  "title": "Tide and Clay",
+  "revision": 4,
+  "discipline": "stage",
+  "bounds": {
+    "width": 24,
+    "height": 7,
+    "depth": 14
+  },
+  "settings": {
+    "parts-materials": {
+      "materials": [
+        {
+          "id": "chalk",
+          "name": "Chalk white",
+          "color": "#faf8f2",
+          "roughness": 0.8,
+          "metalness": 0
+        },
+        {
+          "id": "ink",
+          "name": "Tidal ink",
+          "color": "#18564f",
+          "roughness": 0.7,
+          "metalness": 0
+        },
+        {
+          "id": "stone",
+          "name": "Raw stone",
+          "color": "#b7aba1",
+          "roughness": 0.9,
+          "metalness": 0
+        },
+        {
+          "id": "umber",
+          "name": "Fired umber",
+          "color": "#9c563d",
+          "roughness": 0.6,
+          "metalness": 0
+        }
+      ],
+      "locked": false
+    }
+  },
+  "objects": [
+    {
+      "id": "wall-west",
+      "name": "Gallery wall",
+      "parentId": null,
+      "group": "set",
+      "kind": "box",
+      "role": "",
+      "params": {},
+      "position": {
+        "x": -7,
+        "y": 1.5,
+        "z": 5
+      },
+      "size": {
+        "width": 8,
+        "depth": 0.2,
+        "height": 3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": true,
+      "asset": null,
+      "material": "chalk",
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "wall-east",
+      "name": "Gallery wall",
+      "parentId": null,
+      "group": "set",
+      "kind": "box",
+      "role": "",
+      "params": {},
+      "position": {
+        "x": 7,
+        "y": 1.5,
+        "z": 5
+      },
+      "size": {
+        "width": 8,
+        "depth": 0.2,
+        "height": 3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": true,
+      "asset": null,
+      "material": "chalk",
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "mark-west",
+      "name": "mark-west",
+      "parentId": null,
+      "group": "set",
+      "kind": "box",
+      "role": "",
+      "params": {},
+      "position": {
+        "x": -5,
+        "y": 0.5,
+        "z": 3
+      },
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": true,
+      "asset": null,
+      "material": "ink",
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "mark-east",
+      "name": "mark-east",
+      "parentId": null,
+      "group": "set",
+      "kind": "box",
+      "role": "",
+      "params": {},
+      "position": {
+        "x": 5,
+        "y": 0.5,
+        "z": 3
+      },
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": true,
+      "asset": null,
+      "material": "ink",
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "clay-west",
+      "name": "clay-west",
+      "parentId": null,
+      "group": "set",
+      "kind": "box",
+      "role": "exhibit",
+      "params": {},
+      "position": {
+        "x": -5,
+        "y": 0.5,
+        "z": 0
+      },
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": "stone",
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "clay-east",
+      "name": "clay-east",
+      "parentId": null,
+      "group": "set",
+      "kind": "box",
+      "role": "exhibit",
+      "params": {},
+      "position": {
+        "x": 5,
+        "y": 0.5,
+        "z": 0
+      },
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": "stone",
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "bar-east",
+      "name": "bar-east",
+      "parentId": null,
+      "group": "lights",
+      "kind": "lighting_position",
+      "role": "",
+      "params": {
+        "height": 5,
+        "label": "LX-A",
+        "length": 4,
+        "type": "bar"
+      },
+      "position": {
+        "x": 6,
+        "y": 5,
+        "z": -2
+      },
+      "size": {
+        "width": 4,
+        "depth": 0.1,
+        "height": 0.1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": null,
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "lamp-east",
+      "name": "lamp-east",
+      "parentId": null,
+      "group": "lights",
+      "kind": "fixture",
+      "role": "",
+      "params": {
+        "address": 1,
+        "beamAngle": 26,
+        "channel": 1,
+        "colour": "#ffffff",
+        "focus": {
+          "x": 5,
+          "y": 1,
+          "z": 0
+        },
+        "mode": "8 bit",
+        "offset": 0,
+        "positionId": "bar-east",
+        "purpose": "",
+        "type": "profile",
+        "universe": 1
+      },
+      "position": {
+        "x": 6,
+        "y": 4.8,
+        "z": -2
+      },
+      "size": {
+        "width": 0.3,
+        "depth": 0.3,
+        "height": 0.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": null,
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "camera-west",
+      "name": "camera-west",
+      "parentId": null,
+      "group": "cameras",
+      "kind": "camera",
+      "role": "",
+      "params": {
+        "aperture": 4,
+        "aspect": "16:9",
+        "focalLength": 35,
+        "focusDistance": 6,
+        "sensorFormat": "super35",
+        "sensorHeight": 14,
+        "sensorWidth": 24.89
+      },
+      "position": {
+        "x": -7,
+        "y": 1.6,
+        "z": -4
+      },
+      "size": {
+        "width": 0.4,
+        "depth": 0.4,
+        "height": 0.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": null,
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "camera-west-alt",
+      "name": "camera-west-alt",
+      "parentId": null,
+      "group": "cameras",
+      "kind": "camera",
+      "role": "",
+      "params": {
+        "aperture": 4,
+        "aspect": "16:9",
+        "focalLength": 35,
+        "focusDistance": 6,
+        "sensorFormat": "super35",
+        "sensorHeight": 14,
+        "sensorWidth": 24.89
+      },
+      "position": {
+        "x": -2,
+        "y": 1.6,
+        "z": -4
+      },
+      "size": {
+        "width": 0.4,
+        "depth": 0.4,
+        "height": 0.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": null,
+      "notes": null,
+      "provenance": "exact"
+    },
+    {
+      "id": "camera-east",
+      "name": "camera-east",
+      "parentId": null,
+      "group": "cameras",
+      "kind": "camera",
+      "role": "",
+      "params": {
+        "aperture": 4,
+        "aspect": "16:9",
+        "focalLength": 35,
+        "focusDistance": 6,
+        "sensorFormat": "super35",
+        "sensorHeight": 14,
+        "sensorWidth": 24.89
+      },
+      "position": {
+        "x": 4,
+        "y": 1.6,
+        "z": -4
+      },
+      "size": {
+        "width": 0.4,
+        "depth": 0.4,
+        "height": 0.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "status": "blockout",
+      "visible": true,
+      "locked": false,
+      "asset": null,
+      "material": null,
+      "notes": null,
+      "provenance": "exact"
+    }
+  ]
+}
