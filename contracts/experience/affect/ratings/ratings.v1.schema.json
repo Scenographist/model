@@ -1,0 +1,922 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic study aggregate ratings and authored intent comparison",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ratings"
+    },
+    {
+      "$ref": "#/$defs/intent"
+    }
+  ],
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rational": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+    },
+    "uncertainty": {
+      "type": "object",
+      "required": [
+        "method",
+        "coverage",
+        "rounds",
+        "low",
+        "high"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "participant-percentile",
+            "scene-family-then-participant-percentile"
+          ]
+        },
+        "coverage": {
+          "const": "19/20"
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 4000
+        },
+        "low": {
+          "$ref": "#/$defs/rational"
+        },
+        "high": {
+          "$ref": "#/$defs/rational"
+        }
+      }
+    },
+    "pairedSummary": {
+      "type": "object",
+      "required": [
+        "status",
+        "independentPairs",
+        "sceneFamilies",
+        "dominance",
+        "transitions",
+        "uncertainty",
+        "uncertaintyStatus",
+        "missingPairs",
+        "extremeMissingBounds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "privacy-suppressed",
+            "insufficient-completeness",
+            "available"
+          ]
+        },
+        "independentPairs": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        },
+        "sceneFamilies": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        },
+        "dominance": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/rational"
+            }
+          ]
+        },
+        "transitions": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "increase",
+                "tie",
+                "decrease"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "increase": {
+                  "$ref": "#/$defs/count"
+                },
+                "tie": {
+                  "$ref": "#/$defs/count"
+                },
+                "decrease": {
+                  "$ref": "#/$defs/count"
+                }
+              }
+            }
+          ]
+        },
+        "uncertainty": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uncertainty"
+            }
+          ]
+        },
+        "uncertaintyStatus": {
+          "enum": [
+            "estimated",
+            "unavailable",
+            "insufficient-scene-families"
+          ]
+        },
+        "missingPairs": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        },
+        "extremeMissingBounds": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rational"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        }
+      }
+    },
+    "paired": {
+      "type": "object",
+      "required": [
+        "modality",
+        "locale",
+        "profiles",
+        "occasion",
+        "construct",
+        "scale",
+        "reference",
+        "comparison",
+        "summary",
+        "orderSensitivity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "modality": {
+          "enum": [
+            "physical",
+            "render",
+            "desktop",
+            "VR",
+            "AR"
+          ]
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "profiles": {
+          "type": "object",
+          "required": [
+            "render",
+            "device",
+            "audio"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "render": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/digest"
+                }
+              ]
+            },
+            "device": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/digest"
+                }
+              ]
+            },
+            "audio": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/digest"
+                }
+              ]
+            }
+          }
+        },
+        "occasion": {
+          "enum": [
+            "baseline",
+            "segment",
+            "end"
+          ]
+        },
+        "construct": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "scale": {
+          "type": "object",
+          "required": [
+            "kind",
+            "unit",
+            "lower",
+            "upper",
+            "step",
+            "polarity"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "ordinal",
+                "continuous"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "lower": {
+              "$ref": "#/$defs/rational"
+            },
+            "upper": {
+              "$ref": "#/$defs/rational"
+            },
+            "step": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/rational"
+                }
+              ]
+            },
+            "polarity": {
+              "enum": [
+                "higher-more",
+                "higher-less"
+              ]
+            }
+          }
+        },
+        "reference": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "comparison": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "summary": {
+          "$ref": "#/$defs/pairedSummary"
+        },
+        "orderSensitivity": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "reference-first",
+                "comparison-first"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "reference-first": {
+                  "$ref": "#/$defs/pairedSummary"
+                },
+                "comparison-first": {
+                  "$ref": "#/$defs/pairedSummary"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "required": [
+        "exposure",
+        "occasion",
+        "locale",
+        "construct",
+        "scale",
+        "status",
+        "independentParticipants",
+        "missingness",
+        "distribution",
+        "median",
+        "iqr",
+        "uncertainty",
+        "uncertaintyStatus"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "exposure": {
+          "type": "object",
+          "required": [
+            "schema",
+            "projectId",
+            "sceneId",
+            "revision",
+            "takeId",
+            "takeSha256",
+            "graphSha256",
+            "routeId",
+            "stationId",
+            "roomId",
+            "clock",
+            "scenario",
+            "modality",
+            "profiles",
+            "instrument",
+            "policySha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "scenographist-model.affect-exposure/v1"
+            },
+            "projectId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "sceneId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "revision": {
+              "$ref": "#/$defs/count"
+            },
+            "takeId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "takeSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "graphSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "routeId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "stationId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "roomId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "clock": {
+              "type": "object",
+              "required": [
+                "id",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "start": {
+                  "$ref": "#/$defs/rational"
+                },
+                "end": {
+                  "$ref": "#/$defs/rational"
+                }
+              }
+            },
+            "scenario": {
+              "type": "object",
+              "required": [
+                "id",
+                "variantId",
+                "value",
+                "unit"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "variantId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "unit": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                    }
+                  ]
+                }
+              }
+            },
+            "modality": {
+              "enum": [
+                "physical",
+                "render",
+                "desktop",
+                "VR",
+                "AR"
+              ]
+            },
+            "profiles": {
+              "type": "object",
+              "required": [
+                "render",
+                "device",
+                "audio"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "render": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                },
+                "device": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                },
+                "audio": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                }
+              }
+            },
+            "instrument": {
+              "type": "object",
+              "required": [
+                "id",
+                "version",
+                "sha256"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/digest"
+                }
+              }
+            },
+            "policySha256": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        },
+        "occasion": {
+          "enum": [
+            "baseline",
+            "segment",
+            "end"
+          ]
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "construct": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "scale": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "unit",
+                "lower",
+                "upper",
+                "step",
+                "polarity"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "ordinal",
+                    "continuous"
+                  ]
+                },
+                "unit": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "lower": {
+                  "$ref": "#/$defs/rational"
+                },
+                "upper": {
+                  "$ref": "#/$defs/rational"
+                },
+                "step": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/rational"
+                    }
+                  ]
+                },
+                "polarity": {
+                  "enum": [
+                    "higher-more",
+                    "higher-less"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "privacy-suppressed",
+            "insufficient-completeness",
+            "available"
+          ]
+        },
+        "independentParticipants": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        },
+        "missingness": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "total",
+                "enrolled",
+                "reasons"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "total": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/count"
+                    }
+                  ]
+                },
+                "enrolled": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/count"
+                    }
+                  ]
+                },
+                "reasons": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/$defs/count"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "distribution": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "value",
+                  "participants"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "participants": {
+                    "$ref": "#/$defs/count"
+                  }
+                }
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/rational"
+            }
+          ]
+        },
+        "iqr": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rational"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "uncertainty": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uncertainty"
+            }
+          ]
+        },
+        "uncertaintyStatus": {
+          "enum": [
+            "estimated",
+            "unavailable",
+            "insufficient-scene-families"
+          ]
+        }
+      }
+    },
+    "ratings": {
+      "type": "object",
+      "required": [
+        "schema",
+        "protocolSha256",
+        "instrument",
+        "synthetic",
+        "humanCount",
+        "primaryConstruct",
+        "minCohort",
+        "withdrawn",
+        "cells",
+        "paired",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-study-ratings/v1"
+        },
+        "protocolSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "instrument": {
+          "type": "object",
+          "required": [
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        },
+        "synthetic": {
+          "const": true
+        },
+        "humanCount": {
+          "const": 0
+        },
+        "primaryConstruct": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "minCohort": {
+          "type": "integer",
+          "minimum": 10
+        },
+        "withdrawn": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cell"
+          },
+          "minItems": 1
+        },
+        "paired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paired"
+          },
+          "minItems": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "intent": {
+      "type": "object",
+      "required": [
+        "schema",
+        "synthetic",
+        "reportSha256",
+        "targetSha256",
+        "comparisons"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-intent-comparison/v1"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "reportSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "targetSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "comparisons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "construct",
+              "occasion",
+              "status",
+              "medianRelativeToTarget"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "construct": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "occasion": {
+                "enum": [
+                  "baseline",
+                  "segment",
+                  "end"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "privacy-suppressed",
+                  "insufficient-completeness",
+                  "available"
+                ]
+              },
+              "medianRelativeToTarget": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "enum": [
+                      "below",
+                      "above",
+                      "at"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}
