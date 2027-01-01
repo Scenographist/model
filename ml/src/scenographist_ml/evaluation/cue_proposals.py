@@ -17,7 +17,7 @@ change.
 
 from bisect import bisect
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Any
@@ -183,7 +183,7 @@ def _anchor(raw: Mapping[str, Any]) -> Anchor:
     return Anchor(a["zone"], at, _tick(a["jitter"], "a jitter"), route, _metres([a["width"]], 1)[0], frozenset(a["dependsOn"]))  # type: ignore[arg-type]
 
 
-def read_scene(raw: Any) -> Scene:
+def read_scene(raw: Any, *, scene_digest: Callable[[Any], str] = digest_of) -> Scene:
     """Refuses what it can't read. A clock that is missing or unknown is kept as a question, because a person can answer it."""
     fields = {"schema", "project", "scene", "revision", "clock", "score", "objects", "points", "anchors", "rules"}
     s = _shape(raw, fields, "a scene", frozenset({"note"}))
@@ -212,7 +212,7 @@ def read_scene(raw: Any) -> Scene:
     rules = _unique([(r["id"], _rule(r)) for r in s["rules"]], "rules", MAX_RULES)
     frames, loop = score["frameRate"], score.get("loop")
     return Scene(
-        _name(s["project"], "a project"), _name(s["scene"], "a scene"), s["revision"], digest_of(raw), per_second, problem,
+        _name(s["project"], "a project"), _name(s["scene"], "a scene"), s["revision"], scene_digest(raw), per_second, problem,
         Rate(frames["num"], frames["den"]), _tick(score["durationTicks"], "a length"), (loop["start"], loop["end"]) if loop else None,
         cues, objects, anchors, tuple(rules.values()), {k: _metres(v) for k, v in s["points"].items()},  # type: ignore[misc]
     )  # fmt: skip
@@ -537,14 +537,23 @@ def _order(cues: Mapping[str, Cue], changed: Sequence[str], was: tuple[Mapping[s
     }  # fmt: skip
 
 
-def _clashes(cues: Mapping[str, Cue], only: set[str], starts: Mapping[str, Start]) -> dict[tuple[str, str, str], str]:
+def _clashes(
+    cues: Mapping[str, Cue],
+    only: set[str],
+    starts: Mapping[str, Start],
+    *,
+    affected_tracks_only: bool = False,
+) -> dict[tuple[str, str, str], str]:
     """Pairs with one of `only` that change one track at once: together, or the later while the earlier still fades."""
     by_track: dict[str, list[Cue]] = defaultdict(list)
     for c in cues.values():
         for t in c.tracks:
             by_track[t].append(c)
     out: dict[tuple[str, str, str], str] = {}
+    tracks = {t for i in only if i in cues for t in cues[i].tracks} if affected_tracks_only else by_track.keys()
     for t, group in by_track.items():
+        if t not in tracks:
+            continue
         known = sorted((c for c in group if starts[c.id] is not None), key=lambda c: (starts[c.id], c.key[1:]))
         for n, a in enumerate(known):
             x = starts[a.id] or (Fraction(0), Fraction(0))
@@ -606,14 +615,31 @@ def _handoff(s: Scene, cues: Mapping[str, int], ops: Sequence[Mapping[str, Any]]
     }  # fmt: skip
 
 
+type RuleResult = tuple[dict[str, Json], dict[str, Json]]
+type RuleEvaluator = Callable[[Scene, Scene, Mapping[str, str]], Iterable[RuleResult]]
+
+
 def check(raw_scene: Any, request: Any, proposal: Any | None, capability: Json = None) -> dict[str, Json]:
-    """The report. Without a proposal it judges what the request itself asks for."""
+    """The full report. Without a proposal it judges what the request itself asks for."""
+    return _check(raw_scene, request, proposal, capability)
+
+
+def _check(
+    raw_scene: Any,
+    request: Any,
+    proposal: Any | None,
+    capability: Json,
+    *,
+    judge_rules: RuleEvaluator | None = None,
+    scene_digest: Callable[[Any], str] = digest_of,
+) -> dict[str, Json]:
+    """Share the exact report builder with an opt-in offline evaluator."""
     report = _Report()
     say, body = report.say, report.body
     try:
-        s = read_scene(raw_scene)
+        s = read_scene(raw_scene, scene_digest=scene_digest)
         body["scene"] = {"projectId": s.project, "sceneId": s.id, "revision": s.revision, "sha256": s.sha256, "ticksPerSecond": s.per_second}
-        _judge_all(s, request, proposal, capability, report)
+        _judge_all(s, request, proposal, capability, report, judge_rules=judge_rules)
     except Refusal as refusal:
         say("refused", refusal.code, refusal.message)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError):
@@ -633,7 +659,15 @@ def check(raw_scene: Any, request: Any, proposal: Any | None, capability: Json =
     return {**whole, "sha256": digest_of(whole)}
 
 
-def _judge_all(s: Scene, q: Any, proposal: Any | None, capability: Json, report: _Report) -> None:
+def _judge_all(
+    s: Scene,
+    q: Any,
+    proposal: Any | None,
+    capability: Json,
+    report: _Report,
+    *,
+    judge_rules: RuleEvaluator | None,
+) -> None:
     say, body = report.say, report.body
     need(
         isinstance(q, dict) and set(q) == {"schema", "base", "cues"} and q["schema"] == REQUEST and isinstance(q["cues"], list),
@@ -688,7 +722,7 @@ def _judge_all(s: Scene, q: Any, proposal: Any | None, capability: Json, report:
     after, moved = _apply(s, ops)
     lost = _lost(s, after, moved)
     after = replace(after, cues={i: replace(c, at=changed.get(i, c.at)) for i, c in s.cues.items()})
-    affected = _rules(s, after, lost, {*changed, *moved}, report)
+    affected = _rules(s, after, lost, {*changed, *moved}, report, judge_rules=judge_rules)
     before, silent = _silent(s, {}), _silent(after, lost)
     for i, code in silent.items():
         if before.get(i) != code or i in changed:
@@ -696,9 +730,9 @@ def _judge_all(s: Scene, q: Any, proposal: Any | None, capability: Json, report:
             say(level, code, f"Visitors {words} before {i} is allowed to fire. It fires when somebody comes in, and not later.", i)
     then, now = _starts(s, s.cues, {}), _starts(after, after.cues, lost)
     body["order"] = _order(after.cues, list(changed), (s.cues, then), now)
-    old = _clashes(s.cues, set(changed), then)
+    old = _clashes(s.cues, set(changed), then, affected_tracks_only=judge_rules is not None)
     speaking = {i: c for i, c in after.cues.items() if silent.get(i) != "ZONE_CUE_WOULD_NOT_FIRE"}
-    new = {k: v for k, v in _clashes(speaking, set(changed), now).items() if old.get(k) != v}
+    new = {k: v for k, v in _clashes(speaking, set(changed), now, affected_tracks_only=judge_rules is not None).items() if old.get(k) != v}
     for (track, first, second), code in list(new.items())[:MAX_LISTED]:
         level, words = CLASHES[code]
         say(level, code, f"{first} and {second} {words}.", first, second, track=track, ticks=[after.cues[first].at, after.cues[second].at])
@@ -777,14 +811,22 @@ def _given(s: Scene, wishes: Mapping[str, Fraction], proposal: Any | None, say: 
     return given
 
 
-def _rules(s: Scene, after: Scene, lost: Mapping[str, str], changed: set[str], report: _Report) -> list[str]:
+def _rules(
+    s: Scene,
+    after: Scene,
+    lost: Mapping[str, str],
+    changed: set[str],
+    report: _Report,
+    *,
+    judge_rules: RuleEvaluator | None,
+) -> list[str]:
     """Judges every rule before and after. Returns those that the change touches. A rule that was broken or open before,
     and that the change has nothing to do with, is counted apart: it is no reason against this change."""
     say, body = report.say, report.body
     rows: list[Json] = []
     touched, standing, cut = [], [], 0
-    for r in s.rules:
-        was, now = _judge(s, r, {}), _judge(after, r, lost)
+    judged = ((_judge(s, r, {}), _judge(after, r, lost)) for r in s.rules) if judge_rules is None else judge_rules(s, after, lost)
+    for r, (was, now) in zip(s.rules, judged, strict=True):
         if was == now and (now["state"] == "holds" or not changed & {e.get(k) for e in (r.first, r.then) for k in ("cue", "from")}):
             if now["state"] != "holds":
                 standing.append(r.id)

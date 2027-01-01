@@ -1,0 +1,13 @@
+{
+  "schema": "sceno.model.cue-incremental-evidence/v1",
+  "evidence": "original synthetic scores, offline CPU",
+  "benchmark": {
+    "cueCounts": [10, 200, 2000],
+    "scenarios": ["one", "one-percent", "ten-percent", "all"],
+    "timedRepetitionsPerCell": 20,
+    "differentialSeeds": 120,
+    "gate": {"sparse2000MinimumP95Speedup": 2, "dense2000MaximumP95Overhead": 0.1},
+    "denseFallbackWhenFractionOfAffectedRulesExceeds": 0.2
+  },
+  "release": "Opt in to the local incremental evaluator. Product authorization and signed handoff validation stay with their existing owners."
+}
