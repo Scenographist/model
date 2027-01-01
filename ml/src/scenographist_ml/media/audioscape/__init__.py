@@ -1,18 +1,21 @@
 """Editable, offline stereo recipes with externally authorized non-musical stems."""
 
 from dataclasses import dataclass
+from fractions import Fraction
 from hashlib import sha256
 from itertools import pairwise
 from math import isfinite
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.signal import resample_poly
 
 from scenographist_ml.scientific import audio, sound
 
 RATE = 48_000
 MAX_SAMPLES = RATE * 10
 STEM_LIMIT = 32
+INPUT_RATES = frozenset({16_000, 24_000, 32_000, 44_100, RATE, 88_200, 96_000})
 Vec = tuple[float, float, float]
 Array = NDArray[np.float64]
 
@@ -48,6 +51,7 @@ class Stem:
     authorized: bool
     description: str
     mono: Array
+    rate_hz: int = RATE
 
     @property
     def key(self) -> tuple[str, int]:
@@ -80,6 +84,17 @@ class Plan:
 
 
 @dataclass(frozen=True, kw_only=True)
+class StemConversion:
+    source_rate_hz: int
+    source_samples: int
+    output_samples: int
+    # Extra time between the end of the source and the end of the discrete review buffer.
+    end_residual_s: Fraction
+    method: str
+    output_digest: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class Cue:
     source: str
     stem: tuple[str, int]
@@ -87,6 +102,7 @@ class Cue:
     interval: tuple[int, int]
     status: str
     alternative: str | None
+    conversion: StemConversion | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -102,7 +118,7 @@ class Preview:
 
 
 def _validate(plan: Plan, listener: Listener, stems: tuple[Stem, ...]) -> None:
-    if not 1 <= plan.samples <= MAX_SAMPLES or not 1 <= len(plan.zones) <= 64:
+    if type(plan.samples) is not int or not 1 <= plan.samples <= MAX_SAMPLES or not 1 <= len(plan.zones) <= 64:
         raise ValueError("preview duration or zone budget")
     if len(plan.sources) > STEM_LIMIT or len(stems) > STEM_LIMIT or len(plan.portals) > 64:
         raise ValueError("preview input budget")
@@ -117,7 +133,7 @@ def _validate(plan: Plan, listener: Listener, stems: tuple[Stem, ...]) -> None:
     for marks in paths:
         if not 1 <= len(marks) <= 512 or marks[0].sample != 0:
             raise ValueError("missing route origin or route budget")
-        if any(m.zone not in zones or not 0 <= m.sample < plan.samples for m in marks):
+        if any(m.zone not in zones or type(m.sample) is not int or not 0 <= m.sample < plan.samples for m in marks):
             raise ValueError("route outside preview")
         if any(len(m.position_m) != 3 or any(not isfinite(x) or abs(x) > 10_000 for x in m.position_m) for m in marks):
             raise ValueError("invalid route position")
@@ -127,17 +143,21 @@ def _validate(plan: Plan, listener: Listener, stems: tuple[Stem, ...]) -> None:
     if len(set(portal_keys)) != len(portal_keys):
         raise ValueError("ambiguous direct portal")
     for portal, key in zip(plan.portals, portal_keys, strict=True):
-        if len(key) != 2 or not key <= zones or not 1 <= portal.fade_samples <= plan.samples:
+        if len(key) != 2 or not key <= zones or type(portal.fade_samples) is not int or not 1 <= portal.fade_samples <= plan.samples:
             raise ValueError("invalid portal endpoints or fade")
         changes = portal.changes
         if not 1 <= len(changes) <= 512 or changes[0][0] != 0:
             raise ValueError("missing portal initial state or state budget")
-        if any(not 0 <= at < plan.samples or (loss is not None and not 0 <= loss <= 120) for at, loss in changes):
+        if any(type(at) is not int or not 0 <= at < plan.samples or (loss is not None and not 0 <= loss <= 120) for at, loss in changes):
             raise ValueError("invalid portal state")
         if any(b[0] - a[0] < portal.fade_samples for a, b in pairwise(changes)):
             raise ValueError("overlapping portal transitions")
     for source in plan.sources:
-        if not 0 <= source.start < source.stop <= plan.samples or not 0 <= source.fade_samples <= (source.stop - source.start) // 2:
+        if (
+            any(type(n) is not int for n in (source.start, source.stop, source.fade_samples))
+            or not 0 <= source.start < source.stop <= plan.samples
+            or not 0 <= source.fade_samples <= (source.stop - source.start) // 2
+        ):
             raise ValueError("invalid cue interval or fade")
         if not -120 <= source.gain_db <= 24 or not 0 <= source.occlusion_db <= 120:
             raise ValueError("invalid source level")
@@ -165,12 +185,16 @@ def _portal_gain(portal: Portal, timeline: NDArray[np.int64]) -> Array:
 def _stem_status(source: Source, stem: Stem | None, *, quiet: bool) -> str:
     if source.muted or quiet:
         return "muted"
-    if stem is None or not stem.authorized:
+    if stem is None or stem.authorized is not True:
         return "rights unavailable"
     if stem.duration is None:
         return "duration unavailable"
+    if type(stem.rate_hz) is not int or stem.rate_hz not in INPUT_RATES:
+        return "unsupported stem sample rate"
+    if type(stem.duration) is not int or not 0 < stem.duration * RATE <= MAX_SAMPLES * stem.rate_hz:
+        return "invalid stem format"
     mono = stem.mono
-    if mono.dtype != np.dtype("<f8") or mono.shape != (stem.duration,) or not 0 < stem.duration <= MAX_SAMPLES:
+    if mono.dtype != np.dtype("<f8") or mono.shape != (stem.duration,):
         return "invalid stem format"
     if not np.isfinite(mono).all() or np.max(np.abs(mono)) > 1:
         return "samples outside full scale"
@@ -181,11 +205,36 @@ def _stem_status(source: Source, stem: Stem | None, *, quiet: bool) -> str:
     return "playing"
 
 
+def _converted(stem: Stem, *, loop: bool) -> tuple[Array | None, StemConversion | None]:
+    assert stem.duration is not None  # noqa: S101  validated by _stem_status
+    ratio = Fraction(RATE, stem.rate_hz)
+    exact_count = stem.duration * ratio
+    if loop and exact_count.denominator != 1:
+        return None, None  # repeating a rounded period would drift on every repetition
+    if stem.rate_hz == RATE:
+        mono = stem.mono
+        method = "identity"
+    else:
+        mono = np.asarray(
+            resample_poly(stem.mono, ratio.numerator, ratio.denominator, window=("kaiser", 5.0), padtype="wrap" if loop else "constant"),
+            dtype="<f8",
+        )
+        method = "polyphase-periodic" if loop else "polyphase-zero-padded"
+    return mono, StemConversion(
+        source_rate_hz=stem.rate_hz,
+        source_samples=stem.duration,
+        output_samples=len(mono),
+        end_residual_s=(len(mono) - exact_count) / RATE,
+        method=method,
+        output_digest=stem.digest if method == "identity" else sha256(mono.tobytes()).hexdigest(),
+    )
+
+
 def _mix(
     plan: Plan,
     listener: Listener,
     source: Source,
-    stem: Stem,
+    mono: Array,
     output: Array,
 ) -> None:
     timeline = np.arange(source.start, source.stop, dtype=np.int64)
@@ -201,7 +250,6 @@ def _mix(
         across = ((emitter_zones == a) & (listener_zones == b)) | ((emitter_zones == b) & (listener_zones == a))
         portal_gain[across] = _portal_gain(portal, timeline[across])
     age = timeline - source.start
-    mono = stem.mono
     signal = mono[age % len(mono)] if source.loop else np.pad(mono[: len(age)], (0, max(0, len(age) - len(mono))))
     if source.fade_samples:
         signal = signal * np.minimum(1, np.minimum(age, len(age) - 1 - age) / source.fade_samples)
@@ -216,11 +264,20 @@ def preview(plan: Plan, listener: Listener, stems: tuple[Stem, ...], *, quiet: b
     by_key = {stem.key: stem for stem in stems}
     output = np.zeros((plan.samples, 2), dtype=np.float64)
     cues = []
+    conversions: dict[tuple[tuple[str, int], bool], tuple[Array | None, StemConversion | None]] = {}
     for source in plan.sources:
         stem = by_key.get(source.stem)
         status = _stem_status(source, stem, quiet=quiet)
+        conversion = None
         if status == "playing" and stem is not None:
-            _mix(plan, listener, source, stem, output)
+            key = stem.key, source.loop
+            if key not in conversions:
+                conversions[key] = _converted(stem, loop=source.loop)
+            mono, conversion = conversions[key]
+            if mono is None:
+                status = "converted loop is not sample-aligned"
+            else:
+                _mix(plan, listener, source, mono, output)
         if status != "playing" and source.essential and not source.alternative:
             status += "; essential alternative missing"
         cues.append(
@@ -231,6 +288,7 @@ def preview(plan: Plan, listener: Listener, stems: tuple[Stem, ...], *, quiet: b
                 interval=(source.start, source.stop),
                 status=status,
                 alternative=source.alternative,
+                conversion=conversion,
             )
         )
     peak, rms = audio.level(output)
