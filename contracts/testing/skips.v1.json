@@ -1939,6 +1939,22 @@
    "remedy": "none for the code; run scripts/product-tests.ts when this part or the pin changes, because the normal check cannot"
   },
   {
+   "file": "tests/scene/proposals/art-direction.test.ts",
+   "tests": [
+    "the two-room direction changes only its intended appearance and is reversible"
+   ],
+   "groups": [],
+   "reasons": [
+    "blocked: set SCENO_PRODUCT_PATH to a product checkout at the locked revision"
+   ],
+   "needs": [
+    "SCENO_PRODUCT_PATH: a clone of the product that holds the pin"
+   ],
+   "issue": 455,
+   "status": "ran and passed at c9340d13 with Product pin 0c37690",
+   "remedy": "run the named test with the pinned Product checkout"
+  },
+  {
    "file": "tests/scene/proposals/proposals.test.ts",
    "tests": [
     "draft edits on a frozen scene",
