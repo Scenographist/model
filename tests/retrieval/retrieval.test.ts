@@ -233,6 +233,34 @@ test("a crosswalk gives chunks that nothing can read until each is admitted", ()
   assert.equal(engine({}, chunks).e.query({ ...scope, text: "B" }).hits.length, 2);
 });
 
+test("corrected claims cite the exact correction row and keep conflicting alternatives", () => {
+  const original = tsv(COLUMNS, [syntheticRow("A"), syntheticRow("B"), syntheticRow("B", { Claim: "A contrary reading of B" })]);
+  const headers = ["Entry ID", "Field", "From", "To"], corrections = tsv(headers, [
+    ["A", "claim", "Claim of A", "Interim reading of A"],
+    ["B", "claim", "Claim of B", "Corrected reading of B"],
+    ["A", "claim", "Interim reading of A", "Corrected reading of A"],
+  ]);
+  const report = reconcile(manifest([{ id: "original", bytes: original }, { id: "fix", bytes: corrections, over: {
+    role: "correction", population: "corrections", refersTo: "wave", columns: { id: "Entry ID", field: "Field", from: "From", to: "To" },
+  } }]), { policy: allow, principal: "t", now: 0, read: reader({ "original.tsv": original, "fix.tsv": corrections }) });
+  const origin = (source: string, line: number) => report.rows.find((row) => row.source === source && row.line === line)?.rowDigest;
+  const actual = claimChunks(report, { domain: "d", classification: ["public"] }).map((c) => [c.text, c.locator.startLine, c.locator.revision, c.conflictGroup]);
+  assert.deepEqual(actual, [
+    ["Corrected reading of A", 4, origin("fix", 4), null],
+    ["Corrected reading of B", 3, origin("fix", 3), "wave:B"],
+    ["A contrary reading of B", 4, origin("original", 4), "wave:B"],
+  ]);
+});
+
+test("a claim first stated in a revision cites that revision", () => {
+  const original = tsv(COLUMNS, [syntheticRow("A", { Claim: "" })]), revision = tsv(COLUMNS, [syntheticRow("A", { Claim: "Only stated in the revision" })]);
+  const report = reconcile(manifest([{ id: "original", bytes: original }, { id: "revision", bytes: revision, over: { role: "revision" } }]), {
+    policy: allow, principal: "t", now: 0, read: reader({ "original.tsv": original, "revision.tsv": revision }),
+  });
+  const [claim] = claimChunks(report, { domain: "d", classification: ["public"] });
+  assert.deepEqual([claim?.text, claim?.locator.revision], ["Only stated in the revision", report.rows.find((row) => row.source === "revision")?.rowDigest]);
+});
+
 test("comparison on labelled synthetic queries", (t) => {
   const embedder = fakeEmbedder();
   const configurations: Record<string, Partial<EngineOptions>> = {

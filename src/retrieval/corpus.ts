@@ -1,9 +1,10 @@
 // Chunks are one source symbol, one section of a document or settings file, or one
 // research claim, never a window of text, so that a citation always points at
 // something with a name and a revision.
-import { digestOf, sha256 } from "../research/canonical.ts";
+import { byText, digestOf, sha256 } from "../research/canonical.ts";
+import type { ColumnKey } from "../research/manifest.ts";
 import { requireThat, type Classification } from "../research/ports.ts";
-import type { Report } from "../research/reconcile.ts";
+import type { Report, RowRecord } from "../research/reconcile.ts";
 
 /** A `section` says something about the code and proves nothing about it, so a query gets one only by asking for that kind. */
 export type ChunkKind = "symbol" | "claim" | "section";
@@ -81,18 +82,44 @@ export function sectionChunks(records: readonly SectionRecord[], scope: { projec
 
 /** One chunk per stated claim of a crosswalk. A disputed claim gives one chunk per version, in one conflict group. */
 export function claimChunks(report: Report, scope: { domain: string; classification: readonly Classification[] }): Chunk[] {
-  const rows = new Map(report.rows.map((row) => [row.locator, row]));
+  const rows = new Map(report.rows.map((row) => [row.locator, row])), sources = new Map(report.sources.map((s) => [s.id, s]));
+  const cell = (row: RowRecord, field: ColumnKey): string | undefined => {
+    const source = sources.get(row.source), column = source?.columns[field];
+    return column === undefined ? undefined : row.cells[source!.header.indexOf(column)];
+  };
+  // Use only corrections the reconciler applied, in its original ordering.
+  const applied = report.rows.filter((row) => row.disposition === "correction-applied" && cell(row, "field") === "claim")
+    .sort((a, b) => sources.get(a.source)!.sequence - sources.get(b.source)!.sequence || byText(a.locator, b.locator));
+  const corrections = new Map<string, { text: string; locator: string; superseded: Set<string> }>();
+  for (const row of applied) {
+    const key = `${sources.get(row.source)!.refersTo}:${row.resolvedId}`, from = cell(row, "from"), to = cell(row, "to");
+    requireThat(row.resolvedId !== null && from !== undefined && to !== undefined && to !== "", "report-inconsistent");
+    const superseded = corrections.get(key)?.superseded ?? new Set<string>();
+    superseded.add(from);
+    corrections.set(key, { text: to, locator: row.locator, superseded });
+  }
   return report.catalogue.flatMap((entry) => {
-    const dispute = entry.conflicts.find((c) => c.field === "claim");
-    const stated = dispute ? dispute.values.map((v) => ({ text: v.value, locator: v.locators[0] as string }))
-      : entry.current.claim ? [{ text: entry.current.claim, locator: entry.original }] : [];
+    const key = `${entry.population}:${entry.id}`, dispute = entry.conflicts.find((c) => c.field === "claim"), fix = corrections.get(key);
+    const stated: { text: string; locator: string }[] = [];
+    if (fix) stated.push(fix);
+    if (dispute) {
+      for (const v of dispute.values) if (v.value.trim() !== "" && v.value !== fix?.text && !fix?.superseded.has(v.value))
+        stated.push({ text: v.value, locator: v.locators[0] as string });
+    } else if (entry.current.claim?.trim()) {
+      if (fix) requireThat(fix.text === entry.current.claim, "report-inconsistent");
+      else {
+        const locator = entry.history.find((id) => { const row = rows.get(id); return row !== undefined && cell(row, "claim") === entry.current.claim; });
+        requireThat(locator !== undefined, "report-inconsistent");
+        stated.push({ text: entry.current.claim, locator });
+      }
+    }
     const licenseDisputed = entry.conflicts.some((c) => c.field === "license");
     return stated.map(({ text, locator }) => {
       const row = rows.get(locator);
       requireThat(row, "report-inconsistent");
       return chunk({
         kind: "claim", project: report.project, domain: scope.domain, keys: [entry.id, ...entry.aliases], text, classification: scope.classification,
-        locator: { source: `${entry.population}:${entry.id}`, startLine: row.line, endLine: row.line, revision: row.rowDigest },
+        locator: { source: key, startLine: row.line, endLine: row.line, revision: row.rowDigest },
         version: entry.current.version ?? "unstated", commit: null, license: licenseDisputed ? null : entry.current.license ?? null,
         conflictGroup: dispute ? `${entry.population}:${entry.id}` : null,
       });

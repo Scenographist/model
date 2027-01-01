@@ -75,6 +75,7 @@ The quarantine refused every `.tsv` as an unsupported format, so both the 29-row
 - **Rows.** Each row gets one disposition and keeps its raw cells and locator. Malformed rows and unexported formulas are quarantined, not repaired.
 - **Joins.** Only explicit identifiers and alias rows join records. A shared URL is listed and never merges two entries.
 - **Changes.** If a later value differs, that is a conflict unless a correction row explains that exact change. All values are kept.
+- **Claim citations.** A chunk points to the exact row that states the current claim, including the last applied claim correction or the revision where the claim first appears. An unexplained alternative has its own citation in the conflict group. The private crosswalk retains the original rows and intermediate corrections. Regenerating corrected chunks changes their subject digests, which requires review of any prior admission.
 - **Evidence.** Evidence that names no known resource is kept as an orphan. Evidence that names two is kept as conflicting.
 - **Counts.** Each catalogue is counted alone. Overlap is listed and there is no combined total.
 - **Rights.** A license or rights cell is a claim. It never becomes a permission.
