@@ -1,0 +1,24 @@
+{
+  "schema": "scenographist-model.stage-production-contract/v1",
+  "review": {
+    "schema": "scenographist-model.stage-production-review/v1",
+    "scope": ["project", "scene", "revision", "stage_revision", "package_sha256", "grant_sha256", "policy_sha256"],
+    "states": ["review", "manual", "failed"],
+    "evidence": ["before and proposed frame samples", "timing verifier receipt and exact companion tick residuals", "static route confirmation or conflicts", "display corner witnesses", "source digests"],
+    "edits": ["fixture-station", "mark-keys", "cue-design"],
+    "cueDesign": ["cue", "start", "end", "fade_frames", "focus", "assignments", "active_masks"],
+    "reverse": "Inverse edits are ordered from last to first and preserve exact before values.",
+    "colour": "Creative RGB preview intent.",
+    "light": "Sampled full-output direct light from labelled synthetic or measured-input tables with separate creative role and fade scaling.",
+    "automaticEditMayContinue": false,
+    "deviceDispatch": false
+  },
+  "release": {
+    "schema": "scenographist-model.stage-paper/v1",
+    "format": "offline-review",
+    "scope": ["review_sha256", "action:export", "intended_use", "commercial", "recipient", "venue", "territory", "sources", "rights_receipt"],
+    "decision": "Use the existing rights graph and the current package approval for the exact use and source lineage.",
+    "onChange": "Refuse a change of authorization or export approval before release.",
+    "unsupported": ["live device delivery", "direct Product mutation", "receiver certification", "rigging or electrical certification"]
+  }
+}

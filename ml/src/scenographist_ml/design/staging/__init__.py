@@ -50,6 +50,7 @@ class Fixture:
     station: float
     kind: str
     beam: Photometry | None
+    locked_station: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +106,7 @@ class Cue:
     expect_hidden: bool = False
     observed_start: int | None = None
     focus: str | None = None
+    active_masks: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,9 @@ class BeamReading:
     photometry: str | None
     source: str | None
     reason: str | None
+    shadowed: bool | None = None
+    full_output_lux: float | None = None
+    preview_fraction: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,10 +260,14 @@ def _reading(fixture: Fixture, role: Role, at: Point, *, focus: Point, target: P
         return BeamReading(fixture.id, role, at, axis, None, None, None, None, reason)
     way = np.array(_vector(at, target))
     angle = atan2(float(np.linalg.norm(np.cross(way, axis))), float(way @ axis))
-    lux = beam([target], [normal], ([at], [axis]), (table.angles, table.candela), faces).value
+    distance_to_target = np.linalg.norm(way)
+    shadowed = bool(blocked(np.asarray([target]), np.asarray([-way / distance_to_target]), np.asarray([distance_to_target]), faces)[0])
+    direct_lux = 0.0 if shadowed else float(beam([target], [normal], ([at], [axis]), (table.angles, table.candela), np.empty((0, 3, 3))).value[0, 0])
+    level = LEVELS[role] * fade
     return BeamReading(
-        fixture.id, role, at, axis, float(lux[0, 0]) * LEVELS[role] * fade, angle <= table.angles[-1], table.evidence, table.source, None
-    )
+        fixture.id, role, at, axis, direct_lux * LEVELS[role] * fade, angle <= table.angles[-1], table.evidence, table.source, None,
+        shadowed, direct_lux, level,
+    )  # fmt: skip
 
 
 def _alternative(revision: str, cue: Cue) -> Alternative | None:
@@ -268,6 +277,14 @@ def _alternative(revision: str, cue: Cue) -> Alternative | None:
     fixtures["key"], fixtures["fill"] = fixtures["fill"], fixtures["key"]
     after = tuple(Assignment(a.role, fixtures[a.role]) for a in cue.assignments)
     return Alternative(revision, cue.id, cue.assignments, after)
+
+
+def _mask_arrays(stage: Stage) -> tuple[tuple[str, Array], ...]:
+    return tuple((mask.id, np.asarray(mask.faces, dtype=np.float64).reshape(-1, 3, 3)) for mask in stage.masks)
+
+
+def _in_cue(arrays: tuple[tuple[str, Array], ...], active: tuple[str, ...] | None) -> tuple[tuple[str, Array], ...]:
+    return arrays if active is None else tuple((name, faces) for name, faces in arrays if name in active)
 
 
 def evaluate(stage: Stage, cues: tuple[Cue, ...], frames: tuple[int, ...], *, max_work: int = MAX_WORK) -> Plan:
@@ -287,11 +304,14 @@ def evaluate(stage: Stage, cues: tuple[Cue, ...], frames: tuple[int, ...], *, ma
     bars, fixtures, marks = _index(stage.bars), _index(stage.fixtures), _index(stage.marks)
     cues = tuple(sorted(_index(cues).values(), key=lambda c: c.start))
     _index(stage.views)
-    _index(stage.masks)
+    masks = _index(stage.masks)
     need(all(_frame(f) for f in frames) and all(_valid_view(view) for view in stage.views), reason, "invalid sample frame or view")
     need(all(_point(b.start) and _point(b.end) and hypot(*_vector(b.start, b.end)) > END_M for b in bars.values()), reason, "invalid bar")
     need(
-        all(f.bar in bars and 0 <= f.station <= 1 and (f.beam is None or _valid_table(f.beam)) for f in fixtures.values()),
+        all(
+            f.bar in bars and 0 <= f.station <= 1 and type(f.locked_station) is bool and (f.beam is None or _valid_table(f.beam))
+            for f in fixtures.values()
+        ),
         reason,
         "floating fixture or invalid photometry",
     )
@@ -340,19 +360,31 @@ def evaluate(stage: Stage, cues: tuple[Cue, ...], frames: tuple[int, ...], *, ma
             reason,
             "orphaned, repeated or unknown fixture role",
         )
+        need(
+            c.active_masks is None or (len(c.active_masks) == len(set(c.active_masks)) and set(c.active_masks) <= masks.keys()),
+            reason,
+            "a scenic transition must name each active mask once",
+        )
         start, end = c.start, c.end
         wanted = {*frames, *(f for f, _ in mark.keys), *(f for f, _ in focus.keys), start, end - 1, start + c.fade_frames}
         batches.append((c, mark, focus, sorted(f for f in wanted if start <= f < end)))
     work = sum(len(f) * (len(stage.views) + len(c.assignments)) * max(1, triangle_count) for c, _, _, f in batches)
     need(work <= max_work, "STAGING_BUDGET", "ray and triangle budget exceeded")
-    arrays = tuple((mask.id, np.asarray(mask.faces, dtype=np.float64).reshape(-1, 3, 3)) for mask in stage.masks)
-    faces = np.concatenate([a for _, a in arrays]) if arrays else np.empty((0, 3, 3))
+    mask_arrays = _mask_arrays(stage)
+    selected: dict[tuple[str, ...] | None, tuple[tuple[str, Array], ...]] = {}
+    surfaces: dict[tuple[str, ...] | None, Array] = {}
     front_length = hypot(*stage.front)
     left = (stage.front[2] / front_length, 0.0, -stage.front[0] / front_length)
     mounted = {f.id: _mix(bars[f.bar].start, bars[f.bar].end, f.station) for f in fixtures.values()}
     samples, findings, drift = [], [], []
     failed = missing = False
     for cue, mark, focus, asked in batches:
+        active = cue.active_masks
+        if active not in selected:
+            arrays = _in_cue(mask_arrays, active)
+            selected[active] = arrays
+            surfaces[active] = np.concatenate([a for _, a in arrays]) if arrays else np.empty((0, 3, 3))
+        arrays, faces = selected[active], surfaces[active]
         if cue.observed_start is not None:
             drift.append((cue.id, cue.observed_start - cue.start))
         for frame in asked:
