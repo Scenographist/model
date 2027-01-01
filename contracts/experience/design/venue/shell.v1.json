@@ -7,11 +7,11 @@
   "qualification": {
     "scope": ["project", "scene", "revision", "purpose", "grant receipt digest", "bound vector content digest", "evidence source digests"],
     "heldOutCheckpoints": "Independent of the registration controls, inside the region and off the control line.",
-    "registration": "Two controls, one or more checkpoints and a convex measured region. Explicitly registered mirrors allowed.",
+    "registration": "Two controls, one or more checkpoints and a convex measured region. Explicitly registered mirrors allowed. A resolved room returns page and site frames, basis, scale, origin and mirror flag.",
     "area": "Signed area of the closed plan ring. Qualified separately from registration when a wall is assumed or disputed.",
     "openings": "A visible length from a registered plan segment on a measured host. The result carries stations, fit residual and jamb positional uncertainty. An unregistered plan retains the opening identity with no span or width.",
     "openingClearHeight": "Authorized section measurements bind each opening to an independent witness and a bounded interval. A conflicting or unobserved height has no numeric clearance.",
-    "section": "Separately anchored floor and height readings. Conflicting readings remain visible as an abstention and residual.",
+    "section": "Separately anchored floor and height readings retain a bound and witness IDs. The envelope includes the declared uncertainty of all agreeing supported readings. Conflicting readings retain the residual and witnesses without a numeric bound.",
     "photo": "Read-only corroboration against independently surveyed site coordinates and admitted metric depth, lens and object identity.",
     "manualCorrection": "Keep the original site-space correction and receipt reference. A disagreement remains visible beside the drawing proposal."
   },

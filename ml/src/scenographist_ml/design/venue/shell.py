@@ -73,6 +73,7 @@ class Section:
     #: Read from the independent measured mark, in the same vertical datum.
     independent_metres: float
     witness: str
+    error_m: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +111,9 @@ class Vectors:
         for row in rows:
             if not row["opening_heights"]:
                 del row["opening_heights"]
+            for reading in row["section"]:
+                if reading["error_m"] is None:
+                    del reading["error_m"]
         return digest_of({"rooms": rows})
 
 
@@ -129,6 +133,20 @@ class Value:
     residual_m: float | None
     sources: tuple[str, ...]
     reason: str | None = None
+    bounds_m: Flat | None = None
+    witnesses: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PlanFrame:
+    """Registered page-to-site coefficients from the existing rigid survey."""
+
+    source: str
+    target: str
+    axes: tuple[tuple[float, ...], ...]
+    origin_m: tuple[float, ...]
+    scale_m_per_page_unit: float
+    mirrored: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +201,7 @@ class RoomProposal:
     openings: tuple[Opening, ...]
     unregistered_corrections: tuple[Correction, ...]
     reason: str | None
+    frame: PlanFrame | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,11 +265,14 @@ def _section(room: Room, name: Literal["floor", "height"], sources: dict[str, So
     if not entries:
         return Value("missing", None, None, ids, "UNSUPPORTED_LAYER" if offered else "MISSING_SECTION")
     tolerance = room.registration.tolerance_m
-    values = [s.metres for s in entries]
-    residual = max(*(abs(s.metres - s.independent_metres) for s in entries), max(values) - min(values))
-    if residual > tolerance or (name == "height" and min(values) <= 0):
-        return Value("disputed", None, residual, ids, "SECTION_CONFLICT")
-    return Value("measured", values[0], residual, tuple(s.source for s in entries))
+    values = tuple((v, s.error_m or 0.0) for s in entries for v in (s.metres, s.independent_metres))
+    residual = max(v for v, _ in values) - min(v for v, _ in values)
+    low = min(v - err for v, err in values)
+    high = max(v + err for v, err in values)
+    witnesses = tuple(s.witness for s in entries)
+    if residual > tolerance or (name == "height" and low <= 0):
+        return Value("disputed", None, residual, ids, "SECTION_CONFLICT", witnesses=witnesses)
+    return Value("measured", entries[0].metres, residual, tuple(s.source for s in entries), bounds_m=(low, high), witnesses=witnesses)
 
 
 def _height(mark: OpeningMark, room: Room, sources: dict[str, Source], ceiling: Value) -> ClearHeight:
@@ -266,7 +288,7 @@ def _height(mark: OpeningMark, room: Room, sources: dict[str, Source], ceiling: 
     low, high = min(a for a, _ in intervals), max(b for _, b in intervals)
     if min(b for _, b in intervals) < max(a for a, _ in intervals) or low <= 0:
         return ClearHeight("disputed", None, ids, witnesses, "OPENING_HEIGHT_CONFLICT")
-    if ceiling.metres is not None and low > ceiling.metres + room.registration.tolerance_m:
+    if ceiling.bounds_m is not None and low > ceiling.bounds_m[1] + room.registration.tolerance_m:
         return ClearHeight("disputed", None, ids, witnesses, "OPENING_ABOVE_CEILING")
     return ClearHeight("measured", (low, high), tuple(reading.source for reading in measured), witnesses, None)
 
@@ -350,7 +372,7 @@ def _room(room: Room, auth: Authorization, sources: dict[str, Source], edits: di
         area_status = "disputed"
     return RoomProposal(
         room.id, room.level, source, step.digest, residuals, loop, _signed_area(loop), area_status, floor, height,
-        tuple(walls), openings, (), None,
+        tuple(walls), openings, (), None, PlanFrame(step.source, step.target, step.axes, step.origin, step.scale, reg.mirrored),
     )  # fmt: skip
 
 
@@ -376,6 +398,11 @@ def _validate(vectors: Vectors, sources: dict[str, Source], edits: dict[str, Cor
              "SOURCE_REFUSED", "section values require an authorized source and independent witness")  # fmt: skip
         need(all(math.isfinite(v) and abs(v) <= FARTHEST for s in room.section for v in (s.metres, s.independent_metres)),
              "NUMBER_REFUSED", "invalid section dimensions")  # fmt: skip
+        need(
+            all(s.error_m is None or 0 <= s.error_m <= FARTHEST for s in room.section),
+            "NUMBER_REFUSED",
+            "invalid section uncertainty",
+        )
         opening_ids = {o.id for o in room.openings}
         need(
             all(s.opening in opening_ids and s.source in sources and sources[s.source].kind == "section" and s.witness for s in room.opening_heights),

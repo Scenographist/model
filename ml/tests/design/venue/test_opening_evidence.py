@@ -52,3 +52,49 @@ def test_opening_height_changes_the_admitted_vector_digest() -> None:
     other = Vectors((replace(hall, opening_heights=(replace(first, metres=2.15),)),))
     with pytest.raises(Refusal, match="SOURCE_DIGEST_MISMATCH"):
         propose(grant, lambda: grant, lambda: other)
+
+
+def test_section_retains_full_qualified_bounds_and_frame() -> None:
+    hall, gallery = vectors().rooms
+    floor, ceiling = hall.section
+    authored = replace(hall, section=(floor, replace(ceiling, independent_metres=3.26, error_m=0.01)))
+    returned, mirrored = result(Vectors((authored, gallery))).rooms
+    assert returned.height.metres == 3.25
+    assert returned.height.bounds_m == pytest.approx((3.24, 3.27))
+    assert returned.height.witnesses == ("hall-top-staff",)
+    assert returned.floor.bounds_m == (0, 0)
+    assert returned.frame is not None
+    assert (returned.frame.source, returned.frame.target) == ("plan:page:0", "fixture:site-xz")
+    assert returned.frame.scale_m_per_page_unit == pytest.approx(0.01)
+    assert returned.frame.origin_m == pytest.approx((1, 3.5))
+    assert mirrored.frame is not None and mirrored.frame.mirrored
+
+
+def test_independent_section_readings_on_opposite_sides_stay_disputed() -> None:
+    hall, _ = vectors().rooms
+    floor, first = hall.section
+    # The two section marks agree at 3.25 m and each check is within 20 mm
+    # of its mark. The independent readings disagree with one another by 30 mm.
+    first = replace(first, independent_metres=3.235)
+    second = replace(first, source="section-b", independent_metres=3.265, witness="staff-b")
+    conflict = replace(hall, section=(floor, first, second))
+    height = result(Vectors((conflict,))).rooms[0].height
+    assert height.status == "disputed" and height.bounds_m is None and height.metres is None
+    assert height.residual_m == pytest.approx(0.03)
+    assert height.witnesses == ("hall-top-staff", "staff-b")
+
+
+def test_declared_section_error_is_digest_bound_and_must_be_finite() -> None:
+    hall, _ = vectors().rooms
+    floor, height = hall.section
+    changed = Vectors((replace(hall, section=(floor, replace(height, error_m=0.01))),))
+    legacy = Vectors((hall,))
+    grant = authorization(legacy)
+    with pytest.raises(Refusal, match="SOURCE_DIGEST_MISMATCH"):
+        propose(grant, lambda: grant, lambda: changed)
+    for error in (-0.01, float("inf")):
+        bad = Vectors((replace(hall, section=(floor, replace(height, error_m=error))),))
+        # Admission is itself digest-bound, so a non-finite value can also
+        # be refused by the canonical input boundary before validation.
+        with pytest.raises(Refusal, match="NUMBER_"):
+            result(bad)

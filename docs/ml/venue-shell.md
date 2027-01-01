@@ -34,3 +34,7 @@ All source material is synthetic. Production vector classification and a live Pr
 ## Opening clearance evidence
 
 An opening can carry independently checked clear-height readings from authorized sections. The proposal keeps the full envelope for agreeing readings, with source and witness IDs. Non-overlapping readings remain disputed. An unregistered plan keeps the opening IDs and any separately qualified section heights, with plan widths and positions unresolved. Measured plan spans include the summed positional uncertainty of their two jamb anchors. Clearance bounds are for design review within the calibrated frames.
+
+### Section bounds and registered frames
+
+Qualified floor and room-height observations carry their witness IDs and the envelope of all supported readings, expanded by their declared uncertainty. Cross-checks from multiple sources must agree with one another within the registration tolerance. A conflict stays disputed and carries no numeric interval. An accepted plan also returns its registered page-to-site axis basis, scale, origin and mirror flag. The transform describes the same registration as the per-room digest.
