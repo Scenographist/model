@@ -48,6 +48,25 @@ test('what nobody decided is open, and an empty plan says who has to decide', ()
   for (const bad of [null, [], {}, { ...PLAN, status: 'APPROVED' }, with_('budget', { spendUsd: 5 }), with_('rollback', { returnTo: 'hosted' }), with_('workload', { data: 'customers' }), with_('workload', { purpose: 'serving' }), with_('killSwitch', { stopsWithinMs: 0 }), { ...PLAN, killSwitch: undefined }]) assert.match(check(bad).problems[0]!, /not a closed/);
 });
 
+test('an unfinished plan withholds the Product admission draft', () => {
+  for (const part of ['workload', 'evaluation', 'killSwitch', 'rollback'] as const) {
+    const r = check({ ...PLAN, [part]: null });
+    assert.deepEqual(r.open.map((o) => o.part), [part]);
+    assert.deepEqual([r.status, r.productAdmission], ['BLOCKED', null], part);
+  }
+});
+
+test('a GGUF plan must match the launcher file and context constraints', () => {
+  const file = PLAN.artifact!.files[0]!;
+  assert.match(check(with_('artifact', { files: [{ ...file, path: 'model:v1.gguf' }] })).problems[0]!, /not a closed/);
+  const parts = check(with_('artifact', { files: [file, { ...file, path: 'config.json', role: 'config' }] }));
+  assert.ok(parts.problems.some((p) => p.includes('one GGUF weights file')));
+  assert.equal(parts.productAdmission, null);
+  const context = check(with_('memory', { contextTokens: 4097 }));
+  assert.ok(context.problems.some((p) => p.includes('multiple of')));
+  assert.equal(context.productAdmission, null);
+});
+
 test('each part is checked against the others and against this machine', () => {
   const file = PLAN.artifact!.files[0]!, cases: [FirstRun, RegExp][] = [
     [with_('rights', { permitsEvaluation: false }), /licence does not permit/], [with_('runtime', { name: 'ollama' }), /no adapter/], [with_('runtime', { version: 'b9999' }), /pinned version/],

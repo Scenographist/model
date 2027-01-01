@@ -1,12 +1,13 @@
 // The plan for one first run of a real model: what would run, on what, for how
 // long and who has to allow it. An operator fills it in. It is checked here,
 // and it never allows anything: the answer is always BLOCKED, with the reasons.
-import { type ArtifactFile, closed, count, filesDigest, name, samePerson, sha } from '../../admission/native-grant.ts';
+import { ARTIFACT_NAME, type ArtifactFile, closed, count, filesDigest, name, samePerson, sha } from '../../admission/native-grant.ts';
 import { PRODUCT_ADMISSION_READ_AT, PRODUCT_ADMISSION_SCHEMA, type ProductAdmission, productDevice, productEndpoint } from '../../admission/product-admission.ts';
 import { digestJson, GIT_SHA } from '../../core/digest.ts';
 import { validate } from '../../core/json-schema.ts';
 import { PRODUCT_REPOSITORY, PRODUCT_SHA } from '../../product/pin.ts';
 import { MEMORY_RESERVE, REVIEWED_AUTHORITY } from '../../runtime/activation.ts';
+import { CONTEXT_STEP } from '../../runtime/backends/llama-cpp/launch.ts';
 import { LLAMA_CPP_RUNTIME } from '../../runtime/backends/llama-cpp/settings.ts';
 import { MLX_RUNTIME } from '../../runtime/backends/mlx/native.ts';
 import { VLLM_RUNTIME } from '../../runtime/backends/vllm/native.ts';
@@ -37,7 +38,7 @@ const PARTS: Readonly<Record<Part, unknown>> = {
   workload: closed({ question: { type: 'string', minLength: 10, maxLength: 400 }, purpose: { const: 'evaluation' }, data: { enum: ['synthetic', 'public'] }, tools: { type: 'array', maxItems: 64, uniqueItems: true, items: name } }),
   artifact: closed({
     id: name, revision: { type: 'string', pattern: GIT_SHA.source }, format: { enum: ['gguf', 'safetensors'] }, quantization: name, convertedFrom: { oneOf: [{ type: 'null' }, sha] },
-    files: { type: 'array', minItems: 1, maxItems: 512, items: closed({ path: name, role: { enum: ['weights', 'config', 'tokenizer', 'template'] }, bytes, sha256: sha }) },
+    files: { type: 'array', minItems: 1, maxItems: 512, items: closed({ path: { type: 'string', pattern: ARTIFACT_NAME.source }, role: { enum: ['weights', 'config', 'tokenizer', 'template'] }, bytes, sha256: sha }) },
   }),
   rights: closed({ spdx: name, textSha256: sha, reviewedBy: name, permitsEvaluation: yes }),
   hardware: closed({ fingerprint: sha, productFingerprint: sha, device: { type: 'string', pattern: '^(?:cpu|metal|cuda:[0-9]{1,2})$' } }),
@@ -111,6 +112,7 @@ export function checkFirstRun(plan: unknown, host: HostCapability, now: number =
   if (hardware && known && !known.device.test(hardware.device)) wrong(`${runtime!.name} does not run on ${hardware.device}`);
   if (hardware && (hardware.fingerprint !== host.fingerprint || hardware.productFingerprint !== host.productFingerprint)) wrong('this is not the machine in the plan');
   if (memory) {
+    if (runtime?.name === LLAMA_CPP_RUNTIME && memory.contextTokens % CONTEXT_STEP !== 0) wrong(`the llama.cpp context must be a multiple of ${CONTEXT_STEP}`);
     if (memory.requiredBytes > memory.limitBytes) wrong('it needs more memory than it may take');
     if (weights.reduce((n, f) => n + f.bytes, 0) > memory.requiredBytes) wrong('the weights alone are larger than the memory it is said to need');
     const free = hardware ? deviceBytes(host, hardware.device) : null;
@@ -134,9 +136,10 @@ export function checkFirstRun(plan: unknown, host: HostCapability, now: number =
   if (artifact && rights && hardware && runtime && memory && budget && people && !problems.length) {
     const device = productDevice(hardware.device), endpoint = productEndpoint('owned:first-run');
     if (weights.length !== 1) wrong('the product can name one weights file only');
+    else if (runtime.name === LLAMA_CPP_RUNTIME && artifact.files.length !== 1) wrong('llama.cpp takes one GGUF weights file and nothing else');
     if (device === null) wrong(`the product has no word for ${hardware.device}`);
     if (runtime.name !== LLAMA_CPP_RUNTIME) wrong('the product can name a program, not a folder with Python and its packages');
-    if (!problems.length) {
+    if (!open.length && !problems.length) {
       const document: ProductAdmission = {
         schema: PRODUCT_ADMISSION_SCHEMA, repository: PRODUCT_REPOSITORY, model: { id: artifact.id, sha256: filesDigest(weights) }, license: { spdx: rights.spdx, textSha256: rights.textSha256, reviewedBy: rights.reviewedBy },
         runtime: { name: runtime.name, version: runtime.version, sha256: runtime.buildDigest, libraries: {}, endpoint: endpoint! }, machine: { fingerprint: hardware.productFingerprint, device: device!, context: memory.contextTokens },

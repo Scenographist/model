@@ -2,6 +2,8 @@
 
 **Status: BLOCKED.** No real checkpoint may run at the current product pin. This page lists what is missing, how to rehearse with fakes, and the procedure that would follow. Issue #42.
 
+The [first CPU candidate decision record](commissioning-first-cpu.md) covers the candidate, host, identity checks and outstanding owner decisions.
+
 ## See what is missing
 
 ```bash
@@ -33,7 +35,7 @@ npm run --silent cli -- first-run --offline --fixture            # rehearse its 
 
 The plan, `sceno.model.first-run/v1`, has eleven parts: workload, artifact and revision, rights, hardware, runtime, memory, evaluation, budget, kill switch, rollback and people. The workload can use synthetic or public data only. The kill switch must have been tried in the 7 days before the run, by somebody who did not ask for it. The empty one names who decides each. Keep a filled plan outside this repository.
 
-A part that is filled in is checked against the others and against this machine: whether the runtime reads that format on that device at the pinned version, whether the weights fit in the memory and the memory is free, whether the run ends within 7 days, costs nothing and is not approved by whoever asked for it. When everything fits, it prints the exact `model-admission/v1` document that the owner would approve in the product, and its digest. Printing it approves nothing.
+A part that is filled in is checked against the others and against this machine: whether the runtime reads that format on that device at the pinned version, whether the weights fit in the memory and the memory is free, whether the run ends within 7 days, costs nothing and is not approved by whoever asked for it. Once all eleven sections are filled in and the CPU or GPU launcher constraints and plan checks pass, it prints the exact `model-admission/v1` document that the owner would approve in the product, and its digest. Printing it approves nothing.
 
 **The answer is `BLOCKED` for every plan**, with the gates that no plan can open: the product pin, the reviewed keys, the purpose, the host and the owner's signed grant.
 
