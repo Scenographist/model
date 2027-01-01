@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, cast
 
 from ...canonical import Json, digest_of
@@ -207,6 +207,7 @@ class Resolved:
     fallback: bool
     reference: ReleasedReference | None
     subject: str | None
+    choice: ReferenceChoice | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -293,8 +294,9 @@ def _resolve(
             return None, f"reference unavailable for {rule.channel}/{rule.role}"
         return Resolved(rule.channel, rule.role, rule.fallback, rule.layer, rule.target, "authored fallback", True, None, subject), None
     return Resolved(
-        rule.channel, rule.role, rule.value, rule.layer, rule.target, rule.source, False, ref if isinstance(ref, ReleasedReference) else None, subject
-    ), None
+        rule.channel, rule.role, rule.value, rule.layer, rule.target, rule.source, False, ref if isinstance(ref, ReleasedReference) else None,
+        subject, choice,
+    ), None  # fmt: skip
 
 
 def scene_objects(scene: Mapping[str, Json]) -> dict[str, Mapping[str, Json]]:
@@ -430,7 +432,7 @@ def compile_view(
             if objects[target].get(field) != op[field]:
                 actions.append(op)
                 fields.setdefault(target, []).append(field)
-    return ViewPlan(
+    plan = ViewPlan(
         direction.digest,
         digest_of(scene),
         view,
@@ -439,6 +441,25 @@ def compile_view(
         edit_request(scene, actions, fields, "Apply approved art direction"),
         direction.exclusions,
     )
+    return check_view_references(plan, catalogue, scope, decide)
+
+
+def check_view_references(plan: ViewPlan, catalogue: Sequence[Reference], scope: Scope, decide: Decide) -> ViewPlan:
+    """Withhold a view if a previously released reference no longer has the same current receipt."""
+    for setting in plan.settings:
+        if setting.reference is None:
+            continue
+        choice = setting.choice
+        if (
+            choice
+            and resolve_reference(catalogue, scope, choice.query, choice.selected, decide, derivative_use=choice.derivative_use) == setting.reference
+        ):
+            continue
+        return replace(
+            plan, settings=tuple(s for s in plan.settings if s.reference is None), request=None,
+            questions=(*plan.questions, "reference authority changed; prepare the view again"),
+        )  # fmt: skip
+    return plan
 
 
 @dataclass(frozen=True, slots=True)
