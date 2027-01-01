@@ -1,5 +1,6 @@
 """Replay frozen, public challenges through the dimensional runtime."""
 
+import argparse
 import json
 import sys
 from copy import deepcopy
@@ -14,7 +15,6 @@ from ...dimensions.projection.route import Branch
 from ...dimensions.projection.view import View, at_depth, on_plane
 from ...dimensions.schema.frames import between_clocks, carry, distance, place
 from ...dimensions.schema.model import read as dimensions
-from ...dimensions.schema.report import load
 from ...dimensions.timeline.recording import recording
 from ...dimensions.timeline.score import read as timeline
 from ...errors import Refusal
@@ -114,11 +114,13 @@ def evaluate(actual: dict[str, Json], expected: dict[str, Json], absolute_tolera
     return residual <= absolute_tolerance, residual
 
 
-def replay(path: Path) -> dict[str, Json]:
+def replay(path: Path, *, gallery_path: Path | None = None) -> dict[str, Json]:
     fixture = parse_json(path.read_bytes())
     if not isinstance(fixture, dict) or fixture.get("schema") != "scenographist-model.dimensional-production-challenges/v1":
         raise ValueError("Unknown production challenge schema")
-    return _replay(fixture, load("gallery.v1.json"))
+    if gallery_path is None:
+        gallery_path = path.resolve().parent.parent.parent / "dimensions/schema/gallery.v1.json"
+    return _replay(fixture, parse_json(gallery_path.read_bytes()))
 
 
 def _replay(fixture: dict[str, Any], gallery: Any) -> dict[str, Json]:
@@ -145,6 +147,10 @@ def _replay(fixture: dict[str, Any], gallery: Any) -> dict[str, Json]:
 
 
 if __name__ == "__main__":
-    report = replay(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fixture", type=Path)
+    parser.add_argument("--dimensions", type=Path, help="Override the neighbouring gallery dimension contract.")
+    arguments = parser.parse_args()
+    report = replay(arguments.fixture, gallery_path=arguments.dimensions)
     print(json.dumps(report, indent=2))
     sys.exit(0 if report["passed"] else 1)

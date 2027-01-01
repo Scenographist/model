@@ -6,7 +6,9 @@ import pytest
 from scenographist_ml.canonical import Json
 from scenographist_ml.evaluation.dimensional.production import evaluate, replay
 
-FIXTURE = Path(__file__).resolve().parents[4] / "contracts/experience/evaluation/dimensional/production-boundaries.v1.json"
+CONTRACTS = Path(__file__).resolve().parents[4] / "contracts/experience"
+FIXTURE = CONTRACTS / "evaluation/dimensional/production-boundaries.v1.json"
+GALLERY = CONTRACTS / "dimensions/schema/gallery.v1.json"
 
 
 def test_public_challenge_replays_production_apis() -> None:
@@ -43,11 +45,29 @@ def test_empty_and_duplicate_challenges_cannot_get_a_passing_receipt(tmp_path: P
     fixture = tmp_path / "empty.json"
     fixture.write_text('{"schema":"scenographist-model.dimensional-production-challenges/v1","cases":[]}')
     with pytest.raises(ValueError, match="No production challenges"):
-        replay(fixture)
+        replay(fixture, gallery_path=GALLERY)
 
     document = json.loads(FIXTURE.read_bytes())
     first = document["cases"][0]
     document["cases"] = [first, first]
     fixture.write_text(json.dumps(document))
     with pytest.raises(ValueError, match="Duplicate challenge"):
-        replay(fixture)
+        replay(fixture, gallery_path=GALLERY)
+
+
+def test_replay_uses_the_dimension_contract_adjacent_to_its_fixture(tmp_path: Path) -> None:
+    case = tmp_path / "evaluation/dimensional/production-boundaries.v1.json"
+    case.parent.mkdir(parents=True)
+    case.write_bytes(FIXTURE.read_bytes())
+    gallery = tmp_path / "dimensions/schema/gallery.v1.json"
+    gallery.parent.mkdir(parents=True)
+    document = json.loads(GALLERY.read_bytes())
+    visitors = next(variant for variant in document["variants"] if variant["id"] == "visitors")
+    visitors["bounds"]["most"] = "50"
+    gallery.write_text(json.dumps(document))
+    report = replay(case)
+    results = report["results"]
+    assert isinstance(results, list)
+    failures = [row["id"] for row in results if isinstance(row, dict) and not row["passed"]]
+    assert failures == ["scenario-outside-bounded-capacity"]
+    assert replay(case, gallery_path=GALLERY)["passed"]

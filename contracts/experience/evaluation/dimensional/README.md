@@ -48,7 +48,7 @@ residual, so monetary and sensory quantities never share a scale.
 
 [Production challenges](production-boundaries.v1.json) contain 20 synthetic cases with hand-calculated expectations. Each row gives the operation input, reference calculation and expected outcome. The evaluator dispatches operations through the existing projection, dimensional schema and replay runtime. Exact coordinates and score values are compared as reduced fractions. Floating point positions are scored by Euclidean residual in metres against the declared absolute tolerance. Unresolved data, conflicting readings and incompatible variables retain their respective statuses and reasons.
 
-The receipt records digests for the challenges and the shared dimensional fixture. Both are pinned by the tests. The original qualification grid still represents the separate arithmetic replay. The production challenges await independent review and are public development evidence. No held-out qualification result is claimed.
+The receipt records digests for the challenges and the shared dimensional fixture. Both are pinned by the tests. The evaluator reads the shared gallery contract next to the challenge directory. Supply `--dimensions` when testing a fixture stored elsewhere. The original qualification grid still represents the separate arithmetic replay. The production challenges await independent review and are public development evidence. No held-out qualification result is claimed.
 
 ```sh
 cd ml
