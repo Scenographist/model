@@ -27,9 +27,7 @@ def main() -> None:
         admitted = replace(grant(draft), revision=revision)
         report = prepare(draft, admitted, current(admitted))
         source = parse_json(canonical(draft.score))
-        receipt = incremental.Scope(
-            admitted.project, admitted.scene, revision, digest_of(source), admitted.grant_sha256, admitted.policy_sha256
-        )
+        receipt = incremental.Scope(admitted.project, admitted.scene, revision, digest_of(source), admitted.grant_sha256, admitted.policy_sha256)
         request = {
             "schema": "sceno.model.cue-request/v1",
             "base": {"projectId": receipt.project, "sceneId": receipt.scene, "revision": receipt.revision, "sha256": receipt.scene_sha256},
