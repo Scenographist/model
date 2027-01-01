@@ -86,6 +86,37 @@ test('a withdrawal during the work makes all of it void', () => {
   assert.throws(() => project(claims(), { ...options(), records: () => { left = 0; return { uses: ['embed'], expiresAt: LATER }; }, policy: { decide: () => ({ allow: left === 1, reason: '' }) } }), code('access-withdrawn'));
 });
 
+test('a same-epoch admission change stops dispatch and invalidates results already in use', () => {
+  const [a, b] = claims();
+  const denied = new Set<string>(), admission = {
+    epoch: () => 4,
+    check: ({ subjectDigest }: { subjectDigest: string }) => ({ granted: !denied.has(subjectDigest), epoch: 4, reason: 'checked' }),
+  };
+  const o = options({ admission }), drops: string[] = [];
+  const gate = new ProjectionGate({ admission, clock: () => NOW, drop: (p) => drops.push(p.digest) });
+  const both = project([a!, b!], o).projection, independent = project([b!], o).projection, pending = project([a!], o).projection;
+  assert.equal(gate.send(both, () => 'sent'), 'sent');
+  assert.equal(gate.send(independent, () => 'sent'), 'sent');
+  denied.add(subjectOf(a!.chunk));
+  assert.throws(() => gate.send(pending, () => assert.fail('dispatched after admission ended')), code('access-withdrawn'));
+  assert.deepEqual([gate.live(both.digest), gate.live(independent.digest), drops], [false, true, [both.digest]]);
+  assert.throws(() => gate.send(both, () => assert.fail('dispatched a withdrawn projection')), code('access-withdrawn'));
+  denied.clear();
+  assert.throws(() => gate.send(both, () => assert.fail('dispatched an invalidated projection')), code('access-withdrawn'));
+});
+
+test('a projection retains any input source even when the caller edits its candidate', () => {
+  const [claim] = claims(), sources = [...claim!.sources], original = sources[0]!, blocked = new Set<string>();
+  const policy = { decide: ({ subject }: { subject: string }) => ({ allow: !blocked.has(subject), reason: 'checked' }) };
+  const o = options({ policy }), gate = new ProjectionGate({ admission: o.admission, clock: () => NOW, drop() {} });
+  const { projection } = project([{ ...claim!, sources }], o);
+  gate.send(projection, () => {});
+  sources[0] = sha256('unrelated source');
+  blocked.add(original);
+  assert.deepEqual(projection.items[0]?.sources, [original]);
+  assert.equal(gate.live(projection.digest), false);
+});
+
 test('a projection dies with its epoch, its time, its project or any file that had a part in it', () => {
   const correction = tsv(['Entry ID', 'Field', 'From', 'To'], [['SYN-RES-001', 'claim', 'Claim of SYN-RES-001', 'Corrected claim']]);
   const report = crosswalk([spec('a', table(['SYN-RES-001', 'SYN-RES-002'])), spec('c', correction, { role: 'correction', population: 'corrections', columns: { id: 'Entry ID', field: 'Field', from: 'From', to: 'To' } })]);

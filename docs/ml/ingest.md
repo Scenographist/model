@@ -79,7 +79,7 @@ It gives each file its revision, digest, what it claims about itself, the seven 
 
 `ProjectionGate.invalidate` belongs on `PolicyEngine.onInvalidate`. It drops each projection that the withdrawn file had a part in, and tells the worker. A new epoch or an expired right does the same when anybody asks.
 
-`send` and `live` ask the rights again: policy, use record, epoch and time. So a file that is withdrawn between `project` and `send` isn't sent, and a grant that ends early ends the projection at the next `live`. The worker doesn't see that by itself: **ask `live` before using anything it made**. A copy of a projection can't be sent.
+`send` and `live` recheck the exact admission, source policy, use record, epoch and time against the frozen projection. Expiry or withdrawal can take effect in the same epoch. The worker needs the caller to **ask `live` before using anything it made**. The gate accepts only the original projection it authorized.
 
 In the worker, `ProjectionStore` keeps records and everything made from them. A higher epoch deletes all of it for that project, under every use. `drop` does it for one projection by its digest, also when that order arrives first. A projection that was made earlier than the last one is refused. A record that is missing from the next projection takes its results along. A result that was still being computed is thrown away.
 If the next projection keeps the same subject but changes its text or source lineage,

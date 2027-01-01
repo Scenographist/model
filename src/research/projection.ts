@@ -110,12 +110,12 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
   requireThat(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(o.project), "invalid-project");
   const epoch = o.admission.epoch(), now = o.clock(), decisions = new Map<string, PolicyDecision>();
   // `again` asks whether the answer still holds: the decision itself where it can tell, else the policy anew.
-  const readable = (subject: string, chunk: Chunk, at: number, again = false): boolean => {
-    const key = canonicalJson([subject, chunk.classification, chunk.locator.source]), known = decisions.get(key);
+  const readable = (subject: string, { classification, locator }: Pick<Chunk, "classification" | "locator">, at: number, again = false): boolean => {
+    const key = canonicalJson([subject, classification, locator.source]), known = decisions.get(key);
     try {
       if (known?.allow === true && (!again || known.still?.() === true)) return true;
       if (known && !again) return false;
-      const made = o.policy.decide({ principal: o.principal, project: o.project, classification: chunk.classification, purpose, operation: "retrieve", origin: chunk.locator.source, subject, now: at });
+      const made = o.policy.decide({ principal: o.principal, project: o.project, classification, purpose, operation: "retrieve", origin: locator.source, subject, now: at });
       decisions.set(key, made);
       return made.allow === true;
     } catch { return false; }
@@ -133,25 +133,26 @@ export function project(candidates: readonly Candidate[], o: ProjectOptions): { 
     if (!record.uses.includes(o.use)) return say("use-not-granted");
     if (!Number.isSafeInteger(record.expiresAt) || record.expiresAt <= now) return say("rights-expired");
     if (chunk.license === null && o.use !== "cite") return say("license-unknown");
-    const item: ProjectionItem = {
-      id: chunk.id, subject, kind: chunk.kind, canonicalId: chunk.locator.source, revision: chunk.version, locator: chunk.locator, text: chunk.text, textSha256: chunk.textDigest,
-      sources, corrections, license: chunk.license, classification: chunk.classification, conflictGroup: chunk.conflictGroup, verification: chunk.kind === "claim" ? "unverified" : "source-text", expiresAt: record.expiresAt,
-    };
+    const item: ProjectionItem = Object.freeze({
+      id: chunk.id, subject, kind: chunk.kind, canonicalId: chunk.locator.source, revision: chunk.version, locator: Object.freeze({ ...chunk.locator }), text: chunk.text, textSha256: chunk.textDigest,
+      sources: Object.freeze([...sources]), corrections: Object.freeze([...corrections]), license: chunk.license, classification: Object.freeze([...chunk.classification]),
+      conflictGroup: chunk.conflictGroup, verification: chunk.kind === "claim" ? "unverified" : "source-text", expiresAt: record.expiresAt,
+    });
     if (!fits(item)) return say("out-of-bounds");
     items.push(item);
     decided.set(subject, record.decision);
     return say("projected");
   });
   requireThat(items.length <= PROJECTION_LIMITS.items, "projection-too-large");
-  const body = { schema: PROJECTION_SCHEMA, fixture: o.fixture, project: o.project, use: o.use, epoch, issuedAt: now, expiresAt: items.reduce((least, i) => Math.min(least, i.expiresAt), Number.MAX_SAFE_INTEGER), items: items.sort((a, b) => byText(a.id, b.id)) } as const;
-  const projection: Projection = { ...body, digest: digestOf(body) };
+  const body = { schema: PROJECTION_SCHEMA, fixture: o.fixture, project: o.project, use: o.use, epoch, issuedAt: now, expiresAt: items.reduce((least, i) => Math.min(least, i.expiresAt), Number.MAX_SAFE_INTEGER), items: Object.freeze(items.sort((a, b) => byText(a.id, b.id))) } as const;
+  const projection: Projection = Object.freeze({ ...body, digest: digestOf(body) });
   requireThat(encodeProjection(projection).length <= PROJECTION_LIMITS.bytes, "projection-too-large");
   // A withdrawal during the work makes all of it void, not only the item it was about.
-  const used = candidates.filter((_, i) => outcomes[i]?.outcome === "projected").map(({ chunk, sources }) => { const subject = subjectOf(chunk); return { chunk, sources, subject, decision: decided.get(subject) }; });
-  const still = (at: number): boolean => o.admission.epoch() === epoch && used.every(({ chunk, sources, subject, decision }) => {
-    const record = o.records(o.project, subject);
-    return record !== null && record.decision === decision && record.uses.includes(o.use) && record.expiresAt > at && sources.every((s) => readable(s, chunk, at, true));
-  });
+  const still = (at: number): boolean => o.admission.epoch() === epoch && projection.items.every((item) => {
+    const record = o.records(projection.project, item.subject);
+    return record !== null && record.decision === decided.get(item.subject) && record.uses.includes(projection.use) && Number.isSafeInteger(record.expiresAt) && record.expiresAt > at
+      && item.sources.every((s) => readable(s, item, at, true)) && admitted(o.admission, { subjectDigest: item.subject, project: projection.project, purpose, now: at }, epoch);
+  }) && o.admission.epoch() === epoch;
   requireThat(still(now), "access-withdrawn");
   STILL.set(projection, still);
   return { projection, outcomes };
