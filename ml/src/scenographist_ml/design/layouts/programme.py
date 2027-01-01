@@ -84,6 +84,14 @@ class Route:
 
 
 @dataclass(frozen=True, slots=True)
+class RouteChoice:
+    """A circulation requirement that one of these authored routes can satisfy."""
+
+    id: str
+    routes: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class View:
     id: str
     eye: ViewPoint
@@ -130,6 +138,12 @@ class Programme:
     preferences: tuple[Preference, ...] = ()
     zones: tuple[Zone, ...] = ()
     shell_evidence: str | None = None
+    route_choices: tuple[RouteChoice, ...] = ()
+    ceiling_bounds: Point | None = None
+
+    @property
+    def ceiling_range(self) -> Point:
+        return self.ceiling_bounds if self.ceiling_bounds is not None else (self.ceiling, self.ceiling)
 
     @property
     def floor(self) -> Rectangle:
@@ -144,12 +158,19 @@ class Programme:
             *(route.id for route in self.routes),
             *(view.id for view in self.views),
             *(zone.id for zone in self.zones),
+            *(choice.id for choice in self.route_choices),
         ]
         need(all(names) and len(set(names)) == len(names), "BRIEF_REFUSED", "ids must be present and unique")
         need(all(not name.startswith("__layout/") for name in names), "BRIEF_REFUSED", "the shell namespace is reserved")
         need(0 <= self.revision < 2**53 and bool(self.scene), "BRIEF_REFUSED", "the scene or its revision is invalid")
         need(0 < self.wall < self.divider < self.depth - self.wall and self.wall * 2 < self.width, "BRIEF_REFUSED", "invalid shell")
         need(0 < self.ceiling and max(self.width, self.depth, self.ceiling) <= 100_000, "BRIEF_REFUSED", "invalid shell dimensions")
+        low, high = self.ceiling_range
+        need(
+            type(low) is int and type(high) is int and 0 < low <= self.ceiling <= high <= 100_000,
+            "BRIEF_REFUSED",
+            "invalid surveyed ceiling interval",
+        )
         need(
             1 <= len(self.blocks) <= MAX_BLOCKS and sum(not block.locked for block in self.blocks) <= MAX_MOVABLE,
             "LIMIT_REFUSED",
@@ -201,6 +222,16 @@ class Programme:
         for route in self.routes:
             need(route.opening in doors and route.radius > 0 and route.clear_height > 0, "BRIEF_REFUSED", f"invalid route {route.id}")
             need(0 < route.near < self.divider < route.far < self.depth, "BRIEF_REFUSED", f"route {route.id} must cross the divider")
+        route_ids = {route.id for route in self.routes}
+        members = tuple(route for choice in self.route_choices for route in choice.routes)
+        need(
+            len(self.route_choices) <= len(self.routes) // 2
+            and all(len(choice.routes) >= 2 for choice in self.route_choices)
+            and len(members) == len(set(members))
+            and set(members) <= route_ids,
+            "BRIEF_REFUSED",
+            "route choices need disjoint groups of at least two authored routes",
+        )
         heights = {block.id: block.height for block in self.blocks}
         for view in self.views:
             x, y, z = view.eye

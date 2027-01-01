@@ -70,10 +70,24 @@ def _rectangle(room: Any, tolerance: float) -> tuple[int, int, int, int]:
     return left, near, right, far
 
 
-def _vertical(room: Any, name: str) -> int:
+def _vertical(room: Any, name: str) -> tuple[int, Point]:
     value = room[name]
     need(value["status"] == "measured", "VENUE_GEOMETRY", f"the {name} has no qualified section reading")
-    return _millimetres(value["metres"])
+    nominal = _millimetres(value["metres"])
+    bounds = value.get("bounds_m")
+    if bounds is None:
+        return nominal, (nominal, nominal)
+    need(
+        type(bounds) is list
+        and len(bounds) == 2
+        and all(type(v) in (float, int) and isfinite(v) and abs(v) <= 100_000 for v in bounds)
+        and bounds[0] <= value["metres"] <= bounds[1],
+        "VENUE_GEOMETRY",
+        f"the {name} has an invalid section interval",
+    )
+    if bounds[0] == bounds[1] == value["metres"]:
+        return nominal, (nominal, nominal)
+    return nominal, (floor(bounds[0] * 1000), ceil(bounds[1] * 1000))
 
 
 def _shared_doors(rooms: tuple[Any, Any], divider_mm: int) -> dict[str, Any]:
@@ -163,15 +177,19 @@ def bind(
     rooms = indexed[room_ids[0]], indexed[room_ids[1]]
     left, near, right, divider = _rectangle(rooms[0], max_wall_error_m)
     rear_left, rear_near, rear_right, far = _rectangle(rooms[1], max_wall_error_m)
-    elevation = _vertical(rooms[0], "floor")
+    elevation, datum = _vertical(rooms[0], "floor")
+    rear_elevation, rear_datum = _vertical(rooms[1], "floor")
     need(
         (left, right, divider) == (rear_left, rear_right, rear_near)
         and rooms[0]["level"] == rooms[1]["level"]
-        and elevation == _vertical(rooms[1], "floor"),
+        and elevation == rear_elevation
+        and datum == rear_datum == (elevation, elevation),
         "VENUE_GEOMETRY",
-        "the room pair must share one orthogonal divider and a level floor",
+        "the room pair must share one orthogonal divider and a resolved common floor datum",
     )
-    ceiling = min(_vertical(r, "height") for r in rooms)
+    heights = tuple(_vertical(r, "height") for r in rooms)
+    ceiling = min(nominal for nominal, _ in heights)
+    ceiling_bounds = (min(lo for _, (lo, _) in heights), min(hi for _, (_, hi) in heights))
     need(
         (programme.width, programme.depth, programme.divider, programme.ceiling) == (right - left, far - near, divider - near, ceiling),
         "VENUE_GEOMETRY",
@@ -193,7 +211,10 @@ def bind(
         width, width_bounds = _width(opening, left, divider, surveys)
         height, height_bounds = _height(surveys)
         openings.append(replace(opening, width=width, clear_height=height, width_bounds=width_bounds, height_bounds=height_bounds))
-    qualified = replace(programme, measured=True, openings=tuple(openings), shell_evidence=scope.proposal_sha256)
+    qualified = replace(
+        programme, measured=True, openings=tuple(openings), shell_evidence=scope.proposal_sha256,
+        ceiling_bounds=ceiling_bounds if ceiling_bounds != (ceiling, ceiling) else None,
+    )  # fmt: skip
     qualified.validate()
     return Binding(qualified, (left, elevation, near), room_ids, max_wall_error_m)
 
