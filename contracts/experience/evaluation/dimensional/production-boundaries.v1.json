@@ -1,0 +1,149 @@
+{
+  "schema": "scenographist-model.dimensional-production-challenges/v1",
+  "score": {
+    "schema": "scenographist.timeline/v1",
+    "score": {
+      "version": 1,
+      "frameRate": {"num": 25, "den": 1},
+      "durationTicks": 30,
+      "loop": null,
+      "tracks": [
+        {"id": "dimmer", "target": {"kind": "light", "id": "lamp"}, "param": "intensity", "base": 0.1},
+        {"id": "shutter", "target": {"kind": "object", "id": "partition"}, "param": "visible", "base": 0}
+      ],
+      "cues": [
+        {"id": "rise", "order": 0, "trigger": {"type": "time", "at": 4}, "changes": [
+          {"trackId": "dimmer", "curve": "linear", "points": [{"at": 0, "value": 0.2}, {"at": 8, "value": 0.8}]},
+          {"trackId": "shutter", "curve": "step", "points": [{"at": 0, "value": 0}, {"at": 8, "value": 1}]}
+        ]}
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "scale-photo-no-controls", "family": "ambiguous-scale", "operation": "carry",
+      "input": {"source": "photo-1", "target": "scene-world", "coordinates": {"u": "17", "v": "23"}},
+      "basis": "The image frame has no registered scale or parent transform.",
+      "expected": {"state": "unknown", "code": "SCALE_UNKNOWN"}
+    },
+    {
+      "id": "scale-dpi-then-drawing", "family": "ambiguous-scale", "operation": "carry",
+      "input": {"source": "scan-1", "target": "scene-world", "coordinates": {"u": "300", "v": "150"}},
+      "basis": "One inch and half an inch of paper at 1:50 are 1.27 and 0.635 m. Add the drawing origin of (-5, 0, -3).",
+      "expected": {"state": "known", "value": {"x": "-373/100", "y": "0", "z": "-473/200"}}
+    },
+    {
+      "id": "claim-conflicting-lamp-surveys", "family": "disputed-dimension", "operation": "place",
+      "input": {"claims": ["lamp-x-early", "lamp-y", "lamp-z"]},
+      "basis": "The two sources for lamp-z disagree. lamp-y has no source. Neither becomes an estimated coordinate.",
+      "expected": {"state": "disputed", "value": {"layers": 3, "scenario": {}, "open": {"lamp-y": "unknown", "lamp-z": "disputed"}}}
+    },
+    {
+      "id": "claim-no-distance-from-disputed-axis", "family": "disputed-dimension", "operation": "distance",
+      "input": {"first": "lamp-z", "second": "partition-z"},
+      "basis": "A distance on the z axis would require two usable values.",
+      "expected": {"state": "refused", "code": "NO_DISTANCE"}
+    },
+    {
+      "id": "transform-signed-permutation", "family": "coordinate-transform", "operation": "rigid",
+      "input": {"axes": [[0, 0, -1], [1, 0, 0], [0, -1, 0]], "origin": [3, 5, 7], "scale": 2, "point": [-2, 1, 3]},
+      "basis": "World (x,y,z) is (3+2b, 5-2c, 7-2a).",
+      "expected": {"state": "known", "value": [5, -1, 11]},
+      "absoluteTolerance": 1e-12
+    },
+    {
+      "id": "transform-mirrored-metric-plan", "family": "coordinate-transform", "operation": "rigid",
+      "input": {"axes": [[-1, 0, 0], [0, 0, 1]], "origin": [4, 2, -3], "scale": 0.5, "point": [2, -6]},
+      "basis": "A 2-unit move west and 6 units south at half scale end at (3, 2, -6).",
+      "expected": {"state": "known", "value": [3, 2, -6]},
+      "absoluteTolerance": 1e-12
+    },
+    {
+      "id": "transform-across-route-corner", "family": "coordinate-transform", "operation": "station",
+      "input": {"corners": [[1, 0, 1], [4, 0, 1], [4, 0, 5]], "station": 4.25},
+      "basis": "Three metres east to the corner, then 1.25 metres along positive z.",
+      "expected": {"state": "known", "value": [4, 0, 2.25]},
+      "absoluteTolerance": 1e-12
+    },
+    {
+      "id": "transform-leaves-exact-plane", "family": "coordinate-transform", "operation": "carry",
+      "input": {"source": "scene-world", "target": "scene-floor", "coordinates": {"x": "1", "y": "1/50", "z": "2"}},
+      "basis": "The exact floor transform has y=0. The input is two centimetres above the plane.",
+      "expected": {"state": "refused", "code": "OFF_THE_PLANE"}
+    },
+    {
+      "id": "pixel-missing-depth", "family": "missing-depth", "operation": "pixel",
+      "input": {"pixel": [440, 250]},
+      "basis": "Camera registration determines a ray. No depth or plane selects a point on it.",
+      "expected": {"state": "unknown", "code": "DEPTH_NEEDED"}
+    },
+    {
+      "id": "pixel-supplied-depth", "family": "missing-depth", "operation": "pixel",
+      "input": {"pixel": [440, 250], "depth": 5},
+      "basis": "The pixel offsets from (400,300) are (40,-50). Focal scales (200,250) give (1,1,-5) at depth five.",
+      "expected": {"state": "known", "value": [1, 1, -5]},
+      "absoluteTolerance": 1e-12
+    },
+    {
+      "id": "pixel-supplied-plane", "family": "missing-depth", "operation": "pixel",
+      "input": {"pixel": [440, 250], "planeZ": -10},
+      "basis": "The same ray intersects z=-10 at (2,2,-10), twice the depth-five point.",
+      "expected": {"state": "known", "value": [2, 2, -10]},
+      "absoluteTolerance": 1e-12
+    },
+    {
+      "id": "time-interpolation-not-steps", "family": "time-interpolation", "operation": "replay",
+      "input": {"wall": 7, "events": [{"id": "start", "at": 0, "kind": "play"}]},
+      "basis": "Three of eight ticks from 1/5 to 4/5 yield 17/40. A stepped shutter remains zero until tick 12.",
+      "expected": {"state": "known", "value": {"tick": 7, "tracks": {"dimmer": "17/40", "shutter": "0"}}}
+    },
+    {
+      "id": "time-pause-carries-score-position", "family": "time-interpolation", "operation": "replay",
+      "input": {"wall": 10, "events": [{"id": "start", "at": 0, "kind": "play"}, {"id": "stop", "at": 6, "kind": "pause"}]},
+      "basis": "The score stays at six. One quarter of the rise from 1/5 to 4/5 is 7/20.",
+      "expected": {"state": "known", "value": {"tick": 6, "tracks": {"dimmer": "7/20", "shutter": "0"}}}
+    },
+    {
+      "id": "time-resumed-on-step-edge", "family": "time-interpolation", "operation": "replay",
+      "input": {"wall": 15, "events": [{"id": "start", "at": 0, "kind": "play"}, {"id": "stop", "at": 6, "kind": "pause"}, {"id": "again", "at": 9, "kind": "play"}]},
+      "basis": "Wall 15 minus the three-tick pause is score 12, where the rise ends and the shutter steps to one.",
+      "expected": {"state": "known", "value": {"tick": 12, "tracks": {"dimmer": "4/5", "shutter": "1"}}}
+    },
+    {
+      "id": "time-disjoint-clock-origins", "family": "time-interpolation", "operation": "clock",
+      "input": {"at": "48000", "source": "since-arrival", "target": "score"},
+      "basis": "A visitor's arrival has no specified phase relative to the score.",
+      "expected": {"state": "refused", "code": "CLOCKS_APART"}
+    },
+    {
+      "id": "time-nonintegral-destination-tick", "family": "time-interpolation", "operation": "clock",
+      "input": {"at": "1", "source": "score", "target": "sound"},
+      "basis": "One score tick at 48 kHz is 147/160 of a 44.1 kHz sound sample.",
+      "expected": {"state": "refused", "code": "NOT_WHOLE"}
+    },
+    {
+      "id": "scenario-legal-mode-and-headcount", "family": "incompatible-scenario", "operation": "place",
+      "input": {"claims": ["partition-x", "partition-y", "partition-z", "light-at", "visit-held", "visit-people"]},
+      "basis": "Quiet and twelve visitors occupy distinct declared variables on the same timed 3D place.",
+      "expected": {"state": "known", "value": {"layers": 5, "scenario": {"visit": "quiet", "visitors": "12"}, "open": {}}}
+    },
+    {
+      "id": "scenario-conflicting-modes", "family": "incompatible-scenario", "operation": "place",
+      "input": {"claims": ["partition-x", "partition-y", "partition-z", "light-at", "visit-held", "other-mode"], "duplicateMode": true},
+      "basis": "Quiet and standard are alternatives for the same variable. A place cannot be in both states.",
+      "expected": {"state": "refused", "code": "LAYER_REFUSED"}
+    },
+    {
+      "id": "scenario-outside-bounded-capacity", "family": "incompatible-scenario", "operation": "place",
+      "input": {"claims": ["partition-x", "partition-y", "partition-z", "light-at", "visit-people"], "visitors": "41"},
+      "basis": "Forty is the inclusive upper bound for the declared numeric variable.",
+      "expected": {"state": "refused", "code": "VARIANT_UNKNOWN"}
+    },
+    {
+      "id": "scenario-numeric-interpolation-of-mode", "family": "incompatible-scenario", "operation": "place",
+      "input": {"claims": ["partition-x", "partition-y", "partition-z", "light-at", "visit-held"], "mode": "1/2"},
+      "basis": "The categorical axis contains only standard and quiet. Its labels cannot be interpolated.",
+      "expected": {"state": "refused", "code": "VARIANT_UNKNOWN"}
+    }
+  ]
+}

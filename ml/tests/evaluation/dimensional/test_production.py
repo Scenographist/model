@@ -1,0 +1,53 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from scenographist_ml.canonical import Json
+from scenographist_ml.evaluation.dimensional.production import evaluate, replay
+
+FIXTURE = Path(__file__).resolve().parents[4] / "contracts/experience/evaluation/dimensional/production-boundaries.v1.json"
+
+
+def test_public_challenge_replays_production_apis() -> None:
+    report = replay(FIXTURE)
+    results = report["results"]
+    assert isinstance(results, list)
+    assert len(results) == 20
+    assert {row["family"] for row in results if isinstance(row, dict)} == {
+        "ambiguous-scale",
+        "coordinate-transform",
+        "disputed-dimension",
+        "incompatible-scenario",
+        "missing-depth",
+        "time-interpolation",
+    }
+    assert report["fixture"] == "9acaec4e79e1a466eec0551cb3255183cb0ae51cbf9e3c7903ca9b56d386fb11"
+    assert report["dimensions"] == "78848aecb86efaa95eb8d81afc401b04fce665896eea458794a4d69b33d5e625"
+    assert report["passed"], [row for row in results if isinstance(row, dict) and not row["passed"]]
+    assert report == replay(FIXTURE)
+    assert report["independentReview"] == "pending"
+
+
+def test_reference_comparison_catches_axis_sign_scale_and_uncertainty_mutants() -> None:
+    reference: dict[str, Json] = {"state": "known", "value": [5, -1, 11]}
+    assert evaluate({"state": "known", "value": [5, -1 + 1e-13, 11]}, reference, 1e-12)[0]
+    for wrong in ([5, 1, 11], [5, 11, -1], [10, -2, 22], [5, -1]):
+        assert not evaluate({"state": "known", "value": wrong}, reference, 1e-12)[0]
+    assert not evaluate({"state": "known", "value": [5, -1, 11]}, {"state": "unknown", "code": "DEPTH_NEEDED"})[0]
+    assert not evaluate({"state": "unknown", "code": "SCALE_UNKNOWN"}, {"state": "unknown", "code": "DEPTH_NEEDED"})[0]
+    assert not evaluate({"state": "known", "value": "0.425"}, {"state": "known", "value": "17/40"})[0]
+
+
+def test_empty_and_duplicate_challenges_cannot_get_a_passing_receipt(tmp_path: Path) -> None:
+    fixture = tmp_path / "empty.json"
+    fixture.write_text('{"schema":"scenographist-model.dimensional-production-challenges/v1","cases":[]}')
+    with pytest.raises(ValueError, match="No production challenges"):
+        replay(fixture)
+
+    document = json.loads(FIXTURE.read_bytes())
+    first = document["cases"][0]
+    document["cases"] = [first, first]
+    fixture.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="Duplicate challenge"):
+        replay(fixture)

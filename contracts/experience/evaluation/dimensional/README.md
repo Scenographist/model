@@ -43,3 +43,15 @@ values share a measured unit. Spatial residuals use the largest absolute
 component in millimetres. Cue residuals are exact fractions of a second.
 A category or unit mismatch remains a failed layer without a numerical
 residual, so monetary and sensory quantities never share a scale.
+
+## Production boundary replay
+
+[Production challenges](production-boundaries.v1.json) contain 20 synthetic cases with hand-calculated expectations. Each row gives the operation input, reference calculation and expected outcome. The evaluator dispatches operations through the existing projection, dimensional schema and replay runtime. Exact coordinates and score values are compared as reduced fractions. Floating point positions are scored by Euclidean residual in metres against the declared absolute tolerance. Unresolved data, conflicting readings and incompatible variables retain their respective statuses and reasons.
+
+The receipt records digests for the challenges and the shared dimensional fixture. Both are pinned by the tests. The original qualification grid still represents the separate arithmetic replay. The production challenges await independent review and are public development evidence. No held-out qualification result is claimed.
+
+```sh
+cd ml
+uv run --locked python -m scenographist_ml.evaluation.dimensional.production ../contracts/experience/evaluation/dimensional/production-boundaries.v1.json
+uv run --locked pytest tests/evaluation/dimensional
+```
