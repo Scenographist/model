@@ -2073,7 +2073,8 @@
     "a permission that ends during the run gives the product nothing, and the next request does not run",
     "each answer names the exact request, model and work, and the same request again costs nothing",
     "the product takes a signed proposal, also after the model looked at the scene",
-    "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script"
+    "the product takes nothing that is altered, unsigned, of another key, off its schema or made by a script",
+    "the verified usage handoff can observe both consumers without turning fixture output into a debit"
    ],
    "groups": [],
    "reasons": [
