@@ -1,7 +1,7 @@
 """Does a request with several steps go ahead, need an answer, or have to be declined? (#295)
 
 This is an evaluation and no planner for people. The plan it checks is the one
-the product proposes in Scenographist/scenographist#1480 (`shared/generation-plan.ts`,
+the product defines in Scenographist/scenographist#1480 (`shared/generation-plan.ts`,
 `scenographist.generation-plan/v1`); this file reads that format and owns none of it.
 The files of cases and labels (`sceno.model.request-plan-*`) are for evaluation only.
 
@@ -31,8 +31,6 @@ from ..canonical import canonical, digest_of, parse_json, sha256_hex
 from ..errors import Refusal, need
 
 PLAN_CONTRACT = "scenographist.generation-plan/v1"
-#: Where the rules of the plan were read. Not merged, so no parity can be claimed yet.
-PLAN_SOURCE = "Scenographist/scenographist#1480 at f8fcf3706cc239e8405bf2a876b41b0339057698"
 SCENES, CASES, EXPECTED, ANSWERS, REPORT, READER = (
     f"sceno.model.request-plan-{k}/v1" for k in ("scenes", "cases", "expected", "answers", "report", "reader")
 )
@@ -961,12 +959,18 @@ def overlaps(scene: Scene) -> list[list[str]]:
     return pairs + [[b.id, "bounds"] for b in all_ if b.low[0] < -w or b.high[0] > w or b.low[2] < -d or b.high[2] > d or b.low[1] < 0]
 
 
-def capabilities(scenes: Mapping[str, Scene]) -> list[Doc]:
+def capabilities(scenes: Mapping[str, Scene], compared: Doc | None = None) -> list[Doc]:
     """Metrics that #1221 asks for. `blocked` names what is missing, and no number stands in for it."""
 
     def blocked(what: str, why: str) -> Doc:
         return {"metric": what, "status": "blocked", "missing": why}
 
+    checked = compared if compared is not None else {"status": "blocked", "missing": "an immutable Product reader replay"}
+    parity_metric = (
+        {"metric": "parity with the product", "status": "computed", "reader": checked["reader"], "result": "same"}
+        if checked["status"] == "same"
+        else blocked("parity with the product", checked.get("missing", "the Product reader differs"))
+    )
     return [
         {
             "metric": "placement of environment and furnishing",
@@ -985,7 +989,7 @@ def capabilities(scenes: Mapping[str, Scene]) -> list[Doc]:
         blocked("room reconstruction", "no reconstruction is admitted, and real images need approved rights (scenographist#1252)"),
         blocked("geometry of a conditioned image", "registered depth and object images (#292)"),
         blocked("moves checked again after the choice", "stable operation IDs through Python and product (#290)"),
-        blocked("parity with the product", f"{PLAN_SOURCE} is not merged"),
+        parity_metric,
     ]
 
 
@@ -1031,7 +1035,7 @@ def reader_record(cases: Sequence[Case], scenes: Mapping[str, Scene]) -> Doc:
 
 def parity(mine: Doc, other: Doc | None) -> Doc:
     if other is None:
-        return {"status": "blocked", "missing": f"{PLAN_SOURCE} is not merged, so the product has no reader to compare with"}
+        return {"status": "blocked", "missing": "an immutable Product reader replay"}
     need(isinstance(other, dict) and other.get("schema") == READER and set(other) == set(mine), "READER_REFUSED", "not the record of a reader")
     same = {k: s["sha256"] for k, s in mine["scenes"].items()} == {k: s.get("sha256") for k, s in other["scenes"].items()}
     need(same, "SCENE_DIGEST", "the other side read other bytes, so nothing can be compared")
@@ -1073,12 +1077,13 @@ def main(argv: list[str] | None = None) -> int:
             out = run(CONTROLS[args.decider], read_cases(args.cases.read_bytes(), scenes), scenes)[0]
         else:
             answers, used = run(CONTROLS[args.decider], cases, scenes)
+            compared = parity(reader_record(cases, scenes), parse_json(args.reader.read_bytes()) if args.reader else None)
             out = {
                 "decider": args.decider,
                 "report": score(answers, expected, used),
                 "hunt": {k: hunt(s) for k, s in scenes.items()},
-                "metrics": capabilities(scenes),
-                "parity": parity(reader_record(cases, scenes), parse_json(args.reader.read_bytes()) if args.reader else None),
+                "metrics": capabilities(scenes, compared),
+                "parity": compared,
             }
             out["evidence"] = "public fixtures, no model; the rules and the labels have the same author"
     except Refusal as refusal:
