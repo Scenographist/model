@@ -1,0 +1,43 @@
+{
+  "schema": "scenographist-model.design-field-replay/v1",
+  "evidence": "original synthetic profiles and unitless field, no measurement",
+  "rectangleMetres": [
+    [
+      "0",
+      "0"
+    ],
+    [
+      "2",
+      "0"
+    ],
+    [
+      "2",
+      "3"
+    ],
+    [
+      "0",
+      "3"
+    ],
+    [
+      "0",
+      "0"
+    ]
+  ],
+  "heightMetres": "4",
+  "areaSquareMetres": "6",
+  "volumeCubicMetres": "24",
+  "sectionSquareMetresAt2Metres": "6",
+  "sharedPoint": {
+    "xyzMetres": [
+      "3",
+      "0",
+      "2"
+    ],
+    "tick": 1411200000,
+    "q": "1/2",
+    "routeStationMetres": 5,
+    "value": "9/4",
+    "valueAtThreeQuarters": "5/2",
+    "delta": "1/4"
+  }
+}
