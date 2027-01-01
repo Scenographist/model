@@ -42,6 +42,7 @@ class Cohort:
     rows: tuple[Result, ...] = field(repr=False)
     withdrawn: int
     unallocated: int
+    lease: object = field(default_factory=object, repr=False, compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,17 +94,20 @@ class StudyLedger:
         self._invalidated = False
         p = self.study.protocol
         self._require_authority()
+        protocol_digest = p.digest()
+        presentations = {
+            (binding.context.digest(), occasion): binding for block in p.blocks for arm in block.arms for occasion, binding in arm.exposures
+        }
         self._packets = {
-            (binding.context.digest(), occasion, locale): FeedbackPacket(
-                digest_of([p.digest(), binding.context.digest(), occasion, locale]),
+            (digest, occasion, locale): FeedbackPacket(
+                digest_of([protocol_digest, digest, occasion, locale]),
                 binding,
                 p.collect_until_ms,
                 p.retain_until_ms,
                 locale,
                 p.prompts,
             )
-            for assignment in study.assignments
-            for _, _, occasion, binding in _schedule(assignment)
+            for (digest, occasion), binding in presentations.items()
             for locale in p.locales
         }
         self._packet_digests = frozenset(packet.digest() for packet in self._packets.values())
@@ -237,7 +241,6 @@ class StudyLedger:
                         raise
 
     def _require_closed(self) -> None:
-        self._require_authority()
         p = self.study.protocol
         at = self._time()
         if at >= p.retain_until_ms:
@@ -245,6 +248,7 @@ class StudyLedger:
             self._invalidated = True
             self._sessions.clear()
             self._store.sweep(p.project_id)
+        self._require_authority()
         need(p.collect_until_ms <= at < p.retain_until_ms, "STUDY_COHORT", "collection must be closed and retention live")
         need(not self._invalidated, "STUDY_INVALIDATED", "the closed cohort is no longer available")
 
@@ -276,8 +280,8 @@ class StudyLedger:
             self._snapshot = snapshot
             return snapshot
 
-    def require_current(self, cohort: Cohort) -> None:
+    def require_current(self, lease: object) -> None:
         """Recheck rights and withdrawal against the same snapshot at derived report release."""
         with self._lock:
             self._require_closed()
-            need(self._snapshot is cohort, "STUDY_INVALIDATED", "the cohort is unavailable")
+            need(self._snapshot is not None and self._snapshot.lease is lease, "STUDY_INVALIDATED", "the cohort is unavailable")

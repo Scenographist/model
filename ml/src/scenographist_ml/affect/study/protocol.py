@@ -231,6 +231,8 @@ def read_protocol(raw: bytes | str, *, accepted: Mapping[str, ExposureBinding], 
     locales = tuple(sorted(token(value, LOCALE) for value in items(p["locales"], 1, 12)))
     age, ends, retain, rest = integer(p["minAge"], 18), integer(p["collectUntilMs"], 1), integer(p["retainUntilMs"], 1), integer(p["breakMs"], 1)
     need(age <= 120 and ends < retain and rest <= 15 * 60 * 1000 and len(set(locales)) == len(locales), "STUDY_DESIGN", "invalid study bounds")
+    report_cells = {(binding.context.digest(), occasion) for block in blocks for arm in block.arms for occasion, binding in arm.exposures}
+    need(len(report_cells) * len(locales) * len(prompts) <= 3072, "STUDY_LIMIT", "too many prespecified report cells")
     protocol = Protocol(
         token(p["id"]),
         instrument,

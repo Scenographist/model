@@ -139,7 +139,7 @@ def test_consent_exact_order_incomplete_and_withdrawal() -> None:
     assert ledger.snapshot() is cohort
     ledger.withdraw(first)
     with pytest.raises(Refusal, match="STUDY_INVALIDATED"):
-        ledger.require_current(cohort)
+        ledger.require_current(cohort.lease)
     with pytest.raises(Refusal, match="STUDY_INVALIDATED"):
         ledger.snapshot()
 
