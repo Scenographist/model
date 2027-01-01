@@ -16,8 +16,18 @@ export interface Links { /** The commit or scene revision that they were read fr
 /** Links in both directions. What very many point at says nothing about any of them. */
 export function linksFrom(edges: Iterable<Link>, version: string): Links {
   const by = new Map<string, Link[]>();
-  for (const e of edges) if (e.from !== e.to) for (const at of [e.from, e.to]) by.set(at, [...(by.get(at) ?? []), e]);
-  for (const l of by.values()) l.sort((a, b) => (`${a.kind}\0${a.from}\0${a.to}` < `${b.kind}\0${b.from}\0${b.to}` ? -1 : 1));
+  for (const e of edges) {
+    if (e.from === e.to) continue;
+    for (const at of [e.from, e.to]) {
+      const existing = by.get(at);
+      if (existing) existing.push(e);
+      else by.set(at, [e]);
+    }
+  }
+  for (const adjacent of by.values()) adjacent.sort((a, b) => {
+    const left = `${a.kind}\0${a.from}\0${a.to}`, right = `${b.kind}\0${b.from}\0${b.to}`;
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
   return { version, of: (id) => by.get(id) ?? [] };
 }
 
@@ -75,6 +85,7 @@ export async function chain(search: Pick<NativeRetrieval, "search" | "read" | "s
   // A text that this caller may not read counts for nothing: it leaves no gap, moves no weight and carries no path.
   const near = (id: string): { link: Link; to: string }[] => links.of(id).map((link) => ({ link, to: link.from === id ? link.to : link.from })).filter(({ to }) => search.read(to) !== null);
   for (let hop = 0; hop < limits.hops && from.length; hop++) {
+    await search.still();
     const gains = new Map<string, { score: number; link: Link; at: string }>();
     for (const id of from) {
       const own = found.get(id)!, out = near(id);
@@ -91,6 +102,6 @@ export async function chain(search: Pick<NativeRetrieval, "search" | "read" | "s
   // Everything is asked for once more when it leaves.
   await search.still();
   const hits = order().slice(0, limit).map(([id, { named, why }], i): ChainHit => ({ ...(search.read(id) ?? requireThat(false, "access-withdrawn") as never), rank: i + 1, named, why }));
-  const enough = whole.support === "sufficient" || (all.length > 1 && !cut && asked.every((a) => a.support === "sufficient"));
+  const enough = hits.length > 0 && (whole.support === "sufficient" || (all.length > 1 && !cut && asked.every((a) => a.support === "sufficient")));
   return { support: whole.barred === null && asked.every((a) => a.barred === null) && enough ? "sufficient" : "weak", barred: whole.barred ?? asked.find((a) => a.barred)?.barred ?? null, parts, hits, cut };
 }
