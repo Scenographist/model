@@ -21,6 +21,7 @@ from ..data.stream import nothing, prefetched, rows
 from ..errors import Refusal, need
 from ..runtime.tensors import deterministic
 from . import checkpoint, lifecycle
+from .attempt_budget import Attempt, reserve
 from .authority import request_json
 from .batch import NOBODY_SAID, Batch, labelled
 from .config import Recipe, read_recipe
@@ -159,32 +160,35 @@ def train(
     grant = permitted(request, verifier)
     if resume:
         permitted_pause(resume, request)
-    # The clock of this attempt starts here, before anything is read.
-    job = Job(out, recipe, request, verifier, grant, signals, reading=True)
-    with alone(out, resume), deterministic(recipe.seed):
-        if resume:
-            # Attempts after the pause count too, also those that saved nothing, and also when it goes on in another folder.
-            lines = [*lifecycle.history(out), *lifecycle.history(resume.resolve().parent)]
-            tried = max((line.used_ms for line in lines), default=0) / 1000
-            job.spent = max(float(checkpoint.read_manifest(resume)["progress"]["seconds"]), tried)
+    with reserve(grant, recipe.maxSeconds, recipe.maxSteps, signals.clock) as attempt, alone(out, resume), deterministic(recipe.seed):
+        job = Job(out, recipe, request, verifier, grant, signals, attempt=attempt)
+        job.allowed()
         try:
-            # Reading and measuring the features takes time too. An operator or the authority can stop it, and it counts
-            # against the seconds that were permitted.
+            # The authority's reservation is durable before labels, feature spools or paused tensors are opened.
             with _Data.read(root, recipe, request.manifest_sha256, job.may_read) as data:
                 model = data.model()
                 optimizer = make_optimizer(model, recipe)
                 started, progress, best = weights(model), Progress(), None
                 if resume:
+                    job.may_read()
                     progress, best = restore(resume, model, optimizer, request)
                     need(progress.step == progress.epoch * data.steps, "RESUME_REFUSED", "its steps do not fit its epochs")
-                # From here on the loop keeps the time.
-                progress.seconds, job.reading = job.used(), False
+                    need(
+                        progress.step <= attempt.previous_steps and progress.seconds <= attempt.previous_ms / 1000,
+                        "ATTEMPT_RECORD",
+                        "the checkpoint spent more than the authority recorded",
+                    )
+                progress.seconds = job.used()
                 return run_job(job, data, Start(model, optimizer, started, progress, best))
         except Refusal as refusal:
-            # `run_job` never lets these out, so nothing has begun yet and nothing was written.
             if refusal.code not in _NEVER_BEGAN:
                 raise
             return _never_began(job, resume, refusal.code)
+        finally:
+            if job.last_pause is not None:
+                where, digest = job.last_pause
+                if where.is_dir():
+                    attempt.next_parent = digest
 
 
 _NEVER_BEGAN: dict[str, tuple[Stop, lifecycle.State]] = {"CANCELLED": ("cancelled", "cancelled"), "OUT_OF_TIME": ("seconds", "timed-out")}
@@ -232,30 +236,38 @@ class Job:
     signals: Signals = field(default_factory=Signals)
     #: Folders that this job made. No other is ever removed.
     written: list[Path] = field(default_factory=list)
-    #: Whether the data is still being read before the first step. Later the loop looks at the time.
-    reading: bool = False
-    #: Seconds that this run used before this attempt.
-    spent: float = 0.0
+    attempt: Attempt | None = None
+    last_pause: tuple[Path, str] | None = None
     began: float = field(init=False)
 
     def __post_init__(self) -> None:
         self.began = self.signals.clock()
 
     def used(self) -> float:
-        return self.spent + self.signals.clock() - self.began
+        return self.attempt.used() if self.attempt else self.signals.clock() - self.began
 
     def allowed(self) -> None:
-        permitted(self.request, self.verifier)
+        found = permitted(self.request, self.verifier)
+        need(found == self.grant, "TRAINING_NOT_AUTHORIZED", "the grant changed during the attempt")
 
     def not_cancelled(self) -> None:
         self.allowed()
         need(not self.signals.cancelled(), "CANCELLED", "the run was cancelled before its result was written")
 
+    def may_publish(self) -> None:
+        self.not_cancelled()
+        need(self.used() < self.recipe.maxSeconds, "OUT_OF_TIME", "the publication exceeded the time budget")
+
     def may_read(self) -> None:
         """Before every read of the data, also when it is read ahead."""
         self.allowed()
         need(not self.signals.cancelled(), "CANCELLED", "the run was cancelled, so no more data is read")
-        need(not self.reading or self.used() < self.recipe.maxSeconds, "OUT_OF_TIME", "the permitted seconds went into reading")
+        need(self.used() < self.recipe.maxSeconds, "OUT_OF_TIME", "the permitted seconds went into reading")
+
+    def before_step(self) -> None:
+        self.not_cancelled()
+        if self.attempt:
+            self.attempt.charge_step()
 
 
 def _best_digest(out: Path) -> str | None:
@@ -304,7 +316,10 @@ def _free(out: Path, resume: Path | None) -> None:
     lines = lifecycle.history(out)
     epochs = sorted(p for p in out.glob("epoch-*"))
     if lines:
-        last = lifecycle.Record(out, lines[-1].run, _NOBODY, _NOBODY).settle(_best_digest(out))
+        previous = lines[-1]
+        if previous.state == "publishing":
+            _discard_best(out, previous.checkpoint)
+        last = lifecycle.Record(out, previous.run, _NOBODY, _NOBODY).settle()
         need(last and last.state in lifecycle.CAN_GO_ON, "RUN_ENDED", f"this run is {last.state if last else 'unknown'}")
         need(
             resume and epochs and resume.resolve() == epochs[-1].resolve(), "RUN_ENDED",
@@ -343,10 +358,8 @@ def _end(job: Job, record: lifecycle.Record, error: BaseException) -> None:
     at = (last.epoch, last.step) if last else (0, 0)
     if last and last.state == "finished":
         return
-    if last and last.state == "publishing" and _best_digest(job.out) == last.checkpoint:
-        # The result has its name already, and only writing that down failed.
-        record.settle(last.checkpoint)
-        return
+    if last and last.state == "publishing":
+        _discard_best(job.out, last.checkpoint)
     code = error.code if isinstance(error, Refusal) else type(error).__name__
     try:
         job.allowed()
@@ -359,8 +372,15 @@ def _end(job: Job, record: lifecycle.Record, error: BaseException) -> None:
         record.add("revoked", *at, reason="TRAINING_NOT_AUTHORIZED")
     elif code == "CANCELLED" or job.signals.cancelled():
         record.add("cancelled", *at, reason=code)
+    elif code == "OUT_OF_TIME":
+        record.add("timed-out", *at, reason=code)
     else:
         record.add("failed", *at, reason=code)
+
+
+def _discard_best(out: Path, expected: str | None) -> None:
+    if expected is not None and _best_digest(out) == expected:
+        shutil.rmtree(out / "best")
 
 
 _ENDS_EARLY: dict[str, lifecycle.State] = {"cancelled": "cancelled", "seconds": "timed-out", "paused": "paused"}
@@ -380,7 +400,9 @@ def _to_the_end(job: Job, record: lifecycle.Record, data: Work, start: Start) ->
         m = checkpoint.save(
             where, "paused", state, recipe, progress=at, optimizer=optimizer, current=now, before_publish=lambda _: job.allowed(), **about
         )  # fmt: skip
+        job.allowed()
         record.add("saved", at.epoch, at.step, str(m["sha256"]))
+        job.last_pause = where, str(m["sha256"])
         # Going on needs the last one only. The one before stays, in case the disk failed.
         for old in written[:-2]:
             shutil.rmtree(old)
@@ -389,7 +411,7 @@ def _to_the_end(job: Job, record: lifecycle.Record, data: Work, start: Start) ->
     outcome = fit(
         model, lambda n: data.epoch(model, n), lambda: data.validate(model), recipe, steps_per_epoch=data.steps, optimizer=optimizer,
         progress=start.progress, best_state=start.best, after_epoch=keep, cancelled=job.signals.cancelled, paused=job.signals.paused, 
-        guard=job.allowed,         clock=job.signals.clock,
+        guard=job.allowed, clock=job.used if job.attempt else job.signals.clock, before_step=job.before_step,
     )  # fmt: skip
     at = outcome.progress
     job.allowed()
@@ -405,15 +427,24 @@ def _to_the_end(job: Job, record: lifecycle.Record, data: Work, start: Start) ->
         need(checkpoint.code_digest() == request.code_sha256, "CODE_CHANGED", "the code is not the one that was permitted any more")
         record.add("publishing", at.epoch, at.step, sha256)
         # The last word, after everything that takes time.
-        job.not_cancelled()
+        job.may_publish()
 
     try:
         m = checkpoint.save(job.out / "best", "trained", outcome.state, recipe, progress=at, before_publish=decide, **about)
+        # Renaming the files stages a complete artifact. Only the terminal record makes it scoreable.
+        job.may_publish()
+        if job.attempt is not None:
+            job.attempt.finished = True
+            job.attempt.settle()
+            job.may_publish()
     except Refusal as refusal:
-        if refusal.code != "CANCELLED":
+        if refusal.code not in _NEVER_BEGAN:
             raise
-        record.add("cancelled", at.epoch, at.step)
-        return replace(outcome, stop="cancelled", state={})
+        if record.last is not None and record.last.state == "publishing":
+            _discard_best(job.out, record.last.checkpoint)
+        stop, state = _NEVER_BEGAN[refusal.code]
+        record.add(state, at.epoch, at.step)
+        return replace(outcome, stop=stop, state={})
     record.add("finished", at.epoch, at.step, str(m["sha256"]))
     return outcome
 

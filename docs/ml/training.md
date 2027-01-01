@@ -38,12 +38,12 @@ The authority signs with Ed25519, outside of this repository. The bytes are the 
 cd ml && uv run --locked sceno-ml train configs/compact-set.v1.json --data ../../scene-cue-data --revision "$(git rev-parse HEAD)" --grant ../../training-grant.json --out ../../ranker-run-1
 ```
 
-- It takes at most 2,000 steps or 5 minutes, on the CPU, without the network. Reading the data counts, so a large set needs more seconds in its recipe and its permission. So does every attempt after a pause: `run.jsonl` keeps the time used. A pause that goes on in another folder needs a permission for that name, and starts with what its first folder used. Only an attempt that is killed, or that fails while it reads, may leave its last seconds out.
+- The supplied recipe allows up to 2,000 optimizer attempts and five minutes across the logical run, on the CPU and offline. The authority's private attempt store reserves the remaining allowance before opening labels or restoring state. Clean termination and handled failures settle elapsed time, including reads, and each attempted optimizer update. A hard kill, a clock rollback or a failed settlement leaves the reservation unavailable for reuse. The authority must reconcile it independently. The output journal remains useful for diagnostics.
 - It reads one row at a time and keeps the features in an unnamed temporary file, about 1.3 KB for each list. What that costs: [streaming](streaming.md).
 - Ctrl+C cancels it at the next step, and `kill` pauses it after the epoch. The last two finished epochs stay, as `epoch-0007` and so on, and there is no `best`. `state` says how it ended, and `ranker-run-1/run.jsonl` has every step on the way.
 - A run that is out of time gives no ranker either.
 - When the permission is withdrawn, the run ends at the next step and its files are removed.
-- To go on, make a new request with `--resume-sha256` (the `sha256` in that folder's manifest), have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`. In the same output folder it has to be the last epoch. In a new one the run has a new name.
+- To go on, make a request with `--resume-sha256` for the latest checkpoint in the authority's record, have it signed, and add `--resume FOLDER --resume-sha256 DIGEST`. A different output parent can hold the same logical run and must use the same signed run name. A legacy pause without an authority reservation requires independent reconciliation.
 - At the end it prints the digest of the checkpoint in `ranker-run-1/best`.
 
 ## 5. After it
@@ -60,9 +60,9 @@ cd ml && uv run --locked sceno-ml measure ../../ranker-run-1/best CHECKPOINT_SHA
 
 ## What the owner has to add first
 
-1. A reviewed change of `REVIEWED_AUTHORITY`: the public keys, and where the epoch, the approvals and the kill switch are read.
+1. A reviewed change of `REVIEWED_AUTHORITY` supplying the public keys, epoch, approvals, kill switch and one durable private attempt store shared by every resume of a run. Verify that the store provides exclusive file locks and durable atomic replacement for all approved workers.
 2. ~~A decision that synthetic data may be used for training.~~ The owner decided on 28 December 2026 that it may. This covers the made-up scenes and cues of this repository and nothing else. The samples themselves still say `not-granted`, and stay so: a permission is in a grant, for one run. **It starts nothing: 1 is still open, and so is a signed grant.**
 
 ## Going back
 
-Delete the output folder. Nothing else changes, and no checkpoint is loaded anywhere by default.
+Keep the authority disabled during rollback. Preserve the authoritative attempt record and its lock when cleaning output folders. Deleting either is an authority operation because it can erase the record of spent work. A resumed run needs the same independent review and reconciliation before a legacy runtime can use its checkpoint.

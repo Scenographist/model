@@ -77,6 +77,7 @@ def fit(
     paused: Callable[[], bool] = lambda: False,
     guard: Callable[[], None] = lambda: None,
     clock: Callable[[], float] = time.monotonic,
+    before_step: Callable[[], None] = lambda: None,
 ) -> Outcome:
     """`batches(epoch)` gives losses to minimise. Ends at the first limit reached and returns the best state seen.
 
@@ -111,6 +112,7 @@ def fit(
                 for group in optimizer.param_groups:
                     group["lr"] = recipe.learningRate * rate(at.step, recipe, total)
                 guard()
+                before_step()
                 optimizer.step()
                 at.step += 1
                 losses.append(float(loss.detach()))
@@ -120,9 +122,14 @@ def fit(
                 with torch.no_grad():
                     score = validate()
         except Refusal as refusal:
-            if refusal.code != "CANCELLED":
+            if refusal.code == "CANCELLED":
+                halted = "cancelled"
+            elif refusal.code == "OUT_OF_TIME":
+                halted = "seconds"
+            elif refusal.code == "ATTEMPT_STEPS":
+                halted = "steps"
+            else:
                 raise
-            halted = "cancelled"
         if halted:
             # Part of an epoch was never validated, so it can't become the best state.
             stop = halted

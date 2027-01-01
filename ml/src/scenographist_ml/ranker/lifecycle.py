@@ -98,14 +98,11 @@ class Record:
         self.count, self.length, self.previous = self.count + 1, self.length + len(raw) + 1, sha256_hex(raw)
         self.last = Line(state, self.run, epoch, step, checkpoint, reason, used)
 
-    def settle(self, best: str | None) -> Line | None:
-        """What a killed run left open. A result that got its name was permitted right before, so it counts."""
+    def settle(self) -> Line | None:
+        """A missing terminal decision cannot be supplied by the presence of files."""
         last = self.last
         if last is not None and last.state not in ENDS:
-            if last.state == "publishing" and best is not None and best == last.checkpoint:
-                self.add("finished", last.epoch, last.step, best, "SETTLED")
-            else:
-                self.add("failed", last.epoch, last.step, last.checkpoint, "INTERRUPTED")
+            self.add("failed", last.epoch, last.step, last.checkpoint, "INTERRUPTED")
         return self.last
 
 
@@ -118,8 +115,8 @@ def refuse_unfinished(directory: Path, sha256: str) -> None:
     """A checkpoint beside a record counts only if the record says that the run finished with exactly it."""
     beside = directory.resolve().parent
     lines = history(beside)
-    if (beside / NAME).exists():
+    if directory.resolve().name == "best" or (beside / NAME).exists():
         need(lines, "NOT_FINISHED", "its run has an empty record")
         last = lines[-1]
-        if last.state not in ("publishing", "finished") or last.checkpoint != sha256:
+        if last.state != "finished" or last.checkpoint != sha256:
             raise Refusal("NOT_FINISHED", f"its run is {last.state}")

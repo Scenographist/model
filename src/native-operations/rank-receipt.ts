@@ -27,7 +27,7 @@ export interface RankReceipt {
   readonly mode: 'deterministic' | 'shadow'; readonly evidence: 'computed' | 'fixture' | 'model'; readonly scorer: { readonly id: string; readonly learned: boolean };
   readonly scene: { readonly id: string; readonly baseRevision: number; readonly sha256: string }; readonly candidates: { readonly count: number; readonly sha256: string };
   readonly responseSha256: string; readonly runtime: { readonly name: string; readonly version: string }; readonly source: { readonly sha256: string; readonly revision: string | null };
-  readonly model: { readonly id: string; readonly checkpointSha256: string } | null;
+  readonly model: { readonly id: string; readonly architecture: string; readonly checkpointSha256: string } | null;
 }
 export interface RankedSample { readonly candidates: readonly unknown[]; readonly sceneRevision: { readonly sceneId: string; readonly revision: number; readonly sha256: string } }
 
@@ -39,6 +39,8 @@ export function readRankReceipt(value: unknown, mode: RankReceipt['mode'], sampl
   if (r.scene.id !== at.sceneId || r.scene.baseRevision !== at.revision || r.scene.sha256 !== at.sha256) throw new Error('a receipt about another scene');
   if (r.candidates.count !== sample.candidates.length || r.candidates.sha256 !== digestJson(sample.candidates)) throw new Error('a receipt about other edits');
   if (r.evidence !== evidence.kind || r.runtime.name !== evidence.runtime.name || r.runtime.version !== evidence.runtime.version || r.source.sha256 !== evidence.build) throw new Error('a receipt of another process');
-  if (r.model && r.model.id !== r.scorer.id) throw new Error('a receipt that names two scorers');
+  if (r.model && (r.model.id !== r.scorer.id || r.model.id !== `${r.model.architecture}:${r.model.checkpointSha256.slice(0, 12)}`)) {
+    throw new Error('a receipt that does not name its checkpoint scorer');
+  }
   return r;
 }

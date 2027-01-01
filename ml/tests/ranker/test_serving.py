@@ -325,3 +325,37 @@ def test_the_fixture_is_arithmetic(made: tuple[Path, str]) -> None:
     state = load_ranker(*made)[0].state_dict()
     assert int(torch.count_nonzero(state["score.weight"])) == 1 and float(state["score.bias"].abs().sum()) == 0
     assert ShadowAuthority(Issuer().authority).fixture is True
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "weights.safetensors", "calibration.json"])
+def test_warm_lease_ends_when_an_artifact_disappears(made: tuple[Path, str], tmp_path: Path, name: str) -> None:
+    issuer = Issuer()
+    folder = tmp_path / "copy"
+    shutil.copytree(made[0], folder)
+    r = issuer.ranker(folder, issuer.permit(*made))
+    assert ask(r).learned.ranked and r.warm
+    (folder / name).unlink()
+    refused("ARTIFACT_MISMATCH", r)
+
+
+def test_an_artifact_changed_after_the_score_cannot_leave_the_worker(
+    made: tuple[Path, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    issuer = Issuer()
+    folder = tmp_path / "copy"
+    shutil.copytree(made[0], folder)
+    r = issuer.ranker(folder, issuer.permit(*made))
+    assert ask(r).learned.ranked
+    assert r._warm is not None
+    original = r._warm.scorer.model.forward
+
+    def change(*args: Any, **kwargs: Any) -> Any:
+        found = original(*args, **kwargs)
+        path = folder / "calibration.json"
+        path.write_bytes(path.read_bytes() + b"\n")
+        return found
+
+    monkeypatch.setattr(r._warm.scorer.model, "forward", change)
+    refused("ARTIFACT_MISMATCH", r)

@@ -268,14 +268,16 @@ def test_the_margin_needs_enough_evidence() -> None:
         choose_margin([(math.nan, True)], 0.8)
 
 
-def grants(times: int) -> Any:
+def grants(times: int, owner: Path) -> Any:
+    root = owner / "authority"
+    root.mkdir(mode=0o700, exist_ok=True)
     """A made-up authority for tests of the guards. It says yes so many times and then no."""
     left = iter([True] * times)
 
     def verify(request: Request) -> Grant:
         if not next(left, False):
             raise Refusal("TRAINING_NOT_AUTHORIZED", "withdrawn")
-        return Grant("made-up-for-a-test", request)
+        return Grant("made-up-for-a-test", request, root)
 
     return verify
 
@@ -284,17 +286,20 @@ def grants(times: int) -> Any:
 def reading(data: Path, tmp_path_factory: pytest.TempPathFactory) -> int:
     """How often a run asks until its data is read and measured."""
     asked: list[Request] = []
+    owner = tmp_path_factory.mktemp("count")
+    root = owner / "authority"
+    root.mkdir(mode=0o700)
 
     def yes(request: Request) -> Grant:
         asked.append(request)
-        return Grant("made-up-for-a-test", request)
+        return Grant("made-up-for-a-test", request, root)
 
     def begun(*_: object, **__: object) -> Any:
         raise Refusal("BEGUN", "far enough")
 
     with pytest.MonkeyPatch.context() as patch, refused("BEGUN"):
         patch.setattr(training, "fit", begun)
-        training.train(data, tmp_path_factory.mktemp("count") / "out", recipe(), CODE, verifier=yes)
+        training.train(data, owner / "out", recipe(), CODE, verifier=yes)
     # The last one was asked when the run wrote down its end.
     return len(asked) - 1
 
@@ -325,7 +330,7 @@ def ends(out: Path) -> list[str]:
 
 def test_a_run_without_a_finished_epoch_leaves_no_model(data: Path, tmp_path: Path) -> None:
     """The real loop, cancelled before its first step."""
-    out = training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999), signals=STOP)
+    out = training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999, tmp_path), signals=STOP)
     assert out.state == {} and ends(tmp_path / "out") == ["running", "cancelled"] and not folders(tmp_path / "out")
     r = recipe()
     with refused("CHECKPOINT_REFUSED"):
@@ -339,13 +344,13 @@ def test_a_withdrawn_permission_takes_the_weights_with_it(
     """Once before the first epoch is written, and once after it."""
     monkeypatch.setattr(training, "fit", pretend(1))
     with refused("TRAINING_NOT_AUTHORIZED"):
-        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(reading + times - 1))
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(reading + times - 1, tmp_path))
     assert not folders(tmp_path / "out") and ends(tmp_path / "out")[-1] == "revoked"
 
 
 def test_a_cancelled_run_gives_no_ranker(reading: int, data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(training, "fit", pretend(1, stop="cancelled"))
-    out = training.train(data, tmp_path / "a", recipe(), CODE, verifier=grants(999))
+    out = training.train(data, tmp_path / "a", recipe(), CODE, verifier=grants(999, tmp_path))
     # It can go on from its last epoch. Nothing that could score exists, also not in the answer.
     assert (out.stop, out.state, folders(tmp_path / "a")) == ("cancelled", {}, ["epoch-0001"])
     # The same when it is cancelled after the last step, while the result is being written.
@@ -358,12 +363,12 @@ def test_a_cancelled_run_gives_no_ranker(reading: int, data: Path, tmp_path: Pat
 
     monkeypatch.setattr(training, "fit", then_stopped)
     late = training.Signals(cancelled=lambda: bool(done))
-    out = training.train(data, tmp_path / "b", recipe(), CODE, verifier=grants(999), signals=late)
+    out = training.train(data, tmp_path / "b", recipe(), CODE, verifier=grants(999, tmp_path), signals=late)
     assert (out.stop, out.state, folders(tmp_path / "b")) == ("cancelled", {}, ["epoch-0001"])
     # A withdrawal comes first: then the epochs go too.
     monkeypatch.setattr(training, "fit", pretend(1, stop="cancelled"))
     with refused("TRAINING_NOT_AUTHORIZED"):
-        training.train(data, tmp_path / "c", recipe(), CODE, verifier=grants(reading + 1))
+        training.train(data, tmp_path / "c", recipe(), CODE, verifier=grants(reading + 1, tmp_path))
     assert not folders(tmp_path / "c")
 
 
@@ -407,7 +412,7 @@ def test_two_writers(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     out = tmp_path / "out"
     monkeypatch.setattr(training, "fit", pretend(1))
     with training.alone(out), refused("RUN_BUSY"):
-        training.train(data, out, recipe(), CODE, verifier=grants(999))
+        training.train(data, out, recipe(), CODE, verifier=grants(999, tmp_path))
 
 
 def test_what_a_killed_run_left_half_written(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -415,12 +420,12 @@ def test_what_a_killed_run_left_half_written(data: Path, tmp_path: Path, monkeyp
     for name in (".staging-1", "somebody-elses"):
         (out / name).mkdir(parents=True)
     monkeypatch.setattr(training, "fit", pretend(1))
-    training.train(data, out, recipe(), CODE, verifier=grants(999))
+    training.train(data, out, recipe(), CODE, verifier=grants(999, tmp_path))
     assert folders(out) == ["best", "epoch-0001", "somebody-elses"]
     # A second run does not touch the finished one.
     done = read_checkpoint(out / "best")
     with refused("RUN_ENDED"):
-        training.train(data, out, recipe(), CODE, verifier=grants(999))
+        training.train(data, out, recipe(), CODE, verifier=grants(999, tmp_path))
     assert read_checkpoint(out / "best") == done and folders(out) == ["best", "epoch-0001", "somebody-elses"]
 
 
@@ -432,7 +437,7 @@ def test_only_the_last_two_epochs_stay(data: Path, tmp_path: Path, monkeypatch: 
         return Outcome("epochs", at, (), state)
 
     monkeypatch.setattr(training, "fit", fit)
-    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999))
+    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999, tmp_path))
     assert folders(tmp_path / "out") == ["best", "epoch-0004", "epoch-0005"]
 
 
@@ -490,7 +495,7 @@ def test_the_scale_knows_the_training_split_only(data: Path) -> None:
 
 def test_a_paused_run_can_go_on_and_cannot_score(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(training, "fit", pretend(1))
-    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999))
+    training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999, tmp_path))
     paused = tmp_path / "out" / "epoch-0001"
     m = read_checkpoint(paused)
     assert m["kind"] == "paused" and m["codeSha256"] == code_digest()
@@ -537,20 +542,22 @@ def test_random_numbers_cannot_enter_through_a_paused_run(data: Path, tmp_path: 
         with refused(code):
             training.train(data, tmp_path / "out", r, CODE, verifier=only_new_runs, resume=tmp_path / "claims", resume_sha256=named)
     assert seen == [own]
-    # Even with a permission for it, its count of steps gives it away.
-    with refused("RESUME_REFUSED"):
-        training.train(data, tmp_path / "out", r, CODE, verifier=grants(999), resume=tmp_path / "claims", resume_sha256=own)
+    # A caller-supplied checkpoint cannot stand in for the authority's original reservation.
+    with refused("ATTEMPT_RECORD"):
+        training.train(data, tmp_path / "out", r, CODE, verifier=grants(999, tmp_path), resume=tmp_path / "claims", resume_sha256=own)
     assert not (tmp_path / "out").exists()
 
 
 def test_weights_that_never_moved_are_not_trained(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(training, "fit", pretend(1, 0.0))
     with refused("NOTHING_LEARNED"):
-        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999))
+        training.train(data, tmp_path / "out", recipe(), CODE, verifier=grants(999, tmp_path))
     assert not (tmp_path / "out" / "best").exists()
 
 
 def test_data_exchanged_after_the_permission(data: Path, tmp_path: Path) -> None:
+    root = tmp_path / "authority"
+    root.mkdir(mode=0o700)
     here = tmp_path / "set"
     shutil.copytree(data, here)
 
@@ -559,12 +566,12 @@ def test_data_exchanged_after_the_permission(data: Path, tmp_path: Path) -> None
         labels = {s.id: label(s) for s in samples}
         shutil.rmtree(here)
         write_dataset(here, samples, labels, build_manifest(samples, labels, "another"))
-        return Grant("made-up-for-a-test", request)
+        return Grant("made-up-for-a-test", request, root)
 
     with refused("DATASET_CHANGED"):
         training.train(here, tmp_path / "out", recipe(), CODE, verifier=swap)
     with refused("CONFIG_REFUSED"):
-        training.train(data, tmp_path / "out", recipe(), "main", verifier=grants(999))
+        training.train(data, tmp_path / "out", recipe(), "main", verifier=grants(999, tmp_path))
 
 
 def test_a_scorer_sees_what_training_saw() -> None:
@@ -576,3 +583,18 @@ def test_a_scorer_sees_what_training_saw() -> None:
         seen = {c.id: float(scores[i]) for i, c in enumerate(s.task.candidates) if batch.mask[0, i]}
         shown = {x.candidate.id: x.score for x in plan(s.task, revision_of(s.task), scorer, "random").ranked}
         assert shown == pytest.approx(seen, abs=1e-6)
+
+
+def test_publication_never_replaces_a_concurrently_reserved_empty_directory(tmp_path: Path) -> None:
+    target = tmp_path / "reservation"
+    expected_inode = None
+
+    def reserve_destination(_: str) -> None:
+        nonlocal expected_inode
+        target.mkdir()
+        expected_inode = target.stat().st_ino
+
+    with refused("ARTIFACT_EXISTS"):
+        start(target, before_publish=reserve_destination)
+    assert target.stat().st_ino == expected_inode and not list(target.iterdir())
+    assert sorted(tmp_path.iterdir()) == [target]

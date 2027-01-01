@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
-from ..canonical import Json, canonical, digest_of, parse_json
+from ..canonical import Json, canonical, digest_of, parse_json, sha256_hex
 from ..data.candidates import Candidate
 from ..data.schema import Task, judge, open_questions, read_sample
 from ..errors import Refusal, need
@@ -78,6 +78,7 @@ class _Open:
     facts: Mapping[str, Json]
     #: The numbers in memory. Checked again before each score, because a file that was right says nothing about them later.
     state_sha256: str
+    file_sha256: tuple[str, ...]
     margin: float
 
 
@@ -95,9 +96,7 @@ class Shadow:
         mine, theirs = [r.candidate.id for r in self.learned.ranked], [r.candidate.id for r in self.baseline.ranked]
         return {
             "receipt": dict(self.receipt), "servesCaller": False,
-            "learned": {"decision": "abstain" if self.learned.reason else "rank", "reason": self.learned.reason,
-                        "ranked": [{"id": r.candidate.id, "score": r.score, "hardChecks": "passed"} for r in self.learned.ranked],
-                        "refused": [i for i, _ in self.learned.refused], "unanswered": [i for i, _ in self.learned.questions]},
+            "learned": self.learned.to_json(),
             "baseline": {"scorer": self.baseline.scorer, "responseSha256": self.baseline.digest(), "order": list(theirs)},
             "agreement": {"sameFirst": mine[0] == theirs[0] if mine and theirs else None, "sameOrder": mine == theirs if mine else None},
             "timing": {"loadMs": self.load_ms, "scoreMs": self.score_ms},
@@ -122,6 +121,23 @@ def facts_of(directory: Path, checkpoint_sha256: str) -> tuple["LearnedScorer", 
         "dataManifestSha256": m["dataManifestSha256"], "trainingGrant": m["grant"], "trainedRevision": m["codeRevision"],
         "trainedSourceSha256": m["codeSha256"], "calibrationSha256": calibration["sha256"],
     }, calibration["margin"]  # fmt: skip
+
+
+def _artifact_files(directory: Path) -> tuple[str, ...]:
+    """Identity of the local files, checked with bounded reads that refuse file links."""
+    from ..runtime.artifacts import MAX_ARTIFACT_BYTES, read_file  # noqa: PLC0415 - only a permission needs PyTorch
+
+    try:
+        return tuple(
+            sha256_hex(read_file(directory, name, limit))
+            for name, limit in (
+                ("manifest.json", 1024 * 1024),
+                ("weights.safetensors", MAX_ARTIFACT_BYTES),
+                ("calibration.json", 64 * 1024),
+            )
+        )
+    except Refusal as error:
+        raise Refusal("ARTIFACT_MISMATCH", "the checkpoint or calibration is missing or unreadable") from error
 
 
 def draft(directory: Path, checkpoint_sha256: str, scope: Scope, revision: str) -> dict[str, Json]:
@@ -214,12 +230,16 @@ class ShadowRanker:
             raise _no("a grant that names no checkpoint")
         if directory is None:
             raise Refusal("CHECKPOINT_INCOMPLETE", "no checkpoint was given")
+        # A warm scorer still depends on the run and its original files.
+        refuse_unfinished(directory, str(artifact["checkpointSha256"]))
+        files = _artifact_files(directory)
         if self._warm is None:
             scorer, facts, margin = facts_of(directory, artifact["checkpointSha256"])
-            need(margin is not None, "NOT_CALIBRATED", "validation found no margin at which these weights may answer")
-            self._warm = _Open(scorer, facts, state_digest(scorer.model.state_dict()), float(margin or 0))
-        # The run can be withdrawn, and the numbers in memory changed, long after they were read.
-        refuse_unfinished(directory, str(artifact["checkpointSha256"]))
+            if margin is None:
+                raise Refusal("NOT_CALIBRATED", "validation found no margin at which these weights may answer")
+            need(_artifact_files(directory) == files, "ARTIFACT_MISMATCH", "the checkpoint changed during load")
+            self._warm = _Open(scorer, facts, state_digest(scorer.model.state_dict()), files, margin)
+        need(self._warm.file_sha256 == files, "ARTIFACT_MISMATCH", "the checkpoint or calibration changed on disk")
         need(dict(self._warm.facts) == dict(artifact), "ARTIFACT_MISMATCH", "weights, scale, features or lineage are not those of the grant")
         need(state_digest(self._warm.scorer.model.state_dict()) == self._warm.state_sha256, "ARTIFACT_MISMATCH", "the numbers in memory were changed")
         return self._warm
@@ -252,7 +272,7 @@ class ShadowRanker:
         def watched(score: Scorer, *, learned: bool) -> Scorer:
             def run(t: Task, candidates: Sequence[Candidate]) -> Sequence[float]:
                 if learned:
-                    need(allowed() == grant, _DENIED, "the grant changed")
+                    need(allowed() == grant and self._open(grant) is about, _DENIED, "the grant or the weights changed")
                 seen.append(digest_of([c.to_json() for c in candidates]))
                 return score(t, candidates)
 
