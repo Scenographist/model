@@ -9,11 +9,11 @@ import { Lineage } from '../../../src/research/lineage.ts';
 import { Chain, ledgerOptions, needsAll, peak, programs, Rights, source } from './support.ts';
 
 for (const [files, each] of [[2, 5], [20, 50]] as const) test(`a withdrawal among ${files * each} records`, needsAll, async (t) => {
-  const p = await programs(), scratch = mkdtempSync(join(tmpdir(), 'sceno-size-')), path = join(scratch, 'journal');
+  const p = await programs(), scratch = mkdtempSync(join(tmpdir(), 'sceno-size-')), path = join(mkdtempSync(join(scratch, 'journal-')), 'lineage');
   try {
     const sources = source(files, each), rights = new Rights('project-1', sources);
     let chain!: Chain;
-    const options = ledgerOptions([rights], (f) => chain.forget(f)), lineage = Lineage.open(path, options);
+    const options = { ...ledgerOptions([rights], (f) => chain.forget(f)), checkpoint: join(scratch, 'checkpoint') }, lineage = Lineage.open(path, options);
     chain = new Chain(p, rights, sources, lineage);
     const began = performance.now(), first = await chain.run(), ran = performance.now() - began;
     assert.equal(first.refused, null);

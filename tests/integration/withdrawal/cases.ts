@@ -1,6 +1,6 @@
 /** Shared by whole.test.ts and restart.test.ts. Every case of contracts/research/withdrawal-cases.v1.json, through the compiled index, the compiled search and the Python worker (#293). */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, type TestContext } from 'node:test';
@@ -34,15 +34,17 @@ export const every = async (t: TestContext, way: string): Promise<void> => {
     for (const [n, barrier] of BARRIERS.entries()) await t.test(barrier, async () => {
       const project = `${way}-${barrier}`, control = await neverSeen(apart, project, way === 'epoch' ? 5 : 4);
       assert.equal(control.refused, null);
-      const rights = new Rights(project, sources), other = new Rights(`${project}-other`, sources), path = join(scratch, `j${journals++}`), roll = dice(n);
+      const rights = new Rights(project, sources), other = new Rights(`${project}-other`, sources), dir = mkdtempSync(join(scratch, 'journal-'));
+      const path = join(dir, 'lineage'), checkpoint = join(scratch, `mark${journals++}`), roll = dice(n);
       let chain!: Chain, second!: Chain, plan: 'announced' | 'evicted' | 'worker' | null = null, next: ReturnType<typeof programs> | null = null;
       const evict = async (f: Parameters<Chain['forget']>[0]) => { if (plan === 'worker') throw new Error('interrupted'); await Promise.all([chain.forget(f), second.forget(f)]); };
-      const options = ledgerOptions([rights, other], evict, (step) => { if (step === plan) throw new Error('interrupted'); });
+      const options = { ...ledgerOptions([rights, other], evict, (step) => { if (step === plan) throw new Error('interrupted'); }), checkpoint };
       let lineage = Lineage.open(path, options);
       chain = new Chain(p, rights, sources, lineage); second = new Chain(p, other, sources, lineage);
       // The other project holds the same bytes, with the same digests.
       assert.equal((await second.run()).refused, null);
       const theirs = [...second.made];
+      const backup = barrier === 'note' && way === 'restart' ? readFileSync(path) : null;
       let evicted: Promise<void> | null = null, ended: Promise<void> | null = null, given: string[] = [];
       const old = p, got = await chain.run((b) => {
         if (b !== barrier) return;
@@ -100,6 +102,11 @@ export const every = async (t: TestContext, way: string): Promise<void> => {
       // The other project loses nothing. A new epoch ends all but what was noted.
       assert.deepEqual(theirs.filter((o) => second.live(o) !== (way !== 'epoch' || o.stage === 'memory')), [], 'the other project');
       lineage.close();
+      if (backup) {
+        rights.forgetful(ONE.digest);
+        writeFileSync(path, backup);
+        assert.throws(() => Lineage.open(path, options), { code: 'lineage-checkpoint-mismatch' });
+      }
     });
   } finally { await Promise.all([p.close(), apart.close()]); }
 };
