@@ -49,6 +49,9 @@ class Reference:
     duration_ms: int | None = None
     loop: bool | None = None
     attribution: tuple[str, ...] = ()
+    derivative_uses: frozenset[str] = frozenset()
+    texture_maps: frozenset[str] = frozenset()
+    viewpoint: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +62,8 @@ class Request:
     dimensions_mm: Dimensions | None = None
     duration_ms: int | None = None
     loop: bool | None = None
+    texture_maps: frozenset[str] = frozenset()
+    viewpoint: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +83,8 @@ def _fits(ref: Reference, question: Request) -> bool:
         and (question.material is None or (ref.material or "").casefold() == question.material.casefold())
         and (question.duration_ms is None or ref.duration_ms == question.duration_ms)
         and (question.loop is None or ref.loop is question.loop)
+        and question.texture_maps <= ref.texture_maps
+        and (question.viewpoint is None or ref.viewpoint == question.viewpoint)
     )
 
 
@@ -120,3 +127,44 @@ def prepare_template(
             if ref.asset == selected and _fits(ref, question) and _cleared(ref, scope, decide):
                 return ref
     return Placeholder(question.dimensions_mm)
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedReference:
+    """Evidence for a single request. Consumers must resolve again before a new handoff."""
+
+    asset: AssetVersion
+    modality: Modality
+    attribution: tuple[str, ...]
+    action: AssetAction
+    purpose: str
+    derivative_use: str | None
+
+
+def resolve_reference(
+    catalogue: Iterable[Reference],
+    scope: Scope,
+    question: Request,
+    selected: AssetVersion,
+    decide: Decide,
+    *,
+    derivative_use: str | None = None,
+) -> ReleasedReference | Placeholder:
+    """Release attributed evidence for the exact revision and current purpose."""
+    missing = Placeholder(question.dimensions_mm)
+    if selected.project != scope.project or (scope.action == "derive" and not derivative_use):
+        return missing
+    matches = {
+        ref for ref in catalogue
+        if ref.asset == selected and _fits(ref, question) and _cleared(ref, scope, decide)
+    }
+    if len(matches) != 1:
+        return missing
+    (ref,) = matches
+    if not ref.attribution or any(not credit.strip() for credit in ref.attribution):
+        return missing
+    if derivative_use is not None and derivative_use not in ref.derivative_uses:
+        return missing
+    if not _cleared(ref, scope, decide):
+        return missing
+    return ReleasedReference(ref.asset, ref.modality, ref.attribution, scope.action, scope.purpose, derivative_use)

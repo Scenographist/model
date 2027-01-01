@@ -22,3 +22,18 @@ Python allocation for the run. Actual embeddings, product
 wiring and rights-cleared original media are pending. The caller must enforce
 current product rights when displaying or applying the result. Revert this
 module and its tests to roll back the development slice.
+
+## Reference handoff
+
+The Python `resolve_reference` entry point binds a selected immutable asset
+revision to a current purpose and action, including its source rights. A
+consumer supplies the catalogue projection and current rights decision. A
+derivation also names its specific use, such as `material-substitution`. The
+descriptor must allow that use as well. A match releases attribution, the
+selected revision, and the requested use. The full lineage remains internal.
+No match, withdrawn rights, an ambiguous descriptor, or missing attribution
+returns the same dimensional placeholder.
+
+Consumers resolve again when assembling a new preview or export and must
+obtain the original through the product media policy. The result is a
+point-in-time receipt and grants no future use.
