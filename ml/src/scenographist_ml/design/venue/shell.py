@@ -204,10 +204,9 @@ def _closed(outline: Outline, *, convex: bool = False) -> bool:
 
 
 def _metres(p: Flat, step: Rigid) -> tuple[Flat, float, float]:
-    site = step.forward(Point(step.source, p))
+    site, residual = step.forward_with_residual(Point(step.source, p))
     x, z = site.at
     need(max(abs(x), abs(z)) <= FARTHEST, "PLAN_RANGE", "site coordinates exceed the proposal range")
-    residual = math.dist(p, step.back(site).at) * step.scale
     return (x, z), site.error, residual
 
 

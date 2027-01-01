@@ -196,11 +196,25 @@ class Rigid:
             at = [v + above * n for v, n in zip(at, self.normal, strict=True)]
         return arrive(p, self, self.target, at, error=p.error * self.scale + self.off(p.at), lost=lost)
 
+    def _source_coordinates(self, offset: Sequence[float]) -> Place:
+        return tuple(math.sumprod(axis, offset) / self.scale for axis in self.axes)
+
+    def forward_with_residual(self, p: Point) -> tuple[Point, float]:
+        """Project a point and measure numeric round-trip error in target units.
+
+        Only the forward projection is returned. Its uncertainty remains intact.
+        The inverse calculation measures arithmetic error on the same transform.
+        """
+        result = self.forward(p)
+        offset = tuple(v - o for v, o in zip(result.at, self.origin, strict=True))
+        residual = math.dist(p.at, self._source_coordinates(offset)) * self.scale
+        return result, residual
+
     def back(self, p: Point) -> Point:
         need(p.frame == self.target and len(p.at) == len(self.origin), "WRONG_FRAME", f"{self.id} turns back points of {self.target}")
         need(math.isfinite(p.error) and p.error >= 0, "NUMBER_REFUSED", "invalid position uncertainty")
         d = [v - o for v, o in zip(p.at, self.origin, strict=True)]
-        at = [math.sumprod(a, d) / self.scale for a in self.axes]
+        at = self._source_coordinates(d)
         lost = dict(p.lost)
         if self.flat:
             above = math.sumprod(self.normal, d)
