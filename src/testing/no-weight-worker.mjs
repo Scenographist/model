@@ -11,7 +11,6 @@ const words = (t) => t.split(/\s+/).filter(Boolean).length;
 const started = Date.now();
 const hoard = [];
 let active = 0;
-const eat = () => { for (;;) hoard.push(Buffer.alloc(16 * 1024 * 1024, 1)); };
 
 if (mode === 'exit') process.exit(3);
 if (mode === 'large') for (let i = 0; i < 64; i++) hoard.push(Buffer.alloc(16 * 1024 * 1024, 1));
@@ -37,9 +36,13 @@ else createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const answer = body.outputSchema ? '{"answer":"synthetic"}' : createHash('sha256').update(`${body.seed}:${body.prompt}`).digest('hex').slice(0, 16);
       if (mode === 'log') for (let i = 0; i < 2000; i++) await new Promise((r) => process.stderr.write(`${body.prompt} `.repeat(64), r));
-      if (mode === 'oom') { await send({ type: 'text', text: 'a' }); eat(); }
       if (mode === 'crash') { await send({ type: 'text', text: 'a' }); process.exit(1); }
-      if (mode === 'stall') { await send({ type: 'text', text: 'a' }); while (!gone) await new Promise((r) => setTimeout(r, 10)); return; }
+      if (mode === 'stall' || mode === 'oom') {
+        await send({ type: 'text', text: 'a' });
+        if (mode === 'oom') hoard[0] ??= Buffer.alloc(160 * 1024 * 1024, 1);
+        while (!gone) await new Promise((r) => setTimeout(r, 10));
+        return;
+      }
       if (mode === 'deaf') { await send({ type: 'text', text: 'a' }); for (;;); }
       if (mode === 'flood') while (!gone) await send({ type: 'text', text: 'x'.repeat(1024) });
       if (mode === 'malformed') { res.write('data: {"id":1,\n\n'); return res.end(); }
