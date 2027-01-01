@@ -1,0 +1,23 @@
+{
+  "schema": "scenographist-model.affect-pilot-brief/v1",
+  "title": "Rain Cabinet",
+  "brief": "Begin quietly in the seed room. At the threshold reveal the rain prism with a timed wash and a low air sound. Preserve the reveal with a visible description on the low-stimulation route. Move the prism half a metre along the plan axis and reopen the saved take.",
+  "license": "original-synthetic-fixture",
+  "rights": "Software rehearsal only. No human observations, external media, or registered Product publishing rights.",
+  "reveals": {
+    "standard": "Wonder",
+    "low-stimulation": "Calm",
+    "lightProductTick48": 288000,
+    "audioProductTick48": 288000,
+    "text": "The prism wash reveals three overlapping bands on the far wall."
+  },
+  "oracle": {
+    "roomNames": ["Seed room", "Prism room"],
+    "revealStationsM": [9, 9],
+    "revealPlanM": [[2, -1], [2, 3]],
+    "prismCentreXMetres": [5, 5.5],
+    "planScale": 50,
+    "sheetDisplacementMm": 10,
+    "normalizedRevealTick": 4233600000
+  }
+}
