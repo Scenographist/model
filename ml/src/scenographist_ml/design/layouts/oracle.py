@@ -150,8 +150,8 @@ def inspect(programme: Programme, positions: Mapping[str, Point]) -> tuple[tuple
         if not clear:
             definite = _PROOFS | {"route-bounds", "route-obstruction"}
             undecided = any(all(w.rule not in definite for w in routes[id_]) for id_ in choice.routes)
-            rule = "route-choice-undecided" if undecided else "route-choice-blocked"
-            failures.append(Witness(rule, (choice.id, *choice.routes)))
+            choice_rule = "route-choice-undecided" if undecided else "route-choice-blocked"
+            failures.append(Witness(choice_rule, (choice.id, *choice.routes)))
             failures.extend(w for id_ in choice.routes for w in routes[id_])
         available.append(clear)
     for view in programme.views:
