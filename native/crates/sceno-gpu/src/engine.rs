@@ -335,16 +335,24 @@ impl Engine {
 
     /// Runs a job to its end and returns the whole output, or refuses. Never part of an output.
     pub fn run(&self, job: &Job, cancel: &Cancel) -> Result<(Vec<u8>, Timing), Refusal> {
-        let start = Instant::now();
-        let Some(until) = start.checked_add(job.deadline) else {
+        let Some(until) = Instant::now().checked_add(job.deadline) else {
             return Err(Refusal::BadInput("a deadline past the end of the clock".into()));
         };
+        self.run_before(job, cancel, until)
+    }
+
+    /// The caller can give the device the same deadline as its host-side work.
+    pub(crate) fn run_before(&self, job: &Job, cancel: &Cancel, until: Instant) -> Result<(Vec<u8>, Timing), Refusal> {
+        let start = Instant::now();
         if let Some(why) = self.lost() {
             return Err(Refusal::Lost(why));
         }
         self.check(job)?;
         if cancel.is_cancelled() {
             return Err(Refusal::Cancelled);
+        }
+        if Instant::now() >= until {
+            return Err(Refusal::TimedOut("the deadline passed before submitting the job".into()));
         }
 
         let (layout, pipeline) = self.pipeline(job)?;
@@ -436,7 +444,16 @@ impl Engine {
             .try_reserve_exact(mapped.len())
             .map_err(|_| Refusal::OutOfMemory("this process could not get the memory for the output".into()))?;
         bytes.extend_from_slice(&mapped);
+        if let Some(why) = self.lost() {
+            return Err(Refusal::Lost(why));
+        }
+        if cancel.is_cancelled() {
+            return Err(Refusal::Cancelled);
+        }
         let end = Instant::now();
+        if end >= until {
+            return Err(Refusal::TimedOut("the device result was not ready before the deadline".into()));
+        }
         Ok((
             bytes,
             Timing {
