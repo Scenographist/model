@@ -1,0 +1,427 @@
+{
+  "museum-cabinet": {
+    "schema": "scenographist-model.experience-template/v1",
+    "id": "museum-cabinet",
+    "version": 1,
+    "discipline": "museum",
+    "minRoomMm": [
+      8400,
+      3000,
+      6800
+    ],
+    "passageMm": 1500,
+    "headroomMm": 2200,
+    "anchors": {
+      "entry": [
+        -7000,
+        0
+      ],
+      "exit": [
+        7000,
+        0
+      ],
+      "display": [
+        -2600,
+        5800
+      ],
+      "bypass-west": [
+        -4500,
+        -6100
+      ],
+      "bypass-east": [
+        4500,
+        -6100
+      ]
+    },
+    "routes": [
+      {
+        "id": "direct",
+        "points": [
+          "entry",
+          "exit"
+        ]
+      },
+      {
+        "id": "side-route",
+        "points": [
+          "entry",
+          "bypass-west",
+          "bypass-east",
+          "exit"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "display",
+        "kind": "object",
+        "role": "collection-case",
+        "anchor": "display",
+        "minSizeMm": [
+          1700,
+          1050,
+          900
+        ],
+        "turn": 0,
+        "fit": "fixed"
+      },
+      {
+        "id": "ambience",
+        "kind": "media",
+        "modality": "sound",
+        "use": "ambience-placement",
+        "required": false,
+        "constraints": {
+          "durationMs": 8000,
+          "loop": true
+        }
+      },
+      {
+        "id": "light-change",
+        "kind": "cue",
+        "required": false
+      }
+    ]
+  },
+  "gallery-aperture": {
+    "schema": "scenographist-model.experience-template/v1",
+    "id": "gallery-aperture",
+    "version": 1,
+    "discipline": "gallery",
+    "minRoomMm": [
+      8300,
+      2800,
+      6600
+    ],
+    "passageMm": 1400,
+    "headroomMm": 2200,
+    "anchors": {
+      "entry": [
+        -7000,
+        0
+      ],
+      "exit": [
+        7000,
+        0
+      ],
+      "display": [
+        -3000,
+        -4400
+      ],
+      "bypass-west": [
+        -4500,
+        6100
+      ],
+      "bypass-east": [
+        4500,
+        6100
+      ]
+    },
+    "routes": [
+      {
+        "id": "direct",
+        "points": [
+          "entry",
+          "exit"
+        ]
+      },
+      {
+        "id": "side-route",
+        "points": [
+          "entry",
+          "bypass-west",
+          "bypass-east",
+          "exit"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "display",
+        "kind": "object",
+        "role": "exhibit",
+        "anchor": "display",
+        "minSizeMm": [
+          900,
+          900,
+          900
+        ],
+        "turn": 0,
+        "fit": "preferred"
+      },
+      {
+        "id": "ambience",
+        "kind": "media",
+        "modality": "sound",
+        "use": "ambience-placement",
+        "required": false,
+        "constraints": {
+          "durationMs": 8000,
+          "loop": true
+        }
+      },
+      {
+        "id": "light-change",
+        "kind": "cue",
+        "required": false
+      },
+      {
+        "id": "gallery-palette",
+        "kind": "style",
+        "role": "brand"
+      }
+    ]
+  },
+  "stage-crossing": {
+    "schema": "scenographist-model.experience-template/v1",
+    "id": "stage-crossing",
+    "version": 1,
+    "discipline": "stage",
+    "minRoomMm": [
+      9600,
+      3800,
+      7600
+    ],
+    "passageMm": 1600,
+    "headroomMm": 2200,
+    "anchors": {
+      "entry": [
+        -7000,
+        0
+      ],
+      "exit": [
+        7000,
+        0
+      ],
+      "display": [
+        2600,
+        6900
+      ],
+      "bypass-west": [
+        -4500,
+        -6100
+      ],
+      "bypass-east": [
+        4500,
+        -6100
+      ]
+    },
+    "routes": [
+      {
+        "id": "direct",
+        "points": [
+          "entry",
+          "exit"
+        ]
+      },
+      {
+        "id": "side-route",
+        "points": [
+          "entry",
+          "bypass-west",
+          "bypass-east",
+          "exit"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "display",
+        "kind": "object",
+        "role": "scenic-unit",
+        "anchor": "display",
+        "minSizeMm": [
+          1900,
+          1700,
+          900
+        ],
+        "turn": 1,
+        "fit": "fixed"
+      },
+      {
+        "id": "ambience",
+        "kind": "media",
+        "modality": "sound",
+        "use": "ambience-placement",
+        "required": false,
+        "constraints": {
+          "durationMs": 8000,
+          "loop": true
+        }
+      },
+      {
+        "id": "light-change",
+        "kind": "cue",
+        "required": false
+      }
+    ]
+  },
+  "hospitality-arrival": {
+    "schema": "scenographist-model.experience-template/v1",
+    "id": "hospitality-arrival",
+    "version": 1,
+    "discipline": "hospitality",
+    "minRoomMm": [
+      9000,
+      3000,
+      7400
+    ],
+    "passageMm": 1500,
+    "headroomMm": 2200,
+    "anchors": {
+      "entry": [
+        -7000,
+        0
+      ],
+      "exit": [
+        7000,
+        0
+      ],
+      "display": [
+        3500,
+        -5800
+      ],
+      "bypass-west": [
+        -4500,
+        6100
+      ],
+      "bypass-east": [
+        4500,
+        6100
+      ]
+    },
+    "routes": [
+      {
+        "id": "direct",
+        "points": [
+          "entry",
+          "exit"
+        ]
+      },
+      {
+        "id": "side-route",
+        "points": [
+          "entry",
+          "bypass-west",
+          "bypass-east",
+          "exit"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "display",
+        "kind": "object",
+        "role": "welcome-desk",
+        "anchor": "display",
+        "minSizeMm": [
+          1800,
+          950,
+          700
+        ],
+        "turn": 0,
+        "fit": "preferred"
+      },
+      {
+        "id": "ambience",
+        "kind": "media",
+        "modality": "sound",
+        "use": "ambience-placement",
+        "required": false,
+        "constraints": {
+          "durationMs": 8000,
+          "loop": true
+        }
+      },
+      {
+        "id": "light-change",
+        "kind": "cue",
+        "required": false
+      }
+    ]
+  },
+  "immersive-portal": {
+    "schema": "scenographist-model.experience-template/v1",
+    "id": "immersive-portal",
+    "version": 1,
+    "discipline": "immersive",
+    "minRoomMm": [
+      10000,
+      4200,
+      7800
+    ],
+    "passageMm": 1800,
+    "headroomMm": 2200,
+    "anchors": {
+      "entry": [
+        -7000,
+        0
+      ],
+      "exit": [
+        7000,
+        0
+      ],
+      "display": [
+        1500,
+        6500
+      ],
+      "bypass-west": [
+        -4500,
+        -6100
+      ],
+      "bypass-east": [
+        4500,
+        -6100
+      ]
+    },
+    "routes": [
+      {
+        "id": "direct",
+        "points": [
+          "entry",
+          "exit"
+        ]
+      },
+      {
+        "id": "side-route",
+        "points": [
+          "entry",
+          "bypass-west",
+          "bypass-east",
+          "exit"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "display",
+        "kind": "object",
+        "role": "portal-marker",
+        "anchor": "display",
+        "minSizeMm": [
+          800,
+          1550,
+          700
+        ],
+        "turn": 1,
+        "fit": "preferred"
+      },
+      {
+        "id": "ambience",
+        "kind": "media",
+        "modality": "sound",
+        "use": "ambience-placement",
+        "required": false,
+        "constraints": {
+          "durationMs": 8000,
+          "loop": true
+        }
+      },
+      {
+        "id": "light-change",
+        "kind": "cue",
+        "required": false
+      }
+    ]
+  }
+}
