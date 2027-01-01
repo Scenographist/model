@@ -19,7 +19,10 @@ PRESETS = {
     "8k": (7680, 4320),
     "360": (4096, 2048),
 }
-CUSTOM = frozenset({"custom", "led", "projection", "xr"})
+CUSTOM = frozenset({"custom", "web", "film", "led", "projection", "xr"})
+type ColourTag = Literal["sRGB", "linear-Rec709", "Display-P3", "Rec2020-PQ"]
+_COLOUR_TAGS = frozenset({"sRGB", "linear-Rec709", "Display-P3", "Rec2020-PQ"})
+_BIT_DEPTHS = frozenset({8, 10, 16, 32})
 
 
 def _positive(value: object, limit: int = MAX_AXIS) -> bool:
@@ -83,6 +86,29 @@ class Print:
 
 
 @dataclass(frozen=True)
+class DisplayLimits:
+    """An approved receiver's declared limits for the delivery raster."""
+
+    maximum: Raster
+    colours: frozenset[ColourTag]
+    bit_depths: frozenset[int]
+    max_rate: Fraction
+    stereo: bool = False
+
+    def __post_init__(self) -> None:
+        need(
+            isinstance(self.maximum, Raster)
+            and isinstance(self.colours, frozenset) and bool(self.colours) and self.colours <= _COLOUR_TAGS
+            and isinstance(self.bit_depths, frozenset) and bool(self.bit_depths)
+            and all(type(depth) is int and depth in _BIT_DEPTHS for depth in self.bit_depths)
+            and isinstance(self.max_rate, Fraction) and 0 < self.max_rate <= 1000
+            and type(self.stereo) is bool,
+            "CAPABILITY_REFUSED",
+            "receiver limits need a valid raster, colour tags, depths and rate",
+        )  # fmt: skip
+
+
+@dataclass(frozen=True)
 class Intent:
     preset: str
     source: Raster | None
@@ -95,13 +121,14 @@ class Intent:
     eyes: tuple[Raster, Raster] | None = None
     rate: Fraction = Fraction(24)
     codec: Literal["still", "yuv420"] = "still"
-    colour: Literal["sRGB", "linear-Rec709", "Rec2020-PQ"] = "sRGB"
+    colour: ColourTag = "sRGB"
     bit_depth: Literal[8, 10, 16, 32] = 8
     source_bit_depth: Literal[8, 10, 16, 32] = 8
     working_bit_depth: Literal[8, 10, 16, 32] = 32
     layers: int = 1
     samples: int = 1
     buffers: int = 2
+    render_scale: Fraction = Fraction(1)
 
 
 @dataclass(frozen=True)
@@ -128,10 +155,13 @@ class ValidatedProfile:
     paper_inches: tuple[Fraction, Fraction] | None
     print_size: Print | None
     peak_bytes: int
+    render_scale: Fraction = Fraction(1)
+    working_raster: Raster | None = None
+    effective_samples: tuple[int, int] | None = None
 
     @property
     def working(self) -> Raster:
-        return self.delivery
+        return self.working_raster or self.delivery
 
 
 @dataclass(frozen=True)
@@ -160,36 +190,70 @@ def _fit(source: Raster, delivery: Raster, fit: str) -> tuple[Rect, Rect]:
     return src, _centred(dst, width, height)
 
 
+def _scaled(delivery: Raster, ratio: Fraction) -> Raster | None:
+    width, height = ceil(delivery.width * ratio), ceil(delivery.height * ratio)
+    if max(width, height) > MAX_AXIS or width * height > MAX_EXACT:
+        return None
+    aspect = delivery.aspect * Fraction(height, width)
+    if max(aspect.numerator, aspect.denominator) > MAX_AXIS:
+        return None
+    return Raster(width, height, aspect)
+
+
+def _receiver_reasons(limits: DisplayLimits, delivery: Raster, intent: Intent) -> tuple[str, ...]:
+    return tuple(
+        note
+        for fails, note in (
+            (delivery.width > limits.maximum.width or delivery.height > limits.maximum.height, "receiver-raster-limit"),
+            (intent.colour not in limits.colours, "receiver-colour-unsupported"),
+            (intent.bit_depth not in limits.bit_depths, "receiver-bit-depth-unsupported"),
+            (intent.codec != "still" and intent.rate > limits.max_rate, "receiver-frame-rate-limit"),
+            (intent.preset == "xr" and not limits.stereo, "receiver-stereo-unsupported"),
+        )
+        if fails
+    )
+
+
 def plan(
     intent: Intent,
     *,
     approved: frozenset[str] = frozenset(),
     byte_budget: int = COMPARISON_PIXELS * 16,
+    limits: DisplayLimits | None = None,
 ) -> Decision:
     """Return a planning decision. Approval and byte budgets come from the caller."""
     name, source = intent.preset, intent.source
     need(
-        intent.fit in ("crop", "letterbox")
+        isinstance(name, str)
+        and intent.fit in ("crop", "letterbox")
         and type(intent.rotation) is int
         and intent.rotation in (0, 90, 180, 270)
         and isinstance(intent.rate, Fraction)
         and 0 < intent.rate <= 1000
         and intent.codec in ("still", "yuv420")
-        and intent.colour in ("sRGB", "linear-Rec709", "Rec2020-PQ")
-        and all(type(depth) is int and depth in (8, 10, 16, 32) for depth in (intent.bit_depth, intent.source_bit_depth, intent.working_bit_depth))
+        and intent.colour in _COLOUR_TAGS
+        and all(type(depth) is int and depth in _BIT_DEPTHS for depth in (intent.bit_depth, intent.source_bit_depth, intent.working_bit_depth))
         and all(_positive(value) for value in (intent.layers, intent.samples, intent.buffers))
-        and _positive(byte_budget, MAX_EXACT),
+        and _positive(byte_budget, MAX_EXACT)
+        and isinstance(intent.render_scale, Fraction)
+        and _positive(intent.render_scale.numerator)
+        and _positive(intent.render_scale.denominator)
+        and (source is None or isinstance(source, Raster))
+        and (intent.delivery is None or isinstance(intent.delivery, Raster))
+        and (intent.print_size is None or isinstance(intent.print_size, Print))
+        and (limits is None or isinstance(limits, DisplayLimits)),
         "PROFILE_REFUSED",
-        "invalid fit, rotation, rate, colour, codec or buffer budget",
+        "invalid raster, fit, rotation, rate, colour, codec, render scale, limits or buffer budget",
     )
     if name not in PRESETS and name not in CUSTOM and name != "print":
         return Decision("needs-clarification", ("name-an-exact-delivery-profile",))
     if source is None:
         return Decision("needs-clarification", ("source-density-unknown",))
-    aperture = intent.aperture or _bounds(source)
+    aperture = _bounds(source) if intent.aperture is None else intent.aperture
     need(
-        aperture.inside(_bounds(source))
-        and all(isinstance(v, Fraction) and v.denominator == 1 for v in (aperture.x, aperture.y, aperture.width, aperture.height)),
+        isinstance(aperture, Rect)
+        and all(isinstance(v, Fraction) and v.denominator == 1 for v in (aperture.x, aperture.y, aperture.width, aperture.height))
+        and aperture.inside(_bounds(source)),
         "APERTURE_REFUSED",
         "the aperture must be a whole sample rectangle inside the source",
     )
@@ -226,15 +290,29 @@ def plan(
     if intent.codec == "yuv420" and (delivery.width % 2 or delivery.height % 2):
         return Decision("infeasible", ("codec-needs-even-axes",))
 
+    if limits is not None and (receiver_reasons := _receiver_reasons(limits, delivery, intent)):
+        return Decision("infeasible", receiver_reasons)
+    working = _scaled(delivery, intent.render_scale)
+    if working is None:
+        return Decision("infeasible", ("working-raster-overflow",))
+
     crop, content = _fit(oriented, delivery, intent.fit)
+    native = (floor(crop.width), floor(crop.height))
+    working_width = content.width * working.width / delivery.width
+    working_height = content.height * working.height / delivery.height
+    effective = (min(native[0], floor(working_width)), min(native[1], floor(working_height)))
+    source_enlarged = content.width > crop.width or content.height > crop.height
+    working_enlarged = working_width < content.width or working_height < content.height
     view_count = 2 if name == "xr" else 1
     source_bytes = source.width * source.height * ceil(intent.source_bit_depth / 8)
-    working_bytes = ceil(intent.working_bit_depth / 8) * intent.layers * intent.samples * intent.buffers
-    target_bytes = delivery.width * delivery.height * (working_bytes + ceil(intent.bit_depth / 8))
-    size = 4 * view_count * (source_bytes + target_bytes)
+    working_bytes = working.width * working.height * ceil(intent.working_bit_depth / 8) * intent.layers * intent.samples * intent.buffers
+    target_bytes = delivery.width * delivery.height * ceil(intent.bit_depth / 8)
+    size = 4 * view_count * (source_bytes + working_bytes + target_bytes)
     if size > MAX_EXACT:
         return Decision("infeasible", ("allocation-estimate-overflow",))
-    fits_comparison = delivery.width * delivery.height * view_count <= COMPARISON_PIXELS
+    fits_comparison = max(delivery.width * delivery.height, working.width * working.height) * view_count <= COMPARISON_PIXELS
+    needs_display = intent.colour == "Display-P3" and limits is None
+    hdr = intent.colour == "Rec2020-PQ"
     profile = ValidatedProfile(
         source,
         aperture,
@@ -242,7 +320,7 @@ def plan(
         crop,
         content,
         delivery,
-        delivery if fits_comparison and size <= byte_budget else None,
+        delivery if fits_comparison and size <= byte_budget and not needs_display and not hdr else None,
         eyes,
         intent.rotation,
         intent.fit,
@@ -253,20 +331,33 @@ def plan(
         intent.bit_depth,
         intent.source_bit_depth,
         intent.working_bit_depth,
-        (floor(crop.width), floor(crop.height)),
-        content.width > crop.width or content.height > crop.height,
+        native,
+        source_enlarged or working_enlarged,
         paper,
         intent.print_size,
         size,
+        intent.render_scale,
+        working,
+        effective,
     )
-    if intent.title_safe is not None and not intent.title_safe.inside(crop):
+    title = intent.title_safe
+    if title is not None:
+        need(
+            isinstance(title, Rect)
+            and all(isinstance(v, Fraction) for v in (title.x, title.y, title.width, title.height))
+            and title.inside(_bounds(oriented)),
+            "TITLE_REFUSED",
+            "title safety must be a positive rectangle in the oriented source",
+        )
+    if title is not None and not title.inside(crop):
         return Decision("needs-clarification", ("title-cropped",), profile)
     reasons = tuple(
         r
         for bad, r in (
             (not fits_comparison, "comparison-pixel-limit"),
             (size > byte_budget, "allocation-budget"),
-            (intent.colour == "Rec2020-PQ", "hdr-route-unqualified"),
+            (hdr, "hdr-route-unqualified"),
+            (needs_display, "display-profile-required"),
         )
         if bad
     )
@@ -275,5 +366,13 @@ def plan(
     if name not in approved:
         return Decision("needs-clarification", ("profile-unapproved",), profile)
     if profile.enlarged:
-        return Decision("needs-clarification", ("source-below-delivery-detail",), profile)
+        detail = tuple(
+            note
+            for needed, note in (
+                (source_enlarged, "source-below-delivery-detail"),
+                (working_enlarged, "working-below-delivery-detail"),
+            )
+            if needed
+        )
+        return Decision("needs-clarification", detail, profile)
     return Decision("supported", (), profile)

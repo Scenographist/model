@@ -2,10 +2,11 @@ from dataclasses import replace
 from fractions import Fraction as F
 from typing import Any
 
+import numpy as np
 import pytest
 
 from scenographist_ml.errors import Refusal
-from scenographist_ml.media.output_profile import Intent, Print, Raster, Rect, plan
+from scenographist_ml.media.output_profile import DisplayLimits, Intent, Print, Raster, Rect, plan
 
 
 def test_hd_par_rotation_and_framing() -> None:
@@ -71,3 +72,46 @@ def test_approval_does_not_restore_missing_source_detail() -> None:
 def test_bad_axes_never_reach_layout(bad: Any) -> None:
     with pytest.raises(Refusal, match="RASTER_REFUSED"):
         Raster(bad, 4)
+
+
+def test_render_scale_prices_distinct_surfaces_and_preserves_delivery_framing() -> None:
+    delivery = Raster(640, 360)
+    intent = Intent("web", delivery, "crop", delivery=delivery, render_scale=F(1, 2))
+    reduced = plan(intent, approved=frozenset({"web"}))
+    assert reduced.reasons == ("working-below-delivery-detail",)
+    assert reduced.profile and reduced.profile.working == Raster(320, 180)
+    assert reduced.profile.delivery == delivery and reduced.profile.native_samples == (640, 360)
+    assert reduced.profile.effective_samples == (320, 180)
+    # The source and delivery each have RGBA8, and two half-scale buffers have float32 RGBA.
+    arrays = [np.empty((360, 640, 4), dtype=np.uint8) for _ in range(2)]
+    arrays += [np.empty((180, 320, 4), dtype=np.float32) for _ in range(2)]
+    assert reduced.profile.peak_bytes == sum(array.nbytes for array in arrays) == 3_686_400
+    assert reduced.profile.crop == Rect(F(0), F(0), F(640), F(360))
+    assert plan(intent, byte_budget=3_686_399).reasons == ("allocation-budget",)
+    assert plan(intent, byte_budget=3_686_399).profile.preview is None  # type: ignore[union-attr]
+    larger = plan(replace(intent, render_scale=F(8)))
+    assert larger.profile and larger.profile.preview is None and "comparison-pixel-limit" in larger.reasons
+
+    odd = Raster(7, 5)
+    rounded = plan(Intent("web", odd, "crop", delivery=odd, render_scale=F(1, 2)))
+    assert rounded.profile and rounded.profile.working == Raster(4, 3, F(21, 20))
+    assert rounded.profile.working.aspect == rounded.profile.delivery.aspect == F(7, 5)
+
+
+def test_declared_receiver_limits_and_transfer_metadata() -> None:
+    limits = DisplayLimits(Raster(1920, 1080), frozenset({"sRGB", "Display-P3"}), frozenset({8, 10}), F(30))
+    intent = Intent("film", Raster(640, 360), "crop", delivery=Raster(640, 360), codec="yuv420", colour="Display-P3")
+    unqualified = plan(intent)
+    assert unqualified.profile and unqualified.profile.preview is None and unqualified.reasons == ("display-profile-required",)
+    assert plan(intent, approved=frozenset({"film"}), limits=limits).status == "supported"
+    refused = plan(replace(intent, delivery=Raster(2048, 1080), bit_depth=16, rate=F(60)), limits=limits)
+    assert refused.profile is None and refused.reasons == ("receiver-raster-limit", "receiver-bit-depth-unsupported", "receiver-frame-rate-limit")
+    hd = Raster(640, 360)
+    assert plan(Intent("xr", hd, "crop", delivery=hd, eyes=(hd, hd)), limits=limits).reasons == ("receiver-stereo-unsupported",)
+    assert plan(replace(intent, colour="Rec2020-PQ"), limits=limits).reasons == ("receiver-colour-unsupported",)
+
+
+@pytest.mark.parametrize("scale", [0.5, F(0), F(-1), F(1, 2**31), True, "1:2"])
+def test_malformed_render_scale_is_refused_before_planning(scale: Any) -> None:
+    with pytest.raises(Refusal, match="PROFILE_REFUSED"):
+        plan(Intent("hd", Raster(1920, 1080), "crop", render_scale=scale))
