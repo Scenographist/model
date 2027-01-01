@@ -69,11 +69,12 @@ describe('a real process with no model', { skip: NEEDS_SANDBOX, concurrency: 3 }
     ['redirect', 'REDIRECT_REFUSED', 'closed', /ended:requested$/], ['unsupported', 'HARDWARE_UNSUPPORTED', 'closed', /ended:requested$/],
   ];
   for (const [mode, code, state, last] of failures) it(`${mode}: ${code}, and nothing is left`, async () => {
-    const r = rig({ mode });
+    const r = rig({ mode, ...(mode === 'oom' ? { limits: { memoryBytes: 128 * MB } } : {}) });
     await r.gateway.load();
     const pid = r.backend.process!.pid!, a = await r.gateway.generate({ prompt: 'secret words', output: text, maxWallMs: 1500 });
     assert.deepEqual([a.ok, !a.ok && a.code, r.gateway.state, linux.usage(pid)], [false, code, state, null]);
     assert.match(events(r.supervisor).join(), last);
+    if (mode === 'oom') assert.ok(r.backend.process!.peakBytes > r.launch.limits.memoryBytes);
     // No other runtime is tried.
     assert.equal(r.supervisor.receipts.filter((x) => x.event === 'started').length, 1);
     assert.ok(!JSON.stringify(r.supervisor.receipts).includes('secret'));

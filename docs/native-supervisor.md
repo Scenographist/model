@@ -54,6 +54,8 @@ The caller gets one code, and these four cases never share one:
 
 Every 100 ms the supervisor adds up the memory and threads of the process and all its descendants. It ends the process for too much memory, too many threads, too many files in its socket folder, too long a life, when it can no longer be read, or when its permission is gone. A process can go over a limit between two looks. For CPU runtimes `strictMemory` also sets a kernel limit on private memory.
 
+The no-weight memory-pressure fixture holds one 160 MiB resident allocation under a 128 MiB test launch limit. The test verifies an actual RSS reading above the limit, an `OUT_OF_MEMORY` refusal, and release of the process. The fixture keeps its existing request deadline.
+
 On Linux the supervisor builds the parent links from `/proc/*/stat` in one pass. It reads memory and thread counts from `/proc/*/status` only for the owned tree and checks those parent links again before accepting the sample. A fresh scan still runs at every check, including when unrelated processes have finished but their parent has yet to reap them.
 
 An end is a kill of the whole group, then a search for anything left. `released` is true only when nothing is and every process of the sandbox has given its memory back, which can take seconds for a large model. Otherwise the process is **quarantined** and this supervisor starts nothing more. That also holds for the short probe. If this program itself is killed, the kernel and a separate watcher end the runtime and remove its folder.
