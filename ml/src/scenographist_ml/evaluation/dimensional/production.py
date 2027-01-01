@@ -9,8 +9,8 @@ from math import dist, isfinite
 from pathlib import Path
 from typing import Any
 
-from ...canonical import Json, digest_of, parse_json
-from ...dimensions.projection.chain import Point, Rigid
+from ...canonical import MAX_SAFE_INTEGER, Json, canonical, digest_of, parse_json
+from ...dimensions.projection.chain import Chain, Point, Rigid
 from ...dimensions.projection.route import Branch
 from ...dimensions.projection.view import View, at_depth, on_plane
 from ...dimensions.schema.frames import between_clocks, carry, distance, place
@@ -53,7 +53,11 @@ def _place(base: Any, arguments: dict[str, Any]) -> dict[str, Json]:
 
 def _pixel(arguments: dict[str, Any]) -> dict[str, Json]:
     camera = Camera("lens", 200, 250, 400, 300, (0.0, 0.0, 0.0), 0.0, 0.0)
-    view = View("photo", "world", "pixels", camera, Frame(800, 600), (), 1.0, SOURCE)
+    frame = Frame(800, 600, orientation=arguments.get("orientation", 1))
+    crops = tuple(tuple(box) for box in arguments.get("crops", ()))
+    view = View("photo", "world", "pixels", camera, frame, crops, 1.0, SOURCE, purposes=tuple(arguments.get("purposes", ())))
+    if "world" in arguments:
+        return _known(list(Chain([view]).carry(Point("world", tuple(arguments["world"])), "pixels", purpose=arguments["purpose"]).at))
     pixel = Point("pixels", tuple(arguments["pixel"]))
     if "depth" in arguments:
         hit = at_depth(view, pixel, arguments["depth"], 0)
@@ -81,9 +85,26 @@ def observe(operation: str, arguments: dict[str, Any], gallery: Any, score: Any)
                 axes = tuple(tuple(a) for a in arguments["axes"])
                 step = Rigid("transform", "drawing", "world", axes, arguments["scale"], tuple(arguments["origin"]), SOURCE)
                 return _known(list(step.forward(Point("drawing", tuple(arguments["point"]))).at))
-            case "station":
+            case "section":
+                axes = tuple(tuple(a) for a in arguments["axes"])
+                reach = tuple(arguments["reach"])
+                plane = Rigid("sheet", "drawing", "world", axes, arguments["scale"], tuple(arguments["origin"]), SOURCE, reach=reach)
+                projected = plane.back(Point("world", tuple(arguments["point"])))
+                return _known({"sheet": projected.at, "normalOffset": projected.lost.get("drawing"), "restored": plane.forward(projected).at})
+            case "station" | "station-inverse":
                 route = Branch("route", "station", "world", tuple(tuple(p) for p in arguments["corners"]), SOURCE)
-                return _known(list(route.forward(Point("station", (arguments["station"],))).at))
+                if operation == "station":
+                    return _known(list(route.forward(Point("station", (arguments["station"],))).at))
+                query = Point("world", tuple(arguments["point"]), arguments.get("radius", 0.0))
+                try:
+                    return _known(list(route.back(query).at))
+                except Refusal as fault:
+                    if fault.code != "SEVERAL_STATIONS":
+                        raise
+                    return {
+                        "state": "unknown", "code": fault.code,
+                        "candidates": [s.s for s in route.stations(query.at, query.error + route.error)],
+                    }  # fmt: skip
             case "pixel":
                 return _pixel(arguments)
             case "clock":
@@ -100,18 +121,29 @@ def observe(operation: str, arguments: dict[str, Any], gallery: Any, score: Any)
 
 def evaluate(actual: dict[str, Json], expected: dict[str, Json], absolute_tolerance: float | None = None) -> tuple[bool, float | None]:
     if absolute_tolerance is None:
-        return actual == expected, None
+        # Compare JSON types. Python equality otherwise accepts False as 0.
+        return canonical(actual) == canonical(expected), None
     if not isfinite(absolute_tolerance) or absolute_tolerance <= 0:
         raise ValueError("Coordinate tolerance must be positive and finite")
     if set(expected) != {"state", "value"} or expected["state"] != "known":
         raise ValueError("Tolerance applies only to known numeric coordinates")
     a, e = actual.get("value"), expected["value"]
-    if actual.get("state") != "known" or not isinstance(a, list) or not isinstance(e, list) or len(a) != len(e):
+    if not isinstance(e, list) or not e or not all(_coordinate(v) for v in e):
+        raise ValueError("Tolerance requires finite reference coordinate vectors")
+    if set(actual) != set(expected) or actual.get("state") != "known" or not isinstance(a, list) or len(a) != len(e):
         return False, None
-    if not a or not all(type(v) in (float, int) for v in [*a, *e]):
-        raise ValueError("Tolerance requires numeric coordinate vectors")
+    if not all(_coordinate(v) for v in a):
+        return False, None
     residual = dist(a, e)
-    return residual <= absolute_tolerance, residual
+    return (residual <= absolute_tolerance, residual) if isfinite(residual) else (False, None)
+
+
+def _coordinate(value: Json) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return abs(value) <= MAX_SAFE_INTEGER
+    return isinstance(value, float) and isfinite(value)
 
 
 def replay(path: Path, *, gallery_path: Path | None = None) -> dict[str, Json]:

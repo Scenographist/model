@@ -15,7 +15,7 @@ def test_public_challenge_replays_production_apis() -> None:
     report = replay(FIXTURE)
     results = report["results"]
     assert isinstance(results, list)
-    assert len(results) == 20
+    assert len(results) == 28
     assert {row["family"] for row in results if isinstance(row, dict)} == {
         "ambiguous-scale",
         "coordinate-transform",
@@ -24,7 +24,7 @@ def test_public_challenge_replays_production_apis() -> None:
         "missing-depth",
         "time-interpolation",
     }
-    assert report["fixture"] == "9acaec4e79e1a466eec0551cb3255183cb0ae51cbf9e3c7903ca9b56d386fb11"
+    assert report["fixture"] == "f668509240866ad4e458dd05df750219efed0011adbf2923ee76f5415caa56b9"
     assert report["dimensions"] == "78848aecb86efaa95eb8d81afc401b04fce665896eea458794a4d69b33d5e625"
     assert report["passed"], [row for row in results if isinstance(row, dict) and not row["passed"]]
     assert report == replay(FIXTURE)
@@ -71,3 +71,14 @@ def test_replay_uses_the_dimension_contract_adjacent_to_its_fixture(tmp_path: Pa
     failures = [row["id"] for row in results if isinstance(row, dict) and not row["passed"]]
     assert failures == ["scenario-outside-bounded-capacity"]
     assert replay(case, gallery_path=GALLERY)["passed"]
+
+
+def test_scorer_requires_exact_status_shape_and_finite_numbers() -> None:
+    zero: dict[str, Json] = {"state": "known", "value": {"tick": 0}}
+    assert not evaluate({"state": "known", "value": {"tick": False}}, zero)[0]
+    vector: dict[str, Json] = {"state": "known", "value": [1.0]}
+    assert not evaluate({"state": "known", "value": [1.0], "unsupported": True}, vector, 1e-12)[0]
+    assert not evaluate({"state": "known", "value": [float("nan")]}, vector, 1e-12)[0]
+    assert not evaluate({"state": "known", "value": [True]}, vector, 1e-12)[0]
+    with pytest.raises(ValueError, match="finite reference"):
+        evaluate(vector, {"state": "known", "value": [float("inf")]}, 1e-12)

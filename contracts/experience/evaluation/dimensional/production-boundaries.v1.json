@@ -144,6 +144,71 @@
       "input": {"claims": ["partition-x", "partition-y", "partition-z", "light-at", "visit-held"], "mode": "1/2"},
       "basis": "The categorical axis contains only standard and quiet. Its labels cannot be interpolated.",
       "expected": {"state": "refused", "code": "VARIANT_UNKNOWN"}
+    },
+    {
+      "id": "section-cut-keeps-normal-offset",
+      "family": "coordinate-transform",
+      "operation": "section",
+      "input": {"axes": [[0, 1, 0], [0, 0, 1]], "origin": [3, 1, -5], "scale": 0.5, "reach": [2, -2], "point": [4, 3, -2]},
+      "basis": "The section passes through x=3. Subtract its origin and double the y and z offsets to get sheet (4,6). Keep the 1 m positive x offset. Folding the sheet and offset back restores (4,3,-2).",
+      "expected": {"state": "known", "value": {"sheet": [4, 6], "normalOffset": 1, "restored": [4, 3, -2]}}
+    },
+    {
+      "id": "section-does-not-reach-point",
+      "family": "coordinate-transform",
+      "operation": "section",
+      "input": {"axes": [[0, 1, 0], [0, 0, 1]], "origin": [3, 1, -5], "scale": 0.5, "reach": [0.5, -0.5], "point": [4, 3, -2]},
+      "basis": "The point is 1 m from the cut plane and the declared section reaches only a half metre on that side.",
+      "expected": {"state": "refused", "code": "OFF_THE_DRAWING"}
+    },
+    {
+      "id": "route-loop-has-two-seam-occurrences",
+      "family": "coordinate-transform",
+      "operation": "station-inverse",
+      "input": {"corners": [[0, 0, 0], [3, 0, 0], [3, 0, 4], [0, 0, 4], [0, 0, 0]], "point": [0, 0, 0]},
+      "basis": "The rectangle begins and ends at the query. The two stations are 0 and 3+4+3+4=14, even though the world coordinates coincide.",
+      "expected": {"state": "unknown", "code": "SEVERAL_STATIONS", "candidates": [0, 14]}
+    },
+    {
+      "id": "pixel-depth-through-oriented-nested-crops",
+      "family": "missing-depth",
+      "operation": "pixel",
+      "input": {"orientation": 6, "crops": [[20, 30, 500, 500], [5, 7, 450, 450]], "pixel": [225, 263], "depth": 2},
+      "basis": "The crop offsets produce stored pixel (250,300). Orientation 6 gives upright (600-300,250)=(300,250). Relative to (400,300) at 2 m depth, the focal ratios give (-1,0.4,-2).",
+      "expected": {"state": "known", "value": [-1, 0.4, -2]},
+      "absoluteTolerance": 1e-12
+    },
+    {
+      "id": "pixel-registration-withheld-for-export",
+      "family": "coordinate-transform",
+      "operation": "pixel",
+      "input": {"world": [1, 1, -5], "purposes": ["review"], "purpose": "export"},
+      "basis": "The point is in view. The camera registration was released for review, and its scope excludes export.",
+      "expected": {"state": "refused", "code": "PURPOSE_REFUSED"}
+    },
+    {
+      "id": "time-before-cue-uses-base",
+      "family": "time-interpolation",
+      "operation": "replay",
+      "input": {"wall": 3, "events": [{"id": "start", "at": 0, "kind": "play"}]},
+      "basis": "The score reaches tick 3. The cue starts at 4, so the dimmer remains at its authored base of 1/10 and visibility remains zero.",
+      "expected": {"state": "known", "value": {"tick": 3, "tracks": {"dimmer": "1/10", "shutter": "0"}}}
+    },
+    {
+      "id": "time-clock-common-quantum",
+      "family": "time-interpolation",
+      "operation": "clock",
+      "input": {"at": "160", "source": "score", "target": "sound"},
+      "basis": "At 48 kHz, 160 ticks are 1/300 s. At 44.1 kHz that same duration is exactly 147 sound samples.",
+      "expected": {"state": "known", "value": "147"}
+    },
+    {
+      "id": "scenario-capacity-at-inclusive-limit",
+      "family": "incompatible-scenario",
+      "operation": "place",
+      "input": {"claims": ["partition-x", "partition-y", "partition-z", "light-at", "visit-people"], "visitors": "40"},
+      "basis": "The 3D place has a score time and one valid numeric variant. The authored upper bound of forty is inclusive.",
+      "expected": {"state": "known", "value": {"layers": 5, "scenario": {"visitors": "40"}, "open": {}}}
     }
   ]
 }
