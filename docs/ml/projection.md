@@ -26,7 +26,8 @@ An error here is the largest distance from the true place, as far as the sources
 
 - A survey is as good as its marks between the two controls and gets worse outside of them: 4 control lengths away, a mark that is 2 cm off can mean 14 cm.
 - Each corner of a route that is off moves all later stations by up to twice that.
-- Through a camera the error is worked out by moving each part to its limit, one at a time. That holds to first order. A camera that could see somewhere else altogether is refused.
+- Camera bounds combine the stated positional radius, yaw and pitch error, and pixel error. Forward projection bounds the perspective divide using the minimum possible depth. Depth and fixed-normal plane intersections propagate the full ray uncertainty and refuse footprints that leave the registered crop or cross depth or angular limits.
+- Survey review requires the full reported uncertainty disc to fit a measured outline and stay clear of unobserved or inferred regions. A ray-plane result carries the plane calibration digest as a separate witness and includes its local positional uncertainty with normal held fixed. The depth interval must stay in front of the near plane and within the supported range.
 
 Numbers are `float64`. In a synthetic room with 10,000 points, every point came back within 1e-14 m and 1e-12 px (`report.v1.json`). The tests hold it to 1e-9 m and 1e-6 px. That says how well the arithmetic comes back, and nothing about a real survey.
 

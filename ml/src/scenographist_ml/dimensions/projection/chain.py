@@ -72,14 +72,25 @@ def arrive(p: Point, step: Step, frame: str, at: Sequence[float], *, error: floa
     return Point(frame, place, error, (*p.passed, Passed(step.id, step.digest, error)), dict(p.lost) if lost is None else lost)
 
 
+def _edge_distance(p: Sequence[float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    x, y = p[0], p[1]
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    square = dx * dx + dy * dy
+    t = min(1.0, max(0.0, ((x - ax) * dx + (y - ay) * dy) / square)) if square else 0.0
+    return math.hypot(x - ax - t * dx, y - ay - t * dy)
+
+
+def _boundary_distance(outline: Outline, p: Sequence[float]) -> float:
+    return min(_edge_distance(p, a, outline[i - 1]) for i, a in enumerate(outline))
+
+
 def on_edge_or_in(outline: Outline, p: Sequence[float]) -> bool:
     x, y = p[0], p[1]
     inside = False
     for i, (ax, ay) in enumerate(outline):
         bx, by = outline[i - 1]
-        long = math.hypot(bx - ax, by - ay)
-        t = min(1.0, max(0.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long**2)) if long else 0.0
-        if math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) <= EDGE:
+        if _edge_distance(p, (ax, ay), (bx, by)) <= EDGE:
             return True
         if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
             inside = not inside
@@ -160,15 +171,23 @@ class Rigid:
         c = ((at[1] - u[1]) * dx - (at[0] - u[0]) * dy) / square
         return self.error * (math.hypot(1 - t, c) + math.hypot(t, c))
 
-    def _known(self, at: Sequence[float]) -> None:
-        if self.regions:
-            hit = {r.confidence for r in self.regions if on_edge_or_in(r.outline, at)}
-            need(hit, "OUTSIDE_THE_SURVEY", f"{self.id} was not measured there")
-            need(hit == {"measured"}, "REGION_UNOBSERVED", f"{self.id} only guesses there")
+    def _known(self, at: Sequence[float], error: float) -> None:
+        need(math.isfinite(error) and error >= 0, "NUMBER_REFUSED", "invalid position uncertainty")
+        if not self.regions:
+            return
+        hit = tuple(r for r in self.regions if on_edge_or_in(r.outline, at))
+        need(hit, "OUTSIDE_THE_SURVEY", f"{self.id} was not measured there")
+        need(all(r.confidence == "measured" for r in hit), "REGION_UNOBSERVED", f"{self.id} only guesses there")
+        if error:
+            # One measured outline must cover the uncertainty disc. A guessed or
+            # withheld outline touching that disc blocks even an overlapping survey.
+            covered = any(_boundary_distance(r.outline, at) >= error for r in hit)
+            uncertain = any(r.confidence != "measured" and _boundary_distance(r.outline, at) <= error for r in self.regions)
+            need(covered and not uncertain, "REGION_UNCERTAIN", f"{self.id} cannot resolve the full uncertainty footprint")
 
     def forward(self, p: Point) -> Point:
         need(p.frame == self.source and len(p.at) == len(self.axes), "WRONG_FRAME", f"{self.id} takes points of {self.source}")
-        self._known(p.at)
+        self._known(p.at, p.error)
         lost = dict(p.lost)
         # A drawing that is folded back into the room gets back what it had to drop.
         above = lost.pop(self.source, 0.0) if self.flat else 0.0
@@ -179,6 +198,7 @@ class Rigid:
 
     def back(self, p: Point) -> Point:
         need(p.frame == self.target and len(p.at) == len(self.origin), "WRONG_FRAME", f"{self.id} turns back points of {self.target}")
+        need(math.isfinite(p.error) and p.error >= 0, "NUMBER_REFUSED", "invalid position uncertainty")
         d = [v - o for v, o in zip(p.at, self.origin, strict=True)]
         at = [math.sumprod(a, d) / self.scale for a in self.axes]
         lost = dict(p.lost)
@@ -194,8 +214,9 @@ class Rigid:
         elif len(self.axes) < len(self.origin):
             left = math.dist(d, [self.scale * sum(a[k] * v for a, v in zip(self.axes, at, strict=True)) for k in range(len(d))])
             need(left <= EDGE, "OFF_THE_DRAWING", f"not on the line of {self.id}")
-        self._known(at)
-        return arrive(p, self, self.source, at, error=(p.error + self.off(at)) / self.scale, lost=lost)
+        error = (p.error + self.off(at)) / self.scale
+        self._known(at, error)
+        return arrive(p, self, self.source, at, error=error, lost=lost)
 
 
 @dataclass(frozen=True, slots=True)
