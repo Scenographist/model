@@ -1,0 +1,20 @@
+{
+  "schema": "scenographist-model.venue-product-replay/v1",
+  "product": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "evidence": "synthetic Product functions",
+  "proposalSha256": "ac30123324566a9af574ef523cc196051531ae3a8030d3a1afe5c4cbbd05452f",
+  "checkoutRevision": 7,
+  "candidate": "cand-eb03e817caa6171f",
+  "doorMetres": 0.9,
+  "checkpointErrorM": 0,
+  "previewed": true,
+  "cancelled": true,
+  "exactUndo": true,
+  "authoredOpeningFits": true,
+  "lockedPlatformPreserved": true,
+  "refused": [
+    "stale-revision",
+    "unmeasured-region",
+    "missing-review"
+  ]
+}

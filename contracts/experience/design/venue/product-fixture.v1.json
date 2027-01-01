@@ -1,0 +1,96 @@
+{
+  "schema": "scenographist-model.venue-product-fixture/v1",
+  "revision": 7,
+  "proposalSha256": "ac30123324566a9af574ef523cc196051531ae3a8030d3a1afe5c4cbbd05452f",
+  "source": {
+    "id": "plan",
+    "revision": 7,
+    "sha256": "04565918fd16d520d6063ec53bfd532983151c700f33c4757bdf68834b87aa1c",
+    "surveyedOn": "2026-01-01"
+  },
+  "controls": [
+    {
+      "id": "hall-west",
+      "drawing": [
+        100,
+        50
+      ],
+      "site": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "hall-east",
+      "drawing": [
+        500,
+        50
+      ],
+      "site": [
+        6,
+        4
+      ]
+    }
+  ],
+  "holdout": {
+    "id": "hall-check",
+    "drawing": [
+      400,
+      250
+    ],
+    "site": [
+      5,
+      6
+    ]
+  },
+  "planRing": [
+    [
+      100.0,
+      50.0
+    ],
+    [
+      500.0,
+      50.0
+    ],
+    [
+      500.0,
+      350.0
+    ],
+    [
+      100.0,
+      350.0
+    ],
+    [
+      100.0,
+      50.0
+    ]
+  ],
+  "doorPlanSpan": [
+    [
+      205,
+      50
+    ],
+    [
+      295,
+      50
+    ]
+  ],
+  "doorMetres": 0.9000000000000004,
+  "target": {
+    "wallId": "hall-0",
+    "before": [
+      3.75,
+      1.625,
+      4
+    ],
+    "after": [
+      4.0,
+      1.625,
+      4.0
+    ]
+  },
+  "pending": [
+    "OPENING_OCCLUDED",
+    "SECTION_CONFLICT"
+  ]
+}
