@@ -1,0 +1,18 @@
+{
+  "evidence": "original synthetic briefs, authored outcomes, offline proposals",
+  "cases":[
+    {"id":"empty-en","venue":"empty room","locale":"en","text":"Purpose: a small graduation gallery\nDraft a two-room floor plan.","status":"manual"},
+    {"id":"empty-fr","venue":"empty room","locale":"fr","text":"Objectif: une petite galerie de fin d’étude\nDessine un plan avec deux salles.","status":"manual"},
+    {"id":"gallery-en","venue":"gallery retrofit","locale":"en","text":"Audience: invited artists\nMove the case 1 m along +x.","status":"preview"},
+    {"id":"gallery-fr","venue":"gallery retrofit","locale":"fr","text":"Public: artistes invités\nDéplace la vitrine de 100 cm selon +x.","status":"preview"},
+    {"id":"grade-and-quiet","venue":"gallery retrofit","locale":"en","text":"Affect: warm arrival, quiet alternative\nKeep the walls white.\nMove the case 1 m along +x.\nGive the video a warm amber grade.","status":"manual"},
+    {"id":"fr-grade","venue":"gallery retrofit","locale":"fr","text":"Arc: accueil chaleureux, variante calme\nGarde les murs blancs.\nDéplace la vitrine de 100 cm selon +x.\nDonne à la vidéo une teinte ambrée.","status":"manual"},
+    {"id":"stage-en","venue":"stage show","locale":"en","text":"Purpose: clear the entrance\nMove the throne 50 cm stage left.","status":"preview"},
+    {"id":"stage-fr","venue":"stage show","locale":"fr","text":"Objectif: dégager l’entrée\nDéplace le trône de 50 cm vers le lointain.","status":"preview"},
+    {"id":"stage-cue","venue":"stage show","locale":"en","text":"Move the throne 50 cm stage left.\nStart the storm at 12 seconds.","status":"manual"},
+    {"id":"film-en","venue":"film set","locale":"en","text":"Affect: quiet anticipation\nMove the case 25 cm left.","status":"ask"},
+    {"id":"film-fr","venue":"film set","locale":"fr","text":"Arc: attente calme\nDéplace la vitrine de 25 cm vers la gauche.","status":"ask"},
+    {"id":"outdoor-en","venue":"outdoor route","locale":"en","text":"Purpose: a quieter visitor route\nDeliverables: a route plan and an AR preview","status":"manual"},
+    {"id":"outdoor-fr","venue":"outdoor route","locale":"fr","text":"Objectif: un parcours plus calme\nLivrables: un plan et un aperçu en AR","status":"manual"}
+  ]
+}
