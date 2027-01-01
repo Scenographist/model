@@ -22,10 +22,14 @@ A step holds its stage, ID, project, purpose and epoch, and for every source beh
 - **A permission is one decision.** The same bytes under a new decision have a new ID. Old steps stay ended, and the ID of an ended proposal, receipt or note is never accepted again. Everything has to be made and approved anew. Late news about the old decision also ends what was made since. This costs work, never safety.
 - **A new epoch** ends every step except memory, whose sources are asked for by themselves.
 - **After a restart** `settle` tells the workers again about every withdrawal that they may have missed. They may hear it twice.
-- **A damaged journal** is refused as a whole. Half a last line, from a crash, is dropped: nobody was told that it counted. The check has no key, so whoever may write the file can still cut whole lines off its end.
+- **A damaged journal** is refused as a whole. Half a last line from a crash is dropped after checking the last complete line against the checkpoint when configured.
 - **One opener at a time.** A lock file holds the process ID, and one left by a crash is taken over.
 
 The memory reader takes `Lineage.live` as its option `origin`. With it, a note whose origin nobody recorded isn't recalled.
+
+## Restoration
+
+For a new durable journal, pass `checkpoint` to `Lineage.open` as a private file outside the journal's backup directory. Retain the checkpoint independently with current operator authority. Each durable withdrawal commits its journal line before advancing the checkpoint. Reopening must find that chain head. During compaction the checkpoint accepts either complete version until the replacement is durable. A missing checkpoint for an existing journal and a restored journal that predates the checkpoint both refuse opening. To bring an existing uncheckpointed journal under this protection, verify its withdrawal history with the current authority before establishing a new checkpointed journal.
 
 ## An example
 
@@ -88,7 +92,7 @@ The memory is that of the whole processes, with the test runner. Forgetting take
 
 - The chain is put together in the tests. No service does it yet: #222 brings the transport, #219 an approved encoder.
 - What has already left the system can't be called back. The record can say which results those were.
-- An older copy of it doesn't know later withdrawals, but `live` asks the authority, so nothing returns unless the authority is wrong too.
+- An uncheckpointed restore depends on the current authority. Checkpointed restoration depends on retaining the checkpoint outside the restored snapshot.
 - `compact` removes ended steps before a decision once the workers have forgotten them. Steps of an older epoch go one round later. Ended proposals, receipts and notes stay for ever, as digests.
 - A journal takes 200,000 steps and 256 MB. The last 64 MB are kept for withdrawals. Then `record` refuses, and what stands stays usable.
 - Somebody who takes a withdrawal back without a new date of decision gives the old decision again. If nobody asked in between, this can't be seen.
@@ -96,4 +100,4 @@ The memory is that of the whole processes, with the test runner. Forgetting take
 
 ## Turn it off
 
-Leave out `origin` in the memory reader and make no `Lineage`. Each part then checks its own rights as before, without the link between them. To roll back, revert the commit and delete the journal.
+Revert code only with the current authority and both journal and checkpoint retained. Keep research release disabled if either durable record cannot be verified.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -161,6 +161,57 @@ test("an older copy of the journal cannot bring a source back", () => {
   const back = Lineage.open(old, options);
   assert.deepEqual(states(back, "a"), none);
   back.close();
+});
+
+test("a separately retained checkpoint rejects a pre-withdrawal restore with stale authority", async () => {
+  const directory = fresh();
+  mkdirSync(directory);
+  const path = join(directory, "lineage"), checkpoint = fresh(), { options } = world({ checkpoint });
+  const l = Lineage.open(path, options);
+  grow(l, "a", ONE); grow(l, "b", TWO); grow(l, "a", ONE, "q");
+  const old = readFileSync(path);
+  await l.withdraw({ kind: "asset", project: "p", digest: ONE, withdrawn: true }).evicted;
+  l.compact();
+  l.close();
+  const current = readFileSync(path);
+  const reopened = Lineage.open(path, options);
+  assert.deepEqual([states(reopened, "a"), states(reopened, "b"), states(reopened, "a", "q")], [none, all, all]);
+  reopened.close();
+  writeFileSync(path, old);
+  assert.throws(() => Lineage.open(path, options), code("lineage-checkpoint-mismatch"));
+  writeFileSync(path, current);
+  Lineage.open(path, options).close();
+  rmSync(checkpoint);
+  assert.throws(() => Lineage.open(path, options), code("lineage-checkpoint-missing"));
+});
+
+test("a checkpoint stays separate from the journal backup directory", () => {
+  const directory = fresh();
+  mkdirSync(directory);
+  const { options } = world({ checkpoint: join(directory, "checkpoint") });
+  assert.throws(() => Lineage.open(join(directory, "lineage"), options), code("lineage-checkpoint-inside-journal"));
+});
+
+test("reopening during compaction accepts either complete journal with its withdrawals", async () => {
+  const directory = fresh();
+  mkdirSync(directory);
+  const path = join(directory, "lineage"), checkpoint = fresh(), { options } = world({ checkpoint });
+  const l = Lineage.open(path, options);
+  grow(l, "a", ONE);
+  // Withdraw a second source before any of its rows reach the lineage.
+  await l.withdraw({ kind: "asset", project: "p", digest: TWO, withdrawn: true }).evicted;
+  const before = readFileSync(path), old = JSON.parse(readFileSync(checkpoint, "utf8")) as { schema: string; head: string };
+  l.compact();
+  l.close();
+  const after = readFileSync(path), { head } = JSON.parse(readFileSync(checkpoint, "utf8")) as { head: string };
+  for (const journal of [before, after]) {
+    writeFileSync(path, journal);
+    writeFileSync(checkpoint, JSON.stringify({ ...old, next: head }));
+    const restored = Lineage.open(path, options);
+    assert.deepEqual(states(restored, "a"), all);
+    assert.throws(() => grow(restored, "b", TWO), code("access-withdrawn"));
+    restored.close();
+  }
 });
 
 const gone = (digest: string, project = "p") => ({ kind: "asset", project, digest, withdrawn: true }) as const;

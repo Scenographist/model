@@ -6,14 +6,16 @@
 //
 // A withdrawal is written down before anybody is told. From then on `live` says no,
 // however long a worker takes to forget, and a restart tells the workers again.
-import { closeSync, fsyncSync, ftruncateSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { closeSync, fsyncSync, ftruncateSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { basename, dirname, join, relative, sep } from "node:path";
 import type { Invalidation } from "../policy/engine.ts";
 import { byText, canonicalJson, sha256 } from "./canonical.ts";
 import { requireThat } from "./ports.ts";
 import { readRegular, requirePrivate } from "./report.ts";
 
 export const LINEAGE_SCHEMA = "sceno.model.lineage/v1";
+const CHECKPOINT_SCHEMA = "sceno.model.lineage-checkpoint/v1", START = sha256(LINEAGE_SCHEMA);
+interface Checkpoint { readonly schema: typeof CHECKPOINT_SCHEMA; readonly head: string; readonly next: string | null }
 export const STAGES = ["projection", "chunk", "vector", "search", "result", "context", "proposal", "receipt", "memory"] as const;
 export type Stage = (typeof STAGES)[number];
 export type LineagePurpose = "cite" | "index" | "embed" | "evaluate";
@@ -37,7 +39,16 @@ export interface Origin { readonly stage: Stage; readonly id: string }
 export interface NewNode extends Origin { readonly project: string; readonly purpose: LineagePurpose; readonly parents?: readonly Origin[]; readonly roots?: readonly { readonly digest: string; readonly revision: string }[] }
 /** Tells the workers to forget. May be called again for the same nodes after a crash. */
 export type Evict = (fallen: readonly LineageNode[]) => void | Promise<void>;
-export interface LineageOptions { readonly entitlements: Entitlements; readonly evict: Evict; /** Only for tests: called between two steps of a withdrawal. */ readonly crash?: (step: "writing" | "announced" | "evicted") => void; /** Shorter in tests. */ readonly evictMs?: number }
+export interface LineageOptions {
+  readonly entitlements: Entitlements;
+  readonly evict: Evict;
+  /** Private file retained independently of snapshots of the journal directory. */
+  readonly checkpoint?: string;
+  /** Only for tests: called between two steps of a withdrawal. */
+  readonly crash?: (step: "writing" | "announced" | "evicted") => void;
+  /** Shorter in tests. */
+  readonly evictMs?: number;
+}
 
 type Entry =
   | { readonly is: "node"; readonly node: LineageNode }
@@ -63,34 +74,68 @@ export class Lineage {
   /** The highest one ever seen. */
   #epoch = 0;
   #n = 0; #fd: number | null = null; #chain = ""; #path = ""; #bytes = 0; #broken = false;
+  #checkpoint: { readonly path: string; head: string } | null = null;
 
   constructor(options: LineageOptions) { this.#o = options; }
 
-  /** With a journal in private storage. One opener at a time. Damage is found; whoever may write the file could still cut its end off. */
+  /** With a journal in private storage. A separately retained checkpoint detects a restored or truncated journal. */
   static open(path: string, options: LineageOptions): Lineage {
     const at = join(realpathSync(dirname(path)), basename(path)), made = new Lineage(options);
     requirePrivate(at);
+    const checkpoint = options.checkpoint === undefined ? null : join(realpathSync(dirname(options.checkpoint)), basename(options.checkpoint));
+    if (checkpoint !== null) {
+      requirePrivate(checkpoint);
+      requireThat(relative(dirname(at), checkpoint).split(sep)[0] === "..", "lineage-checkpoint-inside-journal");
+    }
     lock(at);
-    try { made.#read(at); } catch (error) { unlock(at); throw error; }
+    try {
+      if (checkpoint !== null) { lock(checkpoint); made.#checkpoint = { path: checkpoint, head: START }; }
+      made.#read(at);
+    } catch (error) {
+      if (made.#checkpoint) unlock(made.#checkpoint.path);
+      unlock(at);
+      throw error;
+    }
     return made;
   }
   #read(at: string): void {
     const held = readRegular(at, LINEAGE_LIMITS.bytes), end = held ? held.lastIndexOf(10) + 1 : 0;
-    this.#chain = sha256(LINEAGE_SCHEMA);
+    const checkpoint = this.#checkpoint && readCheckpoint(this.#checkpoint.path);
+    requireThat(!this.#checkpoint || checkpoint || !held?.length, "lineage-checkpoint-missing");
+    const anchored = (hash: string): boolean => checkpoint === null || hash === checkpoint.head || hash === checkpoint.next;
+    this.#chain = START;
+    let matched = anchored(this.#chain);
     // What follows the last line break was being written during a crash, and nobody was told that it counts.
     if (held) for (const line of new TextDecoder("utf-8", { fatal: true }).decode(held.subarray(0, end)).split("\n").slice(0, -1)) {
       const body = line.slice(65);
       requireThat(line[64] === " " && sha256(this.#chain + body) === line.slice(0, 64), "lineage-altered");
       this.#chain = line.slice(0, 64);
+      matched ||= anchored(this.#chain);
       this.#apply(JSON.parse(body) as Entry);
     }
+    requireThat(matched, "lineage-checkpoint-mismatch");
     const fd = openSync(at, "a", 0o600);
-    if (held && held.length > end) ftruncateSync(fd, end);
-    fsyncSync(fd);
-    syncDirectory(at);
+    try {
+      if (held && held.length > end) ftruncateSync(fd, end);
+      fsyncSync(fd);
+      syncDirectory(at);
+      this.#pin(this.#chain);
+    } catch (error) { closeSync(fd); throw error; }
     this.#fd = fd; this.#path = at; this.#bytes = end;
   }
-  close(): void { if (this.#fd !== null) closeSync(this.#fd); this.#fd = null; this.#broken = true; if (this.#path) unlock(this.#path); this.#path = ""; }
+  close(): void {
+    if (this.#fd !== null) closeSync(this.#fd);
+    this.#fd = null; this.#broken = true;
+    if (this.#path) unlock(this.#path);
+    if (this.#checkpoint) unlock(this.#checkpoint.path);
+    this.#path = ""; this.#checkpoint = null;
+  }
+
+  #pin(head: string, next: string | null = null): void {
+    if (!this.#checkpoint) return;
+    writeCheckpoint(this.#checkpoint.path, { schema: CHECKPOINT_SCHEMA, head, next });
+    this.#checkpoint.head = head;
+  }
 
   #line(entry: Entry): Buffer { const body = canonicalJson(entry); this.#chain = sha256(this.#chain + body); return Buffer.from(`${this.#chain} ${body}\n`); }
   #write(entry: Entry, sync: boolean): void {
@@ -102,7 +147,7 @@ export class Lineage {
       this.#broken = true;
       this.#o.crash?.("writing");
       requireThat(writeSync(this.#fd, bytes) === bytes.length, "lineage-unwritable");
-      if (sync) fsyncSync(this.#fd);
+      if (sync) { fsyncSync(this.#fd); this.#pin(this.#chain); }
       this.#bytes += bytes.length;
       this.#broken = false;
     }
@@ -280,12 +325,13 @@ export class Lineage {
     for (const key of gone) this.#remove(key);
     const path = this.#path;
     if (this.#fd === null) return gone.length;
+    const previous = this.#fd;
     const next = `${path}.next`, fd = openSync(next, "w", 0o600), by = new Map<number, string[]>([...this.#pending.keys()].map((n) => [n, []]));
     for (const [key, n] of this.#dead) by.set(n, [...(by.get(n) ?? []), key]);
     this.#broken = true;
+    let bytes = 0;
     try {
-      this.#chain = sha256(LINEAGE_SCHEMA);
-      let bytes = 0;
+      this.#chain = START;
       const put = (entry: Entry): void => { const line = this.#line(entry); requireThat(writeSync(fd, line) === line.length, "lineage-unwritable"); bytes += line.length; };
       put({ is: "epoch", epoch: this.#epoch });
       put({ is: "withdrawal", n: 0, fallen: [], ended: [...this.#ended].sort(byText) }); put({ is: "evicted", n: 0 });
@@ -296,11 +342,15 @@ export class Lineage {
         if (!told) put({ is: "evicted", n });
       }
       fsyncSync(fd);
-      closeSync(this.#fd);
+      // Both files contain the withdrawals. Accept both heads until the replacement is durable.
+      if (this.#checkpoint) this.#pin(this.#checkpoint.head, this.#chain);
       renameSync(next, path);
       syncDirectory(path);
-      this.#fd = fd; this.#bytes = bytes; this.#broken = false;
     } catch (error) { this.#fd = null; closeSync(fd); throw error; }
+    finally { closeSync(previous); }
+    this.#fd = fd;
+    this.#pin(this.#chain);
+    this.#bytes = bytes; this.#broken = false;
     return gone.length;
   }
   #remove(key: string): void {
@@ -335,3 +385,23 @@ function unlock(path: string): void { if (mine.delete(path)) rmSync(`${path}.loc
 function alive(pid: number): boolean { try { process.kill(pid, 0); return true; } catch (error) { return (error as { code?: string }).code !== "ESRCH"; } }
 
 function syncDirectory(path: string): void { const d = openSync(dirname(path), "r"); try { fsyncSync(d); } finally { closeSync(d); } }
+
+function readCheckpoint(path: string): Checkpoint | null {
+  const bytes = readRegular(path, 1024);
+  if (!bytes) return null;
+  let mark: Checkpoint | null = null;
+  try { mark = JSON.parse(bytes.toString("utf8")) as Checkpoint; } catch { /* refused below */ }
+  const hash = (value: unknown): boolean => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  requireThat(mark?.schema === CHECKPOINT_SCHEMA && hash(mark.head) && (mark.next === null || hash(mark.next)), "lineage-checkpoint-invalid");
+  return mark;
+}
+
+function writeCheckpoint(path: string, mark: Checkpoint): void {
+  const staging = mkdtempSync(join(dirname(path), ".lineage-checkpoint-")), temporary = join(staging, "mark");
+  try {
+    const fd = openSync(temporary, "wx", 0o600);
+    try { writeFileSync(fd, canonicalJson(mark)); fsyncSync(fd); } finally { closeSync(fd); }
+    renameSync(temporary, path);
+    syncDirectory(path);
+  } finally { rmSync(staging, { recursive: true, force: true }); }
+}
