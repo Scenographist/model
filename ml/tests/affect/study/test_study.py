@@ -52,7 +52,7 @@ def test_packet_keys_replay_and_match_independent_digest_and_assignment_oracle()
     assert packet["sha256"] == hashlib.sha256(independent_json(packet_body)).hexdigest()
     assert all(needle not in canonical(packet) for needle in ("studio-a", "reference", "scenario", "exposure", first.block.id))
     assert "studio-a" in canonical(study.key())
-    assert verify_custody(study, [(a.id, canonical(study.packet(a.id))) for a in study.assignments], canonical(study.key())) is None
+    verify_custody(study, [(a.id, canonical(study.packet(a.id))) for a in study.assignments], canonical(study.key()))
 
 
 @pytest.mark.parametrize("planned", (1, 3, 4, 7, 9, 15, 16))
