@@ -102,11 +102,16 @@ def find(catalogue: Iterable[Reference], scope: Scope, question: Request, decide
     """Apply project, purpose and fit filters before ranking. Recheck before returning up to five matches."""
     words = _words(question.words)
     ranked: list[tuple[int, Reference]] = []
+    authorised: dict[AssetVersion, set[Reference]] = {}
     for ref in catalogue:
-        if not _cleared(ref, scope, decide) or not _fits(ref, question):
+        if _cleared(ref, scope, decide):
+            authorised.setdefault(ref.asset, set()).add(ref)
+    for descriptors in authorised.values():
+        if len(descriptors) != 1:
             continue
+        (ref,) = descriptors
         shared = len(words & _words(ref.title))
-        if shared or not words:
+        if _fits(ref, question) and (shared or not words):
             ranked.append((shared, ref))
     ranked.sort(key=lambda hit: (-hit[0], hit[1].asset.asset_id, hit[1].asset.revision, hit[1].asset.sha256))
     released: list[Reference] = []
@@ -124,7 +129,7 @@ def prepare_template(
     """Resolve the exact saved revision again before reuse. A placeholder contains only the requested dimensions."""
     if scope.action == "derive" and selected.project == scope.project:
         for ref in catalogue:
-            if ref.asset == selected and _fits(ref, question) and _cleared(ref, scope, decide):
+            if ref.asset == selected and _cleared(ref, scope, decide):
                 return ref
     return Placeholder(question.dimensions_mm)
 
@@ -154,14 +159,11 @@ def resolve_reference(
     missing = Placeholder(question.dimensions_mm)
     if selected.project != scope.project or (scope.action == "derive" and not derivative_use):
         return missing
-    matches = {
-        ref for ref in catalogue
-        if ref.asset == selected and _fits(ref, question) and _cleared(ref, scope, decide)
-    }
+    matches = {ref for ref in catalogue if ref.asset == selected and _cleared(ref, scope, decide)}
     if len(matches) != 1:
         return missing
     (ref,) = matches
-    if not ref.attribution or any(not credit.strip() for credit in ref.attribution):
+    if not _fits(ref, question) or not ref.attribution or any(not credit.strip() for credit in ref.attribution):
         return missing
     if derivative_use is not None and derivative_use not in ref.derivative_uses:
         return missing

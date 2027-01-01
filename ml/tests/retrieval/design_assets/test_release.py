@@ -13,8 +13,14 @@ from scenographist_ml.retrieval.design_assets import (
 ASSET = AssetVersion("exhibition", "surface", "1", "a" * 64)
 SOURCE = AssetVersion("exhibition", "master", "2", "b" * 64)
 ITEM = Reference(
-    ASSET, (SOURCE,), "material", "Glaze", attribution=("Author, Glaze",),
-    derivative_uses=frozenset({"material-substitution"}), texture_maps=frozenset({"normal"}), viewpoint="front",
+    ASSET,
+    (SOURCE,),
+    "material",
+    "Glaze",
+    attribution=("Author, Glaze",),
+    derivative_uses=frozenset({"material-substitution"}),
+    texture_maps=frozenset({"normal"}),
+    viewpoint="front",
 )
 SCOPE = Scope("exhibition", "reviewer", "derive", "proposal", "team", "room", "gb")
 REQUEST = Request("material", texture_maps=frozenset({"normal"}), viewpoint="front")
@@ -43,7 +49,12 @@ def test_ambiguous_descriptor_and_withdrawal() -> None:
         return True
 
     assert resolve_reference(
-        (ITEM, replace(ITEM, title="Another description")), SCOPE, REQUEST, ASSET, allowed, derivative_use="material-substitution",
+        (ITEM, replace(ITEM, title="Another description")),
+        SCOPE,
+        REQUEST,
+        ASSET,
+        allowed,
+        derivative_use="material-substitution",
     ) == Placeholder(None)
     checked = 0
 
@@ -54,6 +65,11 @@ def test_ambiguous_descriptor_and_withdrawal() -> None:
         return checked < 2
 
     assert resolve_reference(
-        [ITEM], SCOPE, REQUEST, ASSET, withdrawn, derivative_use="material-substitution",
+        [ITEM],
+        SCOPE,
+        REQUEST,
+        ASSET,
+        withdrawn,
+        derivative_use="material-substitution",
     ) == Placeholder(None)
     assert checked == 2
