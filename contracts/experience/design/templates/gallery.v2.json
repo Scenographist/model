@@ -1,0 +1,89 @@
+{
+  "schema": "scenographist-model.experience-template/v1",
+  "id": "gallery-aperture",
+  "version": 2,
+  "discipline": "gallery",
+  "minRoomMm": [
+    8300,
+    2800,
+    6600
+  ],
+  "passageMm": 1400,
+  "headroomMm": 2200,
+  "anchors": {
+    "entry": [
+      -7000,
+      0
+    ],
+    "exit": [
+      7000,
+      0
+    ],
+    "display": [
+      -2000,
+      -5800
+    ],
+    "bypass-west": [
+      -4500,
+      6100
+    ],
+    "bypass-east": [
+      4500,
+      6100
+    ]
+  },
+  "routes": [
+    {
+      "id": "direct",
+      "points": [
+        "entry",
+        "exit"
+      ]
+    },
+    {
+      "id": "side-route",
+      "points": [
+        "entry",
+        "bypass-west",
+        "bypass-east",
+        "exit"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "display",
+      "kind": "object",
+      "role": "exhibit",
+      "anchor": "display",
+      "minSizeMm": [
+        900,
+        900,
+        900
+      ],
+      "turn": 0,
+      "fit": "preferred"
+    },
+    {
+      "id": "ambience",
+      "kind": "media",
+      "modality": "sound",
+      "use": "ambience-placement",
+      "required": false,
+      "constraints": {
+        "durationMs": 8000,
+        "loop": true
+      }
+    },
+    {
+      "id": "light-change",
+      "kind": "cue",
+      "required": false
+    },
+    {
+      "id": "gallery-palette",
+      "kind": "style",
+      "role": "brand"
+    }
+  ]
+}
