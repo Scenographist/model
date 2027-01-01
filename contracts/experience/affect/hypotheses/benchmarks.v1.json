@@ -1,0 +1,274 @@
+{
+  "schema": "scenographist-model.affect-concept-benchmark/v1",
+  "synthetic": true,
+  "cases": [
+    {
+      "id": "paper-reliquary",
+      "venue": "gallery",
+      "discipline": "stage",
+      "width": 21,
+      "depth": 16,
+      "offset": 0.65,
+      "intentions": [
+        "calm"
+      ]
+    },
+    {
+      "id": "glass-folio",
+      "venue": "gallery",
+      "discipline": "stage",
+      "width": 24,
+      "depth": 17,
+      "offset": 0.75,
+      "intentions": [
+        "wonder"
+      ]
+    },
+    {
+      "id": "salt-columns",
+      "venue": "gallery",
+      "discipline": "stage",
+      "width": 26,
+      "depth": 18,
+      "offset": 0.85,
+      "intentions": [
+        "awe"
+      ]
+    },
+    {
+      "id": "thread-catalogue",
+      "venue": "gallery",
+      "discipline": "stage",
+      "width": 23,
+      "depth": 20,
+      "offset": 0.5,
+      "intentions": [
+        "curiosity"
+      ]
+    },
+    {
+      "id": "floating-scrim",
+      "venue": "stage",
+      "discipline": "stage",
+      "width": 29,
+      "depth": 17,
+      "offset": 0.7,
+      "intentions": [
+        "tension"
+      ]
+    },
+    {
+      "id": "orbit-ensemble",
+      "venue": "stage",
+      "discipline": "stage",
+      "width": 31,
+      "depth": 19,
+      "offset": 0.95,
+      "intentions": [
+        "playfulness"
+      ]
+    },
+    {
+      "id": "dusk-machinery",
+      "venue": "stage",
+      "discipline": "stage",
+      "width": 28,
+      "depth": 21,
+      "offset": 1.1,
+      "intentions": [
+        "awe"
+      ]
+    },
+    {
+      "id": "violet-interval",
+      "venue": "stage",
+      "discipline": "stage",
+      "width": 30,
+      "depth": 22,
+      "offset": 0.4,
+      "intentions": [
+        "calm",
+        "tension"
+      ]
+    },
+    {
+      "id": "tile-counter",
+      "venue": "retail",
+      "discipline": "interior",
+      "width": 19,
+      "depth": 15,
+      "offset": 0.35,
+      "intentions": [
+        "curiosity"
+      ]
+    },
+    {
+      "id": "reed-market",
+      "venue": "retail",
+      "discipline": "interior",
+      "width": 25,
+      "depth": 18,
+      "offset": 0.9,
+      "intentions": [
+        "playfulness"
+      ]
+    },
+    {
+      "id": "mirror-shelf",
+      "venue": "retail",
+      "discipline": "interior",
+      "width": 22,
+      "depth": 16,
+      "offset": 0.55,
+      "intentions": [
+        "wonder"
+      ]
+    },
+    {
+      "id": "copper-service",
+      "venue": "retail",
+      "discipline": "interior",
+      "width": 27,
+      "depth": 20,
+      "offset": 0.8,
+      "intentions": [
+        "calm"
+      ]
+    },
+    {
+      "id": "terrace-lounge",
+      "venue": "hospitality",
+      "discipline": "interior",
+      "width": 28,
+      "depth": 24,
+      "offset": 0.78,
+      "intentions": [
+        "calm"
+      ]
+    },
+    {
+      "id": "rain-reception",
+      "venue": "hospitality",
+      "discipline": "interior",
+      "width": 26,
+      "depth": 23,
+      "offset": 1.02,
+      "intentions": [
+        "wonder"
+      ]
+    },
+    {
+      "id": "night-pavilion",
+      "venue": "hospitality",
+      "discipline": "architecture",
+      "width": 32,
+      "depth": 21,
+      "offset": 0.86,
+      "intentions": [
+        "awe"
+      ]
+    },
+    {
+      "id": "table-archive",
+      "venue": "hospitality",
+      "discipline": "interior",
+      "width": 30,
+      "depth": 20,
+      "offset": 0.59,
+      "intentions": [
+        "curiosity",
+        "calm"
+      ]
+    },
+    {
+      "id": "paper-parade",
+      "venue": "festival",
+      "discipline": "stage",
+      "width": 36,
+      "depth": 24,
+      "offset": 1.21,
+      "intentions": [
+        "playfulness"
+      ]
+    },
+    {
+      "id": "field-marker",
+      "venue": "festival",
+      "discipline": "stage",
+      "width": 38,
+      "depth": 23,
+      "offset": 1.18,
+      "intentions": [
+        "tension"
+      ]
+    },
+    {
+      "id": "amber-gate",
+      "venue": "festival",
+      "discipline": "stage",
+      "width": 40,
+      "depth": 26,
+      "offset": 1.42,
+      "intentions": [
+        "wonder"
+      ]
+    },
+    {
+      "id": "silent-canopy",
+      "venue": "festival",
+      "discipline": "stage",
+      "width": 35,
+      "depth": 27,
+      "offset": 0.68,
+      "intentions": [
+        "calm"
+      ]
+    },
+    {
+      "id": "signal-island",
+      "venue": "film-game-vr",
+      "discipline": "game",
+      "width": 24,
+      "depth": 26,
+      "offset": 0.72,
+      "intentions": [
+        "curiosity"
+      ]
+    },
+    {
+      "id": "blackwater-set",
+      "venue": "film-game-vr",
+      "discipline": "film",
+      "width": 27,
+      "depth": 25,
+      "offset": 0.64,
+      "intentions": [
+        "tension"
+      ]
+    },
+    {
+      "id": "string-garden",
+      "venue": "film-game-vr",
+      "discipline": "game",
+      "width": 30,
+      "depth": 29,
+      "offset": 1.03,
+      "intentions": [
+        "playfulness",
+        "wonder"
+      ]
+    },
+    {
+      "id": "starlight-concourse",
+      "venue": "film-game-vr",
+      "discipline": "game",
+      "width": 33,
+      "depth": 30,
+      "offset": 1.26,
+      "intentions": [
+        "awe",
+        "curiosity"
+      ]
+    }
+  ]
+}
