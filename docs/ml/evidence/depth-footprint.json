@@ -1,0 +1,1406 @@
+{
+  "schema": "scenographist-model.depth-footprint-record/v1",
+  "evidence": "original synthetic analytic boxes and controlled camera perturbations",
+  "modelBase": "e0468a31979646708df6bd526796991e26bd75fd",
+  "supportedProduct": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "physicalGpu": null,
+  "admittedEncoder": null,
+  "device": "CPU software",
+  "runtime": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "contractDigests": {
+    "registered-scene.v1.json": "ca7a78c99acee80245463caaa325c8e49006961fad10dc8ca23f7f36c88b848c",
+    "correspondence.v1.json": "4a9e77964c6204a9441a5034585efd1fc61a738bd6f12f6b931e9405eb397272",
+    "depth-footprint.v1.json": "a86bdaf8b706fd0a9671f06a925fc65e20c93ce04e205a5de93375a04854b314"
+  },
+  "fixtureDigest": "7ee2f98e41739c51d742249d954167f315fc9dc180094c72ca675eeaccb15e04",
+  "stressAndMethodDigest": "f57dadff1d2f47994c883c877bc50fcfb65cd21b3c44c1930058809006efbcfc",
+  "tiles": 8192,
+  "viewIdentities": {
+    "frozen": {
+      "doorway": [
+        [
+          "c8ce1f6239547e4c6e92f82968e935ccf68892510beb73e3f4d2194ebae09455",
+          "d56751437b3299ba378c76f27904170b54adbc5e10ab9ff05ee9bfd9b465f65f",
+          "56d95ca0bd22920974ff3024f5ab1e4a83062ac072b80c07abbf040cdd5cc4ae"
+        ],
+        [
+          "5eba887eedb7e14d0053df649a086ac718b91ed94e4e7d7aba8f33942df8819e",
+          "244204e5c5e4808c39d497bc41e1f8460dfedfa4f3f28235d1421e8f625c9ab0",
+          "56d95ca0bd22920974ff3024f5ab1e4a83062ac072b80c07abbf040cdd5cc4ae"
+        ],
+        [
+          "896691a704e20590d191cec86275bce73bed0d39e8582042eb6150554c90dadd",
+          "ed311621efa06b4f060594a3eb17ee2273f16cab8fff8ba08916ca6f56274b9c",
+          "56d95ca0bd22920974ff3024f5ab1e4a83062ac072b80c07abbf040cdd5cc4ae"
+        ],
+        [
+          "a608fb3caf16fe1a929f9e34528f8f5371357ed9c18506d76ea17e2637943d41",
+          "9a6dd412f9bd2c93a070588c03167df3d1ca8363e034705b318bcddcd7107b39",
+          "56d95ca0bd22920974ff3024f5ab1e4a83062ac072b80c07abbf040cdd5cc4ae"
+        ]
+      ],
+      "twins": [
+        [
+          "59f64d23eeca2ef5309e34f3f85dc55a9bbd6a54f337e14efc32e2a41fd49659",
+          "4603d00cce4c9b3fb2d8a2f2bfa319d5b30b2854d04b87fcb0e40ab530a4e961",
+          "dda9b225eabfe3aefbe2c4edf6e477e451ea65db34a8e05d64b667fc2af18ab3"
+        ],
+        [
+          "7c6107f02ebd95914c63dfacaf6f463260108ba3ea49d9a7844ace20a01f4483",
+          "9a6499601d8cc6c4ca00c958353df73dc60b84fcddcab0a3d6f7e9ebb25a5b4d",
+          "dda9b225eabfe3aefbe2c4edf6e477e451ea65db34a8e05d64b667fc2af18ab3"
+        ],
+        [
+          "9cfefd3e124413887e0b4cbc3e0aa00f9be794c5537046978b69eafd88a9698d",
+          "76064c369c675594e37662e7eab8c589fafdc3d9f5658997aea8bb9f935a8366",
+          "dda9b225eabfe3aefbe2c4edf6e477e451ea65db34a8e05d64b667fc2af18ab3"
+        ],
+        [
+          "9f2fd9373402e40cec44ede763ce930a1f2b88201e672bd1d71eb91c3b949234",
+          "72400a7b66bcb932f42c9053ab7364b6e6f24e9579994f1e572773e7212203aa",
+          "dda9b225eabfe3aefbe2c4edf6e477e451ea65db34a8e05d64b667fc2af18ab3"
+        ]
+      ],
+      "stage": [
+        [
+          "19f48dff805e87520093221ed40cf21a7449d5558fe56a60d00e32ba7bdfc7db",
+          "28b1a5f901cb719614b378064c7896ee63599571b89e90731bfea471b4847274",
+          "c96e059ed0f48e21137bf3bdea5fb7437eb1c6325650fc5ab62ea9a8382f95c8"
+        ],
+        [
+          "62a985552b2f4cbd55151b5c6714c8248a49bdd7d10c43327588bdf80f31a155",
+          "e8173332a3660457fa5cda9d67d7e7ecca451ea7694b016195f857390b062130",
+          "c96e059ed0f48e21137bf3bdea5fb7437eb1c6325650fc5ab62ea9a8382f95c8"
+        ],
+        [
+          "8799766529ea5533779132d1ec2a73277dc7cd659bcfb8b3bac79989101d37f4",
+          "2702a807977b6083951f37db3ec8e7877d67021bbcb9843c7d67d57099a29a68",
+          "c96e059ed0f48e21137bf3bdea5fb7437eb1c6325650fc5ab62ea9a8382f95c8"
+        ],
+        [
+          "7199dc0b540da840fd53be6b345f5204a92aaff7e61738717497052554947466",
+          "f37cf3ae774a3b26c763a06b00c93585e76ccfb1bfb96ce6ca641c170d3fedb1",
+          "c96e059ed0f48e21137bf3bdea5fb7437eb1c6325650fc5ab62ea9a8382f95c8"
+        ]
+      ],
+      "tilted": [
+        [
+          "33c8a13184aea8e947fbc4903292d6008687b351b2bf3e00010bebdf11c3bab2",
+          "18636dfd2bb76844b9fee879efeeff30efc88c12cfce8db5a234148e5312fce8",
+          "2d01f13877810b25eca3d78f4a61873c6d26f8298499c5a418092a2e93138714"
+        ],
+        [
+          "c5d0dd0496fd1881d5fbc53881c0df69b239a09a12b13e776a7180f32a4e925b",
+          "e20580f18173f05bd36c5cae04226e7315cdb7073acdf8b7028d6a3aa1bbf9d8",
+          "2d01f13877810b25eca3d78f4a61873c6d26f8298499c5a418092a2e93138714"
+        ],
+        [
+          "7a19b8745caf25840f20951462ffff9d3d4ada94677db084336130f845d72bdc",
+          "7395fbd7b15c93f60f8ec092ea18da6024f82f293d429aaf389dab5113b51520",
+          "2d01f13877810b25eca3d78f4a61873c6d26f8298499c5a418092a2e93138714"
+        ],
+        [
+          "0543516403d95ac835a165ffd3bb258fc110666c561f44d3312338c15ec510e7",
+          "0505c059ac6665438a209020ec11c8451ff02f741f385a222ddc90aa51846179",
+          "2d01f13877810b25eca3d78f4a61873c6d26f8298499c5a418092a2e93138714"
+        ]
+      ]
+    },
+    "stress": {
+      "thin-truss": [
+        [
+          "b44078a9ba517622c55bafc4f71eecd7aa751064a3dd245b24b168f4969eb6ff",
+          "7f3ce013df8d20688d062efbe6ffcd6883a5ac6e786bb869e70fe5406d77a9b3",
+          "f0ab8e32952bde0225642db25e97b4e71b5e6c3c115337ee3a605d00e6f0e1e8"
+        ],
+        [
+          "704f1f5f906755cd20266ae9626b3814865925a0b88bedd8d339c9d1ed9bc9b7",
+          "e26cb72cbe8edcf5abb23fd1d04c095a38c214d52f37c3c2886067ea12ad5819",
+          "f0ab8e32952bde0225642db25e97b4e71b5e6c3c115337ee3a605d00e6f0e1e8"
+        ]
+      ],
+      "overlapping-screen": [
+        [
+          "6d84c27bc06bd2d544df194d8032289885aaf9807f966c0cda8d5fc19e5bd377",
+          "7f3ce013df8d20688d062efbe6ffcd6883a5ac6e786bb869e70fe5406d77a9b3",
+          "c28dcb6aa309b74608e94ff69e72c93dd464443c30912e143bfd624fae61e65d"
+        ],
+        [
+          "a4060c37efda99b94bd1aa70826468b46aba2745bb6cc06cf6f30caa316bc662",
+          "e26cb72cbe8edcf5abb23fd1d04c095a38c214d52f37c3c2886067ea12ad5819",
+          "c28dcb6aa309b74608e94ff69e72c93dd464443c30912e143bfd624fae61e65d"
+        ]
+      ],
+      "moving-panel-displaced": [
+        [
+          "06c8049738cfa73f5447c80d97c26753569c3a65c3810dca8190981a736e74e9",
+          "7f3ce013df8d20688d062efbe6ffcd6883a5ac6e786bb869e70fe5406d77a9b3",
+          "24147c8c7e957c97dc5660bc65cfaaf71c96b697c822780d787144a3b3456d3d"
+        ],
+        [
+          "531a225501c36d7cf7ade3454e994e65fc48a664ae10d9b64c3d526aa8445c08",
+          "e26cb72cbe8edcf5abb23fd1d04c095a38c214d52f37c3c2886067ea12ad5819",
+          "24147c8c7e957c97dc5660bc65cfaaf71c96b697c822780d787144a3b3456d3d"
+        ]
+      ],
+      "grazing-angle": [
+        [
+          "b18fbc062cb45aa8ae806d418b1cd4cfa52624abfe5c3d5e35e87dd87d2f8c6d",
+          "7f3ce013df8d20688d062efbe6ffcd6883a5ac6e786bb869e70fe5406d77a9b3",
+          "67bbb9fa43289d625ddc196b9802388ccea611aedd75a041866ea696aad4cfe2"
+        ],
+        [
+          "dc6a73bab79183b2d6dd3ccd401daf70290e8b1a0a28e63dd6bd5d5a8fd9b95d",
+          "e26cb72cbe8edcf5abb23fd1d04c095a38c214d52f37c3c2886067ea12ad5819",
+          "67bbb9fa43289d625ddc196b9802388ccea611aedd75a041866ea696aad4cfe2"
+        ]
+      ],
+      "moving-panel-between-revisions": [
+        [
+          "123cea3dd63ea59397d4c6d245f80f0df383b2e0744a68773299de18b121aa5f",
+          "7f3ce013df8d20688d062efbe6ffcd6883a5ac6e786bb869e70fe5406d77a9b3",
+          "3f3783ef14b38032fe863e9ddea57f29e70d94853a437e94940e6d3ed0cc7fbd"
+        ],
+        [
+          "531a225501c36d7cf7ade3454e994e65fc48a664ae10d9b64c3d526aa8445c08",
+          "e26cb72cbe8edcf5abb23fd1d04c095a38c214d52f37c3c2886067ea12ad5819",
+          "24147c8c7e957c97dc5660bc65cfaaf71c96b697c822780d787144a3b3456d3d"
+        ]
+      ]
+    }
+  },
+  "adoptionTargets": {
+    "coherent": {
+      "relativeWrongEdgeReduction": 0.5059109874826148,
+      "absoluteCoverageLoss": 0.0018641659093922014,
+      "wrongNonEdgeIncrease": 0,
+      "passesAggregate": true
+    },
+    "multi-sample": {
+      "relativeWrongEdgeReduction": 0.6244784422809457,
+      "absoluteCoverageLoss": 0.004397686895682984,
+      "wrongNonEdgeIncrease": 0,
+      "passesAggregate": true
+    }
+  },
+  "results": {
+    "baseline": {
+      "frozen": {
+        "doorway": {
+          "asked": 777351,
+          "answered": 772040,
+          "wrong": 176,
+          "wrongEdge": 176,
+          "wrongNonEdge": 0,
+          "baselineEdge": 13444,
+          "abstentions": 5311,
+          "tp": 607488,
+          "fp": 176,
+          "fn": 3942,
+          "precision": 0.9997103662550357,
+          "recall": 0.9935528188018252,
+          "iou": 0.9932669071264834,
+          "answeredCoverage": 0.993167822515183,
+          "reasons": {
+            "AT_AN_EDGE": 5182,
+            "NOT_THERE": 129
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 144,
+            "edgeWrongFartherFromCellBoundary": 32,
+            "edgeWrongHiddenByIndependentRayTest": 176,
+            "sampledSilhouetteWithinQuarterPixel": 105,
+            "sampledSilhouetteGreaterThanQuarterPixel": 71,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 122,
+            "ownerDepthJumpAtLeast10cm": 148
+          },
+          "tiles": 99,
+          "p50TileMs": 15.243432004353963,
+          "p95TileMs": 39.046817296912195,
+          "p95PixelResidual": 9.503131023200528e-06,
+          "maxPixelResidual": 2.2039124181830905e-05,
+          "calibration": {
+            "eligibleKnownVisible": 7127,
+            "visibleAnswers": 6869,
+            "ellipseHold": {
+              "50": 0.5354491192313292,
+              "90": 0.9180375600524093,
+              "95": 0.9602562236133353
+            }
+          }
+        },
+        "twins": {
+          "asked": 705183,
+          "answered": 694637,
+          "wrong": 1110,
+          "wrongEdge": 1060,
+          "wrongNonEdge": 50,
+          "baselineEdge": 20622,
+          "abstentions": 10546,
+          "tp": 520652,
+          "fp": 1079,
+          "fn": 4638,
+          "precision": 0.9979318844385325,
+          "recall": 0.9911705914828,
+          "iou": 0.9891387980675154,
+          "answeredCoverage": 0.9850450166836127,
+          "reasons": {
+            "AT_AN_EDGE": 10440,
+            "NOT_THERE": 106
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 887,
+            "edgeWrongFartherFromCellBoundary": 173,
+            "edgeWrongHiddenByIndependentRayTest": 1060,
+            "sampledSilhouetteWithinQuarterPixel": 616,
+            "sampledSilhouetteGreaterThanQuarterPixel": 405,
+            "noFourNeighbourSilhouette": 39,
+            "nearerOwnerInFourNeighbourhood": 558,
+            "ownerDepthJumpAtLeast10cm": 986
+          },
+          "tiles": 90,
+          "p50TileMs": 15.841512999031693,
+          "p95TileMs": 40.343549049430294,
+          "p95PixelResidual": 1.0214951283881465e-05,
+          "maxPixelResidual": 3.288869568470119e-05,
+          "calibration": {
+            "eligibleKnownVisible": 6271,
+            "visibleAnswers": 5963,
+            "ellipseHold": {
+              "50": 0.493711219184974,
+              "90": 0.8955223880597015,
+              "95": 0.9538822740231427
+            }
+          }
+        },
+        "stage": {
+          "asked": 591954,
+          "answered": 582078,
+          "wrong": 498,
+          "wrongEdge": 494,
+          "wrongNonEdge": 4,
+          "baselineEdge": 27842,
+          "abstentions": 9876,
+          "tp": 478215,
+          "fp": 497,
+          "fn": 5807,
+          "precision": 0.9989617974899313,
+          "recall": 0.9880026114515456,
+          "iou": 0.9869891583199008,
+          "answeredCoverage": 0.9833162711967484,
+          "reasons": {
+            "AT_AN_EDGE": 9807,
+            "NOT_THERE": 69
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 430,
+            "edgeWrongFartherFromCellBoundary": 64,
+            "edgeWrongHiddenByIndependentRayTest": 494,
+            "sampledSilhouetteWithinQuarterPixel": 360,
+            "sampledSilhouetteGreaterThanQuarterPixel": 122,
+            "noFourNeighbourSilhouette": 12,
+            "nearerOwnerInFourNeighbourhood": 425,
+            "ownerDepthJumpAtLeast10cm": 460
+          },
+          "tiles": 78,
+          "p50TileMs": 13.856411002052482,
+          "p95TileMs": 40.23192640124762,
+          "p95PixelResidual": 7.0117913517578785e-06,
+          "maxPixelResidual": 2.3097341073570475e-05,
+          "calibration": {
+            "eligibleKnownVisible": 5668,
+            "visibleAnswers": 5343,
+            "ellipseHold": {
+              "50": 0.41306382182294593,
+              "90": 0.8356728429721131,
+              "95": 0.9062324536777091
+            }
+          }
+        },
+        "tilted": {
+          "asked": 837270,
+          "answered": 824921,
+          "wrong": 1197,
+          "wrongEdge": 1146,
+          "wrongNonEdge": 51,
+          "baselineEdge": 21893,
+          "abstentions": 12349,
+          "tp": 557180,
+          "fp": 1151,
+          "fn": 4831,
+          "precision": 0.9979384988474579,
+          "recall": 0.9914040828382362,
+          "iou": 0.9893778344419545,
+          "answeredCoverage": 0.9852508748671277,
+          "reasons": {
+            "AT_AN_EDGE": 12231,
+            "NOT_THERE": 118
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 964,
+            "edgeWrongFartherFromCellBoundary": 182,
+            "edgeWrongHiddenByIndependentRayTest": 1146,
+            "sampledSilhouetteWithinQuarterPixel": 744,
+            "sampledSilhouetteGreaterThanQuarterPixel": 371,
+            "noFourNeighbourSilhouette": 31,
+            "nearerOwnerInFourNeighbourhood": 691,
+            "ownerDepthJumpAtLeast10cm": 1073
+          },
+          "tiles": 108,
+          "p50TileMs": 19.06269249957404,
+          "p95TileMs": 54.966262351808815,
+          "p95PixelResidual": 7.914504026894625e-06,
+          "maxPixelResidual": 2.6319427171310894e-05,
+          "calibration": {
+            "eligibleKnownVisible": 6606,
+            "visibleAnswers": 6208,
+            "ellipseHold": {
+              "50": 0.5442976804123711,
+              "90": 0.9033505154639175,
+              "95": 0.9587628865979382
+            }
+          }
+        }
+      },
+      "stress": {
+        "thin-truss": {
+          "asked": 46011,
+          "answered": 44602,
+          "wrong": 121,
+          "wrongEdge": 121,
+          "wrongNonEdge": 0,
+          "baselineEdge": 2119,
+          "abstentions": 1409,
+          "tp": 44350,
+          "fp": 121,
+          "fn": 599,
+          "precision": 0.9972791257223809,
+          "recall": 0.9866737858461813,
+          "iou": 0.9840248502329709,
+          "answeredCoverage": 0.9693768881354459,
+          "reasons": {
+            "AT_AN_EDGE": 1278,
+            "NOT_THERE": 131
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 58,
+            "edgeWrongFartherFromCellBoundary": 63,
+            "edgeWrongHiddenByIndependentRayTest": 121,
+            "sampledSilhouetteWithinQuarterPixel": 0,
+            "sampledSilhouetteGreaterThanQuarterPixel": 121,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 121,
+            "ownerDepthJumpAtLeast10cm": 121
+          },
+          "tiles": 6,
+          "p50TileMs": 20.34649450069992,
+          "p95TileMs": 35.01690900338872,
+          "p95PixelResidual": 2.388852905753981e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 540,
+            "visibleAnswers": 500,
+            "ellipseHold": {
+              "50": 0.348,
+              "90": 0.798,
+              "95": 0.876
+            }
+          }
+        },
+        "overlapping-screen": {
+          "asked": 47995,
+          "answered": 47202,
+          "wrong": 23,
+          "wrongEdge": 23,
+          "wrongNonEdge": 0,
+          "baselineEdge": 1667,
+          "abstentions": 793,
+          "tp": 44309,
+          "fp": 23,
+          "fn": 416,
+          "precision": 0.9994811874041325,
+          "recall": 0.9906987143655673,
+          "iou": 0.9901895056762313,
+          "answeredCoverage": 0.9834774455672466,
+          "reasons": {
+            "AT_AN_EDGE": 793
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 14,
+            "edgeWrongFartherFromCellBoundary": 9,
+            "edgeWrongHiddenByIndependentRayTest": 23,
+            "sampledSilhouetteWithinQuarterPixel": 14,
+            "sampledSilhouetteGreaterThanQuarterPixel": 9,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 23,
+            "ownerDepthJumpAtLeast10cm": 23
+          },
+          "tiles": 7,
+          "p50TileMs": 12.31278100021882,
+          "p95TileMs": 25.566207298834332,
+          "p95PixelResidual": 1.9800920937457044e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 549,
+            "visibleAnswers": 491,
+            "ellipseHold": {
+              "50": 0.47657841140529533,
+              "90": 0.9063136456211812,
+              "95": 0.9714867617107943
+            }
+          }
+        },
+        "moving-panel-displaced": {
+          "asked": 47377,
+          "answered": 46657,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 1874,
+          "abstentions": 720,
+          "tp": 42995,
+          "fp": 0,
+          "fn": 604,
+          "precision": 1.0,
+          "recall": 0.9861464712493406,
+          "iou": 0.9861464712493406,
+          "answeredCoverage": 0.9848027523904004,
+          "reasons": {
+            "AT_AN_EDGE": 720
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 7,
+          "p50TileMs": 19.574359997932333,
+          "p95TileMs": 56.33136539690892,
+          "p95PixelResidual": 2.3085978420985496e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 519,
+            "visibleAnswers": 479,
+            "ellipseHold": {
+              "50": 0.4321503131524008,
+              "90": 0.9394572025052192,
+              "95": 0.9832985386221295
+            }
+          }
+        },
+        "moving-panel-between-revisions": {
+          "asked": 22636,
+          "answered": 22486,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 697,
+          "abstentions": 150,
+          "tp": 17034,
+          "fp": 0,
+          "fn": 34,
+          "precision": 1.0,
+          "recall": 0.99800796812749,
+          "iou": 0.99800796812749,
+          "answeredCoverage": 0.9933733875242976,
+          "reasons": {
+            "AT_AN_EDGE": 150
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 3,
+          "p50TileMs": 25.146651998511516,
+          "p95TileMs": 34.377372398012085,
+          "p95PixelResidual": 3.325771759392381e-06,
+          "maxPixelResidual": 3.6065587042299458e-06,
+          "calibration": {
+            "eligibleKnownVisible": 204,
+            "visibleAnswers": 201,
+            "ellipseHold": {
+              "50": 0.47761194029850745,
+              "90": 0.9054726368159204,
+              "95": 0.9601990049751243
+            }
+          }
+        },
+        "grazing-angle": {
+          "asked": 46839,
+          "answered": 45344,
+          "wrong": 5,
+          "wrongEdge": 5,
+          "wrongNonEdge": 0,
+          "baselineEdge": 4336,
+          "abstentions": 1495,
+          "tp": 41119,
+          "fp": 5,
+          "fn": 1146,
+          "precision": 0.9998784164964497,
+          "recall": 0.972885366142198,
+          "iou": 0.9727702862550273,
+          "answeredCoverage": 0.9680821537607549,
+          "reasons": {
+            "AT_AN_EDGE": 1494,
+            "NOT_THERE": 1
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 5,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 5,
+            "sampledSilhouetteWithinQuarterPixel": 5,
+            "sampledSilhouetteGreaterThanQuarterPixel": 0,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 5,
+            "ownerDepthJumpAtLeast10cm": 5
+          },
+          "tiles": 6,
+          "p50TileMs": 18.58770450053271,
+          "p95TileMs": 34.38316825122456,
+          "p95PixelResidual": 2.3986100082234537e-06,
+          "maxPixelResidual": 3.0310341578348814e-06,
+          "calibration": {
+            "eligibleKnownVisible": 522,
+            "visibleAnswers": 409,
+            "ellipseHold": {
+              "50": 0.5647921760391198,
+              "90": 0.9119804400977995,
+              "95": 0.9657701711491442
+            }
+          }
+        }
+      },
+      "aggregate": {
+        "asked": 2911758,
+        "answered": 2873676,
+        "wrong": 2981,
+        "wrongEdge": 2876,
+        "wrongNonEdge": 105,
+        "tp": 2163535,
+        "fp": 2903,
+        "fn": 19218,
+        "abstentions": 38082,
+        "precision": 0.9986600124259268,
+        "recall": 0.991195522351819,
+        "iou": 0.9898790111527157,
+        "answeredCoverage": 0.9869213032126983
+      },
+      "worstFrozen": {
+        "precision": 0.9979318844385325,
+        "recall": 0.9880026114515456,
+        "iou": 0.9869891583199008,
+        "p95TileMs": 54.966262351808815
+      },
+      "peakRssKiB": 90308
+    },
+    "coherent": {
+      "frozen": {
+        "doorway": {
+          "asked": 777351,
+          "answered": 771377,
+          "wrong": 98,
+          "wrongEdge": 98,
+          "wrongNonEdge": 0,
+          "baselineEdge": 13444,
+          "abstentions": 5974,
+          "tp": 606903,
+          "fp": 98,
+          "fn": 4527,
+          "precision": 0.9998385505130963,
+          "recall": 0.9925960453363427,
+          "iou": 0.9924369775382321,
+          "answeredCoverage": 0.9923149259472234,
+          "reasons": {
+            "AT_AN_EDGE": 5845,
+            "NOT_THERE": 129
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 66,
+            "edgeWrongFartherFromCellBoundary": 32,
+            "edgeWrongHiddenByIndependentRayTest": 98,
+            "sampledSilhouetteWithinQuarterPixel": 27,
+            "sampledSilhouetteGreaterThanQuarterPixel": 71,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 44,
+            "ownerDepthJumpAtLeast10cm": 71
+          },
+          "tiles": 99,
+          "p50TileMs": 17.81279600254493,
+          "p95TileMs": 43.081636194983716,
+          "p95PixelResidual": 9.504322473339976e-06,
+          "maxPixelResidual": 2.2039124181830905e-05,
+          "calibration": {
+            "eligibleKnownVisible": 7127,
+            "visibleAnswers": 6869,
+            "ellipseHold": {
+              "50": 0.5354491192313292,
+              "90": 0.9180375600524093,
+              "95": 0.9602562236133353
+            }
+          }
+        },
+        "twins": {
+          "asked": 705183,
+          "answered": 693184,
+          "wrong": 656,
+          "wrongEdge": 606,
+          "wrongNonEdge": 50,
+          "baselineEdge": 20622,
+          "abstentions": 11999,
+          "tp": 519653,
+          "fp": 625,
+          "fn": 5637,
+          "precision": 0.9987987191463026,
+          "recall": 0.9892687848616954,
+          "iou": 0.9880931329207191,
+          "answeredCoverage": 0.9829845586181176,
+          "reasons": {
+            "AT_AN_EDGE": 11893,
+            "NOT_THERE": 106
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 445,
+            "edgeWrongFartherFromCellBoundary": 161,
+            "edgeWrongHiddenByIndependentRayTest": 606,
+            "sampledSilhouetteWithinQuarterPixel": 174,
+            "sampledSilhouetteGreaterThanQuarterPixel": 393,
+            "noFourNeighbourSilhouette": 39,
+            "nearerOwnerInFourNeighbourhood": 104,
+            "ownerDepthJumpAtLeast10cm": 542
+          },
+          "tiles": 90,
+          "p50TileMs": 15.303553998819552,
+          "p95TileMs": 37.26627804680902,
+          "p95PixelResidual": 1.0217263513392507e-05,
+          "maxPixelResidual": 3.288869568470119e-05,
+          "calibration": {
+            "eligibleKnownVisible": 6271,
+            "visibleAnswers": 5963,
+            "ellipseHold": {
+              "50": 0.493711219184974,
+              "90": 0.8955223880597015,
+              "95": 0.9538822740231427
+            }
+          }
+        },
+        "stage": {
+          "asked": 591954,
+          "answered": 580471,
+          "wrong": 160,
+          "wrongEdge": 156,
+          "wrongNonEdge": 4,
+          "baselineEdge": 27842,
+          "abstentions": 11483,
+          "tp": 476946,
+          "fp": 159,
+          "fn": 7076,
+          "precision": 0.9996667400257805,
+          "recall": 0.9853808297969927,
+          "iou": 0.985057240990456,
+          "answeredCoverage": 0.980601533227244,
+          "reasons": {
+            "AT_AN_EDGE": 11414,
+            "NOT_THERE": 69
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 98,
+            "edgeWrongFartherFromCellBoundary": 58,
+            "edgeWrongHiddenByIndependentRayTest": 156,
+            "sampledSilhouetteWithinQuarterPixel": 28,
+            "sampledSilhouetteGreaterThanQuarterPixel": 116,
+            "noFourNeighbourSilhouette": 12,
+            "nearerOwnerInFourNeighbourhood": 87,
+            "ownerDepthJumpAtLeast10cm": 122
+          },
+          "tiles": 78,
+          "p50TileMs": 18.91172499745153,
+          "p95TileMs": 50.79436015039389,
+          "p95PixelResidual": 7.013420269079344e-06,
+          "maxPixelResidual": 2.3097341073570475e-05,
+          "calibration": {
+            "eligibleKnownVisible": 5668,
+            "visibleAnswers": 5343,
+            "ellipseHold": {
+              "50": 0.41306382182294593,
+              "90": 0.8356728429721131,
+              "95": 0.9062324536777091
+            }
+          }
+        },
+        "tilted": {
+          "asked": 837270,
+          "answered": 823216,
+          "wrong": 612,
+          "wrongEdge": 561,
+          "wrongNonEdge": 51,
+          "baselineEdge": 21893,
+          "abstentions": 14054,
+          "tp": 556060,
+          "fp": 566,
+          "fn": 5951,
+          "precision": 0.9989831592487595,
+          "recall": 0.9894112392817934,
+          "iou": 0.988415807969398,
+          "answeredCoverage": 0.98321449472691,
+          "reasons": {
+            "AT_AN_EDGE": 13936,
+            "NOT_THERE": 118
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 409,
+            "edgeWrongFartherFromCellBoundary": 152,
+            "edgeWrongHiddenByIndependentRayTest": 561,
+            "sampledSilhouetteWithinQuarterPixel": 189,
+            "sampledSilhouetteGreaterThanQuarterPixel": 341,
+            "noFourNeighbourSilhouette": 31,
+            "nearerOwnerInFourNeighbourhood": 106,
+            "ownerDepthJumpAtLeast10cm": 500
+          },
+          "tiles": 108,
+          "p50TileMs": 17.719588500767713,
+          "p95TileMs": 35.927892204563236,
+          "p95PixelResidual": 7.915258308918263e-06,
+          "maxPixelResidual": 2.6319427171310894e-05,
+          "calibration": {
+            "eligibleKnownVisible": 6606,
+            "visibleAnswers": 6208,
+            "ellipseHold": {
+              "50": 0.5442976804123711,
+              "90": 0.9033505154639175,
+              "95": 0.9587628865979382
+            }
+          }
+        }
+      },
+      "stress": {
+        "thin-truss": {
+          "asked": 46011,
+          "answered": 44487,
+          "wrong": 121,
+          "wrongEdge": 121,
+          "wrongNonEdge": 0,
+          "baselineEdge": 2119,
+          "abstentions": 1524,
+          "tp": 44235,
+          "fp": 121,
+          "fn": 714,
+          "precision": 0.99727207142213,
+          "recall": 0.9841153307081358,
+          "iou": 0.9814732638118482,
+          "answeredCoverage": 0.9668774858186086,
+          "reasons": {
+            "AT_AN_EDGE": 1393,
+            "NOT_THERE": 131
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 58,
+            "edgeWrongFartherFromCellBoundary": 63,
+            "edgeWrongHiddenByIndependentRayTest": 121,
+            "sampledSilhouetteWithinQuarterPixel": 0,
+            "sampledSilhouetteGreaterThanQuarterPixel": 121,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 121,
+            "ownerDepthJumpAtLeast10cm": 121
+          },
+          "tiles": 6,
+          "p50TileMs": 19.145982500049286,
+          "p95TileMs": 44.875455751025584,
+          "p95PixelResidual": 2.3890683387942673e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 540,
+            "visibleAnswers": 500,
+            "ellipseHold": {
+              "50": 0.348,
+              "90": 0.798,
+              "95": 0.876
+            }
+          }
+        },
+        "overlapping-screen": {
+          "asked": 47995,
+          "answered": 47073,
+          "wrong": 9,
+          "wrongEdge": 9,
+          "wrongNonEdge": 0,
+          "baselineEdge": 1667,
+          "abstentions": 922,
+          "tp": 44194,
+          "fp": 9,
+          "fn": 531,
+          "precision": 0.9997963939099156,
+          "recall": 0.9881274455002795,
+          "iou": 0.9879286448786159,
+          "answeredCoverage": 0.9807896655901657,
+          "reasons": {
+            "AT_AN_EDGE": 922
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 9,
+            "edgeWrongHiddenByIndependentRayTest": 9,
+            "sampledSilhouetteWithinQuarterPixel": 0,
+            "sampledSilhouetteGreaterThanQuarterPixel": 9,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 9,
+            "ownerDepthJumpAtLeast10cm": 9
+          },
+          "tiles": 7,
+          "p50TileMs": 21.87670299463207,
+          "p95TileMs": 40.15076679570483,
+          "p95PixelResidual": 1.9802147840731696e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 549,
+            "visibleAnswers": 491,
+            "ellipseHold": {
+              "50": 0.47657841140529533,
+              "90": 0.9063136456211812,
+              "95": 0.9714867617107943
+            }
+          }
+        },
+        "moving-panel-displaced": {
+          "asked": 47377,
+          "answered": 46657,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 1874,
+          "abstentions": 720,
+          "tp": 42995,
+          "fp": 0,
+          "fn": 604,
+          "precision": 1.0,
+          "recall": 0.9861464712493406,
+          "iou": 0.9861464712493406,
+          "answeredCoverage": 0.9848027523904004,
+          "reasons": {
+            "AT_AN_EDGE": 720
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 7,
+          "p50TileMs": 12.473731003410649,
+          "p95TileMs": 32.17781940111307,
+          "p95PixelResidual": 2.3085978420985496e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 519,
+            "visibleAnswers": 479,
+            "ellipseHold": {
+              "50": 0.4321503131524008,
+              "90": 0.9394572025052192,
+              "95": 0.9832985386221295
+            }
+          }
+        },
+        "moving-panel-between-revisions": {
+          "asked": 22636,
+          "answered": 22486,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 697,
+          "abstentions": 150,
+          "tp": 17034,
+          "fp": 0,
+          "fn": 34,
+          "precision": 1.0,
+          "recall": 0.99800796812749,
+          "iou": 0.99800796812749,
+          "answeredCoverage": 0.9933733875242976,
+          "reasons": {
+            "AT_AN_EDGE": 150
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 3,
+          "p50TileMs": 14.588983001885936,
+          "p95TileMs": 19.04998690224602,
+          "p95PixelResidual": 3.325771759392381e-06,
+          "maxPixelResidual": 3.6065587042299458e-06,
+          "calibration": {
+            "eligibleKnownVisible": 204,
+            "visibleAnswers": 201,
+            "ellipseHold": {
+              "50": 0.47761194029850745,
+              "90": 0.9054726368159204,
+              "95": 0.9601990049751243
+            }
+          }
+        },
+        "grazing-angle": {
+          "asked": 46839,
+          "answered": 45220,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 4336,
+          "abstentions": 1619,
+          "tp": 41000,
+          "fp": 0,
+          "fn": 1265,
+          "precision": 1.0,
+          "recall": 0.9700697977049568,
+          "iou": 0.9700697977049568,
+          "answeredCoverage": 0.9654347872499413,
+          "reasons": {
+            "AT_AN_EDGE": 1618,
+            "NOT_THERE": 1
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 6,
+          "p50TileMs": 17.621934501221403,
+          "p95TileMs": 34.57015625281201,
+          "p95PixelResidual": 2.39884274223387e-06,
+          "maxPixelResidual": 3.0310341578348814e-06,
+          "calibration": {
+            "eligibleKnownVisible": 522,
+            "visibleAnswers": 409,
+            "ellipseHold": {
+              "50": 0.5647921760391198,
+              "90": 0.9119804400977995,
+              "95": 0.9657701711491442
+            }
+          }
+        }
+      },
+      "aggregate": {
+        "asked": 2911758,
+        "answered": 2868248,
+        "wrong": 1526,
+        "wrongEdge": 1421,
+        "wrongNonEdge": 105,
+        "tp": 2159562,
+        "fp": 1448,
+        "fn": 23191,
+        "abstentions": 43510,
+        "precision": 0.999329942943346,
+        "recall": 0.9893753438891162,
+        "iou": 0.9887194447763736,
+        "answeredCoverage": 0.9850571373033061
+      },
+      "worstFrozen": {
+        "precision": 0.9987987191463026,
+        "recall": 0.9853808297969927,
+        "iou": 0.985057240990456,
+        "p95TileMs": 50.79436015039389
+      },
+      "peakRssKiB": 90228
+    },
+    "multi-sample": {
+      "frozen": {
+        "doorway": {
+          "asked": 777351,
+          "answered": 770441,
+          "wrong": 54,
+          "wrongEdge": 54,
+          "wrongNonEdge": 0,
+          "baselineEdge": 13444,
+          "abstentions": 6910,
+          "tp": 606011,
+          "fp": 54,
+          "fn": 5419,
+          "precision": 0.9999109006459703,
+          "recall": 0.9911371702402565,
+          "iou": 0.9910496431631899,
+          "answeredCoverage": 0.9911108366748097,
+          "reasons": {
+            "AT_AN_EDGE": 6781,
+            "NOT_THERE": 129
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 44,
+            "edgeWrongFartherFromCellBoundary": 10,
+            "edgeWrongHiddenByIndependentRayTest": 54,
+            "sampledSilhouetteWithinQuarterPixel": 27,
+            "sampledSilhouetteGreaterThanQuarterPixel": 27,
+            "noFourNeighbourSilhouette": 0,
+            "nearerOwnerInFourNeighbourhood": 0,
+            "ownerDepthJumpAtLeast10cm": 27
+          },
+          "tiles": 99,
+          "p50TileMs": 17.096217998187058,
+          "p95TileMs": 47.56256330147146,
+          "p95PixelResidual": 9.506638493349504e-06,
+          "maxPixelResidual": 2.2039124181830905e-05,
+          "calibration": {
+            "eligibleKnownVisible": 7127,
+            "visibleAnswers": 6869,
+            "ellipseHold": {
+              "50": 0.5354491192313292,
+              "90": 0.9180375600524093,
+              "95": 0.9602562236133353
+            }
+          }
+        },
+        "twins": {
+          "asked": 705183,
+          "answered": 691162,
+          "wrong": 551,
+          "wrongEdge": 501,
+          "wrongNonEdge": 50,
+          "baselineEdge": 20622,
+          "abstentions": 14021,
+          "tp": 517736,
+          "fp": 520,
+          "fn": 7554,
+          "precision": 0.9989966348677102,
+          "recall": 0.9856193721563327,
+          "iou": 0.9846446435024058,
+          "answeredCoverage": 0.9801172178002022,
+          "reasons": {
+            "AT_AN_EDGE": 13915,
+            "NOT_THERE": 106
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 401,
+            "edgeWrongFartherFromCellBoundary": 100,
+            "edgeWrongHiddenByIndependentRayTest": 501,
+            "sampledSilhouetteWithinQuarterPixel": 173,
+            "sampledSilhouetteGreaterThanQuarterPixel": 291,
+            "noFourNeighbourSilhouette": 37,
+            "nearerOwnerInFourNeighbourhood": 1,
+            "ownerDepthJumpAtLeast10cm": 443
+          },
+          "tiles": 90,
+          "p50TileMs": 13.201821500842925,
+          "p95TileMs": 34.90631855165702,
+          "p95PixelResidual": 1.022376926369738e-05,
+          "maxPixelResidual": 3.288869568470119e-05,
+          "calibration": {
+            "eligibleKnownVisible": 6271,
+            "visibleAnswers": 5963,
+            "ellipseHold": {
+              "50": 0.493711219184974,
+              "90": 0.8955223880597015,
+              "95": 0.9538822740231427
+            }
+          }
+        },
+        "stage": {
+          "asked": 591954,
+          "answered": 578387,
+          "wrong": 73,
+          "wrongEdge": 69,
+          "wrongNonEdge": 4,
+          "baselineEdge": 27842,
+          "abstentions": 13567,
+          "tp": 474949,
+          "fp": 72,
+          "fn": 9073,
+          "precision": 0.9998484277537204,
+          "recall": 0.9812549842775742,
+          "iou": 0.9811090408061244,
+          "answeredCoverage": 0.9770809894012035,
+          "reasons": {
+            "AT_AN_EDGE": 13498,
+            "NOT_THERE": 69
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 56,
+            "edgeWrongFartherFromCellBoundary": 13,
+            "edgeWrongHiddenByIndependentRayTest": 69,
+            "sampledSilhouetteWithinQuarterPixel": 26,
+            "sampledSilhouetteGreaterThanQuarterPixel": 31,
+            "noFourNeighbourSilhouette": 12,
+            "nearerOwnerInFourNeighbourhood": 0,
+            "ownerDepthJumpAtLeast10cm": 36
+          },
+          "tiles": 78,
+          "p50TileMs": 19.961955502367346,
+          "p95TileMs": 54.76255559842683,
+          "p95PixelResidual": 7.015681732239916e-06,
+          "maxPixelResidual": 2.3097341073570475e-05,
+          "calibration": {
+            "eligibleKnownVisible": 5668,
+            "visibleAnswers": 5343,
+            "ellipseHold": {
+              "50": 0.41306382182294593,
+              "90": 0.8356728429721131,
+              "95": 0.9062324536777091
+            }
+          }
+        },
+        "tilted": {
+          "asked": 837270,
+          "answered": 820881,
+          "wrong": 507,
+          "wrongEdge": 456,
+          "wrongNonEdge": 51,
+          "baselineEdge": 21893,
+          "abstentions": 16389,
+          "tp": 553830,
+          "fp": 461,
+          "fn": 8181,
+          "precision": 0.9991683069001661,
+          "recall": 0.9854433454149474,
+          "iou": 0.98463567964272,
+          "answeredCoverage": 0.9804256691389874,
+          "reasons": {
+            "AT_AN_EDGE": 16271,
+            "NOT_THERE": 118
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 377,
+            "edgeWrongFartherFromCellBoundary": 79,
+            "edgeWrongHiddenByIndependentRayTest": 456,
+            "sampledSilhouetteWithinQuarterPixel": 187,
+            "sampledSilhouetteGreaterThanQuarterPixel": 238,
+            "noFourNeighbourSilhouette": 31,
+            "nearerOwnerInFourNeighbourhood": 2,
+            "ownerDepthJumpAtLeast10cm": 398
+          },
+          "tiles": 108,
+          "p50TileMs": 24.442186004307587,
+          "p95TileMs": 58.2820215484389,
+          "p95PixelResidual": 7.917067597404618e-06,
+          "maxPixelResidual": 2.6319427171310894e-05,
+          "calibration": {
+            "eligibleKnownVisible": 6606,
+            "visibleAnswers": 6208,
+            "ellipseHold": {
+              "50": 0.5442976804123711,
+              "90": 0.9033505154639175,
+              "95": 0.9587628865979382
+            }
+          }
+        }
+      },
+      "stress": {
+        "thin-truss": {
+          "asked": 46011,
+          "answered": 44130,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 2119,
+          "abstentions": 1881,
+          "tp": 43999,
+          "fp": 0,
+          "fn": 950,
+          "precision": 1.0,
+          "recall": 0.9788649358161472,
+          "iou": 0.9788649358161472,
+          "answeredCoverage": 0.9591184716698181,
+          "reasons": {
+            "AT_AN_EDGE": 1750,
+            "NOT_THERE": 131
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 6,
+          "p50TileMs": 14.786093997827265,
+          "p95TileMs": 31.441181748959934,
+          "p95PixelResidual": 2.3895951001356315e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 540,
+            "visibleAnswers": 500,
+            "ellipseHold": {
+              "50": 0.348,
+              "90": 0.798,
+              "95": 0.876
+            }
+          }
+        },
+        "overlapping-screen": {
+          "asked": 47995,
+          "answered": 46939,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 1667,
+          "abstentions": 1056,
+          "tp": 44069,
+          "fp": 0,
+          "fn": 656,
+          "precision": 1.0,
+          "recall": 0.98533258803801,
+          "iou": 0.98533258803801,
+          "answeredCoverage": 0.9779977080945932,
+          "reasons": {
+            "AT_AN_EDGE": 1056
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 7,
+          "p50TileMs": 14.605249001760967,
+          "p95TileMs": 47.238948097947265,
+          "p95PixelResidual": 1.980376112741305e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 549,
+            "visibleAnswers": 491,
+            "ellipseHold": {
+              "50": 0.47657841140529533,
+              "90": 0.9063136456211812,
+              "95": 0.9714867617107943
+            }
+          }
+        },
+        "moving-panel-displaced": {
+          "asked": 47377,
+          "answered": 46541,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 1874,
+          "abstentions": 836,
+          "tp": 42879,
+          "fp": 0,
+          "fn": 720,
+          "precision": 1.0,
+          "recall": 0.9834858597674259,
+          "iou": 0.9834858597674259,
+          "answeredCoverage": 0.9823543069421872,
+          "reasons": {
+            "AT_AN_EDGE": 836
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 7,
+          "p50TileMs": 13.150737002433743,
+          "p95TileMs": 44.036083500395755,
+          "p95PixelResidual": 2.308732496082107e-06,
+          "maxPixelResidual": 2.64324080748345e-06,
+          "calibration": {
+            "eligibleKnownVisible": 519,
+            "visibleAnswers": 479,
+            "ellipseHold": {
+              "50": 0.4321503131524008,
+              "90": 0.9394572025052192,
+              "95": 0.9832985386221295
+            }
+          }
+        },
+        "moving-panel-between-revisions": {
+          "asked": 22636,
+          "answered": 22370,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 697,
+          "abstentions": 266,
+          "tp": 16918,
+          "fp": 0,
+          "fn": 150,
+          "precision": 1.0,
+          "recall": 0.9912116240918678,
+          "iou": 0.9912116240918678,
+          "answeredCoverage": 0.9882488072097544,
+          "reasons": {
+            "AT_AN_EDGE": 266
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 3,
+          "p50TileMs": 46.52407300454797,
+          "p95TileMs": 56.72965090125217,
+          "p95PixelResidual": 3.325975258276674e-06,
+          "maxPixelResidual": 3.6065587042299458e-06,
+          "calibration": {
+            "eligibleKnownVisible": 204,
+            "visibleAnswers": 201,
+            "ellipseHold": {
+              "50": 0.47761194029850745,
+              "90": 0.9054726368159204,
+              "95": 0.9601990049751243
+            }
+          }
+        },
+        "grazing-angle": {
+          "asked": 46839,
+          "answered": 45096,
+          "wrong": 0,
+          "wrongEdge": 0,
+          "wrongNonEdge": 0,
+          "baselineEdge": 4336,
+          "abstentions": 1743,
+          "tp": 40876,
+          "fp": 0,
+          "fn": 1389,
+          "precision": 1.0,
+          "recall": 0.9671359280728735,
+          "iou": 0.9671359280728735,
+          "answeredCoverage": 0.9627874207391276,
+          "reasons": {
+            "AT_AN_EDGE": 1742,
+            "NOT_THERE": 1
+          },
+          "diagnostics": {
+            "edgeWrongWithinQuarterPixelOfCellBoundary": 0,
+            "edgeWrongFartherFromCellBoundary": 0,
+            "edgeWrongHiddenByIndependentRayTest": 0
+          },
+          "tiles": 6,
+          "p50TileMs": 33.88959850053652,
+          "p95TileMs": 65.4808072540618,
+          "p95PixelResidual": 2.39911810604029e-06,
+          "maxPixelResidual": 3.0310341578348814e-06,
+          "calibration": {
+            "eligibleKnownVisible": 522,
+            "visibleAnswers": 409,
+            "ellipseHold": {
+              "50": 0.5647921760391198,
+              "90": 0.9119804400977995,
+              "95": 0.9657701711491442
+            }
+          }
+        }
+      },
+      "aggregate": {
+        "asked": 2911758,
+        "answered": 2860871,
+        "wrong": 1185,
+        "wrongEdge": 1080,
+        "wrongNonEdge": 105,
+        "tp": 2152526,
+        "fp": 1107,
+        "fn": 30227,
+        "abstentions": 50887,
+        "precision": 0.9994859848451431,
+        "recall": 0.9861518916707479,
+        "iou": 0.985652010660024,
+        "answeredCoverage": 0.9825236163170153
+      },
+      "worstFrozen": {
+        "precision": 0.9989966348677102,
+        "recall": 0.9812549842775742,
+        "iou": 0.9811090408061244,
+        "p95TileMs": 58.2820215484389
+      },
+      "peakRssKiB": 90852
+    }
+  },
+  "queryOrder": "Source views in recorded order. Each source uses all other target views in recorded order. Each pair uses row-major foreground centres."
+}

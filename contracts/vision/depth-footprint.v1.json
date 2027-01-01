@@ -1,0 +1,24 @@
+{
+  "schema": "scenographist-model.depth-footprint/v1",
+  "evidence": "original synthetic scenes",
+  "baseline": "#370 carry on the original doorway, twins, stage and tilted scenes",
+  "queries": "all foreground pixel centres of the same four authored views in every ordered pair",
+  "frozenControls": [
+    "Unchanged camera matrices, renderer, scene order and analytic ray/box truth",
+    "Baseline edge bucket is the original seenBesideAnEdge flag",
+    "Every wrong baseline answer outside that bucket is counted as non-edge"
+  ],
+  "candidate": {
+    "tileQueries": 8192,
+    "support": "bilinear weights on the four closest target pixel centres",
+    "minimumCoherentNearerSupport": 0.25,
+    "depthSeparation": "four combined standard deviations plus 0.0001 m",
+    "decision": "only baseline seen edge answers may become AT_AN_EDGE",
+    "adoption": "opt-in candidate"
+  },
+  "acceptance": {
+    "minimumRelativeWrongEdgeReduction": 0.5,
+    "maximumNonEdgeErrorIncrease": 0,
+    "maximumAbsoluteAnsweredCoverageLoss": 0.01
+  }
+}
