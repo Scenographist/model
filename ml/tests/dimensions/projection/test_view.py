@@ -127,7 +127,8 @@ def test_a_place_goes_through_a_turned_and_cropped_picture_and_back_to_the_stati
     assert close(there.at, [3, 0, 2], 1e-9)
     # A witness of a rounding error needs a little room, and says so.
     assert chain.carry(replace(there, error=1e-9), "main:station").at[0] == pytest.approx(5)
-    assert [p.step for p in there.passed] == ["main", "photo", "photo"]
+    assert [p.step for p in there.passed] == ["main", "photo", "photo", "floor"]
     moved = replace(photo, camera=replace(photo.camera, yaw=1.0))
     assert chain.with_step(moved).stale(there) == ["photo", "photo"]
+    assert chain.with_step(replace(floor, input="f" * 64)).stale(there) == ["floor"]
     assert route.length == 7

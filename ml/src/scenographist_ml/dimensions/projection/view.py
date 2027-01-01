@@ -104,7 +104,7 @@ class View:
         da, db = self.ahead(a) - self.near, self.ahead(b) - self.near
         if da < 0 and db < 0:
             return None
-        cut = tuple(x + (y - x) * da / (da - db) for x, y in zip(a, b, strict=True)) if da * db < 0 else None
+        cut = tuple(x + (y - x) * da / (da - db) for x, y in zip(a, b, strict=True)) if (da < 0) != (db < 0) else None
         ends = [cut if d < 0 and cut else p for p, d in ((a, da), (b, db))]
         # The cut can end a rounding error before the plane.
         drawn = [project(self.camera, (e[0], e[1], e[2])) for e in ends]
@@ -159,18 +159,28 @@ def _spread(answer: Callable[[Sequence[float]], Place], parts: Sequence[float]) 
     return total
 
 
-def at_depth(view: View, p: Point, metres: float, error: float) -> Point:
+def at_depth(view: View, p: Point, metres: float, error: float, *, purpose: str = "") -> Point:
     """With a measured depth along the axis of the lens."""
-    need(math.isfinite(metres) and view.near <= metres <= FARTHEST and error >= 0, "DEPTH_REFUSED", "a depth in front of the lens")
+    need(not view.purposes or purpose in view.purposes, "PURPOSE_REFUSED", "view not released for this use")
+    need(
+        math.isfinite(metres) and math.isfinite(error) and view.near <= metres <= FARTHEST and error >= 0,
+        "DEPTH_REFUSED",
+        "a bounded depth in front of the lens",
+    )
+    need(view.near <= metres - error and metres + error <= FARTHEST, "TOO_UNCERTAIN", "the depth interval crosses a supported limit")
     return _resolved(view, p, lambda o, d, by: tuple(a + b * (metres + by) for a, b in zip(o, d, strict=True)), error)
 
 
-def on_plane(view: View, p: Point, plane: Rigid, *, error: float = 0.0, steepest: float = 1.0) -> Point:
+def on_plane(view: View, p: Point, plane: Rigid, *, error: float = 0.0, steepest: float = 1.0, purpose: str = "") -> Point:
     """Where the line of a pixel meets a plane that is known, such as the floor. `error` is how far off the plane may be, in metres.
 
     A line that meets it at less than `steepest` degrees is refused: there a pixel covers metres.
     """
     need(plane.flat and plane.target == view.source, "WRONG_FRAME", f"a plane in {view.source}")
+    need(all(not step.purposes or purpose in step.purposes for step in (view, plane)), "PURPOSE_REFUSED", "view or plane not released for this use")
+    need(
+        math.isfinite(error) and error >= 0 and math.isfinite(steepest) and 0 < steepest <= 90, "PLANE_REFUSED", "invalid plane error or angle limit"
+    )
     n = plane.normal
 
     def meet(o: Place, d: Place, by: float) -> Place:
@@ -180,13 +190,19 @@ def on_plane(view: View, p: Point, plane: Rigid, *, error: float = 0.0, steepest
         need(t >= view.near and t * math.hypot(*d) <= FARTHEST, "BEHIND_THE_LENS", "the plane is not in front of the camera there")
         return tuple(a + b * t for a, b in zip(o, d, strict=True))
 
-    found = _resolved(view, p, meet, error)
-    plane.back(replace(found, error=0.0))  # Refuses where the plane was not measured.
-    return found
+    origin, ray = view.ray(p)
+    nominal = meet(origin, ray, 0.0)
+    sheet = plane.back(Point(view.source, nominal))
+    # With the authored normal held fixed, the plane's positional error may move
+    # the intersection along this ray. Its calibration remains a separate witness.
+    found = _resolved(view, p, meet, error + plane.off(sheet.at))
+    plane.back(found)
+    return arrive(found, plane, view.source, found.at, error=found.error)
 
 
 def _resolved(view: View, p: Point, meet: Callable[[Place, Place, float], Place], error: float) -> Point:
-    view.ray(p)
+    need(p.frame == view.target and len(p.at) == 2, "WRONG_FRAME", f"{view.id} turns back pixels of {view.target}")
+    need(math.isfinite(p.error) and p.error >= 0, "NUMBER_REFUSED", "invalid pixel uncertainty")
     upright = to_source((p.at[0], p.at[1]), view.frame, view.crops)
 
     def found(v: Sequence[float]) -> Place:
