@@ -3,6 +3,7 @@
 import os
 from collections.abc import Callable
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from scenographist_ml.design.staging import Assignment, Mask, View, evaluate
 from scenographist_ml.design.staging.handoff import (
     Blocking,
     Brief,
+    CueDesign,
     Display,
     ExportApproval,
     ExportUse,
@@ -140,6 +142,9 @@ def test_exact_sync_standing_track_conflict_and_observed_drift() -> None:
         report = prepare(draft, scope, current(scope))
         assert report.state == "failed"
         assert code in {item.code for item in report.findings}
+        if code == "COMPANION_OUT_OF_SYNC":
+            (sync,) = report.synchronization
+            assert (sync.expected_tick, sync.event_tick, sync.residual_ticks) == ("24000", 24_001, "1")
     draft = brief()
     inconsistent = replace(draft, cues=(draft.cues[0], replace(draft.cues[1], observed_start=13)))
     scope = grant(inconsistent)
@@ -193,6 +198,8 @@ def test_light_path_blocking_has_an_independent_witness() -> None:
     shadow = evaluate(scene, (key,), (0,)).samples[0].beams[0]
     assert open_beam.lux == pytest.approx(900 / 3**2) and open_beam.shadowed is False
     assert shadow.inside_cone is True and shadow.shadowed is True and shadow.lux == 0
+    assert shadow.full_output_lux == 0 and shadow.preview_fraction == 1
+    assert open_beam.full_output_lux == pytest.approx(900 / 3**2)
 
 
 def test_validates_a_fixed_route_and_reports_a_blocked_crossing() -> None:
@@ -244,3 +251,117 @@ def test_changed_blocking_marks_reopen_measured_timing_and_route_dependencies() 
     checked = prepare(draft, scope, current(scope))
     assert checked.state == "manual" and checked.route is None
     assert {(f.code, f.subject) for f in checked.findings} >= {("STALE_CUE_ANCHOR", "entry"), ("STALE_ROUTE_GEOMETRY", "gallery")}
+
+
+def retimed(*, second_start: int = 13) -> Brief:
+    draft = brief(camera_tick=second_start * 2000)
+    standby, reveal = draft.cues
+    reveal = replace(reveal, observed_start=12)
+    return replace(
+        draft, frames=(2, 11, 12, 24), cues=(standby, reveal),
+        links=(replace(draft.links[0], simultaneous=(Sync("reveal", 12),)), draft.links[1]),
+        cue_designs=(
+            replace(CueDesign.from_cue(standby), start=1, end=second_start),
+            replace(CueDesign.from_cue(reveal), start=second_start),
+        ),
+        route_question=route(),
+    )  # fmt: skip
+
+
+def test_companions_are_evaluated_on_verified_proposed_ticks() -> None:
+    consistent = retimed()
+    scope = grant(consistent)
+    report = prepare(consistent, scope, current(scope))
+    # At 48 kHz and 24 fps, a frame is exactly 2000 ticks.
+    assert report.timing["verdict"] == "manual" and report.state == "manual"
+    expected, camera = sorted(report.synchronization, key=lambda row: row.event, reverse=True)
+    assert (expected.stage_cue, expected.event, expected.expected_tick, expected.event_tick, expected.residual_ticks) == (
+        "standby",
+        "reveal",
+        "26000",
+        26_000,
+        "0",
+    )
+    assert (camera.event, camera.expected_tick, camera.event_tick, camera.residual_ticks) == ("camera-cut", "26000", 26_000, "0")
+    assert report.before.cue_drift == (("reveal", 0),)
+    assert report.proposed.cue_drift == ()
+    assert {item.code for item in report.findings} >= {"RETIME_OBSERVATION_STALE", "STALE_ROUTE_GEOMETRY"}
+    assert report.route is None
+    assert all(edit.kind == "cue-design" for edit in report.edits)
+    assert [(edit.id, edit.after, edit.before) for edit in report.edits] == [(edit.id, edit.before, edit.after) for edit in reversed(report.undo)]
+
+    inconsistent = retimed(second_start=14)
+    scope = grant(inconsistent)
+    rejected = prepare(inconsistent, scope, current(scope))
+    assert rejected.timing["verdict"] == "manual" and rejected.state == "failed"
+    witness = next(item for item in rejected.synchronization if item.event == "reveal")
+    assert (witness.expected_tick, witness.event_tick, witness.residual_ticks) == ("26000", 28_000, "2000")
+    assert ("COMPANION_OUT_OF_SYNC", "reveal") in {(item.code, item.subject) for item in rejected.findings}
+
+
+def test_proposed_scenery_uses_the_same_masks_for_display_and_actor_witnesses() -> None:
+    original = brief()
+    reveal = replace(CueDesign.from_cue(original.cues[1]), active_masks=("curtain",))
+    draft = replace(original, cue_designs=(reveal,), route_question=route())
+    scope = grant(draft)
+    report = prepare(draft, scope, current(scope))
+    assert report.state == "failed"
+    assert report.before.samples[-1].views[0].visible is True
+    assert report.proposed.samples[-1].views[0].witness == "curtain"
+    assert report.displays and all(corner.witness == "curtain" for sight in report.displays for corner in sight.corners)
+    assert {"DISPLAY_NOT_FULLY_WITNESSED", "STAGE_SAMPLE_FAILED", "STALE_ROUTE_GEOMETRY"} <= {f.code for f in report.findings}
+    assert report.route is None
+
+
+def test_changed_focus_roles_and_fade_keep_photo_reference_and_operator_intent_separate() -> None:
+    original = brief()
+    focus = replace(original.stage.marks[0], id="focus", keys=((0, (0.0, 0.0, 0.0)), (24, (0.0, 0.0, 0.0))))
+    design = replace(
+        CueDesign.from_cue(original.cues[1]), focus="focus", fade_frames=2,
+        assignments=(Assignment("back", "lamp-1"),),
+    )  # fmt: skip
+    draft = replace(original, stage=replace(original.stage, marks=(*original.stage.marks, focus)), frames=(0, 11, 12, 13, 24), cue_designs=(design,))
+    scope = grant(draft)
+    report = prepare(draft, scope, current(scope))
+    first, halfway, complete = [s.beams[0] for s in report.proposed.samples if s.frame in (12, 13, 14)]
+    assert all(light.role == "back" and light.axis == (0.0, -1.0, 0.0) for light in (first, halfway, complete))
+    assert [light.full_output_lux for light in (first, halfway, complete)] == pytest.approx([100.0] * 3)
+    assert [light.preview_fraction for light in (first, halfway, complete)] == pytest.approx([0.0, 0.375, 0.75])
+    assert [light.lux for light in (first, halfway, complete)] == pytest.approx([0.0, 37.5, 75.0])
+    assert report.looks[0].colour == "#ffdf80"
+    assert report.to_json()["deviceDispatch"] is False
+
+
+def test_cue_change_does_not_accept_unknown_or_colliding_boundaries() -> None:
+    original = brief()
+    design = CueDesign.from_cue(original.cues[1])
+    previously_admitted = grant(original)
+    changed = replace(original, cue_designs=(replace(design, fade_frames=1),))
+    with pytest.raises(Refusal, match="STALE_STAGING"):
+        prepare(changed, previously_admitted, current(previously_admitted))
+    for changes, error in (
+        ((replace(design, cue="foreign-cue"),), "STAGING_EDIT_REFUSED"),
+        ((design, design), "STAGING_EDIT_REFUSED"),
+        ((replace(design, fade_frames=False),), "STAGING_EDIT_REFUSED"),
+        ((replace(design, start=11),), "overlapping cues"),
+        ((replace(design, focus="unknown-focus"),), "unknown mark or focus"),
+    ):
+        draft = replace(original, cue_designs=changes)
+        scope = grant(draft)
+        with pytest.raises(Refusal, match=error):
+            prepare(draft, scope, current(scope))
+
+
+def test_nonintegral_schedule_tick_leaves_synchronization_unresolved() -> None:
+    original = brief()
+    frame_rate = Fraction(30_000, 1001)
+    raw_score = score()
+    raw_score["score"]["frameRate"] = {"num": frame_rate.numerator, "den": frame_rate.denominator}
+    draft = replace(original, stage=replace(original.stage, rate=frame_rate), score=raw_score)
+    scope = grant(draft)
+    report = prepare(draft, scope, current(scope))
+    # Frame 12 is exactly 96,096 / 5 clock ticks at this frame rate and sample clock.
+    assert report.timing["verdict"] == "ask" and report.state == "manual"
+    (sync,) = report.synchronization
+    assert (sync.expected_tick, sync.event_tick, sync.residual_ticks) == (None, 24_000, None)
+    assert ("COMPANION_TIME_UNKNOWN", "camera-cut") in {(finding.code, finding.subject) for finding in report.findings}

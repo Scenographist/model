@@ -10,7 +10,7 @@ from ...canonical import Json, canonical, digest_of, parse_json, sha256_hex
 from ...errors import Refusal, need
 from ...evaluation import cue_proposals
 from ...planner.solver import UNCHANGED, Solver, confirm, solve
-from . import MAX_WORK, Cue, Plan, Point, Stage, ViewReading, _digest, _in_cue, _mask_arrays, _point, _view, evaluate
+from . import MAX_WORK, Assignment, Cue, Plan, Point, Stage, ViewReading, _digest, _frame, _in_cue, _mask_arrays, _point, _view, evaluate
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +65,21 @@ class Blocking:
 
 
 @dataclass(frozen=True, slots=True)
+class CueDesign:
+    cue: str
+    start: int
+    end: int
+    fade_frames: int
+    focus: str | None
+    assignments: tuple[Assignment, ...]
+    active_masks: tuple[str, ...] | None
+
+    @classmethod
+    def from_cue(cls, cue: Cue) -> "CueDesign":
+        return cls(cue.id, cue.start, cue.end, cue.fade_frames, cue.focus, cue.assignments, cue.active_masks)
+
+
+@dataclass(frozen=True, slots=True)
 class Brief:
     stage: Stage
     cues: tuple[Cue, ...]
@@ -76,10 +91,14 @@ class Brief:
     stations: tuple[FixturePosition, ...] = ()
     blocking: tuple[Blocking, ...] = ()
     route_question: Mapping[str, Json] | None = None
+    cue_designs: tuple[CueDesign, ...] = ()
 
     @property
     def sha256(self) -> str:
-        return digest_of(_wire(asdict(self)))
+        body = asdict(self)
+        if not self.cue_designs:
+            del body["cue_designs"]
+        return digest_of(_wire(body))
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +110,7 @@ class Finding:
 
 @dataclass(frozen=True, slots=True)
 class Edit:
-    kind: Literal["fixture-station", "mark-keys"]
+    kind: Literal["fixture-station", "mark-keys", "cue-design"]
     id: str
     before: Json
     after: Json
@@ -104,6 +123,16 @@ class DisplayReading:
     display: str
     view: str
     corners: tuple[ViewReading, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SyncReading:
+    stage_cue: str
+    score_cue: str
+    event: str
+    expected_tick: str | None
+    event_tick: int | None
+    residual_ticks: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,13 +150,14 @@ class Review:
     undo: tuple[Edit, ...]
     findings: tuple[Finding, ...]
     sources: tuple[str, ...]
+    synchronization: tuple[SyncReading, ...] = ()
 
     def to_json(self) -> dict[str, Json]:
         body = {
             "schema": "scenographist-model.stage-production-review/v1",
             "automaticEditMayContinue": False,
             "deviceDispatch": False,
-            "lightModel": "sampled direct-light estimate",
+            "lightModel": "sampled full-output direct light with separate creative role and fade scaling",
             "colourModel": "creative preview intent",
             **asdict(self),
         }
@@ -147,7 +177,9 @@ def _wire(value: Any) -> Json:
     raise Refusal("STAGING_REFUSED", "invalid value in stage receipt")
 
 
-def _timing(brief: Brief, scope: Scope, edits: tuple[Edit, ...]) -> tuple[dict[str, Json], list[Finding]]:
+def _timing(
+    brief: Brief, scope: Scope, scheduled: tuple[Cue, ...], edits: tuple[Edit, ...]
+) -> tuple[dict[str, Json], list[Finding], tuple[SyncReading, ...]]:
     raw = parse_json(canonical(brief.score))
     try:
         scene = cue_proposals.read_scene(raw)
@@ -158,7 +190,7 @@ def _timing(brief: Brief, scope: Scope, edits: tuple[Edit, ...]) -> tuple[dict[s
         "STALE_STAGING",
         "the score belongs to another frozen revision",
     )
-    cues = {cue.id: cue for cue in brief.cues}
+    cues = {cue.id: cue for cue in scheduled}
     ids = {link.stage_cue for link in brief.links}
     need(
         ids == cues.keys() and len(brief.links) == len(ids) == len({link.score_cue for link in brief.links}),
@@ -171,7 +203,7 @@ def _timing(brief: Brief, scope: Scope, edits: tuple[Edit, ...]) -> tuple[dict[s
         if edited & anchor.depends:
             findings.append(Finding("manual", "STALE_CUE_ANCHOR", key))
     for rule in scene.rules:
-        geometry = {edge.get(key) for edge in (rule.first, rule.then) for key in ("from", "heardAt")}
+        geometry = {edge[key] for edge in (rule.first, rule.then) for key in ("from", "heardAt") if isinstance(edge.get(key), str)}
         if geometry & edited:
             findings.append(Finding("manual", "STALE_CUE_GEOMETRY", rule.id))
     wishes: list[Json] = []
@@ -187,18 +219,6 @@ def _timing(brief: Brief, scope: Scope, edits: tuple[Edit, ...]) -> tuple[dict[s
         if scene.per_second is not None and Fraction(cue.end, rate) * scene.per_second > scene.duration:
             findings.append(Finding("conflict", "STAGE_CUE_OUTSIDE_SCORE", link.stage_cue))
         wishes.append({"cue": link.score_cue, "at": {"value": cue.start, "unit": "frame", "rate": [rate.numerator, rate.denominator]}})
-        need(
-            len(link.simultaneous) <= 16 and len({sync.event for sync in link.simultaneous}) == len(link.simultaneous),
-            "STAGING_LINK_REFUSED",
-            "too many or repeated companion events",
-        )
-        for sync in link.simultaneous:
-            need(type(sync.offset_frames) is int and abs(sync.offset_frames) <= 10_000_000, "STAGING_LINK_REFUSED", "invalid companion offset")
-            other = scene.cues.get(sync.event)
-            if other is None or scene.per_second is None or other.kind != "time":
-                findings.append(Finding("manual", "COMPANION_TIME_UNKNOWN", sync.event))
-            elif other.at != Fraction(cue.start + sync.offset_frames, rate) * scene.per_second:
-                findings.append(Finding("conflict", "COMPANION_OUT_OF_SYNC", sync.event))
     request = {
         "schema": cue_proposals.REQUEST,
         "base": {"projectId": scene.project, "sceneId": scene.id, "revision": scene.revision, "sha256": scene.sha256},
@@ -211,7 +231,52 @@ def _timing(brief: Brief, scope: Scope, edits: tuple[Edit, ...]) -> tuple[dict[s
         findings.extend(_standing(scene, receipt, brief.links))
         if receipt["verdict"] in ("ask", "manual"):
             findings.append(Finding("manual", "CUE_VERIFIER_HANDOFF", scene.id))
-    return receipt, findings
+    readings, sync_findings = _synchronization(brief, scene, receipt)
+    return receipt, [*findings, *sync_findings], readings
+
+
+def _verified_times(report: Mapping[str, Json]) -> dict[str, int]:
+    rows: Any = report.get("cues")
+    return {row["cue"]: row["to"]["tick"] for row in rows} if isinstance(rows, list) else {}
+
+
+def _synchronization(brief: Brief, scene: cue_proposals.Scene, report: Mapping[str, Json]) -> tuple[tuple[SyncReading, ...], list[Finding]]:
+    scheduled = _verified_times(report) if report["verdict"] in ("nothing", "manual") else {}
+    per_second = scene.per_second
+    readings, findings = [], []
+    linked_score_cues = {link.score_cue for link in brief.links}
+    for link in sorted(brief.links, key=lambda value: value.stage_cue):
+        companions = link.simultaneous
+        need(
+            len(companions) <= 16 and len({sync.event for sync in companions}) == len(companions)
+            and all(sync.event and sync.event != link.score_cue and type(sync.offset_frames) is int
+                    and abs(sync.offset_frames) <= 10_000_000 for sync in companions),
+            "STAGING_LINK_REFUSED",
+            "invalid, repeated or self-referential companion events",
+        )  # fmt: skip
+        start = scheduled.get(link.score_cue)
+        for sync in companions:
+            other = scene.cues.get(sync.event)
+            expected = None if start is None or per_second is None else start + Fraction(sync.offset_frames, brief.stage.rate) * per_second
+            actual = scheduled.get(sync.event)
+            if sync.event not in linked_score_cues and other is not None and other.kind == "time":
+                actual = other.at
+            residual = actual - expected if actual is not None and expected is not None else None
+            readings.append(
+                SyncReading(
+                    link.stage_cue,
+                    link.score_cue,
+                    sync.event,
+                    str(expected) if expected is not None else None,
+                    actual,
+                    str(residual) if residual is not None else None,
+                )
+            )
+            if residual is None:
+                findings.append(Finding("manual", "COMPANION_TIME_UNKNOWN", sync.event))
+            elif residual:
+                findings.append(Finding("conflict", "COMPANION_OUT_OF_SYNC", sync.event))
+    return tuple(readings), findings
 
 
 def _standing(scene: cue_proposals.Scene, report: Mapping[str, Json], links: tuple[Link, ...]) -> list[Finding]:
@@ -222,8 +287,7 @@ def _standing(scene: cue_proposals.Scene, report: Mapping[str, Json], links: tup
         findings.append(Finding("manual", "STANDING_CUE_RULE_UNRESOLVED", scene.id))
     if scene.per_second is None:
         return findings
-    rows = report.get("cues")
-    changes = {row["cue"]: row["to"]["tick"] for row in rows} if isinstance(rows, list) else {}
+    changes = _verified_times(report)
     cues = {key: replace(cue, at=changes[key]) if key in changes else cue for key, cue in scene.cues.items()}
     active = {link.score_cue for link in links} | {event.event for link in links for event in link.simultaneous}
     starts = cue_proposals._starts(scene, cues, {})
@@ -266,7 +330,39 @@ def _edited(brief: Brief) -> tuple[Stage, tuple[Edit, ...]]:
     ), edits
 
 
-def _displays(brief: Brief, plan: Plan) -> tuple[tuple[DisplayReading, ...], tuple[Finding, ...]]:
+def _schedule(brief: Brief) -> tuple[tuple[Cue, ...], tuple[Edit, ...], tuple[Finding, ...], bool]:
+    designs = {design.cue: design for design in brief.cue_designs}
+    need(
+        len(designs) == len(brief.cue_designs) <= 32
+        and designs.keys() <= {cue.id for cue in brief.cues}
+        and all(_frame(frame) for design in designs.values() for frame in (design.start, design.end, design.fade_frames)),
+        "STAGING_EDIT_REFUSED",
+        "cue designs must address an existing cue once and use valid whole frames",
+    )
+    cues, edits, findings = [], [], []
+    route_stale = False
+    masks = {mask.id for mask in brief.stage.masks}
+    for cue in brief.cues:
+        previous = CueDesign.from_cue(cue)
+        design = designs.get(cue.id, previous)
+        if design == previous:
+            cues.append(cue)
+            continue
+        moved = design.start != cue.start
+        previously_active = masks if cue.active_masks is None else set(cue.active_masks)
+        active = masks if design.active_masks is None else set(design.active_masks)
+        route_stale |= previously_active != active or (bool(active) and (moved or cue.end != design.end))
+        if moved and cue.observed_start is not None:
+            findings.append(Finding("manual", "RETIME_OBSERVATION_STALE", cue.id))
+        cues.append(replace(
+            cue, start=design.start, end=design.end, fade_frames=design.fade_frames, focus=design.focus,
+            assignments=design.assignments, active_masks=design.active_masks, observed_start=None if moved else cue.observed_start,
+        ))  # fmt: skip
+        edits.append(Edit("cue-design", cue.id, _wire(asdict(previous)), _wire(asdict(design))))
+    return tuple(cues), tuple(edits), tuple(findings), route_stale
+
+
+def _displays(brief: Brief, plan: Plan, cues: tuple[Cue, ...]) -> tuple[tuple[DisplayReading, ...], tuple[Finding, ...]]:
     displays = {display.id: display for display in brief.displays}
     views = {v.id: v for v in brief.stage.views}
     links = {link.stage_cue: link.displays for link in brief.links}
@@ -284,11 +380,11 @@ def _displays(brief: Brief, plan: Plan) -> tuple[tuple[DisplayReading, ...], tup
     work = count * max(1, sum(len(mask.faces) for mask in brief.stage.masks))
     need(count <= 4096 and plan.work + work <= MAX_WORK, "STAGING_BUDGET", "display visibility exceeds the staging work allowance")
     masks = _mask_arrays(brief.stage)
-    arrays = {cue.id: _in_cue(masks, cue.active_masks) for cue in brief.cues}
+    arrays = {cue.id: _in_cue(masks, cue.active_masks) for cue in cues}
     front = brief.stage.front
     length = hypot(*front)
     left = (front[2] / length, 0.0, -front[0] / length)
-    held = {cue.id for cue in brief.cues if cue.manual_hold}
+    held = {cue.id for cue in cues if cue.manual_hold}
     readings = []
     findings = []
     for sample in plan.samples:
@@ -303,7 +399,7 @@ def _displays(brief: Brief, plan: Plan) -> tuple[tuple[DisplayReading, ...], tup
 
 
 def _route(
-    brief: Brief, scope: Scope, solver: Solver | None, edits: tuple[Edit, ...], guard: Callable[[], None]
+    brief: Brief, scope: Scope, solver: Solver | None, edits: tuple[Edit, ...], guard: Callable[[], None], *, changed_scenery: bool
 ) -> tuple[Mapping[str, Json] | None, Finding | None]:
     if brief.route_question is None:
         return None, Finding("manual", "ROUTE_NOT_CHECKED", scope.scene)
@@ -312,6 +408,8 @@ def _route(
     need(
         isinstance(q, dict) and isinstance(q.get("scene"), dict) and q["scene"].get("id") == scope.scene
         and q["scene"].get("revision") == q.get("revision") == scope.revision and q.get("freedoms") == []
+        and isinstance(q["scene"].get("solids", []), list)
+        and all(isinstance(solid, dict) and isinstance(solid.get("id"), str) for solid in q["scene"].get("solids", []))
         and isinstance(q.get("limits"), list) and 0 < len(q["limits"]) <= 32
         and all(
             isinstance(rule, dict) and rule.get("kind") == "route" and isinstance(rule.get("id"), str)
@@ -321,7 +419,7 @@ def _route(
         "STAGING_ROUTE_REFUSED",
         "route review must use this frozen scene, explicit route limits and no edit freedoms",
     )  # fmt: skip
-    if {edit.id for edit in edits} & {solid["id"] for solid in q["scene"].get("solids", ())}:
+    if changed_scenery or {edit.id for edit in edits} & {solid["id"] for solid in q["scene"].get("solids", ())}:
         return None, Finding("manual", "STALE_ROUTE_GEOMETRY", scope.scene)
     if solver is None:
         return None, Finding("manual", "ROUTE_WORKER_UNAVAILABLE", scope.scene)
@@ -379,12 +477,15 @@ def prepare(
         "creative colour needs a named cue, RGB intent and a bounded description",
     )
     before = evaluate(brief.stage, brief.cues, brief.frames)
-    changed, edits = _edited(brief)
-    proposed = evaluate(changed, brief.cues, brief.frames) if edits else before
-    timing, findings = _timing(brief, scope, edits)
-    displays, display_findings = _displays(brief, proposed)
+    changed, spatial_edits = _edited(brief)
+    scheduled, cue_edits, cue_findings, changed_scenery = _schedule(brief)
+    edits = (*spatial_edits, *cue_edits)
+    proposed = evaluate(changed, scheduled, brief.frames) if edits else before
+    timing, findings, synchronization = _timing(brief, scope, scheduled, edits)
+    findings.extend(cue_findings)
+    displays, display_findings = _displays(brief, proposed, scheduled)
     findings.extend(display_findings)
-    route, route_finding = _route(brief, scope, solver, edits, guard)
+    route, route_finding = _route(brief, scope, solver, edits, guard, changed_scenery=changed_scenery)
     if route_finding:
         findings.append(route_finding)
     for cue, drift in proposed.cue_drift:
@@ -403,7 +504,22 @@ def prepare(
         dependencies.add(digest_of(brief.route_question))
     sources = tuple(sorted(dependencies))
     state: Literal["review", "manual", "failed"] = "failed" if any(f.level == "conflict" for f in findings) else "manual" if findings else "review"
-    answer = Review(scope, brief.stage.revision, state, before, proposed, timing, route, displays, brief.looks, edits, undo, tuple(findings), sources)
+    answer = Review(
+        scope,
+        brief.stage.revision,
+        state,
+        before,
+        proposed,
+        timing,
+        route,
+        displays,
+        brief.looks,
+        edits,
+        undo,
+        tuple(findings),
+        sources,
+        synchronization,
+    )
     guard()
     return answer
 

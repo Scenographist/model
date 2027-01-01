@@ -121,6 +121,8 @@ class BeamReading:
     source: str | None
     reason: str | None
     shadowed: bool | None = None
+    full_output_lux: float | None = None
+    preview_fraction: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,8 +263,10 @@ def _reading(fixture: Fixture, role: Role, at: Point, *, focus: Point, target: P
     distance_to_target = np.linalg.norm(way)
     shadowed = bool(blocked(np.asarray([target]), np.asarray([-way / distance_to_target]), np.asarray([distance_to_target]), faces)[0])
     direct_lux = 0.0 if shadowed else float(beam([target], [normal], ([at], [axis]), (table.angles, table.candela), np.empty((0, 3, 3))).value[0, 0])
+    level = LEVELS[role] * fade
     return BeamReading(
-        fixture.id, role, at, axis, direct_lux * LEVELS[role] * fade, angle <= table.angles[-1], table.evidence, table.source, None, shadowed,
+        fixture.id, role, at, axis, direct_lux * LEVELS[role] * fade, angle <= table.angles[-1], table.evidence, table.source, None,
+        shadowed, direct_lux, level,
     )  # fmt: skip
 
 
