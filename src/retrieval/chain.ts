@@ -44,7 +44,7 @@ export interface ChainHit extends Reading {
 }
 export interface ChainAnswer {
   /** The returned citations contain the hits judged sufficient for the question or for every recognized part. */
-  readonly support: "sufficient" | "weak"; readonly barred: NativeAnswer["barred"];
+  readonly support: "sufficient" | "weak"; readonly evidenceComplete: boolean; readonly barred: NativeAnswer["barred"];
   readonly parts: readonly string[]; readonly hits: readonly ChainHit[]; /** A limit left something out. */ readonly cut: boolean;
 }
 
@@ -113,10 +113,11 @@ export async function chain(search: Pick<NativeRetrieval, "search" | "read" | "s
   await search.still();
   const hits = order().slice(0, limit).map(([id, { named, why }], i): ChainHit => ({ ...(search.read(id) ?? requireThat(false, "access-withdrawn") as never), rank: i + 1, named, why }));
   const delivered = new Set(hits.map((hit) => hit.id));
-  const keepsSupport = (answer: NativeAnswer): boolean =>
-    answer.support === "sufficient" && answer.hits.length > 0 && answer.hits.slice(0, JUDGED).every((hit) => delivered.has(hit.id));
+  const judged = all.length === 0 ? [whole] : asked;
   // Ranking the parts together can push the hits a verdict depended on out of the reply.
-  const enough = all.length === 0 ? keepsSupport(whole) : !cut && asked.every(keepsSupport);
+  const evidenceComplete = (all.length === 0 || !cut) && judged.every((answer) =>
+    answer.hits.length > 0 && answer.hits.slice(0, JUDGED).every((hit) => delivered.has(hit.id)));
+  const enough = evidenceComplete && judged.every((answer) => answer.support === "sufficient");
   const barred = whole.barred ?? asked.find((a) => a.barred)?.barred ?? null;
-  return { support: barred === null && enough ? "sufficient" : "weak", barred, parts, hits, cut };
+  return { support: barred === null && enough ? "sufficient" : "weak", evidenceComplete, barred, parts, hits, cut };
 }

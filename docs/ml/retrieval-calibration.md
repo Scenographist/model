@@ -78,6 +78,7 @@ It is worth keeping for one thing only: a hit that was found by a link says by w
 - **Links of another commit** are refused before anything is asked.
 - **Support follows the delivered citations.** A question with recognized parts requires a sufficient search for each part and returns the judged citations for every part. A single-part question requires the judged citations of the whole search. Structural links can add context. They carry no answerability verdict.
 - Hub checks stop once the number of authorized neighbors exceeds the configured degree limit.
+- Evaluations use the five delivered citations for the verdict and a separate deeper list for rank diagnostics. An incomplete evidence set has no confidence score and counts as a refusal at every fitted threshold.
 - What a limit left out is said (`cut`).
 
 Links of a scene were tested with made-up relations only.

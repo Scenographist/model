@@ -35,6 +35,7 @@ MANDATORY: Final = frozenset({"none-deployed", "none-hostile"})
 MAX_BYTES: Final = 16 * 1024 * 1024
 
 type Rule = Callable[["Row"], bool]
+type Score = Callable[["Row"], float | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +122,7 @@ def built_in(arm: str) -> Rule:
 
 
 def above(arm: str, threshold: float) -> Rule:
-    return lambda r: not r.barred and (r.arms[arm].confidence or 0.0) >= threshold
+    return lambda r: not r.barred and (value := r.arms[arm].confidence) is not None and value >= threshold
 
 
 SIGNALS: Final = ("mean", "silent", "lead", "named", "unknown", "together")
@@ -150,23 +151,31 @@ def fit_logistic(rows: Sequence[Row], penalty: float = 1.0) -> Callable[[Row], f
     return lambda r: float(1 / (1 + math.exp(-min(30.0, max(-30.0, float(w[0] + ((np.array(signals(r)) - middle) / spread) @ w[1:]))))))
 
 
-def threshold_for(scores: Sequence[tuple[float, bool]], *, refused_by_mistake: float) -> float:
-    """The highest threshold that refuses at most this share of the questions with an answer."""
-    good = sorted(s for s, answerable in scores if answerable)
-    need(good, "CALIBRATION_REFUSED", "no question with an answer")
-    return good[min(len(good) - 1, math.floor(refused_by_mistake * len(good)))]
+def threshold_for(scores: Sequence[tuple[float | None, bool]], *, refused_by_mistake: float) -> float:
+    """The highest feasible threshold, with missing scores already counted as refusals."""
+    answerable = [s for s, yes in scores if yes]
+    need(answerable, "CALIBRATION_REFUSED", "no question with an answer")
+    good = sorted(s for s in answerable if s is not None)
+    if not good:
+        return math.inf
+    allowance = math.floor(refused_by_mistake * len(answerable)) - (len(answerable) - len(good))
+    return good[min(len(good) - 1, max(0, allowance))]
 
 
-def across_sets(rows: Sequence[Row], score: Callable[[Sequence[Row]], Callable[[Row], float]], *, refused_by_mistake: float) -> Rule:
+def across_sets(rows: Sequence[Row], score: Callable[[Sequence[Row]], Score], *, refused_by_mistake: float) -> Rule:
     """A rule for each set that was made from the other sets only."""
-    rules: dict[str, tuple[Callable[[Row], float], float]] = {}
+    rules: dict[str, tuple[Score, float]] = {}
     for held in {r.set for r in rows}:
         others = [r for r in rows if r.set != held]
         need(others, "CALIBRATION_REFUSED", "it takes at least two sets")
         f = score(others)
-        # What the words of the question rule out is refused before any score.
         rules[held] = f, threshold_for([(f(r), r.answerable) for r in others if not r.barred], refused_by_mistake=refused_by_mistake)
-    return lambda r: not r.barred and rules[r.set][0](r) >= rules[r.set][1]
+
+    def accepts(row: Row) -> bool:
+        f, threshold = rules[row.set]
+        return not row.barred and (value := f(row)) is not None and value >= threshold
+
+    return accepts
 
 
 # ---------------------------------------------------------------- what came out
@@ -301,7 +310,7 @@ def report(rows: Sequence[Row], *, fit: bool = True) -> dict[str, Json]:
     }  # fmt: skip
     if fit:
         most = GATES["refusedByMistake"]
-        thresholds = {a: across_sets(rows, lambda _, a=a: lambda r: r.arms[a].confidence or 0.0, refused_by_mistake=most) for a in ARMS[1:]}  # type: ignore[misc]
+        thresholds = {a: across_sets(rows, lambda _, a=a: lambda r: r.arms[a].confidence, refused_by_mistake=most) for a in ARMS[1:]}  # type: ignore[misc]
         learned = across_sets(rows, fit_logistic, refused_by_mistake=most)
         whole = fit_logistic(rows)
         out["calibrated"] = {

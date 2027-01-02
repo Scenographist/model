@@ -13,7 +13,7 @@ import { stem, tokens } from "../src/retrieval/code-index.ts";
 import { symbolChunks } from "../src/retrieval/corpus.ts";
 import { RetrievalEngine } from "../src/retrieval/engine.ts";
 import { IDEAS } from "../src/retrieval/glossary.ts";
-import { enough, NativeRetrieval, startRetrieval, worth, type NativeAnswer } from "../src/retrieval/native.ts";
+import { enough, JUDGED, NativeRetrieval, startRetrieval, worth, type NativeAnswer } from "../src/retrieval/native.ts";
 import { built, inScope } from "./retrieval-corpus.ts";
 
 interface Question { id: string; kind: string; domain?: string; text: string; anyOf: string[]; allOf: string[] }
@@ -74,7 +74,9 @@ for (const [i, q] of questions.entries()) {
   const vector = asked.rows[i]!, both = usable(vector) ? { vector: { encoder: known.encoder, values: vector } } : {};
   const [words, wordsMs] = await timed(() => search.search(q.text, { limit: DEPTH })), [hybrid, hybridMs] = await timed(() => search.search(q.text, { limit: DEPTH, ...both }));
   const heard: NativeAnswer[] = [], listening = { of: search.of, read: search.read.bind(search), still: search.still.bind(search), search: async (...a: Parameters<typeof search.search>) => { const got = await search.search(...a); heard.push(got); return got; } };
-  const [linked, chainMs] = await timed(() => chain(listening, links, q.text, { limit: DEPTH }));
+  // Rank diagnostics use a deeper window than the citations an answer can actually use.
+  const [linked, chainMs] = await timed(() => chain(listening, links, q.text, { limit: JUDGED }));
+  const deepChain = await chain(search, links, q.text, { limit: DEPTH });
   const [semantic, semanticMs] = await timed(async () => [...of].map(([id, v]) => { let sum = 0; for (let j = 0; j < v.length; j++) sum += v[j]! * vector[j]!; return { id, cosine: sum }; }).sort((a, b) => b.cosine - a.cosine || (a.id < b.id ? -1 : 1)).slice(0, DEPTH));
   // This search joins equal texts and gives no IDs, so its hits are found by their places.
   const [usual, usualMs] = await timed(async () => ask(q.text)), shown = usual.hits.map((h) => new Set([h.locator, ...h.alsoAt].map(placeOf)));
@@ -92,7 +94,7 @@ for (const [i, q] of questions.entries()) {
       lexical: { ranks: ranks(words.hits), confidence: round(worth(words)), accepted: enough(words), ms: wordsMs },
       semantic: { ranks: ranks(semantic), confidence: round(semantic[0]?.cosine ?? 0), accepted: null, ms: semanticMs },
       hybrid: { ranks: ranks(hybrid.hits), confidence: round(worth(hybrid)), accepted: enough(hybrid), ms: hybridMs },
-      chain: { ranks: ranks(linked.hits), confidence: round(Math.max(worth(whole), parts.length ? Math.min(...parts.map(worth)) : -Infinity)), accepted: linked.support === "sufficient" || (linked.barred !== null && enough(whole)), ms: chainMs },
+      chain: { ranks: ranks(deepChain.hits), confidence: linked.evidenceComplete && linked.barred === null ? round(parts.length ? Math.min(...parts.map(worth)) : worth(whole)) : null, accepted: linked.support === "sufficient", ms: chainMs },
     },
   });
 }
