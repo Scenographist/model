@@ -63,11 +63,37 @@ The same 600 development conversations reproduced the table above. For 5, 20 and
 
 The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The projection fixture comes from the draft [Product #1630](https://github.com/Scenographist/scenographist/pull/1630) at `18e1506e62c7fd997f684520e13711f63dac26e6`. Live integration depends on that projection and verified fork lineage from Product.
 
+## Rendered-prompt verification
+
+The reducer checks an earlier answer's dependency on a visible turn against that turn's current digest. Restored receipts must trace back to verified inputs. Receipts that depend on each other have no verified origin. The regression fixtures reproduce both failures on Model main `a45a6c4cb31b1f1bc0378f46db27598a70ca2650`.
+
+Callers can supply `SpecialistFocus` with the active scope, current scene-reference line digest and authorized object IDs. It prioritizes eligible turns about those objects within the history budget. The project, session, generation and scene revision must match. The existing rights and provenance checks apply before selection, and protected lines remain mandatory.
+
+An optional `RenderedBudget` counts the complete service prompt before releasing the selected documents. The callback must use the runtime's renderer and tokenizer, including its template and current tool results. The reducer reserves capacity for output and future tool results, trims optional turns if needed, and refuses when the protected input itself exceeds the limit. The service gateway still counts the final prompt against its signed runtime limits.
+
+The offline benchmark uses 16 synthetic conversations at each length, one current scene tool result, an 8,192-token context, 512 reserved output tokens and 256 reserved future-tool tokens. Each exchange contains a user and assistant turn. The service renderer receives the same current scene, instruction and tool result for each strategy. Counts use the locked `tokenizers` 0.23.3 byte-level fixture with two explicit template tokens. The benchmark reports its tokenizer digest.
+
+| Exchanges | Full replay tokens | Structured tokens | No-history tokens | Structured reduction | Structured fixture passes |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 6,872 | 5,626 | 1,973 | 18.1% | 16/16 |
+| 20 | 20,776 | 7,106 | 1,973 | 65.8% | 16/16 |
+| 50 | 48,543 | 7,210 | 1,976 | 85.1% | 16/16 |
+
+All 48 structured prompts preserved the mandatory constraint, conflicting decisions, lock, open clarification and current request while excluding retired facts. JSON-serialized receipts reproduced the same structured result after reload. Full replay exposed 144 retired fact markers across the runs and exceeded the input budget in all 32 longer cases. No history lost 240 protected lines and 48 open clarifications.
+
+On the shared Linux x86-64 runner with Python 3.13.5 and Node 22.18.0, structured p50/p95 compaction, rendering and counting took 6.7/12.2, 34.6/64.0 and 40.8/61.4 ms. Python and the renderer peaked at 36.5 and 110.2 MiB RSS, measured separately. The complete result includes timing and budget counts for every strategy. These fixtures measure prompt contents and resource use. Live answer quality, admitted-tokenizer parity, Product projection and model latency require an authorized integration.
+
+From `ml/`:
+
+```bash
+PYTHONPATH=src uv run --locked python -m tests.context.product_session.measure_rendered
+```
+
 ## Limits
 
 - **Few old answers survive.** In 40 other conversations of 50 turns, about 13 messages of the person and 1 answer were shown on average. One edit of the scene ends every answer before it.
 - The conversations are made up, and the assistant in them repeats all it sees. This shows what is let through. It says nothing about how well a model answers, or how fast.
-- Tokens are estimated at three bytes each, as in the product. An admitted tokenizer can be given as `count`.
+- The default document estimate is three bytes per token. The optional rendered budget accepts the runtime-specific exact counter for the entire prompt.
 - If a person repeats a withdrawn text in their own words, nothing here can know.
 - The product's format has no unit, calibration or confirmation for a source. So nothing here calls a measurement verified.
 

@@ -16,6 +16,7 @@ that may no longer be used.
 
 import json
 import re
+from collections import defaultdict, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -55,11 +56,48 @@ type Source = tuple[str, str]
 
 
 @dataclass(frozen=True, slots=True)
+class SpecialistFocus:
+    """Optional history priorities from a specialist's authorized scene projection."""
+
+    scope: Scope
+    scene_line_sha256: str
+    object_ids: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class RenderedBudget:
+    """Limits for a trusted local renderer and the tokenizer used by its runtime.
+
+    The counter receives candidate session documents and measures the complete prompt,
+    including the current instruction, tool definitions and results, and template tokens.
+    Tool tokens reserved here are for future results, beyond those already rendered.
+    """
+
+    context_tokens: int
+    reserved_output_tokens: int
+    count_rendered: Callable[[Sequence[Mapping[str, str]]], int]
+    reserved_tool_tokens: int = 0
+
+    def __post_init__(self) -> None:
+        need(
+            type(self.context_tokens) is int
+            and type(self.reserved_output_tokens) is int
+            and type(self.reserved_tool_tokens) is int
+            and self.reserved_output_tokens > 0
+            and self.reserved_tool_tokens >= 0
+            and self.reserved_output_tokens + self.reserved_tool_tokens < self.context_tokens,
+            "SESSION_BUDGET",
+            "the runtime has no room for input and its reserves",
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Compacted:
     documents: tuple[Mapping[str, str], ...]
     manifest: Manifest
     """To be kept with the new answer in place of the first one. It holds no text."""
     tokens: int
+    prompt_tokens: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +162,7 @@ def _read(documents: Sequence[Mapping[str, Any]], manifest: Manifest, scope: Sco
     turns = [x for x in lines if x.part == "turns"]
     _shape(all(type(t.value.get("seq")) is int and isinstance(t.value.get("text"), str) for t in turns), "a message is malformed")
     _shape(all(a.value["seq"] < b.value["seq"] for a, b in zip(turns, turns[1:], strict=False)), "the messages are not in order")
+    _shape(len(turns) == len({t.id for t in turns}), "a turn id appears twice")
     _shape(turns and turns[-1].value.get("role") == "user", "there is no question")
     return lines
 
@@ -166,6 +205,8 @@ def compact(
     corrected: Collection[str] = (),
     inherited: Collection[Scope] = (),
     count: Callable[[str], int] | None = None,
+    rendered_budget: RenderedBudget | None = None,
+    focus: SpecialistFocus | None = None,
 ) -> Compacted:
     """Leaves out earlier messages that no longer hold, and then those that don't fit into `history` tokens.
 
@@ -180,12 +221,25 @@ def compact(
     be used. A source that isn't among today's documents may only have been of no use for this question, so it has to
     be asked. It is asked before the work and again before the documents leave.
 
+    `rendered_budget` can further trim optional history against the complete runtime prompt.
+    The existing document budget and the authority rules still apply. The selected documents
+    are counted again by the runtime before dispatch. A specialist `focus` can
+    prioritize eligible turns about its authorized objects in the current scene.
+
     Memory, pins, ledger and the question stay word for word, but for the case above. Then a line says that something
     was there, and not what.
     """
     need(history >= 0, "SESSION_BUDGET", "a budget is negative")
     size = count or estimate
     lines = _read(documents, manifest, scope)
+    if focus is not None:
+        need(focus.scope == scope, "SESSION_SCOPE", "the specialist projection belongs to another scope")
+        scenes = [x for x in lines if x.part == "references" and x.kind == "scene" and x.id == manifest.get("sceneId")]
+        need(
+            len(scenes) == 1 and scenes[0].value.get("state") == "current" and scenes[0].key[-1] == focus.scene_line_sha256,
+            "SESSION_STALE",
+            "the specialist projection belongs to another scene revision",
+        )
     scopes = frozenset((scope, *(s for s in inherited if s.project == scope.project and s.session != scope.session)))
     items_of = {m: _items(gave, scopes) for m, gave in earlier.items() if gave is not None}
     given_now = {(x.id, sha256_hex(x.text)) for x in lines if x.part == "evidence"}
@@ -194,11 +248,18 @@ def compact(
     need(given_now <= usable, "ACCESS_WITHDRAWN", "a source may no longer be used")
 
     now = {x.key for x in lines if x.part not in _NO_NEWS}
+    visible_turns = {x.id for x in lines if x.part == "turns"}
 
     def as_given(i: Mapping[str, Any]) -> bool:
         if i["part"] == "evidence":
             return (i["id"], i["sha256"]) in usable
-        return i["part"] in {"turns", *_NO_NEWS} or i["kind"] in ("contradiction", _GONE) or (i["part"], i["kind"], i["id"], i["sha256"]) in now
+        if i["kind"] in ("contradiction", _GONE):
+            return True
+        key = (i["part"], i["kind"], i["id"], i["sha256"])
+        if i["part"] == "turns":
+            # A turn omitted by today's projection can still be known by lineage.
+            return i["id"] not in visible_turns or key in now
+        return i["part"] in _NO_NEWS or key in now
 
     def came_from(i: Mapping[str, Any]) -> tuple[str, ...]:
         """The message behind a line. One that nobody knows is named by an id that no message has."""
@@ -209,15 +270,30 @@ def compact(
 
     def standing(fits: Callable[[Mapping[str, Any]], bool], out: Collection[str] = ()) -> Collection[str]:
         """The messages that saw nothing but what fits. An answer that saw another may repeat it, so it falls with it."""
-        saw = {
-            m: [b for i in items_of.get(m, ()) for b in came_from(i)]
-            for m, gave in earlier.items()
-            if m not in out and (gave is None or (items_of[m] and all(map(fits, items_of[m]))))
-        }
-        while fallen := [m for m, below in saw.items() if any(b not in saw for b in below)]:
-            for m in fallen:
-                del saw[m]
-        return saw
+        waiting: dict[str, int] = {}
+        followers: dict[str, list[str]] = defaultdict(list)
+        ready: deque[str] = deque()
+        for message, gave in earlier.items():
+            items = items_of.get(message, ())
+            if message in out or (gave is not None and (not items or not all(map(fits, items)))):
+                continue
+            dependencies = {prior for item in items for prior in came_from(item)}
+            waiting[message] = len(dependencies)
+            if not dependencies:
+                ready.append(message)
+            for prior in dependencies:
+                followers[prior].append(message)
+        # Start from evidence with no dependencies. Missing messages and cycles
+        # never establish a receipt, including after a partially restored history.
+        verified: set[str] = set()
+        while ready:
+            message = ready.popleft()
+            verified.add(message)
+            for later in followers[message]:
+                waiting[later] -= 1
+                if waiting[later] == 0:
+                    ready.append(later)
+        return verified
 
     good = standing(as_given, corrected)
     clean = standing(lambda i: i["part"] != "evidence" or as_given(i))
@@ -241,42 +317,94 @@ def compact(
 
     wanted, about, last = _words(question.value["text"]), _refs(question), question.value["seq"]
 
-    def near(t: _Line) -> float:
-        return 3 * bool(about & _refs(t)) + 2 * len(wanted & _words(t.value["text"])) / max(1, len(wanted)) + float(t.value["seq"] / last)
+    def near(t: _Line) -> tuple[bool, float, int]:
+        refs = _refs(t)
+        raw_refs = t.value.get("refs")
+        specialist_match = (
+            focus is not None
+            and isinstance(raw_refs, list)
+            and any(
+                isinstance(ref, dict)
+                and ref.get("kind") == "object"
+                and ref.get("sceneId") == manifest.get("sceneId")
+                and isinstance(ref.get("id"), str)
+                and ref["id"] in focus.object_ids
+                for ref in raw_refs
+            )
+        )
+        relevance = 3 * bool(about & refs) + 2 * len(wanted & _words(t.value["text"])) / max(1, len(wanted)) + float(t.value["seq"] / last)
+        return specialist_match, relevance, t.value["seq"]
 
+    optional: list[_Line] = []
     used = 0
-    for t in sorted((t for t in stands if t is not asked), key=lambda t: (-near(t), -t.value["seq"])):
+    for t in sorted((t for t in stands if t is not asked), key=near, reverse=True):
         if used + (cost := size(f"{t.text}\n")) <= history:
             used += cost
-            kept.append(t)
-    kept.sort(key=lambda t: t.value["seq"])
+            optional.append(t)
 
-    out, sums, items, tokens = list[Mapping[str, str]](), list[dict[str, Any]](), list[dict[str, Any]](), 0
-    same = {d["part"]: d for d in documents}
-    for part in PARTS:
-        here = kept if part == "turns" else [x for x in fixed if x.part == part]
-        if not here:
-            continue
-        text = "".join(f"{x.text}\n" for x in here)
-        out.append({**same[part], "text": text})
-        sums.append({"part": part, "tokens": size(text), "sha256": sha256_hex(text)})
-        tokens += sums[-1]["tokens"]
-        items += [
-            {"part": x.part, "kind": x.kind, "id": x.id, "trust": x.trust, "tokens": size(f"{x.text}\n"), "sha256": sha256_hex(x.text)} for x in here
-        ]
     given = manifest.get("budget")
     limit = given.get("maxInputTokens") if isinstance(given, Mapping) else None
     _shape(type(limit) is int, "a manifest without a budget")
-    need(tokens <= int(limit or 0), "SESSION_BUDGET", "what has to be there does not fit")
+    document_limit = int(limit or 0)
+    same = {d["part"]: d for d in documents}
+    parts = {p: [x for x in fixed if x.part == p] for p in PARTS if p != "turns"}
+
+    def present(length: int) -> tuple[dict[str, list[_Line]], tuple[Mapping[str, str], ...]]:
+        turns_for_prompt = sorted([*kept, *optional[:length]], key=lambda t: t.value["seq"])
+        selected = {**parts, "turns": turns_for_prompt}
+        out = tuple({**same[p], "text": "".join(f"{x.text}\n" for x in selected[p])} for p in PARTS if selected[p])
+        return selected, out
+
+    selected, out = present(len(optional))
+    prompt_tokens = None
+    if rendered_budget is not None:
+        input_limit = min(
+            document_limit, rendered_budget.context_tokens - rendered_budget.reserved_output_tokens - rendered_budget.reserved_tool_tokens
+        )
+
+        def measure(candidate: Sequence[Mapping[str, str]]) -> int:
+            tokens = rendered_budget.count_rendered(candidate)
+            need(type(tokens) is int and tokens > 0, "SESSION_BUDGET", "the runtime did not count the rendered prompt")
+            return tokens
+
+        prompt_tokens = measure(out)
+        if prompt_tokens > input_limit:
+            # Always keep a measured, fitting prefix. Token counts across merged strings
+            # are not necessarily monotonic, so this need not find the largest fitting prefix.
+            low, high = 0, len(optional)
+            selected, out = present(low)
+            prompt_tokens = measure(out) if high else prompt_tokens
+            need(prompt_tokens <= input_limit, "SESSION_BUDGET", "the protected rendered prompt does not fit with its reserves")
+            while high - low > 1:
+                middle = (low + high) // 2
+                attempt, docs = present(middle)
+                cost = measure(docs)
+                if cost <= input_limit:
+                    low, selected, out, prompt_tokens = middle, attempt, docs, cost
+                else:
+                    high = middle
+
+    kept = selected["turns"]
+    sums, items, tokens = list[dict[str, Any]](), list[dict[str, Any]](), 0
+    for d in out:
+        text, part = d["text"], d["part"]
+        sums.append({"part": part, "tokens": size(text), "sha256": sha256_hex(text)})
+        tokens += sums[-1]["tokens"]
+        items += [
+            {"part": x.part, "kind": x.kind, "id": x.id, "trust": x.trust, "tokens": size(f"{x.text}\n"), "sha256": sha256_hex(x.text)}
+            for x in selected[part]
+        ]
+    need(tokens <= document_limit, "SESSION_BUDGET", "what has to be there does not fit")
     left = manifest.get("leftOut")
     gone = [
         *({"part": x.part, "kind": x.kind, "id": x.id, "reason": _GONE} for x in lines if x.part == "summary"),
         *({"part": "turns", "kind": t.kind, "id": t.id, "reason": "budget" if t in stands else _GONE} for t in before if t not in kept),
     ]
     result = Compacted(
-        tuple(out),
+        out,
         {**manifest, "tokens": tokens, "documents": sums, "items": items, "leftOut": [*(left if isinstance(left, list) else []), *gone]},
         tokens,
+        prompt_tokens,
     )
     need(usable <= set(allowed(named)), "ACCESS_WITHDRAWN", "a source was withdrawn meanwhile")
     return result

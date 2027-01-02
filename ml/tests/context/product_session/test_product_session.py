@@ -2,14 +2,14 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from scenographist_ml.canonical import sha256_hex
-from scenographist_ml.context.product_session import Compacted, Scope, Source, compact
+from scenographist_ml.context.product_session import Compacted, RenderedBudget, Scope, Source, SpecialistFocus, compact
 from scenographist_ml.errors import Refusal
 
 from .sequences import MARK, Talk, documents, judge, line, run
@@ -114,6 +114,7 @@ def test_a_corrected_fact_goes_from_the_words_too() -> None:
 def test_an_answer_that_nobody_can_vouch_for_goes(gave: Any) -> None:
     talk = Talk(1)
     manifest = talk.ask("Is it?").manifest
+    talk.say("user", "Is it?")
     answer = talk.say("assistant", "mk1x500", {} if gave == {} else manifest)
     talk.pin("mk1x500", answer)
     if gave == "missing":
@@ -121,7 +122,7 @@ def test_an_answer_that_nobody_can_vouch_for_goes(gave: Any) -> None:
     elif gave:
         talk.earlier[answer] = {**manifest, **gave}
     got = talk.ask("So?")
-    assert "mk1x500" not in marks(got) and part(got, "pins") == [{"id": "pin-1", "trust": "computed", "state": "no-longer-holds"}]
+    assert "mk1x500" not in marks(got) and part(got, "pins") == [{"id": "pin-2", "trust": "computed", "state": "no-longer-holds"}]
 
 
 @pytest.mark.parametrize("deleted", [False, True])
@@ -147,7 +148,9 @@ def test_a_withdrawn_text_can_not_travel_through_a_memory_or_a_pin(deleted: bool
 def test_a_memory_or_a_pin_that_nobody_knows_ends_the_answer() -> None:
     talk = Talk(1)
     talk.remember("mk1x500", None)
-    talk.say("assistant", "mk1x501", talk.ask("Is it?").manifest)
+    receipt = talk.ask("Is it?").manifest
+    talk.say("user", "Is it?")
+    talk.say("assistant", "mk1x501", receipt)
     assert {"mk1x500", "mk1x501"} <= marks(talk.ask("So?"))
     talk.origin.clear()
     assert not marks(talk.ask("So?")) - {"mk1x1"}
@@ -166,11 +169,13 @@ def test_a_summary_is_not_passed_on() -> None:
 
 def test_a_question_of_the_assistant_stays_open() -> None:
     talk = lamp()
-    asked = talk.say("assistant", "Is mk1x2 to the wall?", talk.ask("Hm").manifest, event={"kind": "question"})
+    receipt = talk.ask("Hm").manifest
+    talk.say("user", "Hm")
+    asked = talk.say("assistant", "Is mk1x2 to the wall?", receipt, event={"kind": "question"})
     assert part(talk.ask("Yes", history=0), "turns")[0]["text"] == "Is mk1x2 to the wall?"
     withdraw(talk)
     got = talk.ask("Yes", history=0)
-    assert part(got, "turns")[0] == {"id": asked, "trust": "computed", "seq": 5, "state": "no-longer-holds"}
+    assert part(got, "turns")[0] == {"id": asked, "trust": "computed", "seq": 6, "state": "no-longer-holds"}
     # The answer to that saw no text of it, so it may stay.
     talk.say("user", "Yes")
     talk.say("assistant", "mk1x800", got.manifest)
@@ -360,8 +365,103 @@ def test_fork_only_keeps_the_exact_trusted_ancestor_generation() -> None:
     parent = Talk(7)
     parent.say("user", "Which work should we review?")
     receipt = parent.ask("Any update?").manifest
+    parent.say("user", "Any update?")
     answer = parent.say("assistant", "The earlier answer", receipt)
     child = parent.fork()
     assert answer in {t["id"] for t in part(child.ask("Any update?"), "turns")}
     child.inherited = ()
     assert answer not in {t["id"] for t in part(child.ask("Any update?"), "turns")}
+
+
+def test_revised_turn_takes_its_earlier_answers_with_it() -> None:
+    talk = Talk(7)
+    user = talk.message("user", "The old width is mk7x900")
+    before = talk.ask("The old width is mk7x900")
+    talk.say("user", "The old width is mk7x900")
+    talk.say("assistant", "I am using mk7x900", before.manifest)
+    assert "mk7x900" in marks(talk.ask("What was decided?"))
+    revised = json.loads(user["text"])
+    talk.turns[0] = {**user, "text": json.dumps({**revised, "text": "The corrected width is mk7x901"})}
+    actual = talk.ask("What was decided?")
+    assert "mk7x900" not in marks(actual)
+    assert "mk7x901" in marks(actual)
+
+
+def test_restored_receipts_with_a_cycle_cannot_support_each_other() -> None:
+    talk = Talk(7)
+    first = talk.say("assistant", "first mk7x900", {})
+    second = talk.say("assistant", "second mk7x901", {})
+    _, receipt = documents(talk.turns)
+    items = receipt["items"]
+    talk.earlier = {first: {**receipt, "items": [items[1]]}, second: {**receipt, "items": [items[0]]}}
+    assert not ({"mk7x900", "mk7x901"} & marks(talk.ask("What was decided?")))
+
+
+def test_rendered_budget_trims_optional_history_for_current_tools_and_reserves() -> None:
+    talk = Talk(7)
+    for _ in range(8):
+        talk.step()
+    receipt = talk.ask("Please clarify the entrance.").manifest
+    talk.say("user", "Please clarify the entrance.")
+    talk.say("assistant", "Which side of the door?", receipt, event={"kind": "question"})
+    last_question = "The left side, please."
+    required = talk.ask(last_question, history=0)
+
+    def runtime_count(docs: Sequence[Mapping[str, str]]) -> int:
+        return len(json.dumps({"instruction": "Plan the entrance", "data": list(docs), "toolResults": ["Measured width: 140 cm"] * 10}).encode()) + 2
+
+    runtime_limit = runtime_count(required.documents) + 60 + 30
+    budget = RenderedBudget(runtime_limit, 60, runtime_count, reserved_tool_tokens=30)
+    assert runtime_count(talk.ask(last_question).documents) + 90 > runtime_limit
+    result = talk.ask(last_question, rendered_budget=budget)
+    assert result.documents == required.documents
+    assert result.prompt_tokens == runtime_count(result.documents) == runtime_limit - 90
+    assert "Which side of the door?" in part(result, "turns")[0]["text"]
+    refused("SESSION_BUDGET", lambda: talk.ask(last_question, rendered_budget=RenderedBudget(runtime_limit - 1, 60, runtime_count, 30)))
+
+
+def test_withdrawal_during_rendered_prompt_counting_refuses_release() -> None:
+    talk = lamp()
+
+    def runtime_count(docs: Sequence[Mapping[str, str]]) -> int:
+        talk.allowed.clear()
+        return sum(len(d["text"].encode()) for d in docs)
+
+    refused("ACCESS_WITHDRAWN", lambda: talk.ask("So?", rendered_budget=RenderedBudget(20_000, 500, runtime_count)))
+
+
+@pytest.mark.parametrize("bad_count", [0, -1, True, 1.5])
+def test_unusable_rendered_token_counts_fail_closed(bad_count: Any) -> None:
+    talk = Talk(7)
+    refused("SESSION_BUDGET", lambda: talk.ask("So?", rendered_budget=RenderedBudget(20_000, 500, lambda _: bad_count)))
+
+
+def test_two_turns_cannot_reuse_one_identity() -> None:
+    talk = Talk(7)
+    ident = talk.say("user", "First measurement.")
+    second = talk.message("user", "Second measurement.")
+    text = json.loads(second["text"])
+    talk.turns.append({**second, "id": ident, "text": json.dumps({**text, "id": ident})})
+    refused("SESSION_SHAPE", lambda: talk.ask("What was decided?"))
+
+
+def test_specialist_projection_prefers_its_objects_within_current_scope_and_scene() -> None:
+    talk = Talk(7)
+    talk.remember("mk7x901", None)
+    talk.say("user", "The lamps are aligned.", refs=["lamp"])
+    talk.say("user", "The doors are closed.", refs=["door"])
+    current = talk.ask("Continue?")
+    scene_digest = next(x["sha256"] for x in current.manifest["items"] if x["kind"] == "scene")
+    lamp_focus = SpecialistFocus(talk.scope(), scene_digest, frozenset({"lamp"}))
+    door_focus = SpecialistFocus(talk.scope(), scene_digest, frozenset({"door"}))
+    default = talk.ask("Continue?", history=1, count=lambda _: 1)
+    lamps = talk.ask("Continue?", history=1, count=lambda _: 1, focus=lamp_focus)
+    doors = talk.ask("Continue?", history=1, count=lambda _: 1, focus=door_focus)
+    assert part(default, "turns") == part(doors, "turns")
+    assert part(lamps, "turns")[0]["text"] == "The lamps are aligned."
+    assert part(lamps, "turns")[-1] == part(doors, "turns")[-1]
+    assert part(lamps, "memory") == part(doors, "memory") == part(default, "memory")
+    foreign = SpecialistFocus(Scope("project-2", talk.session, 0), scene_digest, lamp_focus.object_ids)
+    refused("SESSION_SCOPE", lambda: talk.ask("Continue?", focus=foreign))
+    talk.edit()
+    refused("SESSION_STALE", lambda: talk.ask("Continue?", focus=lamp_focus))
