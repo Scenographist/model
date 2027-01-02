@@ -64,74 +64,74 @@ describe('without isolation', { skip: SKIP }, () => {
   });
 });
 
-describe('worker evidence', { skip: SKIP }, () => {
-  const cleanProbe = { environment: ['HOME'], interfaces: [], processes: 2, hostFiles: [], projectWritable: false, networkError: 'ENETUNREACH' };
+describe('refused before anything runs', { skip: SKIP }, () => {
+  describe('worker evidence', () => {
+    const cleanProbe = { environment: ['HOME'], interfaces: [], processes: 2, hostFiles: [], projectWritable: false, networkError: 'ENETUNREACH' };
 
-  it('refuses an unreadable isolation report before asking the worker for another job', async () => {
-    const k = await shop({ jobs: { run: async (job) => {
-      assert.equal(job.kind, 'probe');
-      return { value: { ...cleanProbe, processes: 0 } };
-    } } });
-    const { receipt, patch } = await k.engineering.submit(k.submission());
-    assert.deepEqual([receipt.outcome, receipt.reason, patch], ['refused', 'unreadable-isolation-probe', null]);
-  });
+    it('refuses an unreadable isolation report before asking the worker for another job', async () => {
+      const k = await shop({ jobs: { run: async (job) => {
+        assert.equal(job.kind, 'probe');
+        return { value: { ...cleanProbe, processes: 0 } };
+      } } });
+      const { receipt, patch } = await k.engineering.submit(k.submission());
+      assert.deepEqual([receipt.outcome, receipt.reason, patch], ['refused', 'unreadable-isolation-probe', null]);
+    });
 
-  it('checks command bytes and tree bindings and the redacted sealed verdict', async (t) => {
-    const k = await shop(), submission = k.submission();
-    const start = git(k.repo.dir, ['rev-parse', 'HEAD^{tree}']).stdout.toString().trim();
-    const patch = patchFor(k.repo.dir, k.repo.head, {}, { [TEST]: REGRESSION, [SRC]: FIXED });
-    const combined = patch.toString('base64'), testOnly = k.testPatch.toString('base64');
-    const baselineTree = 'a'.repeat(40), fixedTree = 'b'.repeat(40), projection = 'c'.repeat(64);
-    // This port supplies literal reports to exercise the verifier. It never runs a command.
-    const response = (job: Job): object => {
-      if (job.kind === 'probe') return cleanProbe;
-      if (job.kind === 'combine') return { listed: [[TEST], [SRC]], patch: combined, digest: sha256(patch), files: [SRC, TEST], resultTree: fixedTree };
-      if (job.kind === 'sealed') return {
-        schema: 'sceno.intelligence.isolated-verification/v1', outcome: 'pass',
-        startSha: job.baseSha, patchDigest: job.expectedDigest, resultTree: fixedTree,
-        producedBy: job.producedBy, verifiedBy: job.verifiedBy, patchFiles: [SRC, TEST],
-        policyDigest: recordDigest(job.policy), oracleDigest: recordDigest(job.oracle),
-        outputSha256: job.oracle.outputSha256, projectionDigest: projection,
-        isolation: { filesystem: 'read-only-projection', network: 'namespace' },
+    it('checks command bytes and tree bindings and the redacted sealed verdict', async (t) => {
+      const k = await shop(), submission = k.submission();
+      const start = git(k.repo.dir, ['rev-parse', 'HEAD^{tree}']).stdout.toString().trim();
+      const patch = patchFor(k.repo.dir, k.repo.head, {}, { [TEST]: REGRESSION, [SRC]: FIXED });
+      const combined = patch.toString('base64'), testOnly = k.testPatch.toString('base64');
+      const baselineTree = 'a'.repeat(40), fixedTree = 'b'.repeat(40), projection = 'c'.repeat(64);
+      // This port supplies literal reports to exercise the verifier. It never runs a command.
+      const response = (job: Job): object => {
+        if (job.kind === 'probe') return cleanProbe;
+        if (job.kind === 'combine') return { listed: [[TEST], [SRC]], patch: combined, digest: sha256(patch), files: [SRC, TEST], resultTree: fixedTree };
+        if (job.kind === 'sealed') return {
+          schema: 'sceno.intelligence.isolated-verification/v1', outcome: 'pass',
+          startSha: job.baseSha, patchDigest: job.expectedDigest, resultTree: fixedTree,
+          producedBy: job.producedBy, verifiedBy: job.verifiedBy, patchFiles: [SRC, TEST],
+          policyDigest: recordDigest(job.policy), oracleDigest: recordDigest(job.oracle),
+          outputSha256: job.oracle.outputSha256, projectionDigest: projection,
+          isolation: { filesystem: 'read-only-projection', network: 'namespace' },
+        };
+        const baseline = job.patches.length === 1 && job.patches[0] === testOnly;
+        const script = job.argv.at(-1), regression = script === TEST;
+        const exitCode = regression && baseline ? 1 : 0;
+        const output = regression ? [JSON.stringify({ case: 'one foot', ok: !baseline }), JSON.stringify({ case: 'zero', ok: true })].join('\n')
+          : script === OTHER ? JSON.stringify({ case: 'centimetres', ok: true }) : 'incorrect result';
+        return { stdout: Buffer.from(output).toString('base64'), outputSha256: sha256(output), exitCode,
+          projectionDigest: projection, resultTree: !job.patches.length ? start : baseline ? baselineTree : fixedTree };
       };
-      const baseline = job.patches.length === 1 && job.patches[0] === testOnly;
-      const script = job.argv.at(-1), regression = script === TEST;
-      const exitCode = regression && baseline ? 1 : 0;
-      const output = regression ? [JSON.stringify({ case: 'one foot', ok: !baseline }), JSON.stringify({ case: 'zero', ok: true })].join('\n')
-        : script === OTHER ? JSON.stringify({ case: 'centimetres', ok: true }) : 'incorrect result';
-      return { stdout: Buffer.from(output).toString('base64'), outputSha256: sha256(output), exitCode,
-        projectionDigest: projection, resultTree: !job.patches.length ? start : baseline ? baselineTree : fixedTree };
-    };
-    const run = async (change: (job: Job, report: object) => unknown) => {
-      const verifier = new Engineering({ run: async (job) => ({ value: change(job, response(job)) }) }, k.authority);
-      const result = await verifier.submit(submission);
-      assert.equal(verifier.issued(result.receipt.digest), result.receipt.outcome === 'verified');
-      return result;
-    };
-    const good = await run((_, report) => report);
-    assert.deepEqual([good.receipt.outcome, good.receipt.reason], ['verified', null]);
-    assert.deepEqual(good.patch, patch);
-    assert.ok(!JSON.stringify(good.receipt).includes(ORACLE));
-    const reports: [string, Job['kind'], object, string][] = [
-      ['malformed patch inventory', 'combine', { listed: [] }, 'unreadable-worker-result'],
-      ['command output differs from the digest', 'run', { outputSha256: 'd'.repeat(64) }, 'command-digest-mismatch'],
-      ['command tested a different tree', 'run', { resultTree: 'e'.repeat(40) }, 'command-tree-mismatch'],
-      ['sealed output differs from the oracle', 'sealed', { outputSha256: 'd'.repeat(64) }, 'sealed-mismatch'],
-      ['sealed verifier is the writer', 'sealed', { verifiedBy: submission.writer }, 'sealed-mismatch'],
-      ['sealed policy changed', 'sealed', { policyDigest: 'd'.repeat(64) }, 'sealed-mismatch'],
-      ['sealed file inventory differs', 'sealed', { patchFiles: [SRC] }, 'sealed-mismatch'],
-      ['sealed isolation differs', 'sealed', { isolation: { filesystem: 'read-only-projection', network: 'host' } }, 'unreadable-worker-result'],
-    ];
-    for (const [name, kind, change, reason] of reports) await t.test(name, async () => {
-      const result = await run((job, report) => job.kind === kind ? { ...report, ...change } : report);
-      assert.deepEqual([result.receipt.outcome, result.receipt.reason], ['refused', reason]);
-      assert.equal(result.patch, null);
-      assert.equal(result.receipt.sealed, null);
+      const run = async (change: (job: Job, report: object) => unknown) => {
+        const verifier = new Engineering({ run: async (job) => ({ value: change(job, response(job)) }) }, k.authority);
+        const result = await verifier.submit(submission);
+        assert.equal(verifier.issued(result.receipt.digest), result.receipt.outcome === 'verified');
+        return result;
+      };
+      const good = await run((_, report) => report);
+      assert.deepEqual([good.receipt.outcome, good.receipt.reason], ['verified', null]);
+      assert.deepEqual(good.patch, patch);
+      assert.ok(!JSON.stringify(good.receipt).includes(ORACLE));
+      const reports: [string, Job['kind'], object, string][] = [
+        ['malformed patch inventory', 'combine', { listed: [] }, 'unreadable-worker-result'],
+        ['command output differs from the digest', 'run', { outputSha256: 'd'.repeat(64) }, 'command-digest-mismatch'],
+        ['command tested a different tree', 'run', { resultTree: 'e'.repeat(40) }, 'command-tree-mismatch'],
+        ['sealed output differs from the oracle', 'sealed', { outputSha256: 'd'.repeat(64) }, 'sealed-mismatch'],
+        ['sealed verifier is the writer', 'sealed', { verifiedBy: submission.writer }, 'sealed-mismatch'],
+        ['sealed policy changed', 'sealed', { policyDigest: 'd'.repeat(64) }, 'sealed-mismatch'],
+        ['sealed file inventory differs', 'sealed', { patchFiles: [SRC] }, 'sealed-mismatch'],
+        ['sealed isolation differs', 'sealed', { isolation: { filesystem: 'read-only-projection', network: 'host' } }, 'unreadable-worker-result'],
+      ];
+      for (const [name, kind, change, reason] of reports) await t.test(name, async () => {
+        const result = await run((job, report) => job.kind === kind ? { ...report, ...change } : report);
+        assert.deepEqual([result.receipt.outcome, result.receipt.reason], ['refused', reason]);
+        assert.equal(result.patch, null);
+        assert.equal(result.receipt.sealed, null);
+      });
     });
   });
-});
 
-describe('refused before anything runs', { skip: SKIP }, () => {
   it('rechecks the task profile after a delayed isolation probe', async () => {
     const calls: string[] = [];
     const k = await shop({ jobs: { run: async (job) => {
