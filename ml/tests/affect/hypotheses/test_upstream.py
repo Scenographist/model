@@ -1,39 +1,22 @@
-"""Optional checks against the exact upstream provider snapshots."""
+"""Checks against the programme providers on the same Model checkout."""
 
 import hashlib
-import importlib
-import os
-import runpy
-from pathlib import Path
 from typing import Any
 
-import pytest
-
+from scenographist_ml.affect import features, research
 from scenographist_ml.affect.hypotheses import Query, from_creative_draft, read_brief
 from scenographist_ml.affect.hypotheses.evidence import compare_features, evidence_for, readings
 from scenographist_ml.canonical import canonical
+from scenographist_ml.planner import creative_brief
 
+from ..features import test_features as feature_fixture
+from ..research import test_retrieval as research_fixture
 from .helpers import brief, table
 
 
-@pytest.fixture
-def upstream(monkeypatch: pytest.MonkeyPatch) -> Path:
-    prefix = os.environ.get("SCENO_AFFECT_UPSTREAM")
-    if prefix is None:
-        pytest.skip("exact upstream affect and creative brief snapshots are optional")
-    result = Path(prefix).resolve(strict=True)
-    package_root = result / "ml/src/scenographist_ml"
-    for package in ("affect", "planner"):
-        module = importlib.import_module(f"scenographist_ml.{package}")
-        monkeypatch.setattr(module, "__path__", [*module.__path__, str(package_root / package)])
-    return result / "ml/tests/affect"
-
-
-def test_research_reads_exact_rights_aware_fixture_and_conflict(upstream: Path) -> None:
-    research = importlib.import_module("scenographist_ml.affect.research")
-    fixture = runpy.run_path(str(upstream / "research/test_retrieval.py"))
-    exemplar = fixture["example"]()
-    opposed = fixture["example"]()
+def test_research_reads_exact_rights_aware_fixture_and_conflict() -> None:
+    exemplar = research_fixture.example()
+    opposed = research_fixture.example()
     opposed["result"]["direction"] = "negative"
     opposed["citation"]["reference"] = "fixture:room-b"
     options: dict[str, Any] = {
@@ -49,28 +32,26 @@ def test_research_reads_exact_rights_aware_fixture_and_conflict(upstream: Path) 
 
     def scoped(raw: bytes) -> Any:
         def retrieve(query: Query) -> Any:
-            return fixture["search"](raw, research.Scope(**query.to_json()))
+            return research_fixture.search(raw, research.Scope(**query.to_json()))
 
         return retrieve
 
-    available = evidence_for(scoped(fixture["envelope"](exemplar)), **options)
+    available = evidence_for(scoped(research_fixture.envelope(exemplar)), **options)
     assert available["status"] == "qualified-reference"
-    conflict = evidence_for(scoped(fixture["envelope"](exemplar, opposed, conflict=True)), **options)
+    conflict = evidence_for(scoped(research_fixture.envelope(exemplar, opposed, conflict=True)), **options)
     assert conflict["status"] == "conflicting-evidence"
-    assert evidence_for(scoped(fixture["envelope"](exemplar)), **{**options, "medium": "physical"})["status"] == "untested-hypothesis"
+    assert evidence_for(scoped(research_fixture.envelope(exemplar)), **{**options, "medium": "physical"})["status"] == "untested-hypothesis"
 
 
-def test_feature_comparison_reads_exact_authored_lighting_provider(upstream: Path) -> None:
-    features = importlib.import_module("scenographist_ml.affect.features")
-    fixture = runpy.run_path(str(upstream / "features/test_features.py"))
-    binding, dimensions = fixture["scenario"]()
+def test_feature_comparison_reads_exact_authored_lighting_provider() -> None:
+    binding, dimensions = feature_fixture.scenario()
 
     def fragment(value: float) -> bytes:
-        raw: bytes = fixture["pack"](binding, "lighting", {"kind": "target", "input": {"dimmerFraction": value}}, basis="authored")
+        raw: bytes = feature_fixture.pack(binding, "lighting", {"kind": "target", "input": {"dimmerFraction": value}}, basis="authored")
         return raw
 
     def actual(value: float) -> Any:
-        return features.extract_features(binding, dimensions, {"lighting": fragment(value)}, authorize=fixture["allow_fixture"])
+        return features.extract_features(binding, dimensions, {"lighting": fragment(value)}, authorize=feature_fixture.allow_fixture)
 
     def checked(value: float) -> Any:
         report = actual(value)
@@ -101,10 +82,9 @@ def test_feature_comparison_reads_exact_authored_lighting_provider(upstream: Pat
     assert all(isinstance(row, dict) and row["status"] == "unknown" for row in rows[1:])
 
 
-def test_ingests_pinned_creative_draft(upstream: Path) -> None:
-    creative = importlib.import_module("scenographist_ml.planner.creative_brief")
+def test_ingests_pinned_creative_draft() -> None:
     raw = brief(table()["cases"][0])
     raw["intentions"] = []
-    draft = creative.draft("experience", "Affect: calm", "en", creative.Scope("synthetic", "designer", "a" * 64, frozenset(), 3))
+    draft = creative_brief.draft("experience", "Affect: calm", "en", creative_brief.Scope("synthetic", "designer", "a" * 64, frozenset(), 3))
     result = from_creative_draft(draft, read_brief(canonical(raw)), authorize_draft=lambda sha: sha == draft.digest())
     assert [intent.id for intent in result.intentions] == ["calm"]

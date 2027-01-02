@@ -26,7 +26,7 @@ def example() -> dict[str, Any]:
     return value
 
 
-def envelope(*records: dict[str, Any] | str, use: str = "cite", conflict: bool = False) -> bytes:
+def envelope(*records: dict[str, Any] | str, use: str = "cite", conflict: bool = False, project: str = PROJECT) -> bytes:
     items: list[Json] = []
     for number, record in enumerate(records):
         text = json.dumps(record) if isinstance(record, dict) else record
@@ -52,7 +52,7 @@ def envelope(*records: dict[str, Any] | str, use: str = "cite", conflict: bool =
     body: dict[str, Json] = {
         "schema": "sceno.model.research-projection/v1",
         "fixture": True,
-        "project": PROJECT,
+        "project": project,
         "use": use,
         "epoch": 1,
         "issuedAt": NOW,
@@ -86,14 +86,18 @@ def search(
 ) -> ResearchResult:
     branch_reviews = reviews_for(raw) if reviews is None else reviews
     digest = json.loads(raw)["digest"]
+
+    def active_project(scope: str, candidate: str) -> bool:
+        return (scope, candidate) == (project, digest)
+
     return retrieve(
         raw,
         question or Scope(**example()["scope"]),
         project=project,
         fixture=fixture,
         clock_ms=clock,
-        is_live=live or (lambda project, candidate: (project, candidate) == (PROJECT, digest)),
-        review_for=lambda project, subject: branch_reviews.get(subject) if project == PROJECT else None,
+        is_live=live or active_project,
+        review_for=lambda scope, subject: branch_reviews.get(subject) if scope == project else None,
     )
 
 

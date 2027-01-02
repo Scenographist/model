@@ -56,7 +56,7 @@ def _claim(graph: dict[str, Any], node: dict[str, Any], frame: str, axes: dict[s
     ]  # fmt: skip
 
 
-def build(revision: int, sources: Sources | None = None, *, current: Callable[[], bool] = lambda: True) -> Scene:
+def build(revision: int, sources: Sources | None = None, *, current: Callable[[], bool] = lambda: True, standard_modality: str = "VR") -> Scene:
     item = item_at(revision)
     graph, timeline = item["graph"], read_timeline(item["timeline"])
     scoped = {
@@ -85,7 +85,8 @@ def build(revision: int, sources: Sources | None = None, *, current: Callable[[]
     exposures = []
     records: dict[str, AffectTarget] = {}
     pending = []
-    for path, modality, z, term in SHOW:
+    for path, default_modality, z, term in SHOW:
+        modality = standard_modality if path == "standard" else default_modality
         frame = "route-" + path
         frames.append({"id": frame, "kind": "route", "axes": ["s"], "parent": None, "toParent": None, "status": "known", "sources": []})
         variant = {"id": path, "variantId": "presentation", "value": path, "unit": None}

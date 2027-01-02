@@ -1,9 +1,8 @@
-"""Full, pinned provider wiring for the original Rain Cabinet rehearsal."""
+"""Provider wiring for the original Rain Cabinet rehearsal."""
 
 import importlib
 import json
 import os
-import runpy
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -12,32 +11,32 @@ from typing import Any
 
 import pytest
 
-from scenographist_ml.affect.handoff import Authority, Sources, assemble, inspect, linked_element
-from scenographist_ml.affect.schema import ExposureBinding, Reading, bind_exposure
+from scenographist_ml.affect import features, ratings, study
+from scenographist_ml.affect.handoff import Authority, Sources, assemble, compare, inspect, linked_element
+from scenographist_ml.affect.schema import ExposureBinding, ExposureContext, Reading, bind_exposure
 from scenographist_ml.canonical import Json, canonical, digest_of
 from scenographist_ml.dimensions.timeline.clock import TICKS
 from scenographist_ml.errors import Refusal
 
+from ..features import test_features as feature_fixture
+from ..research import test_retrieval as research_fixture
 from .fixture import INSTRUMENT, PROJECT, SCALE, STUDIO, build, item_at, live, ref, request
 from .pilot import concepts
 
 
 @pytest.fixture
-def upstream(monkeypatch: pytest.MonkeyPatch) -> Path:
+def dimensions_upstream(monkeypatch: pytest.MonkeyPatch) -> None:
     if not (prefix := os.environ.get("SCENO_AFFECT_HANDOFF_UPSTREAM")):
         pytest.skip("pinned sibling source drafts are optional in the narrow model review stack")
     result = Path(prefix).resolve(strict=True)
-    for name in ("affect", "dimensions"):
-        package = importlib.import_module(f"scenographist_ml.{name}")
-        monkeypatch.setattr(package, "__path__", [*package.__path__, str(result / "ml/src/scenographist_ml" / name)])
-    return result
+    package = importlib.import_module("scenographist_ml.dimensions")
+    monkeypatch.setattr(package, "__path__", [*package.__path__, str(result / "ml/src/scenographist_ml/dimensions")])
 
 
-def _blinded() -> tuple[Any, Any, Any]:
-    study = importlib.import_module("scenographist_ml.affect.study")
+def _blinded(*, standard_modality: str = "VR") -> tuple[study.StudyLedger, study.Study]:
     accepted: dict[str, ExposureBinding] = {}
     blocks = []
-    before, after = build(3), build(4)
+    before, after = (build(revision, standard_modality=standard_modality) for revision in (3, 4))
     for mode in ("standard", "low-stimulation"):
         arms = []
         for condition, source in (("reference", before), ("candidate-a", after), ("sham-control", before)):
@@ -53,7 +52,13 @@ def _blinded() -> tuple[Any, Any, Any]:
                 )
             arms.append({"condition": condition, "source": "synthetic-" + condition, "neutral": condition == "reference", "exposures": coordinates})
         blocks.append(
-            {"id": mode, "family": "rain-cabinet", "planned": 12, "fallbackFor": "standard" if mode == "low-stimulation" else None, "arms": arms}
+            {
+                "id": mode,
+                "family": "rain-cabinet",
+                "planned": 12,
+                "fallbackFor": "standard" if mode == "low-stimulation" and standard_modality == "VR" else None,
+                "arms": arms,
+            }
         )
     raw: dict[str, Any] = {
         "schema": "scenographist-model.affect-study-protocol/v1",
@@ -112,18 +117,19 @@ def _blinded() -> tuple[Any, Any, Any]:
         )
         for visit in assigned.visits:
             # Independent fixed fixture labels for the blinded packets. These are never participant evidence.
-            value = {"reference": 3, "candidate-a": 4, "sham-control": 3}[visit.arm.condition]
+            value = 3
+            if visit.arm.condition == "candidate-a":
+                value = 4 if assigned.block.id == "standard" else 2
             for occasion, binding in visit.arm.exposures:
                 reading = Reading("valence", "present", protocol.prompts[0].scale, Fraction(value), None, ())
                 ledger.record(identity, visit.id, occasion, actual=binding, readings=[reading] if occasion == "end" else None)
             clock.now += protocol.break_ms
     clock.now = protocol.collect_until_ms
-    return ledger, allocation, clock
+    return ledger, allocation
 
 
-def test_product_pilot_uses_exact_blinded_consent_ledger_and_live_ratings(upstream: Path) -> None:
-    ratings = importlib.import_module("scenographist_ml.affect.ratings")
-    ledger, allocation, _ = _blinded()
+def test_product_pilot_uses_exact_blinded_consent_ledger_and_live_ratings() -> None:
+    ledger, allocation = _blinded()
     report = ratings.summarize(ledger)
     original = report.json()
     assert original["humanCount"] == 0 and original["synthetic"] is True
@@ -148,21 +154,47 @@ def test_product_pilot_uses_exact_blinded_consent_ledger_and_live_ratings(upstre
         order.read()
 
 
-def test_product_pilot_uses_actual_sensory_and_qualified_research_providers(upstream: Path) -> None:
-    features = importlib.import_module("scenographist_ml.affect.features")
-    fixture = runpy.run_path(str(upstream / "ml/tests/affect/features/test_features.py"))
-    research = runpy.run_path(str(upstream / "ml/tests/affect/research/test_retrieval.py"))
-    research["search"].__globals__["PROJECT"] = PROJECT
-    result = research["search"](research["envelope"](research["example"]()), project=PROJECT)
+def test_quiet_and_standard_share_the_desktop_take_but_keep_cohorts_separate() -> None:
+    ledger, _ = _blinded(standard_modality="desktop")
+    report = ratings.summarize(ledger)
+    scene = build(4, Sources(ratings=lambda _: report), standard_modality="desktop")
+    authority = Authority(lambda *_: live(scene), lambda *_: True)
+    standard = assemble(request(scene), viewer=STUDIO, scene=scene, authority=authority)
+    quiet = assemble(
+        request(scene, mode="low-stimulation", access=["quiet", "captions", "step-free"]), viewer=STUDIO, scene=scene, authority=authority
+    )
+    a: dict[str, Any] = standard.read()
+    b: dict[str, Any] = quiet.read()
+    assert a["revision"] == b["revision"]
+    assert a["selection"]["scenario"]["modality"] == b["selection"]["scenario"]["modality"] == "desktop"
+    standard_reveal, quiet_reveal = a["beats"][2], b["beats"][2]
+    assert standard_reveal["location"]["interval"] == quiet_reveal["location"]["interval"]
+    assert [cue["channel"] for cue in standard_reveal["cues"]] == ["light", "audio"]
+    assert [cue["channel"] for cue in quiet_reveal["cues"]] == ["light"]
+    for reveal, witness in ((standard_reveal, "4"), (quiet_reveal, "2")):
+        evidence = reveal["evidence"]
+        (cell,) = evidence["ratings"]
+        assert cell["cohortSize"] == 12
+        assert cell["interval"]["lower"] == cell["interval"]["upper"] == witness
+        assert not evidence["hypotheses"]
+    summary: dict[str, Any] = compare(standard, quiet)
+    assert summary["ratings"] == "separate-take-or-scenario"
+    assert summary["prediction"] == "disabled"
+    assert {beat["essentialId"] for beat in summary["beats"]} == {"entry", "threshold", "reveal", "exit"}
+
+
+def test_product_pilot_uses_actual_sensory_and_qualified_research_providers() -> None:
+    raw_evidence = research_fixture.envelope(research_fixture.example(), project=PROJECT)
+    result = research_fixture.search(raw_evidence, project=PROJECT)
     assert result.status == "available"
     scene = build(3)
     report = concepts(scene)
 
-    def measures(x: Any) -> Any:
+    def measures(x: ExposureContext) -> features.FeatureReport:
         attached = bind_exposure(
             x, project_id=PROJECT, dimensions=scene.context.dimensions, graph=scene.context.graph, clock_end=Fraction(12 * TICKS)
         )
-        fragment = fixture["pack"](
+        fragment = feature_fixture.pack(
             attached,
             "lighting",
             {
@@ -186,7 +218,7 @@ def test_product_pilot_uses_actual_sensory_and_qualified_research_providers(upst
             authorize=lambda scope, family, source: scope == x and family == "lighting" and source.synthetic,
         )
 
-    def research_for(x: Any) -> tuple[dict[str, Json], ...]:
+    def research_for(x: ExposureContext) -> tuple[dict[str, Json], ...]:
         item = result.matches[0]
         body: dict[str, Json] = {
             "schema": "scenographist-model.affect-design-hypothesis/v1", "exposureSha256": x.digest(), "synthetic": True, "id": "cabinet-light-study",
@@ -207,7 +239,7 @@ def test_product_pilot_uses_actual_sensory_and_qualified_research_providers(upst
     assert inspect(packet)["audience"] == "private-workspace"
 
 
-def test_dimensional_inspector_uses_same_actual_element_and_independent_sheet_oracle(upstream: Path) -> None:
+def test_dimensional_inspector_uses_same_actual_element_and_independent_sheet_oracle(dimensions_upstream: None) -> None:
     inspector = importlib.import_module("scenographist_ml.dimensions.inspect")
     scenario = importlib.import_module("scenographist_ml.dimensions.scenarios")
     geometry = importlib.import_module("scenographist_ml.dimensions.projection.chain")
