@@ -150,3 +150,7 @@ Neither is in the pin.
 ## Rollback
 
 Revert the commit.
+
+## Source history
+
+`sceno-model source-history <file> [--depth N]` compares one literal file path along the pinned Product commit's first-parent ancestry. For every change it reports the commit, parent, and exact before and after Git blob IDs and modes. The depth counts commit comparisons and defaults to 16, with a maximum of 64. Shallow history and a capped comparison window yield an incomplete result. A move ends history at the old path. Use the symbol revision comparison to check whether the same declaration is at a different path in the next revision.
