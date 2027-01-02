@@ -120,3 +120,33 @@ python3 scripts/layout-coverage-compare.py --fixture-script <375-checkout>/scrip
 ```
 
 Revert the contact and ranking commits to restore the previous search. Neither change adds a dependency or modifies a label or planner limit.
+
+## Paired retry of the two remaining layout misses
+
+The fixed #375 reference gives feasible half-metre lattice witnesses for 98 of 150 two-object cases. Model main
+`a45a6c4cb31b1f1bc0378f46db27598a70ca2650` finds 96 of those at 2,000 tries. The two other cases report budget
+exhaustion. A retry at 4,000 still exhausts both. At 8,000 both yield layouts that pass the fractional reference and
+`layout.confirm`. The two-object reference can establish feasibility where it finds a witness. Cases without a lattice
+witness stay undecided by this reference.
+
+| Case | Independent translations (x, z) in metres | Confirmed alternative at 8,000 tries |
+| --- | --- | --- |
+| 93 | (−3.75, +2.75), (0, −2.75) | `alt-fd13356f74d8` |
+| 143 | (−0.75, +3), (+2.75, −1) | `alt-ca04d2a4f85c` |
+
+The diagnostic records the independent witness, both question digests and the checked operation list. Replaying the
+8,000-try answer against the original question returns `STALE` in both cases. This uses the same confirmation
+operation as the Python planner before preview. The planner retains its existing default checks and search budget.
+Higher-budget retries need representative coverage and latency evidence before adoption.
+
+```bash
+python3 scripts/layout-coverage-compare.py \
+  --fixture-script <375-checkout>/scripts/layout-coverage.py \
+  --program native/target/release/sceno-native --probe-budget 8000
+```
+
+The fixed oracle is [#375 at b2784425](https://github.com/Scenographist/model/tree/b2784425a9156bdae86e346be577b20be07d8a6e).
+The two-object corpus digest is `e3f77b9ee467d815ef9bf09117dd97979bba14b72874bdf1f59d031da58a6ea8`.
+The release worker had SHA-256 `a5403f851d31264f4a5f92ab0a1fb794a61f1dacb2ecedfbdb3605f0c369ea2e`.
+The supported Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. The replay is synthetic and provides no
+population-level qualification. Revert the diagnostic commit to remove the optional probe.
