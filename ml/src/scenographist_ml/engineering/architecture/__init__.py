@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from typing import Literal
@@ -27,6 +28,7 @@ class Step:
     undo: str
     undo_precondition: str
     cutover: bool = False
+    test_witness: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,13 @@ class Measurement:
 
 
 @dataclass(frozen=True)
+class EffortEstimate:
+    lower_hours: float
+    upper_hours: float
+    assumption_witness: str
+
+
+@dataclass(frozen=True)
 class Option:
     name: str
     approach: str
@@ -57,6 +66,14 @@ class Option:
     stop_conditions: tuple[Requirement, ...]
     assumptions: tuple[Requirement, ...] = ()
     measurements: tuple[Measurement, ...] = ()
+    effort: EffortEstimate | None = None
+
+
+@dataclass(frozen=True)
+class Rollback:
+    steps: tuple[Step, ...]
+    blocked_step: str | None = None
+    reason: Literal["unavailable", "contradicted"] | None = None
 
 
 @dataclass(frozen=True)
@@ -70,6 +87,16 @@ class Plan:
         if self.blockers or tuple(step.name for step in applied) != completed:
             raise ValueError("rollback requires a recorded prefix of an eligible plan")
         return tuple(reversed(applied))
+
+    def assess_rollback(self, completed: tuple[str, ...], observed: Callable[[Step], bool | None]) -> Rollback:
+        """Return the prefix whose undo preconditions have independent observations."""
+        verified: list[Step] = []
+        for step in self.rollback(completed):
+            condition = observed(step)
+            if condition is not True:
+                return Rollback(tuple(verified), step.name, "contradicted" if condition is False else "unavailable")
+            verified.append(step)
+        return Rollback(tuple(verified))
 
 
 @dataclass(frozen=True)
@@ -89,7 +116,12 @@ def _order(steps: tuple[Step, ...]) -> tuple[Step, ...]:
     return tuple(by_name[name] for name in TopologicalSorter(graph).static_order())
 
 
-def _plan(option: Option, requirements: tuple[Requirement, ...], packet: Packet) -> Plan:
+def _plan(
+    option: Option,
+    requirements: tuple[Requirement, ...],
+    packet: Packet,
+    confirm_measurement: Callable[[Revisions, Measurement], bool] | None,
+) -> Plan:
     blockers: set[str] = set()
     bound = {edge.id: edge.kind for edge in packet.edges if edge.proof == "bound"}
     if packet.state != "ready" or packet.truncated or packet.unresolved or packet.blocked or len(bound) != len(packet.edges):
@@ -125,12 +157,31 @@ def _plan(option: Option, requirements: tuple[Requirement, ...], packet: Packet)
         for step in option.steps
     ):
         blockers.add("unwitnessed-step")
+    if any(step.test_witness is None or bound.get(step.test_witness) != "test" for step in option.steps):
+        blockers.add("unwitnessed-migration-test")
+    estimate = option.effort
+    if estimate is not None and (
+        not all(math.isfinite(hours) for hours in (estimate.lower_hours, estimate.upper_hours))
+        or not 0 <= estimate.lower_hours <= estimate.upper_hours
+        or estimate.assumption_witness not in {claim.witness for claim in option.assumptions if claim.witness in bound}
+    ):
+        blockers.add("invalid-effort-estimate")
     kinds = {measurement.kind for measurement in option.measurements}
     if len(kinds) != len(option.measurements) or any(
-        bound.get(measurement.witness) != "test" or not measurement.unit.strip() or not math.isfinite(measurement.value) or measurement.value < 0
+        measurement.kind not in {"cost", "latency", "resource"}
+        or bound.get(measurement.witness) != "test"
+        or not measurement.unit.strip()
+        or not math.isfinite(measurement.value)
+        or measurement.value < 0
         for measurement in option.measurements
     ):
         blockers.add("invalid-measurement")
+    elif (
+        not blockers
+        and option.measurements
+        and (confirm_measurement is None or any(confirm_measurement(packet.revisions, value) is not True for value in option.measurements))
+    ):
+        blockers.add("measurement-unconfirmed")
     try:
         ordered = _order(option.steps)
     except (CycleError, ValueError):
@@ -144,13 +195,21 @@ def _plan(option: Option, requirements: tuple[Requirement, ...], packet: Packet)
     return Plan(option, ordered, tuple(sorted(blockers)))
 
 
-def compare(*, packet: Packet, requirements: tuple[Requirement, ...], options: tuple[Option, ...], author: str, reviewer: str) -> Decision:
-    """Compare anonymous options. Preference is advisory; absent measurements remain unknown."""
+def compare(
+    *,
+    packet: Packet,
+    requirements: tuple[Requirement, ...],
+    options: tuple[Option, ...],
+    author: str,
+    reviewer: str,
+    confirm_measurement: Callable[[Revisions, Measurement], bool] | None = None,
+) -> Decision:
+    """Compare anonymous options. Supply measurement confirmation from the independent evidence reader."""
     names = {option.name for option in options}
     if len(names) != len(options) or len(options) < 3 or sum(option.incumbent for option in options) != 1:
         raise ValueError("comparison requires unique options, one incumbent and at least two alternatives")
     reviewable = bool(author.strip() and reviewer.strip() and author.strip().casefold() != reviewer.strip().casefold())
-    plans = tuple(_plan(option, requirements, packet) for option in options)
+    plans = tuple(_plan(option, requirements, packet, confirm_measurement) for option in options)
     preferred = tuple(
         option.name for option, plan in zip(options, plans, strict=True) if option.incumbent and option.deterministic and not plan.blockers
     )
