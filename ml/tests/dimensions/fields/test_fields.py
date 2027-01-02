@@ -218,3 +218,15 @@ def test_slice_keeps_station_provenance_only_for_the_original_position() -> None
     spatial = sliced(field(), station, (GridAxis("x", 3, 1, 2),), GATE)
     assert [c.point.route for c in temporal] == [ROUTE.digest, ROUTE.digest]
     assert [c.point.route for c in spatial] == [ROUTE.digest, None]
+
+
+def test_field_station_requires_a_purpose_released_by_the_route() -> None:
+    route = replace(ROUTE, purposes=("inspect",))
+    with pytest.raises(Refusal, match="PURPOSE_REFUSED"):
+        along(BASE, route, F(5))
+    with pytest.raises(Refusal, match="PURPOSE_REFUSED"):
+        along(BASE, route, F(5), purpose="preview")
+    station = along(BASE, route, F(5), purpose="inspect")
+    assert station.xyz == (F(3), F(0), F(2))
+    assert station.route == route.digest
+    assert sample(field(), station, GATE).value == F(9, 4)

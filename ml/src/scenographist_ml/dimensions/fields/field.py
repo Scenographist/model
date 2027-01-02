@@ -235,8 +235,9 @@ def compare_at(field: Field, point: Position, q: Parameter, gate: ReadGate) -> P
     return ParameterComparison(before, after, difference)
 
 
-def along(point: Position, path: Branch, station_m: Fraction) -> Position:
-    """Evaluate the same field position along an authored polyline in the same frame."""
+def along(point: Position, path: Branch, station_m: Fraction, *, purpose: str = "") -> Position:
+    """Place a field sample along a route released for the caller's purpose."""
+    need(not path.purposes or purpose in path.purposes, "PURPOSE_REFUSED", "the route is not released for this use")
     need(path.target == point.frame and len(path.corners[0]) == 3, "WRONG_FRAME", "the route and sample must share a 3D frame")
     world = path.forward(Point(path.source, (float(bounded(station_m)),)))
     x, y, z = (bounded(Fraction(str(v))) for v in world.at)
