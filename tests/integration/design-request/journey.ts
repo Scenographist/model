@@ -67,10 +67,18 @@ async function bridge(programs: Programs, path: string): Promise<() => Promise<v
 }
 
 const CONFIG = `import { defineConfig } from "vitest/config";
+import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import { parse, stringify } from "smol-toml";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-pool-workers";
 import path from "node:path";
 const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
+const config = parse(readFileSync(path.join(import.meta.dirname, "wrangler.toml"), "utf8"));
+// Wrangler treats Workers AI as remote even with remoteBindings disabled.
+delete config.ai;
+delete config.env;
+const configPath = path.join(import.meta.dirname, "wrangler.journey.local.toml");
+writeFileSync(configPath, stringify(config), { flag: "wx" });
 const MODEL_PROCESS = async (request) => {
   const body = await request.text(), { pathname } = new URL(request.url);
   return new Promise((ok, no) => {
@@ -82,9 +90,10 @@ const MODEL_PROCESS = async (request) => {
   });
 };
 // As in the product's own vitest.config.ts. Nothing is remote, and the only way out is the socket.
-const bindings = { ENVIRONMENT: "test", SESSION_SECRET: "test-secret", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_test_secret", TEST_MIGRATIONS: migrations };
+// Product setup installs a rejecting run method on this local test binding.
+const bindings = { AI: {}, ENVIRONMENT: "test", SESSION_SECRET: "test-secret", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_test_secret", TEST_MIGRATIONS: migrations };
 export default defineConfig({
-  plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.toml" }, remoteBindings: false, miniflare: { bindings, serviceBindings: { MODEL_PROCESS } } })],
+  plugins: [cloudflareTest({ wrangler: { configPath }, remoteBindings: false, miniflare: { bindings, serviceBindings: { MODEL_PROCESS } } })],
   resolve: { alias: { "@shared": path.resolve(import.meta.dirname, "shared") } },
   test: { include: ["worker/test/journey.test.ts"], setupFiles: ["worker/test/setup.ts"], testTimeout: 60000, hookTimeout: 60000, maxWorkers: 1 },
 });
@@ -107,7 +116,7 @@ export async function journey(programs: Programs, modules: string, say: (text: s
     const child = spawn(process.execPath, [join(there, 'node_modules/vitest/vitest.mjs'), 'run', '--config', 'vitest.journey.config.ts', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`], {
       cwd: there, stdio: ['ignore', 'pipe', 'pipe'], timeout: PATIENCE, killSignal: 'SIGKILL',
       // Nothing of this machine goes along, such as an account at a cloud.
-      env: { PATH: process.env['PATH'] ?? '', HOME: dir, CI: '1', NO_COLOR: '1', JOURNEY_SOCKET: socket, WRANGLER_SEND_METRICS: 'false' },
+      env: { PATH: process.env['PATH'] ?? '', HOME: dir, TMPDIR: dir, CI: '1', NO_COLOR: '1', JOURNEY_SOCKET: socket, WRANGLER_SEND_METRICS: 'false' },
     });
     for (const s of [child.stdout, child.stderr]) s.on('data', (d: Buffer) => { text += String(d); });
     const code = await new Promise<number | null>((ok) => { child.once('close', ok); });
