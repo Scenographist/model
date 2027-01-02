@@ -28,6 +28,7 @@ export async function rig(over: Partial<Ports> = {}) {
   const plan: Plan = { approach: 'Divide by the length of a foot.', cites: ['E1'], testPatch: s.testPatch, expectedFailures: ['one foot'] };
   const seen = { rejected: [] as (readonly string[])[], submitted: 0 };
   const ports: Ports = {
+    routingScope: { issueId: issue.id, baseSha: issue.baseSha, operation: 'propose-patch', environment: 'synthetic-worktree', paths: [...issue.paths, ...issue.tests] },
     clock: systemClock, stopped: () => false, vouched: () => [], authorize: () => ({ granted: true, writer: 'agent-geometry-1', reason: 'rehearsal' }),
     ask: async (question) => ({ value: await ask({ index, retrieval, inference }, { ...scope, productSha: s.repo.head, question }), spent: { inputTokens: 10, outputTokens: 5 } }),
     recall: () => ({ status: 'insufficient-evidence' }), research: () => [],

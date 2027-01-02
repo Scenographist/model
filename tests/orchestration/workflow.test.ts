@@ -86,7 +86,7 @@ test('after a wrong answer in the sealed check there is no second try', needsPro
 
 test('it stops before spending anything when nobody fits, and before writing when the evidence is thin', needsProduct, async () => {
   const s = await rig();
-  const end = async (ports: Partial<Ports>, issue: Partial<Issue> = {}, limits = {}) => { s.seen.submitted = 0; const { run, patch } = await work({ ...s.ports, ...ports }, { ...s.issue, ...issue }, { ...LIMITS, ...limits }); assert.deepEqual([patch, s.seen.submitted], [null, 0]); return [run.outcome, run.reason, run.cost.toolCalls]; };
+  const end = async (ports: Partial<Ports>, issue: Partial<Issue> = {}, limits = {}) => { s.seen.submitted = 0; const { run, patch } = await work({ ...s.ports, routingScope: { ...s.ports.routingScope!, paths: [...(issue.paths ?? s.issue.paths), ...s.issue.tests] }, ...ports }, { ...s.issue, ...issue }, { ...LIMITS, ...limits }); assert.deepEqual([patch, s.seen.submitted], [null, 0]); return [run.outcome, run.reason, run.cost.toolCalls]; };
   const planned = (p: Partial<Plan>): Partial<Ports> => ({ plan: async () => ({ value: { ...s.plan, ...p }, spent: null }) });
   assert.deepEqual(await end({}, { paths: ['docs/notes.md'] }), ['declined', 'no-expertise', 1]);
   assert.deepEqual(await end({}, { paths: [SRC, 'worker/auth/x.ts'] }), ['declined', 'several-areas', 1]);

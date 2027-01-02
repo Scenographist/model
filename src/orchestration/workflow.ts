@@ -5,7 +5,7 @@ import { Refusal } from '../core/refusal.ts';
 import type { EngineeringReceipt, Submission } from '../execution/engineering.ts';
 import type { Recall } from '../memory/reader.ts';
 import type { MemoryRecord } from '../memory/records.ts';
-import { deepFreeze, HEX40, recordDigest, sha256 } from '../policy/index.ts';
+import { deepFreeze, HEX40, recordDigest, safePath, sha256 } from '../policy/index.ts';
 import type { Checked } from './native-tools.ts';
 import { route } from './specialists.ts';
 import type { Decline, EvidenceKind, RoutingScope } from './specialists.ts';
@@ -18,13 +18,15 @@ export interface Plan { readonly approach: string; /** Evidence the approach res
 /** What a model spent. Null when it cannot say, which is never counted as nothing. */
 export interface Spent { readonly inputTokens: number; readonly outputTokens: number }
 export interface Told<T> { readonly value: T; readonly spent: Spent | null }
+/** An authenticated patch scope, bound to the exact issue and base revision. */
+export interface WorkflowRoutingScope extends RoutingScope { readonly issueId: string; readonly baseSha: string }
 type Work = Pick<Submission, 'taskId' | 'baseSha' | 'testPatch' | 'fixPatch' | 'expectedFailures' | 'writer'> & { readonly signal: AbortSignal };
 
 /** Everything the workflow can reach. No port writes to a repository, a network or the memory. */
 export interface Ports {
   readonly clock: Clock;
-  /** Optional operation and paths authenticated by the control plane for this run. */
-  readonly routingScope?: RoutingScope;
+  /** The control plane supplies the current issue scope. An absent scope prevents dispatch. */
+  readonly routingScope?: WorkflowRoutingScope;
   /** Anything but `false` stops the run. */
   readonly stopped: () => unknown;
   /** Kinds of evidence that the control plane, not the issue, vouches for. */
@@ -133,6 +135,15 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     if (stopped) throw new End('stopped', 'emergency-stop');
     if (clock.now() - began >= limits.wallMs) throw new End('over-budget', 'wall-time');
   };
+  const checkScope = (): void => {
+    let scope: WorkflowRoutingScope | undefined;
+    try { scope = ports.routingScope; } catch { /* an unavailable scope denies dispatch */ }
+    if (!scope || scope.issueId !== issue.id || scope.baseSha !== issue.baseSha
+      || scope.operation !== 'propose-patch' || scope.environment !== 'synthetic-worktree'
+      || !Array.isArray(scope.paths) || ![...issue.paths, ...issue.tests].every((p) => safePath(p) && scope.paths.includes(p))) {
+      throw new End('declined', 'needs-a-person');
+    }
+  };
   /** One call to the outside. Its answer counts only if it has the right shape, there is still time and nobody has stopped the run. */
   const call = async <T, U>(step: Step, f: () => T | Promise<T>, read: (value: T) => U): Promise<U> => {
     check();
@@ -140,8 +151,9 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     cost.toolCalls++;
     const from = clock.now();
     try {
-      const value = await Promise.race([Promise.resolve().then(f), deadline]);
+      const value = await Promise.race([Promise.resolve().then(() => { checkScope(); return f(); }), deadline]);
       check();
+      checkScope();
       return read(value);
     } catch (error) {
       if (error instanceof End) throw error;
@@ -165,7 +177,8 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
   };
   const issued = (digest: string): Checked | null => { try { return ports.checks?.issued(digest) ?? null; } catch { return null; } };
   const choose = (evidence: readonly EvidenceKind[]) => {
-    const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence }, ports.routingScope);
+    // The workflow validates authenticated scope at each port. The classifier selects a topic.
+    const r = route({ text: issue.text, wants: 'patch', paths: issue.paths, evidence });
     if (r.outcome === 'person') throw new End('declined', r.reason satisfies Decline);
     return r;
   };
@@ -255,6 +268,7 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     }
     // Everything the planner saw has to stand at the end as well, cited or not: it may have shaped the plan.
     if ([...shown.values()].some((c) => !issued(c.receipt))) throw new End('declined', 'evidence-withdrawn');
+    checkScope();
     outcome = 'verified';
   } catch (error) {
     if (!(error instanceof End)) throw error;
