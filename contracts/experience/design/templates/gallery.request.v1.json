@@ -1,0 +1,127 @@
+{
+  "placement": {
+    "contract": "scenographist-model.edit-request/v1",
+    "sceneId": "tideline",
+    "projectId": "tide-studio",
+    "baseRevision": 4,
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+    "intent": "Fit experience template gallery-aperture",
+    "mayChange": {
+      "clay-west": [
+        "position"
+      ]
+    },
+    "body": {
+      "kind": "edit",
+      "openQuestions": [],
+      "actions": [
+        {
+          "kind": "operation",
+          "op": {
+            "type": "move",
+            "id": "clay-west",
+            "position": {
+              "x": -7.35,
+              "y": 0.5,
+              "z": -2.2
+            }
+          },
+          "units": {
+            "length": "m",
+            "angle": "deg"
+          }
+        }
+      ]
+    }
+  },
+  "styleAfterPlacement": {
+    "contract": "scenographist-model.edit-request/v1",
+    "sceneId": "tideline",
+    "projectId": "tide-studio",
+    "baseRevision": 5,
+    "sceneDigest": "e09d306e72d0bb60b04f82402cf206a4cebbae5625e1dd83bb302c971d014b8a",
+    "intent": "Apply approved art direction",
+    "mayChange": {
+      "clay-west": [
+        "material"
+      ]
+    },
+    "body": {
+      "kind": "edit",
+      "openQuestions": [],
+      "actions": [
+        {
+          "kind": "operation",
+          "op": {
+            "type": "set material",
+            "id": "clay-west",
+            "material": "umber"
+          },
+          "units": {
+            "length": "m",
+            "angle": "deg"
+          }
+        }
+      ]
+    }
+  },
+  "newInstance": {
+    "contract": "scenographist-model.edit-request/v1",
+    "sceneId": "tideline",
+    "projectId": "tide-studio",
+    "baseRevision": 4,
+    "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+    "intent": "Fit experience template gallery-aperture",
+    "mayChange": {
+      "template-986e13e6eadf50b8bdc89b52bf096875": [
+        "*"
+      ]
+    },
+    "body": {
+      "kind": "edit",
+      "openQuestions": [],
+      "actions": [
+        {
+          "kind": "operation",
+          "op": {
+            "type": "add",
+            "object": {
+              "id": "template-986e13e6eadf50b8bdc89b52bf096875",
+              "parentId": null,
+              "name": "exhibit",
+              "group": "set",
+              "role": "exhibit",
+              "kind": "box",
+              "params": {},
+              "position": {
+                "x": -7.35,
+                "y": 0.5,
+                "z": -3.6
+              },
+              "rotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "size": {
+                "width": 1.0,
+                "height": 1.0,
+                "depth": 1.0
+              },
+              "status": "blockout",
+              "asset": null,
+              "material": null,
+              "notes": null,
+              "locked": false,
+              "visible": true
+            }
+          },
+          "units": {
+            "length": "m",
+            "angle": "deg"
+          }
+        }
+      ]
+    }
+  }
+}

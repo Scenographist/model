@@ -1,0 +1,1066 @@
+{
+  "schema": "scenographist-model.art-direction-portfolio/v1",
+  "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
+  "deliverables": [
+    {
+      "scene": "tideline",
+      "plan": {
+        "schema": "scenographist-model.art-direction-view/v1",
+        "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
+        "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+        "view": {
+          "id": "west-aperture",
+          "space": "west",
+          "variant": "day",
+          "medium": "still",
+          "subjects": [
+            "clay-west",
+            "mark-west",
+            "wall-west"
+          ],
+          "camera": "camera-west"
+        },
+        "settings": [
+          {
+            "channel": "composition",
+            "role": "subject",
+            "value": "centre clay beneath the aperture",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored composition",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "finish",
+            "role": "display",
+            "value": "unglazed matte",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored finish",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "grade",
+            "role": "balance",
+            "value": "warm mids, neutral highlights",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored grade",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "material",
+            "role": "display",
+            "value": "umber",
+            "layer": "object",
+            "target": "clay-west",
+            "source": "Approved palette",
+            "fallback": false,
+            "subject": "clay-west",
+            "reference": {
+              "id": "clay-swatch",
+              "revision": "3",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "attribution": [
+                "Original synthetic swatch"
+              ],
+              "purpose": "exhibition-preview",
+              "action": "derive",
+              "derivativeUse": "material-substitution"
+            }
+          },
+          {
+            "channel": "palette",
+            "role": "brand",
+            "value": "srgb:#18564f",
+            "layer": "lock",
+            "target": "tide-studio",
+            "source": "Brand approval",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "roughness",
+            "role": "display",
+            "value": 600,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored target in thousandths",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "scene-paint",
+            "role": "wall",
+            "value": "chalk",
+            "layer": "lock",
+            "target": "wall-west",
+            "source": "Existing white wall",
+            "fallback": false,
+            "subject": "wall-west",
+            "reference": null
+          },
+          {
+            "channel": "shape",
+            "role": "motif",
+            "value": "round apertures",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored shapes",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "sound",
+            "role": "ambience",
+            "value": "sparse brushed-clay ambience",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored sound direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture",
+            "role": "grain",
+            "value": "fine unglazed striations",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored texture",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture-scale",
+            "role": "grain",
+            "value": 40,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored scale in mm",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "typography",
+            "role": "label",
+            "value": "humanist sans, flush left",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored typography direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "video",
+            "role": "motion",
+            "value": "slow lateral movement",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored video direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          }
+        ],
+        "questions": [],
+        "sceneEditRequest": {
+          "contract": "scenographist-model.edit-request/v1",
+          "sceneId": "tideline",
+          "projectId": "tide-studio",
+          "baseRevision": 4,
+          "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+          "intent": "Apply approved art direction",
+          "mayChange": {
+            "clay-west": [
+              "material"
+            ]
+          },
+          "body": {
+            "kind": "edit",
+            "openQuestions": [],
+            "actions": [
+              {
+                "kind": "operation",
+                "op": {
+                  "type": "set material",
+                  "id": "clay-west",
+                  "material": "umber"
+                },
+                "units": {
+                  "length": "m",
+                  "angle": "deg"
+                }
+              }
+            ]
+          }
+        },
+        "exclusions": [
+          "Preserve signage and marks",
+          "Keep cue durations and physical dimensions"
+        ]
+      }
+    },
+    {
+      "scene": "tideline",
+      "plan": {
+        "schema": "scenographist-model.art-direction-view/v1",
+        "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
+        "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+        "view": {
+          "id": "west-alt",
+          "space": "west",
+          "variant": "day",
+          "medium": "still",
+          "subjects": [
+            "clay-west",
+            "mark-west",
+            "wall-west"
+          ],
+          "camera": "camera-west-alt"
+        },
+        "settings": [
+          {
+            "channel": "composition",
+            "role": "subject",
+            "value": "centre clay beneath the aperture",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored composition",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "finish",
+            "role": "display",
+            "value": "unglazed matte",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored finish",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "grade",
+            "role": "balance",
+            "value": "warm mids, neutral highlights",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored grade",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "material",
+            "role": "display",
+            "value": "umber",
+            "layer": "object",
+            "target": "clay-west",
+            "source": "Approved palette",
+            "fallback": false,
+            "subject": "clay-west",
+            "reference": {
+              "id": "clay-swatch",
+              "revision": "3",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "attribution": [
+                "Original synthetic swatch"
+              ],
+              "purpose": "exhibition-preview",
+              "action": "derive",
+              "derivativeUse": "material-substitution"
+            }
+          },
+          {
+            "channel": "palette",
+            "role": "brand",
+            "value": "srgb:#18564f",
+            "layer": "lock",
+            "target": "tide-studio",
+            "source": "Brand approval",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "roughness",
+            "role": "display",
+            "value": 600,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored target in thousandths",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "scene-paint",
+            "role": "wall",
+            "value": "chalk",
+            "layer": "lock",
+            "target": "wall-west",
+            "source": "Existing white wall",
+            "fallback": false,
+            "subject": "wall-west",
+            "reference": null
+          },
+          {
+            "channel": "shape",
+            "role": "motif",
+            "value": "round apertures",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored shapes",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "sound",
+            "role": "ambience",
+            "value": "sparse brushed-clay ambience",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored sound direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture",
+            "role": "grain",
+            "value": "fine unglazed striations",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored texture",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture-scale",
+            "role": "grain",
+            "value": 40,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored scale in mm",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "typography",
+            "role": "label",
+            "value": "humanist sans, flush left",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored typography direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "video",
+            "role": "motion",
+            "value": "slow lateral movement",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored video direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          }
+        ],
+        "questions": [],
+        "sceneEditRequest": {
+          "contract": "scenographist-model.edit-request/v1",
+          "sceneId": "tideline",
+          "projectId": "tide-studio",
+          "baseRevision": 4,
+          "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+          "intent": "Apply approved art direction",
+          "mayChange": {
+            "clay-west": [
+              "material"
+            ]
+          },
+          "body": {
+            "kind": "edit",
+            "openQuestions": [],
+            "actions": [
+              {
+                "kind": "operation",
+                "op": {
+                  "type": "set material",
+                  "id": "clay-west",
+                  "material": "umber"
+                },
+                "units": {
+                  "length": "m",
+                  "angle": "deg"
+                }
+              }
+            ]
+          }
+        },
+        "exclusions": [
+          "Preserve signage and marks",
+          "Keep cue durations and physical dimensions"
+        ]
+      }
+    },
+    {
+      "scene": "tideline",
+      "plan": {
+        "schema": "scenographist-model.art-direction-view/v1",
+        "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
+        "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+        "view": {
+          "id": "east-aperture",
+          "space": "east",
+          "variant": "night",
+          "medium": "video",
+          "subjects": [
+            "clay-east",
+            "lamp-east",
+            "mark-east",
+            "wall-east"
+          ],
+          "camera": "camera-east"
+        },
+        "settings": [
+          {
+            "channel": "composition",
+            "role": "subject",
+            "value": "centre clay beneath the aperture",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored composition",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "finish",
+            "role": "display",
+            "value": "unglazed matte",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored finish",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "fixture-light",
+            "role": "accent",
+            "value": "srgb:#ffd1a2",
+            "layer": "object",
+            "target": "lamp-east",
+            "source": "Warm focus",
+            "fallback": false,
+            "subject": "lamp-east",
+            "reference": null
+          },
+          {
+            "channel": "grade",
+            "role": "balance",
+            "value": "retain white wall as neutral reference",
+            "layer": "shot",
+            "target": "east-aperture",
+            "source": "East film grade",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "material",
+            "role": "display",
+            "value": "umber",
+            "layer": "object",
+            "target": "clay-east",
+            "source": "Approved palette",
+            "fallback": false,
+            "subject": "clay-east",
+            "reference": null
+          },
+          {
+            "channel": "palette",
+            "role": "brand",
+            "value": "srgb:#18564f",
+            "layer": "lock",
+            "target": "tide-studio",
+            "source": "Brand approval",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "roughness",
+            "role": "display",
+            "value": 600,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored target in thousandths",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "scene-paint",
+            "role": "wall",
+            "value": "chalk",
+            "layer": "lock",
+            "target": "wall-east",
+            "source": "Existing white wall",
+            "fallback": false,
+            "subject": "wall-east",
+            "reference": null
+          },
+          {
+            "channel": "shape",
+            "role": "motif",
+            "value": "round apertures",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored shapes",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "sound",
+            "role": "ambience",
+            "value": "sparse brushed-clay ambience",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored sound direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture",
+            "role": "grain",
+            "value": "fine unglazed striations",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored texture",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture-scale",
+            "role": "grain",
+            "value": 40,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored scale in mm",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "typography",
+            "role": "label",
+            "value": "humanist sans, flush left",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored typography direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "video",
+            "role": "motion",
+            "value": "slow lateral movement",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored video direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          }
+        ],
+        "questions": [],
+        "sceneEditRequest": {
+          "contract": "scenographist-model.edit-request/v1",
+          "sceneId": "tideline",
+          "projectId": "tide-studio",
+          "baseRevision": 4,
+          "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+          "intent": "Apply approved art direction",
+          "mayChange": {
+            "clay-east": [
+              "material"
+            ],
+            "lamp-east": [
+              "params"
+            ]
+          },
+          "body": {
+            "kind": "edit",
+            "openQuestions": [],
+            "actions": [
+              {
+                "kind": "operation",
+                "op": {
+                  "type": "set material",
+                  "id": "clay-east",
+                  "material": "umber"
+                },
+                "units": {
+                  "length": "m",
+                  "angle": "deg"
+                }
+              },
+              {
+                "kind": "operation",
+                "op": {
+                  "type": "set params",
+                  "id": "lamp-east",
+                  "params": {
+                    "address": 1,
+                    "beamAngle": 26,
+                    "channel": 1,
+                    "colour": "#ffd1a2",
+                    "focus": {
+                      "x": 5,
+                      "y": 1,
+                      "z": 0
+                    },
+                    "mode": "8 bit",
+                    "offset": 0,
+                    "positionId": "bar-east",
+                    "purpose": "",
+                    "type": "profile",
+                    "universe": 1
+                  }
+                },
+                "units": {
+                  "length": "m",
+                  "angle": "deg"
+                }
+              }
+            ]
+          }
+        },
+        "exclusions": [
+          "Preserve signage and marks",
+          "Keep cue durations and physical dimensions"
+        ]
+      }
+    },
+    {
+      "scene": "tideline",
+      "plan": {
+        "schema": "scenographist-model.art-direction-view/v1",
+        "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
+        "sceneDigest": "15c6e94ea304580beb849a0082c63ea31c63ac3c8577563b9b9b6d86ac1432e1",
+        "view": {
+          "id": "east-audio",
+          "space": "east",
+          "variant": "night",
+          "medium": "sound",
+          "subjects": [
+            "clay-east",
+            "lamp-east",
+            "mark-east",
+            "wall-east"
+          ],
+          "camera": null
+        },
+        "settings": [
+          {
+            "channel": "composition",
+            "role": "subject",
+            "value": "centre clay beneath the aperture",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored composition",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "finish",
+            "role": "display",
+            "value": "unglazed matte",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored finish",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "fixture-light",
+            "role": "accent",
+            "value": "srgb:#ffd1a2",
+            "layer": "object",
+            "target": "lamp-east",
+            "source": "Warm focus",
+            "fallback": false,
+            "subject": "lamp-east",
+            "reference": null
+          },
+          {
+            "channel": "grade",
+            "role": "balance",
+            "value": "keep deep teal neutral",
+            "layer": "space",
+            "target": "east",
+            "source": "East grade",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "material",
+            "role": "display",
+            "value": "umber",
+            "layer": "object",
+            "target": "clay-east",
+            "source": "Approved palette",
+            "fallback": false,
+            "subject": "clay-east",
+            "reference": null
+          },
+          {
+            "channel": "palette",
+            "role": "brand",
+            "value": "srgb:#18564f",
+            "layer": "lock",
+            "target": "tide-studio",
+            "source": "Brand approval",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "roughness",
+            "role": "display",
+            "value": 600,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored target in thousandths",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "scene-paint",
+            "role": "wall",
+            "value": "chalk",
+            "layer": "lock",
+            "target": "wall-east",
+            "source": "Existing white wall",
+            "fallback": false,
+            "subject": "wall-east",
+            "reference": null
+          },
+          {
+            "channel": "shape",
+            "role": "motif",
+            "value": "round apertures",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored shapes",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "sound",
+            "role": "ambience",
+            "value": "sparse brushed-clay ambience",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored sound direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture",
+            "role": "grain",
+            "value": "fine unglazed striations",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored texture",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture-scale",
+            "role": "grain",
+            "value": 40,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored scale in mm",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "typography",
+            "role": "label",
+            "value": "humanist sans, flush left",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored typography direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "video",
+            "role": "motion",
+            "value": "slow lateral movement",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored video direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          }
+        ],
+        "questions": [],
+        "sceneEditRequest": null,
+        "exclusions": [
+          "Preserve signage and marks",
+          "Keep cue durations and physical dimensions"
+        ]
+      }
+    },
+    {
+      "scene": "tideline-study",
+      "plan": {
+        "schema": "scenographist-model.art-direction-view/v1",
+        "styleDigest": "7abbe98bbf6ced9d1ad2c6c3d43b20f579b06ec49b11c8cae7b6600aa6163e13",
+        "sceneDigest": "903c36842c265dd1bc5c7f2332151225f04c9cd1404c411b08a74405f6e9d499",
+        "view": {
+          "id": "west-aperture",
+          "space": "west",
+          "variant": "day",
+          "medium": "video",
+          "subjects": [
+            "clay-west",
+            "mark-west",
+            "wall-west"
+          ],
+          "camera": "camera-west"
+        },
+        "settings": [
+          {
+            "channel": "composition",
+            "role": "subject",
+            "value": "centre clay beneath the aperture",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored composition",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "finish",
+            "role": "display",
+            "value": "unglazed matte",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored finish",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "grade",
+            "role": "balance",
+            "value": "warm mids, neutral highlights",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored grade",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "material",
+            "role": "display",
+            "value": "umber",
+            "layer": "object",
+            "target": "clay-west",
+            "source": "Approved palette",
+            "fallback": false,
+            "subject": "clay-west",
+            "reference": {
+              "id": "clay-swatch",
+              "revision": "3",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "attribution": [
+                "Original synthetic swatch"
+              ],
+              "purpose": "exhibition-preview",
+              "action": "derive",
+              "derivativeUse": "material-substitution"
+            }
+          },
+          {
+            "channel": "palette",
+            "role": "brand",
+            "value": "srgb:#18564f",
+            "layer": "lock",
+            "target": "tide-studio",
+            "source": "Brand approval",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "roughness",
+            "role": "display",
+            "value": 600,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored target in thousandths",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "scene-paint",
+            "role": "wall",
+            "value": "chalk",
+            "layer": "lock",
+            "target": "wall-west",
+            "source": "Existing white wall",
+            "fallback": false,
+            "subject": "wall-west",
+            "reference": null
+          },
+          {
+            "channel": "shape",
+            "role": "motif",
+            "value": "round apertures",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored shapes",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "sound",
+            "role": "ambience",
+            "value": "sparse brushed-clay ambience",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored sound direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture",
+            "role": "grain",
+            "value": "fine unglazed striations",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored texture",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "texture-scale",
+            "role": "grain",
+            "value": 40,
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored scale in mm",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "typography",
+            "role": "label",
+            "value": "humanist sans, flush left",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored typography direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          },
+          {
+            "channel": "video",
+            "role": "motion",
+            "value": "slow lateral movement",
+            "layer": "project",
+            "target": "tide-studio",
+            "source": "Authored video direction",
+            "fallback": false,
+            "subject": null,
+            "reference": null
+          }
+        ],
+        "questions": [],
+        "sceneEditRequest": {
+          "contract": "scenographist-model.edit-request/v1",
+          "sceneId": "tideline-study",
+          "projectId": "tide-studio",
+          "baseRevision": 0,
+          "sceneDigest": "903c36842c265dd1bc5c7f2332151225f04c9cd1404c411b08a74405f6e9d499",
+          "intent": "Apply approved art direction",
+          "mayChange": {
+            "clay-west": [
+              "material"
+            ]
+          },
+          "body": {
+            "kind": "edit",
+            "openQuestions": [],
+            "actions": [
+              {
+                "kind": "operation",
+                "op": {
+                  "type": "set material",
+                  "id": "clay-west",
+                  "material": "umber"
+                },
+                "units": {
+                  "length": "m",
+                  "angle": "deg"
+                }
+              }
+            ]
+          }
+        },
+        "exclusions": [
+          "Preserve signage and marks",
+          "Keep cue durations and physical dimensions"
+        ]
+      }
+    }
+  ]
+}

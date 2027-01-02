@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scenographist model experience template",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "scenographist-model.experience-template/v1"
+    },
+    "id": {
+      "$ref": "#/$defs/token"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "discipline": {
+      "enum": [
+        "museum",
+        "gallery",
+        "stage",
+        "hospitality",
+        "immersive"
+      ]
+    },
+    "minRoomMm": {
+      "$ref": "#/$defs/millimetres"
+    },
+    "passageMm": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 100000
+    },
+    "headroomMm": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 100000
+    },
+    "anchors": {
+      "type": "object",
+      "minProperties": 2,
+      "maxProperties": 32,
+      "propertyNames": {
+        "$ref": "#/$defs/token"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/token"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/token"
+            },
+            "minItems": 2,
+            "maxItems": 12,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 4
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/objectSlot"
+          },
+          {
+            "$ref": "#/$defs/styleSlot"
+          },
+          {
+            "$ref": "#/$defs/cueSlot"
+          },
+          {
+            "$ref": "#/$defs/mediaSlot"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 24
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "discipline",
+    "minRoomMm",
+    "passageMm",
+    "headroomMm",
+    "anchors",
+    "routes",
+    "slots"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "token": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "millimetres": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "objectSlot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/token"
+        },
+        "kind": {
+          "const": "object"
+        },
+        "role": {
+          "$ref": "#/$defs/token"
+        },
+        "anchor": {
+          "$ref": "#/$defs/token"
+        },
+        "minSizeMm": {
+          "$ref": "#/$defs/millimetres"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "fit": {
+          "enum": [
+            "fixed",
+            "preferred"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "role",
+        "anchor",
+        "minSizeMm",
+        "turn",
+        "fit"
+      ],
+      "additionalProperties": false
+    },
+    "styleSlot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/token"
+        },
+        "kind": {
+          "const": "style"
+        },
+        "role": {
+          "$ref": "#/$defs/token"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "cueSlot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/token"
+        },
+        "kind": {
+          "const": "cue"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "mediaSlot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/token"
+        },
+        "kind": {
+          "const": "media"
+        },
+        "modality": {
+          "enum": [
+            "visual",
+            "material",
+            "spatial",
+            "sound"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "use": {
+          "$ref": "#/$defs/token"
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "dimensionsMm": {
+              "$ref": "#/$defs/millimetres"
+            },
+            "material": {
+              "$ref": "#/$defs/token"
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600000
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "viewpoint": {
+              "$ref": "#/$defs/token"
+            },
+            "textureMaps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/token"
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "modality",
+        "required",
+        "use",
+        "constraints"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

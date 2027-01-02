@@ -1,0 +1,27 @@
+{
+  "schema": "scenographist-model.experience-template/v1",
+  "id": "folded-lantern",
+  "version": 1,
+  "discipline": "gallery",
+  "minRoomMm": [8000, 2800, 6600],
+  "passageMm": 1400,
+  "headroomMm": 2200,
+  "anchors": {
+    "entry": [-7000, 0],
+    "exit": [7000, 0],
+    "bypass-west": [-4200, -6200],
+    "bypass-east": [4200, -6200],
+    "left-fin": [-3500, 5200],
+    "right-fin": [3500, 5200],
+    "plinth": [0, 6400]
+  },
+  "routes": [
+    {"id": "direct", "points": ["entry", "exit"]},
+    {"id": "bypass", "points": ["entry", "bypass-west", "bypass-east", "exit"]}
+  ],
+  "slots": [
+    {"id": "left-fin", "kind": "object", "role": "lantern-left-fin", "anchor": "left-fin", "minSizeMm": [320, 2200, 360], "turn": 1, "fit": "fixed"},
+    {"id": "right-fin", "kind": "object", "role": "lantern-right-fin", "anchor": "right-fin", "minSizeMm": [320, 2200, 360], "turn": 3, "fit": "fixed"},
+    {"id": "plinth", "kind": "object", "role": "lantern-plinth", "anchor": "plinth", "minSizeMm": [1100, 900, 520], "turn": 0, "fit": "preferred"}
+  ]
+}
