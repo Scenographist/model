@@ -56,7 +56,10 @@ def test_a_withdrawn_side_leaves_the_other_and_a_place_that_says_so() -> None:
 
 def test_an_answer_that_saw_a_dispute_falls_when_a_side_is_corrected() -> None:
     talk, a, _ = disputed()
-    talk.say("assistant", "Either mk1x2 or mk1x3", talk.ask("Which?").manifest)
+    receipt = talk.ask("Which?").manifest
+    talk.say("user", "Which?")
+    talk.say("assistant", "Either mk1x2 or mk1x3", receipt)
+    assert any("Either" in t["text"] for t in part(talk.ask("So?"), "turns"))
     talk.memory = [x for x in talk.memory if x["id"] not in (a, "contradiction-1")]
     talk.corrected.add(str(talk.origin["memory", a]))
     assert not [t for t in part(talk.ask("So?"), "turns") if "Either" in t["text"]]
@@ -76,6 +79,7 @@ def test_a_withdrawn_correction_does_not_bring_back_what_the_person_left_behind(
     talk.remember("mk1x500", talk.say("user", "It is mk1x500 wide"))
     talk.source()
     seen = talk.ask("What does the plan say?")
+    talk.say("user", "What does the plan say?")
     talk.forget()
     new = talk.remember("mk1x2", talk.say("assistant", "The plan says mk1x2", seen.manifest))
     assert marks(talk.ask("So?")) - {"mk1x1"} == {"mk1x2"}
