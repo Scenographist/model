@@ -73,3 +73,35 @@ rustc --edition 2024 -L "dependency=$temporal_target/deps" \
 The native check covers ordered scheduled cues, level and signal offset. The full
 editable packet uses the merged Product-matched timeline for richer trigger semantics
 such as manual holds and visitor events.
+
+## Lossless decoded delivery review
+
+`delivery.prepare_reference` returns the existing editable packet and a separate trusted
+reference from the same authorized review. The reference links the packet digest to
+an ordered picture inventory and the digest and frame count of the 48 kHz stereo mix.
+Mark each overlapping presentation frame with the chosen shot ID. An absent choice
+requires an editorial decision. Missing selected pictures, unavailable essential sound,
+clipped audio and approved editorial stem mixes without rendered review support also
+require further review. The editable packet and its accessibility audits remain available
+through `production.prepare`.
+
+`delivery.verify_delivery` requires the current packet digest and the receiver's current
+authority decision for both tracks. It requires a complete sequence of decoded RGB24
+frames serialized as canonical P6, with exact presentation timestamps and durations at the
+source rate, plus a canonical minimal uncompressed WAVE file containing little-endian
+signed 16-bit stereo PCM. The reviewed mix uses `rint(sample * 32767)` for that profile.
+The decoder must preserve the common time origin and verify audio timestamp continuity
+before extracting WAVE from a container. Exact decoded payload comparison detects
+one-sample delay, partial delivery and wrong framing. It preserves any authored cue offsets
+reported by the editable packet.
+
+This receipt covers software playback inputs for a lossless review cut. The source inventory
+supplies the pictures. Effects, dissolves, captions, accessibility variants, colour transforms,
+lossy delivery encodes and physical playback retain their separate review paths. The original
+two-room fixture round-trips seven pictures and 14,000 stereo sample frames through real P6
+and WAVE files. If local FFmpeg and FFprobe are present, an additional test muxes the same
+original pictures and non-musical impulses and checks the actual decoded pixels, samples and
+exact stream timestamps. The core receipt needs no codec process or network access.
+
+Rollback removes the delivery adapter and its caller. The existing editable v1 packet and
+Product pin require no migration.
