@@ -57,7 +57,7 @@ fn boxes(shape: &str, n: usize, r: &mut Random) -> (Vec<Aabb>, f64) {
                 at(r.point(side), [size; 3])
             })
             .collect(),
-        // One place for all: no tree can help.
+        // One place for all: stresses tie handling.
         "same" => vec![at([side / 2.0; 3], [1.0; 3]); n],
         _ => panic!("even, heaps, rails, floor, mixed or same"),
     };
