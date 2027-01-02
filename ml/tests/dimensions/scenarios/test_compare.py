@@ -139,3 +139,33 @@ def test_budget_scope_cancellation_and_expiry_are_checked() -> None:
 
     with pytest.raises(Refusal, match="CANCELLED"):
         compare(authored(), AXIS, STANDARD, QUIET, AT, gate=gate(), stop=stop)
+
+
+def test_partition_projection_keeps_the_authored_height_and_offset() -> None:
+    base = authored()
+    assert base.plan is not None
+    scene = replace(base, plan=replace(base.plan, reach=(1.0, -1.0)), partition_yz_mm=(100, 500))
+    result = compare(scene, AXIS, STANDARD, VariantChoice("standard", Change("partition", 1_500)), AT, gate=gate())
+    assert result.before["world"].value == (1_000, 100, 500)
+    assert result.after["world"].value == (1_500, 100, 500)
+    assert result.after["plan"].value == (30, 10)
+    assert result.after["section"].reason == "OFF_THE_DRAWING"
+
+
+def test_route_purpose_restricts_length_and_travel_time() -> None:
+    base = authored()
+    scene = replace(base, route=replace(base.route, purposes=("survey",)))
+    result = compare(scene, AXIS, STANDARD, QUIET, AT, gate=gate())
+    for side in (result.before, result.after):
+        assert side["route-length"].reason == "PURPOSE_REFUSED"
+        assert side["route-length"].value is None
+        assert side["route-time"].value is None
+
+
+def test_a_sheet_in_another_world_frame_has_no_plan_value() -> None:
+    base = authored()
+    assert base.plan is not None
+    scene = replace(base, plan=replace(base.plan, target="gltf:local"))
+    result = compare(scene, AXIS, STANDARD, QUIET, AT, gate=gate())
+    assert result.before["plan"].value is None
+    assert result.before["plan"].reason == "WRONG_FRAME"

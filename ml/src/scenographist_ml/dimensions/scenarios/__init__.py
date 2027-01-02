@@ -81,6 +81,7 @@ class Authored:
     cue: Cue
     probe: SightProbe | None = None
     section: Rigid | None = None
+    partition_yz_mm: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,7 +209,9 @@ def _drawing(rule: Rule, scene: Authored, access: Access, sheet: Rigid | None) -
     if sheet is None:
         return _unavailable(rule, "SCALE_NEEDED" if rule.name == "plan" else "SECTION_NEEDED")
     try:
-        point = Chain([sheet]).carry(Point(sheet.target, (scene.partition_mm / 1_000, 0, 0)), sheet.source, access.purpose)
+        need(sheet.flat and sheet.target == scene.route.target, "WRONG_FRAME", "the drawing must use the authored world frame")
+        anchor = tuple(value / 1_000 for value in (scene.partition_mm, *scene.partition_yz_mm))
+        point = Chain([sheet]).carry(Point(scene.route.target, anchor), sheet.source, access.purpose)
     except Refusal as refusal:
         return _unavailable(rule, refusal.code)
     return Observation("computed", tuple(x * 1_000 for x in point.at), rule.unit, rule.inputs, point.error * 1_000)
@@ -224,6 +227,8 @@ def _evaluate(rule: Rule, scene: Authored, mode: str, tick: int, access: Access,
     value: Json
     match rule.name:
         case "route-length":
+            if scene.route.purposes and access.purpose not in scene.route.purposes:
+                return _unavailable(rule, "PURPOSE_REFUSED")
             value = scene.route.length * 1_000
             uncertainty = scene.route.error * 2 * (len(scene.route.corners) - 1) * 1_000
             uncertainty += math.ulp(value) * len(scene.route.corners)
@@ -239,7 +244,7 @@ def _evaluate(rule: Rule, scene: Authored, mode: str, tick: int, access: Access,
             value = int(ticks)
             uncertainty = (prior["route-length"].uncertainty or 0) * TICKS_PER_SECOND / scene.pace_mm_s
         case "world":
-            value = (scene.partition_mm, 0, 0)
+            value = (scene.partition_mm, *scene.partition_yz_mm)
         case "plan":
             return _drawing(rule, scene, access, scene.plan)
         case "section":
@@ -300,7 +305,8 @@ def compare(
     times = (("score-time", tick), ("arrival", scene.arrival_tick), ("cue", scene.cue.tick))
     need(all(type(v) is int and 0 <= v <= MAX_TICK for key, v in times if key in access.readable), "TICK_REFUSED", "use exact score ticks")
     if "partition" in access.readable:
-        need(type(scene.partition_mm) is int and abs(scene.partition_mm) <= MAX_MM, "SPACE_REFUSED", "invalid authored partition")
+        anchor = (scene.partition_mm, *scene.partition_yz_mm)
+        need(len(anchor) == 3 and all(type(value) is int and abs(value) <= MAX_MM for value in anchor), "SPACE_REFUSED", "invalid authored partition")
     allowed = access.readable & access.editable
     a, b = _edit(scene, left.change, allowed), _edit(scene, right.change, allowed)
     av, bv = _inputs(a, left.choice, tick), _inputs(b, right.choice, tick)
