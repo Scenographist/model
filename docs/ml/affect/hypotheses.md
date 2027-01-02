@@ -20,6 +20,6 @@ The qualification receipt compares the authorized candidate order, the incumbent
 node bin/run.mjs ml/tests/affect/hypotheses/project-benchmark.mjs /tmp/affect-hypotheses-scenes
 ```
 
-Provider interoperability tests accept `SCENO_AFFECT_UPSTREAM` pointing to an isolated tree containing the exact research, feature and creative brief packages and the research and feature test fixtures. See the draft review for the tested commits.
+The provider interoperability tests use the exact research, sensory feature and creative brief packages and their test fixtures in the same Model checkout.
 
 A `clarify` response can identify missing intention, locale, scale, research context, access, engineering constraints or comparison options. `CONCEPT_REVISION` and `CONCEPT_REFERENCE` require reloading the current authored scope. `CONCEPT_AUTHORITY` requires a current authorization for the whole catalogue. `CONCEPT_FEATURE` and `CONCEPT_EVIDENCE` indicate mismatched or withdrawn provider evidence. `CONCEPT_STORY` indicates that the reviewed narrative or interaction rehearsal could not pass. Policy and budget refusals return no edit. An individual excluded option can carry one of these codes while the assistant offers other checked alternatives.

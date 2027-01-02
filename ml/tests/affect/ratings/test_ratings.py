@@ -87,6 +87,10 @@ def test_randomized_conflicting_repeats_are_not_extra_people() -> None:
 
 @pytest.fixture(scope="module")
 def populated() -> tuple[StudyLedger, FixtureClock]:
+    return populate()
+
+
+def populate() -> tuple[StudyLedger, FixtureClock]:
     protocol = replace(fixture(planned=32), collect_until_ms=1_000_000, retain_until_ms=2_000_000)
     study = build(protocol, secret=SECRET)
     clock = FixtureClock()

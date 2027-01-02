@@ -1,6 +1,7 @@
 """Checks against the programme providers on the same Model checkout."""
 
 import hashlib
+from collections.abc import Callable
 from typing import Any
 
 from scenographist_ml.affect import features, research
@@ -30,9 +31,10 @@ def test_research_reads_exact_rights_aware_fixture_and_conflict() -> None:
         "fixture": True,
     }
 
-    def scoped(raw: bytes) -> Any:
-        def retrieve(query: Query) -> Any:
-            return research_fixture.search(raw, research.Scope(**query.to_json()))
+    def scoped(raw: bytes) -> Callable[[Query], research.ResearchResult]:
+        def retrieve(query: Query) -> research.ResearchResult:
+            scope = research.Scope(query.domain, query.population, query.context, query.medium, query.exposure, query.comparator, query.construct)
+            return research_fixture.search(raw, scope)
 
         return retrieve
 
@@ -50,7 +52,7 @@ def test_feature_comparison_reads_exact_authored_lighting_provider() -> None:
         raw: bytes = feature_fixture.pack(binding, "lighting", {"kind": "target", "input": {"dimmerFraction": value}}, basis="authored")
         return raw
 
-    def actual(value: float) -> Any:
+    def actual(value: float) -> features.FeatureReport:
         return features.extract_features(binding, dimensions, {"lighting": fragment(value)}, authorize=feature_fixture.allow_fixture)
 
     def checked(value: float) -> Any:
