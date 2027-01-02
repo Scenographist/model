@@ -120,7 +120,8 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
   const issue: Issue = deepFreeze({ id: asked.id, text: asked.text, baseSha: asked.baseSha, paths: [...asked.paths], tests: [...asked.tests], component: asked.component });
   const { clock } = ports, began = clock.now(), controller = new AbortController();
   const cost = { toolCalls: 0, contextBytes: 0, inputTokens: 0, outputTokens: 0, unknown: 0 };
-  const steps: { step: Step; ms: number }[] = [], attempts: { outcome: EngineeringReceipt['outcome']; reason: string | null; receipt: string }[] = [], kept: Evidence[] = [], shown = new Map<string, { tool: string; build: string; kind: 'native' | 'simulated'; receipt: string; measures: boolean }>();
+  const steps: { step: Step; ms: number }[] = [], attempts: { outcome: EngineeringReceipt['outcome']; reason: string | null; receipt: string }[] = [], shown = new Map<string, { tool: string; build: string; kind: 'native' | 'simulated'; receipt: string; measures: boolean }>();
+  let kept: Evidence[] = [];
   let specialist: string | null = null, leftOut = 0, plan: Plan | null = null, accepted: { receipt: EngineeringReceipt; patch: Buffer } | null = null;
   let outcome: Run['outcome'] = 'failed', reason: string | null = null;
 
@@ -280,7 +281,7 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     controller.abort();
     if (!hasScope()) {
       // The requester no longer has this projection, including the sources already gathered.
-      kept.length = 0;
+      kept = [];
       shown.clear();
       attempts.length = 0;
       cost.contextBytes = 0;

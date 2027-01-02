@@ -175,6 +175,8 @@ for (const alsoStopped of [false, true]) test(`withdrawal withholds buffered cit
     },
     repair: unexpected, engineering: { submit: unexpected, issued: unexpected },
   } as Ports, issue);
-  assert.deepEqual([run.outcome, run.reason, run.specialist, run.evidence, run.cost.contextBytes, patch, receipt],
-    ['declined', 'needs-a-person', null, [], 0, null]);
+  assert.deepEqual([run.outcome, run.reason], alsoStopped
+    ? ['stopped', 'emergency-stop'] : ['declined', 'needs-a-person']);
+  assert.deepEqual([run.specialist, run.evidence, run.checks, run.attempts, run.approach, run.cites, run.cost.contextBytes, patch, receipt],
+    [null, [], [], [], null, [], 0, null, null]);
 });
