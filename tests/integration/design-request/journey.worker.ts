@@ -73,6 +73,7 @@ function dying(pattern, when) {
 }
 
 beforeEach(async () => {
+  expect(env.AI).toBeUndefined();
   await resetDatabase();
   vi.restoreAllMocks();
   delete env.MESHY_API_KEY;

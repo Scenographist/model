@@ -30,7 +30,13 @@ Product main has a client of the model service since 27 December. At such a comm
 
 Fourteen cases may show nothing: another sentence, an old or altered scene, another project, a withdrawn reference, lost rights, a moved place, another object, an altered or unsigned reply, a script where a model is wanted, another key, a person who leaves, and a lock after the answer.
 
-The rail's route, its database and the Durable Object behind it did not run.
+The command-rail replay uses the Product's own plan functions. To exercise the Worker route, temporary D1 database and Durable Object against the same local Model service, run the separate Product journey at a commit that has the signed client and its lock-verified modules.
+
+```bash
+node scripts/replay-product-journey.mjs --offline --product <full-product-sha> --clone <product-git-store> --modules <lock-verified-package-root> --out <receipt>
+```
+
+The Worker rehearsal gives Vitest and Miniflare a private temporary directory and creates a local copy of the Product runtime configuration inside the disposable checkout. That copy removes the Workers AI binding and named deployment environments. The signed local Model service is the configured inference path. Each journey checks that the AI binding is absent before exercising Product-owned accounts and scene operations. The checked-in Product configuration is read from the exact selected Git commit.
 
 ## The judge
 
