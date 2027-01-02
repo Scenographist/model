@@ -90,7 +90,8 @@ const MODEL_PROCESS = async (request) => {
   });
 };
 // As in the product's own vitest.config.ts. Nothing is remote, and the only way out is the socket.
-const bindings = { ENVIRONMENT: "test", SESSION_SECRET: "test-secret", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_test_secret", TEST_MIGRATIONS: migrations };
+// Product setup installs a rejecting run method on this local test binding.
+const bindings = { AI: {}, ENVIRONMENT: "test", SESSION_SECRET: "test-secret", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_test_secret", TEST_MIGRATIONS: migrations };
 export default defineConfig({
   plugins: [cloudflareTest({ wrangler: { configPath }, remoteBindings: false, miniflare: { bindings, serviceBindings: { MODEL_PROCESS } } })],
   resolve: { alias: { "@shared": path.resolve(import.meta.dirname, "shared") } },

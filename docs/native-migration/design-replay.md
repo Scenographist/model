@@ -36,7 +36,7 @@ The command-rail replay uses the Product's own plan functions. To exercise the W
 node scripts/replay-product-journey.mjs --offline --product <full-product-sha> --clone <product-git-store> --modules <lock-verified-package-root> --out <receipt>
 ```
 
-The Worker rehearsal gives Vitest and Miniflare a private temporary directory and creates a local copy of the Product runtime configuration inside the disposable checkout. That copy removes the Workers AI binding and named deployment environments. The signed local Model service is the configured inference path. Each journey checks that the AI binding is absent before exercising Product-owned accounts and scene operations. The checked-in Product configuration is read from the exact selected Git commit.
+The Worker rehearsal gives Vitest and Miniflare a private temporary directory and creates a local copy of the Product runtime configuration inside the disposable checkout. That copy removes the Workers AI binding and named deployment environments. The signed local Model service is the configured inference path. Product test setup installs a rejecting method on a local stand-in, and each journey checks that the method refuses before exercising Product-owned accounts and scene operations. The checked-in Product configuration is read from the exact selected Git commit.
 
 ## The judge
 

@@ -73,7 +73,7 @@ function dying(pattern, when) {
 }
 
 beforeEach(async () => {
-  expect(env.AI).toBeUndefined();
+  await expect(env.AI.run()).rejects.toThrow("Live Workers AI is disabled in tests");
   await resetDatabase();
   vi.restoreAllMocks();
   delete env.MESHY_API_KEY;
