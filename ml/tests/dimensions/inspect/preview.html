@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimensional inspector fixture</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172923; background: #f4f6f1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow-wrap: anywhere; }
+  header { background: #142920; color: #fff; padding: 1.4rem max(1.25rem, calc((100% - 70rem)/2)); }
+  header p { color: #d3e2d8; margin: .3rem 0 0; }
+  h1 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0; }
+  h2 { font-size: 1.2rem; margin: 0 0 .7rem; }
+  main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; }
+  section { min-width: 0; background: white; border: 1px solid #c7d4ca; border-radius: .65rem; padding: 1rem; }
+  fieldset { border: 0; padding: 0; margin: 0 0 1rem; min-inline-size: 0; }
+  legend { font-weight: 650; margin-bottom: .4rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .45rem; }
+  select, button, input { font: inherit; }
+  button, select { min-height: 2.75rem; max-inline-size: 100%; border: 1px solid #61776c; border-radius: .4rem; padding: .5rem .75rem; color: #172923; background: #fff; transition: background-color .15s; }
+  button[aria-pressed=true], button.primary { background: #22563d; border-color: #22563d; color: white; }
+  button:disabled { background: #edf0ec; color: #53625a; border-color: #a5b2a8; }
+  :focus-visible { outline: 3px solid #b25412; outline-offset: 3px; }
+  figure { margin: 0; }
+  canvas { display: block; width: 100%; height: auto; border: 1px solid #9faea2; border-radius: .35rem; background: #f6f8f2; }
+  figcaption, .context { color: #43574c; font-size: .925rem; margin: .6rem 0 0; }
+  .context { margin: 0 0 1rem; }
+  dl { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(0, 1.6fr); margin: 0 0 1rem; }
+  dt, dd { border-bottom: 1px solid #dde6dd; margin: 0; padding: .5rem 0; overflow-wrap: anywhere; }
+  dt { font-weight: 600; padding-right: .4rem; }
+  #status { min-height: 2rem; margin: .8rem 0 0; }
+  .scrub { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .65rem; margin: .5rem 0 1rem; }
+  input[type=range] { width: 100%; min-height: 2.75rem; accent-color: #22563d; }
+  @media (max-width: 42rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><h1>Dimensional inspector</h1><p>Synthetic gallery fixture</p></header>
+<main class="layout">
+  <section aria-labelledby="plan-heading">
+    <h2 id="plan-heading">Plan and selection</h2>
+    <fieldset>
+      <legend>Linked targets</legend>
+      <div class="controls">
+        <button type="button" data-pick="0" aria-pressed="true">Route pass 1</button>
+        <button type="button" data-pick="1" aria-pressed="false">Route pass 2</button>
+        <button type="button" data-pick="2" aria-pressed="false">Plan doorway</button>
+        <button type="button" data-pick="3" aria-pressed="false">3D doorway</button>
+        <button type="button" data-pick="4" aria-pressed="false">Arrival cue</button>
+        <button type="button" data-pick="wall" aria-pressed="false">Wall</button>
+      </div>
+    </fieldset>
+    <figure>
+      <canvas id="plan" width="640" height="270" aria-hidden="true"></canvas>
+      <figcaption>Plan at 1:50. Exact coordinates are listed in the inspector.</figcaption>
+    </figure>
+  </section>
+  <section aria-labelledby="evidence-heading">
+    <h2 id="evidence-heading">Selection evidence</h2>
+    <p class="context">Model disabled. Manual fixture controls are available.</p>
+    <label for="mode">Visitor mode</label>
+    <select id="mode"><option value="standard">Standard</option><option value="quiet">Quiet</option></select>
+    <div class="scrub">
+      <label for="time">Score time</label><output id="seconds" for="time">12 s</output>
+      <input id="time" type="range" min="0" max="24" value="12" aria-valuetext="12 seconds">
+    </div>
+    <dl id="detail"></dl>
+    <div class="controls">
+      <button type="button" id="preview" class="primary" disabled>Preview wall move</button>
+      <button type="button" id="discard" disabled>Discard preview</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<script id="receipt" type="application/json">__REPLAY_JSON__</script>
+<script>
+  const receipt = JSON.parse(document.querySelector('#receipt').textContent);
+  const buttons = [...document.querySelectorAll('[data-pick]')];
+  const detail = document.querySelector('#detail'), status = document.querySelector('#status');
+  const preview = document.querySelector('#preview'), discard = document.querySelector('#discard');
+  const slider = document.querySelector('#time'), mode = document.querySelector('#mode');
+  const canvas = document.querySelector('#plan'), pen = canvas.getContext('2d');
+  let choice = '0', moved = false;
+  const short = values => values ? values.join(', ') : 'Unavailable';
+
+  function draw(info) {
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.lineWidth = 2;
+    pen.strokeStyle = '#9faea2';
+    pen.strokeRect(40, 35, 560, 185);
+    const along = x => 52 + 126 * x;
+    pen.beginPath();
+    pen.setLineDash([8, 6]);
+    pen.moveTo(along(0), 145);
+    pen.lineTo(along(4), 145);
+    pen.strokeStyle = '#4d695d';
+    pen.stroke();
+    pen.setLineDash([]);
+    pen.font = '17px system-ui';
+    for (const [id, label, metres] of [['wall', 'Wall', moved ? 1.5 : 1], ['door', 'Doorway', 2]]) {
+      pen.fillStyle = info.element === id ? '#22563d' : '#62766c';
+      pen.fillRect(along(metres) - 7, 82, 14, 108);
+      pen.fillStyle = '#172923';
+      pen.fillText(label, along(metres) - 23, 67);
+    }
+  }
+
+  function render() {
+    const info = choice === 'wall' ? receipt.preview[moved ? 'after' : 'before'] : receipt.selections[Number(choice)].detail;
+    const entries = [
+      ['Element', info.element === 'door' ? 'Doorway' : 'Wall'],
+      ['Route occurrence', info.selected_occurrence ?? (info.route.length ? info.route.map(row => row.occurrence).join(', ') : 'Unavailable')],
+      ['Plan position (mm)', short(info.plan_mm)],
+      ['World position (mm)', short(info.world_mm)],
+      ['Section position (mm)', short(info.section_mm)],
+      ['Camera position (px)', info.photo_px ? info.photo_px.map(value => value.toFixed(2)).join(', ') : 'Unavailable'],
+      ['Absolute cue (ticks)', info.cue_tick ?? 'Unavailable'],
+      ['Mode', mode.options[mode.selectedIndex].text],
+    ];
+    if (moved) entries.push(['Preview shift', '500 mm world · 10 mm on plan']);
+    detail.replaceChildren(...entries.flatMap(([label, value]) => {
+      const term = document.createElement('dt'), description = document.createElement('dd');
+      term.textContent = label;
+      description.textContent = value;
+      return [term, description];
+    }));
+    document.querySelector('#seconds').textContent = slider.value + ' s';
+    slider.setAttribute('aria-valuetext', slider.value + ' seconds');
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.pick === choice));
+    preview.disabled = choice !== 'wall' || moved;
+    discard.disabled = !moved;
+    draw(info);
+  }
+
+  for (const button of buttons) button.addEventListener('click', () => {
+    choice = button.dataset.pick;
+    moved = false;
+    status.textContent = button.textContent + ' selected.';
+    render();
+  });
+  preview.addEventListener('click', () => {
+    moved = true;
+    status.textContent = 'Previewing the wall at its proposed position.';
+    render();
+    discard.focus();
+  });
+  discard.addEventListener('click', () => {
+    moved = false;
+    status.textContent = 'Preview discarded.';
+    render();
+    preview.focus();
+  });
+  mode.addEventListener('change', render);
+  slider.addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>
