@@ -49,8 +49,8 @@ def test_a_mirrored_plan_edit_reaches_the_same_route_world_cue_and_variant() -> 
     assert moved.before.world_mm is not None and moved.after.world_mm is not None
     volumes = []
     for width in (moved.before.world_mm[0], moved.after.world_mm[0]):
-        boundary = profile(((0, 0), (width, 0), (width, 2_000), (0, 2_000), (0, 0)), "mm", frame="world-floor")
-        solid = extrude(boundary, Length("240", "cm"))
+        outline = profile(((0, 0), (width, 0), (width, 2_000), (0, 2_000), (0, 0)), "mm", frame="world-floor")
+        solid = extrude(outline, Length("240", "cm"))
         section = solid.section(Length("1200", "mm"))
         assert section is not None and section.area_m2 == Fraction(width, 500)
         volumes.append(solid.volume_m3)
@@ -71,7 +71,7 @@ def test_a_mirrored_plan_edit_reaches_the_same_route_world_cue_and_variant() -> 
         },
     }  # fmt: skip
     run = recording(read(doc), [{"id": "play", "kind": "play", "at": 0}])
-    boundary, show = run.at(REVEAL), run.at(REVEAL + 1)
+    before_cue, show = run.at(REVEAL), run.at(REVEAL + 1)
     clock = TimeMap(Grid(Rate(30_000, 1_001)), Grid(Rate(48_000, 1)))
     assert clock.read(REVEAL) == {
         "tick": REVEAL, "seconds": "301301/30000", "frame": 301, "afterFrame": "0", "sample": 482_081, "afterSample": "0.0000125",
@@ -79,14 +79,14 @@ def test_a_mirrored_plan_edit_reaches_the_same_route_world_cue_and_variant() -> 
     assert clock.read(REVEAL - 1)["frame"] == 300
     # The wall-clock replay consumes the half-open interval before the requested tick.
     with pytest.raises(Refusal, match="NOT_FIRED"):
-        when(boundary, "reveal")
+        when(before_cue, "reveal")
     assert when(show, "reveal").tick == moved.before.cue_tick == moved.after.cue_tick == REVEAL
 
     # At x=1 the sightline height is 1.2 m, above the 1.1 m partition. At x=1.5 it is 1.0 m.
     walk = Walk("visitor", route.id, ((Fraction(0), Fraction(0)), (Fraction(20), Fraction(0))))
     visitor = Visitor(walk, route, 1.5)
     things = {"panel": Thing("panel", (2.0, 0.8, 0.0), visible=False)}
-    assert sight(boundary, things, "panel", visitor, [], error=0).status == "off"
+    assert sight(before_cue, things, "panel", visitor, [], error=0).status == "off"
     walls = [Wall("wall", (width, -1), (width, 1), 1.1) for width in (moved.before.world_mm[0] / 1_000, moved.after.world_mm[0] / 1_000)]
     assert [sight(show, things, "panel", visitor, [wall], error=0).status for wall in walls] == ["clear", "hidden"]
     assert moved.effects is not None
