@@ -1,11 +1,12 @@
+import { z } from 'zod';
 import { Refusal } from '../core/refusal.ts';
-import { deepFreeze, git, HEX40, HEX64, recordDigest, sha256 } from '../policy/index.ts';
+import { deepFreeze, git, HEX40, HEX64, recordDigest, safePath, sha256 } from '../policy/index.ts';
 import { requireCommit } from '../product/git.ts';
 import { PRODUCT_SHA } from '../product/pin.ts';
 import { proveIsolation } from './isolation.ts';
 import type { IsolationReport } from './isolation.ts';
-import type { Combined, JobResult, JobRunner, Observed, SealedReceipt } from './jobs.ts';
-import { argvOf, defineProfile } from './profile.ts';
+import type { JobResult, JobRunner, Observed, SealedReceipt } from './jobs.ts';
+import { argvOf, COMMAND_LIMITS, defineProfile } from './profile.ts';
 import type { Profile } from './profile.ts';
 
 export const RECEIPT_SCHEMA = 'sceno.model.engineering-receipt/v1';
@@ -13,6 +14,31 @@ const EXEC_SCHEMA = 'sceno.intelligence.controlled-exec/v1';
 const MAX_PATCH = 4 * 1024 ** 2;
 const MAX_CASES = 500;
 const IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+const SEALED_SCHEMA = 'sceno.intelligence.isolated-verification/v1';
+const MAX_OUTPUT = 262_144;
+const digestValue = z.string().regex(HEX64);
+const treeValue = z.string().regex(HEX40);
+const workerPaths = z.array(z.string().refine(safePath)).min(1).max(COMMAND_LIMITS.files)
+  .refine((paths) => new Set(paths).size === paths.length);
+const patchValue = z.strictObject({
+  listed: z.tuple([workerPaths, workerPaths]), patch: z.string().min(1).max(4 * Math.ceil(MAX_PATCH / 3)),
+  digest: digestValue, files: workerPaths, resultTree: treeValue,
+});
+const observationValue = z.strictObject({
+  exitCode: z.number().int().min(0).max(255), stdout: z.string().max(4 * Math.ceil(MAX_OUTPUT / 3)),
+  outputSha256: digestValue, projectionDigest: digestValue, resultTree: treeValue,
+});
+const sealedValue = z.union([
+  z.strictObject({ schema: z.literal(SEALED_SCHEMA), outcome: z.literal('refused'), reason: z.string().min(1).max(1024) }),
+  z.strictObject({
+    schema: z.literal(SEALED_SCHEMA), outcome: z.enum(['pass', 'fail']),
+    startSha: treeValue, patchDigest: digestValue, resultTree: treeValue,
+    producedBy: z.string().regex(IDENTITY), verifiedBy: z.string().regex(IDENTITY), patchFiles: workerPaths,
+    oracleDigest: digestValue, policyDigest: digestValue, outputSha256: digestValue, projectionDigest: digestValue,
+    isolation: z.strictObject({ filesystem: z.literal('read-only-projection'), network: z.literal('namespace') }),
+  }),
+]);
 
 export interface Submission {
   readonly taskId: string;
@@ -164,43 +190,53 @@ export class Engineering {
       if (baseOf(taskId) !== baseSha) throw new Stop('refused', 'base-changed');
       if (oracleOf(taskId) !== oracle) throw new Stop('refused', 'sealed-oracle-changed');
     };
-    const combine = async (...patches: Buffer[]): Promise<Combined> => value<Combined>(await this.#jobs.run({ kind: 'combine', ...base, patches: patches.map((p) => p.toString('base64')) }, quick));
     try {
       requireCurrent();
-      const whole = await combine(test, fix);
+      const whole = value(patchValue, await this.#jobs.run({ kind: 'combine', ...base, patches: [test, fix].map((p) => p.toString('base64')) }, quick));
       requireCurrent();
-      const [testFiles, fixFiles] = whole.listed as [readonly string[], readonly string[]];
+      const [testFiles, fixFiles] = whole.listed;
       if (!testFiles.every((f) => profile.tests.includes(f))) throw new Stop('refused', 'test-patch-out-of-scope');
       if (fixFiles.some((f) => profile.tests.includes(f))) throw new Stop('refused', 'fix-changes-a-test');
       if (!fixFiles.every((f) => profile.source.includes(f)) || !whole.files.every((f) => testFiles.includes(f) || fixFiles.includes(f))) throw new Stop('refused', 'fix-out-of-scope');
       patch = Buffer.from(whole.patch, 'base64');
-      if (sha256(patch) !== whole.digest) throw new Stop('refused', 'patch-digest-mismatch');
+      if (patch.length > MAX_PATCH || patch.toString('base64') !== whole.patch || sha256(patch) !== whole.digest) throw new Stop('refused', 'patch-digest-mismatch');
       Object.assign(known, { patchDigest: whole.digest, patchFiles: whole.files, resultTree: whole.resultTree });
       // The same change in other bytes, for example with a line of text in front, is the same submission.
       const same = recordDigest([taskId, baseSha, profileDigest, whole.resultTree]);
       if (this.#seen.has(same)) throw new Stop('refused', 'duplicate-submission');
       this.#seen.add(same);
       held.push(same);
+      const baseTree = git(repository, ['rev-parse', '--verify', `${baseSha}^{tree}`]);
+      const startTree = baseTree.stdout.toString('utf8').trim();
+      if (baseTree.status !== 0 || !HEX40.test(startTree)) throw new Stop('refused', 'base-tree-unavailable');
+      const observed = (r: JobResult, expectedTree?: string): Observed => {
+        const o = value(observationValue, r), stdout = Buffer.from(o.stdout, 'base64');
+        if (stdout.length > MAX_OUTPUT || stdout.toString('base64') !== o.stdout || sha256(stdout) !== o.outputSha256) {
+          throw new Stop('refused', 'command-digest-mismatch');
+        }
+        if (expectedTree !== undefined && o.resultTree !== expectedTree) throw new Stop('refused', 'command-tree-mismatch');
+        return o;
+      };
       const sealedScript = profile.commands[profile.sealed]!.script;
       // A run on the bare base cannot show a file the test patch creates.
       const added = testFiles.filter((f) => git(repository, ['cat-file', '-e', `${baseSha}:${f}`]).status !== 0);
 
-      const run = async (name: string, patches: readonly Buffer[]): Promise<CommandRecord> => {
+      const run = async (name: string, patches: readonly Buffer[], expectedTree?: string): Promise<CommandRecord> => {
         requireCurrent();
         const c = profile.commands[name]!;
         const files = profile.visible.filter((f) => f !== sealedScript && (patches.length > 0 || !added.includes(f)));
-        const o = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: patches.map((p) => p.toString('base64')), files, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
+        const o = observed(await this.#jobs.run({ kind: 'run', ...base, patches: patches.map((p) => p.toString('base64')), files, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }), expectedTree);
         const record = casesOf(name, o);
         if (!record) throw new Stop('rejected', `unreadable-result:${name}`);
         return record;
       };
       // The verifier gets the two parts for the baseline and the whole patch for the repair, each on a clean base.
       const replay = async (by: string, repaired: readonly Buffer[]): Promise<Replay> => {
-        const [baseline, fixed] = await both(run(profile.regression, [test]), run(profile.regression, repaired));
+        const [baseline, fixed] = await both(run(profile.regression, [test]), run(profile.regression, repaired, whole.resultTree));
         const before: CommandRecord[] = [];
         const after: CommandRecord[] = [];
         for (const n of profile.unaffected) {
-          const [b, a] = await both(run(n, []), run(n, repaired));
+          const [b, a] = await both(run(n, [], startTree), run(n, repaired, whole.resultTree));
           before.push(b);
           after.push(a);
         }
@@ -220,20 +256,27 @@ export class Engineering {
 
       requireCurrent();
       const c = profile.commands[profile.sealed]!;
-      const without = value<Observed>(await this.#jobs.run({ kind: 'run', ...base, patches: [test.toString('base64')], files: profile.visible, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
+      const without = observed(await this.#jobs.run({ kind: 'run', ...base, patches: [test.toString('base64')], files: profile.visible, argv: argvOf(c), timeoutMs: c.timeoutMs }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }), first.baseline.resultTree);
       requireCurrent();
       known.sealedFailedBefore = without.exitCode !== 0 || without.outputSha256 !== oracle;
       if (!known.sealedFailedBefore) throw new Stop('rejected', 'nothing-to-repair');
-      const { oracleDigest: _, outputSha256: __, ...sealed } = value<SealedReceipt>(await this.#jobs.run({
-        kind: 'sealed', ...base, patch: whole.patch, expectedDigest: whole.digest, producedBy: writer, verifiedBy: verifier, oracle: { outputSha256: oracle }, command: profile.sealed, files: profile.visible,
-        policy: { schema: EXEC_SCHEMA, kind: 'policy', write: [...profile.source, ...profile.tests], deny: [], commands: { [profile.sealed]: { argv: argvOf(c), timeoutMs: c.timeoutMs } }, network: { mode: 'none', require: true } },
+      const sealedOracle = { outputSha256: oracle };
+      const policy = { schema: EXEC_SCHEMA, kind: 'policy', write: [...profile.source, ...profile.tests], deny: [], commands: { [profile.sealed]: { argv: argvOf(c), timeoutMs: c.timeoutMs } }, network: { mode: 'none', require: true } };
+      const receipt = value(sealedValue, await this.#jobs.run({
+        kind: 'sealed', ...base, patch: whole.patch, expectedDigest: whole.digest, producedBy: writer, verifiedBy: verifier,
+        oracle: sealedOracle, command: profile.sealed, files: profile.visible, policy,
       }, { timeoutMs: c.timeoutMs, memoryMb: c.memoryMb, ...(signal ? { signal } : {}) }));
       requireCurrent();
+      if (receipt.outcome === 'refused') throw new Stop('refused', 'sealed-refused');
+      const { oracleDigest, outputSha256, ...sealed } = receipt;
+      if (sealed.patchDigest !== whole.digest || sealed.resultTree !== whole.resultTree || sealed.startSha !== baseSha
+        || sealed.producedBy !== writer || sealed.verifiedBy !== verifier
+        || recordDigest([...sealed.patchFiles].sort()) !== recordDigest([...whole.files].sort())
+        || sealed.policyDigest !== recordDigest(policy) || oracleDigest !== recordDigest(sealedOracle)
+        || (sealed.outcome === 'pass' && outputSha256 !== oracle)) throw new Stop('refused', 'sealed-mismatch');
       known.sealed = sealed;
-      judged = sealed.outcome === 'fail';
-      if (sealed.outcome !== 'pass') throw new Stop(sealed.outcome === 'fail' ? 'rejected' : 'refused', `sealed-${sealed.outcome}`);
-      if (sealed.patchDigest !== whole.digest || sealed.resultTree !== whole.resultTree || sealed.startSha !== baseSha) throw new Stop('refused', 'sealed-mismatch');
       judged = true;
+      if (sealed.outcome === 'fail') throw new Stop('rejected', 'sealed-fail');
       return end('verified');
     } catch (error) {
       if (error instanceof Stop) return end(error.outcome, error.reason);
@@ -271,7 +314,9 @@ async function both<T>(a: Promise<T>, b: Promise<T>): Promise<[T, T]> {
   await Promise.allSettled([a, b]);
   return [await a, await b];
 }
-function value<T>(r: JobResult): T {
-  if (r.refused !== undefined) throw new Stop('refused', r.refused);
-  return r.value as T;
+function value<T>(schema: z.ZodType<T>, r: JobResult): T {
+  if (typeof r?.refused === 'string') throw new Stop('refused', r.refused);
+  const decoded = schema.safeParse(r?.value);
+  if (!decoded.success) throw new Stop('refused', 'unreadable-worker-result');
+  return decoded.data;
 }
