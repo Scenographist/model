@@ -89,5 +89,49 @@
   "31207a2065f46a5b948fce6fe5c13e85abaf5631e2f894b47dcd4fce14f6c57b": "outside",
   "6f595eba3f46ceaa9fd0b0a93cb363cad6c66fedd2699850115c8d85d9e5b852": "tie"
  },
- "sha256": "84ed45b17392e8dae1e27585b288d71545a57fa5976b638fbed72e690068a97f"
+ "groupPermissions": {
+  "all-rejected-but-own": [
+   {
+    "source": "all-rejected-but-own",
+    "sourceSha256": "4b9f5aa625d5e0e247411f736199ec66dfe636963e7310c9f2aee06ecac2f0cf",
+    "permission": "made-up-all-rejected-but-own"
+   }
+  ],
+  "chosen": [
+   {
+    "source": "chosen",
+    "sourceSha256": "7e55ec12a0ec094d9527d97c527be99ee3ab020f6344dac51aa305b9018f658f",
+    "permission": "made-up-chosen"
+   }
+  ],
+  "compound": [
+   {
+    "source": "compound",
+    "sourceSha256": "800710c417ca47d41fb064e11544f0f50c8e5f9cdb59eddd2dcdebe12ae3e753",
+    "permission": "made-up-compound"
+   }
+  ],
+  "cue": [
+   {
+    "source": "cue",
+    "sourceSha256": "6eab58337e4b27961a64362c615a5c9d01cfdfa71a3e2d47f516a7c481262895",
+    "permission": "made-up-cue"
+   }
+  ],
+  "outside": [
+   {
+    "source": "outside",
+    "sourceSha256": "236cd526d0b988bb7a5b3b58897b093e5476244023099ef1c0a9742374bccc65",
+    "permission": "made-up-outside"
+   }
+  ],
+  "tie": [
+   {
+    "source": "tie",
+    "sourceSha256": "5687cfd5661d835867b3bc35052d3a7a0c9ed3bf61a3ab164f12efee88ca38a3",
+    "permission": "made-up-tie"
+   }
+  ]
+ },
+ "sha256": "fdfc9f476f918817ed00e1dad395ccd5da8d36b1be0379a24db53e59a667462b"
 }

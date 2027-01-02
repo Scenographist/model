@@ -89,6 +89,10 @@ class Source:
     sealed: bool
     #: Opaque originating contributor, independent of the holder of rights.
     contributor: str | None = None
+    #: Opaque project origin shared across different worlds in one project.
+    project: str | None = None
+    #: Optional opaque near-copy component assigned by the data custodian before intake.
+    near_copy_group: str | None = None
 
 
 _SOURCE = (
@@ -107,11 +111,9 @@ def _name(value: object) -> bool:
 
 
 def _source(value: object) -> Source:
-    fields = (*_SOURCE, "contributor") if isinstance(value, Mapping) and "contributor" in value else _SOURCE
-    v = closed(value, fields, "a source")
-    contributor = v.get("contributor")
-    if "contributor" in v:
-        need(_name(contributor), "INTAKE_REFUSED", "invalid contributor identity")
+    optional = tuple(k for k in ("contributor", "project", "nearCopyGroup") if isinstance(value, Mapping) and k in value)
+    v = closed(value, (*_SOURCE, *optional), "a source")
+    need(all(_name(v[k]) for k in optional), "INTAKE_REFUSED", "invalid lineage identity")
     names = all(_name(v[k]) for k in ("id", "holder", "domain", "family", "world"))
     lists = all(isinstance(v[k], list) and all(map(_name, v[k])) and len(set(v[k])) == len(v[k]) for k in ("purposes", "assets"))
     need(
@@ -121,7 +123,7 @@ def _source(value: object) -> Source:
     need(set(v["purposes"]) <= PURPOSES, "INTAKE_REFUSED", "a purpose that nobody defined")
     return Source(
         v["id"], v["sha256"], v["bytes"], frozenset(v["purposes"]), v["consentSha256"], v["holder"], v["domain"], v["family"], v["world"],
-        tuple(v["assets"]), v["beforeSha256"], v["afterSha256"], v["sealed"], contributor,
+        tuple(v["assets"]), v["beforeSha256"], v["afterSha256"], v["sealed"], v.get("contributor"), v.get("project"), v.get("nearCopyGroup"),
     )  # fmt: skip
 
 
@@ -140,7 +142,11 @@ def read_intake(raw: bytes, sha256: str) -> Intake:
     need(v["schema"] == INTAKE and _name(v["seed"]) and type(v["synthetic"]) is bool, "INTAKE_REFUSED", "another version")
     need(isinstance(v["sources"], list) and 0 < len(v["sources"]) <= MAX_SOURCES, "INTAKE_REFUSED", "no source, or too many")
     sources = tuple(sorted(map(_source, v["sources"]), key=lambda s: s.id))
-    need(v["synthetic"] or all(s.contributor is not None for s in sources), "INTAKE_REFUSED", "real sources require contributor lineage")
+    need(
+        v["synthetic"] or all(s.contributor is not None and s.project is not None for s in sources),
+        "INTAKE_REFUSED",
+        "real sources require contributor and project lineage",
+    )
     for what in ("id", "sha256"):
         need(len({getattr(s, what) for s in sources}) == len(sources), "DUPLICATE_SOURCE", f"one {what} appears twice")
     need(sum(s.size for s in sources) <= MAX_BYTES, "INTAKE_REFUSED", "more than one compilation holds; split it by group")
@@ -302,7 +308,7 @@ def _generated(edit: Edit, taken: set[str], seed: str) -> list[Candidate]:
         o = free[r.randrange(len(free))]
         c = make([Op("move", o.id, (round(r.uniform(-w / 2, w / 2), 2), o.position[1], round(r.uniform(-d / 2, d / 2), 2)))])
         effect = _effect(edit, c)
-        if effect and effect not in taken and judge(edit.task, c).feasible:
+        if effect and effect not in taken and judge(edit.task, c).feasible and not open_questions(edit.task, c):
             taken.add(effect)
             out.append(c)
         if len(out) == NEGATIVES:
@@ -355,7 +361,7 @@ def judged(edit: Edit, source: Source, *, negatives: bool = True) -> Judged:
 
 
 def together(sources: Sequence[Source]) -> dict[str, str]:
-    """Source id to the name of its group. Sources belong together when they share a world, family, asset, contributor or
+    """Source id to the name of its group. Sources belong together when they share a project, world, family, asset, contributor or
     scene, also through others. A group goes to one split as a whole."""
     parent = {s.id: s.id for s in sources}
 
@@ -370,6 +376,10 @@ def together(sources: Sequence[Source]) -> dict[str, str]:
         keys = [("world", s.world), ("family", s.family), ("scene", s.before), ("scene", s.after), *(("asset", a) for a in s.assets)]
         if s.contributor is not None:
             keys.append(("contributor", s.contributor))
+        if s.project is not None:
+            keys.append(("project", s.project))
+        if s.near_copy_group is not None:
+            keys.append(("near-copy", s.near_copy_group))
         for key in keys:
             a, b = sorted((find(first.setdefault(key, s.id)), find(s.id)))
             # The smallest id names the group, so the order of the list doesn't matter.
@@ -424,6 +434,7 @@ def gather(folder: Path, intake: Intake, rights: Rights, *, negatives: bool = Tr
             denied.add(out.groups[s.id])
             continue
         checked[s.id] = reference
+    rooms: list[tuple[str, Sample]] = []
     for s in intake.sources:
         if s.id not in checked:
             continue
@@ -432,8 +443,12 @@ def gather(folder: Path, intake: Intake, rights: Rights, *, negatives: bool = Tr
             continue
         reference = checked[s.id]
         need(rights.reference(s.id, s.sha256, "training") == reference, "RIGHTS_WITHDRAWN", "before a source was read")
+        out.permissions[s.id] = reference
         try:
-            one = judged(read_edit(parse_json(_bytes(folder, s)), s), s, negatives=negatives)
+            edit = read_edit(parse_json(_bytes(folder, s)), s)
+            group = out.groups[s.id]
+            rooms.append((group, Sample(s.id, group, None, "expert", "", edit.task)))
+            one = judged(edit, s, negatives=negatives)
         except FileNotFoundError:
             out.refused[s.id] = "SOURCE_MISSING"
             continue
@@ -443,13 +458,12 @@ def gather(folder: Path, intake: Intake, rights: Rights, *, negatives: bool = Tr
         if not one.said and not one.generated:
             out.refused[s.id] = {"unknown": "nobody-said", "rejected-all": "all-rejected"}.get(one.outcome, "nothing-to-compare")
             continue
-        out.permissions[s.id] = reference
-        out.lists.append((out.groups[s.id], one))
-    _copies(out)
+        out.lists.append((group, one))
+    _copies(out, rooms)
     return out
 
 
-def _copies(out: Compiled) -> None:
+def _copies(out: Compiled, known: Sequence[tuple[str, Sample]]) -> None:
     """Joins groups whose rooms are near copies of each other although nobody said that they are related."""
     alias: dict[str, str] = {}
 
@@ -460,8 +474,8 @@ def _copies(out: Compiled) -> None:
 
     # Only rooms with as many things can be copies of each other.
     rooms: dict[int, list[tuple[str, Sample]]] = defaultdict(list)
-    for g, one in out.lists:
-        rooms[len(one.task.scene.objects)].append((g, Sample(one.source.id, g, None, "expert", "", one.task)))
+    for group, sample in known:
+        rooms[len(sample.task.scene.objects)].append((group, sample))
     for alike in rooms.values():
         for (g, a), (h, b) in combinations(alike, 2):
             x, y = sorted((name(g), name(h)))
@@ -554,21 +568,25 @@ def export(folder: Path, out: Path, intake: Intake, rights: Rights, *, negatives
                     ],
                 })  # fmt: skip
         published = {group for group, _ in made.lists}
-        origins = {sha256_hex(source): group for source, group in made.groups.items() if group in published}
+        groups: dict[str, list[dict[str, Json]]] = defaultdict(list)
+        members = [s for s in sorted(intake.sources, key=lambda s: s.id) if made.groups[s.id] in published]
+        for s in members:
+            groups[made.groups[s.id]].append({"source": s.id, "sourceSha256": s.sha256, "permission": made.permissions[s.id]})
+        origins = {sha256_hex(s.id): made.groups[s.id] for s in members}
         body: dict[str, Json] = {
             "schema": MANIFEST, "synthetic": intake.synthetic, "purpose": "training", "intakeSha256": intake.sha256, "seed": intake.seed,
             "epoch": start,
             "generatedAlternatives": {"perEdit": NEGATIVES if negatives else 0, "seed": NEGATIVE_SEED}, "shards": shards,
-            "withdrawn": [], "replaces": None, "sourceGroups": origins,
+            "withdrawn": [], "replaces": None, "sourceGroups": origins, "groupPermissions": dict(groups),
         }  # fmt: skip
         manifest: dict[str, Json] = {**body, "sha256": digest_of(body)}
         receipt = _receipt(intake, made, str(manifest["sha256"]))
         (staging / "manifest.json").write_text(canonical(manifest) + "\n", "utf-8")
         (staging / "receipt.json").write_text(canonical(receipt) + "\n", "utf-8")
         # The last word: everything that went in is still permitted, one by one, and nobody withdrew anything meanwhile.
-        for _, one in made.lists:
+        for s in members:
             need(
-                rights.reference(one.source.id, one.source.sha256, "training") == made.permissions[one.source.id],
+                rights.reference(s.id, s.sha256, "training") == made.permissions[s.id],
                 "RIGHTS_WITHDRAWN",
                 "during the work",
             )
@@ -621,9 +639,82 @@ def _read_list(value: object) -> List:
     )  # fmt: skip
     ids = {c.id for c in task.candidates}
     need(len(ids) == len(task.candidates), "SAMPLE_REFUSED", "a candidate appears twice")
-    pairs = [tuple((str(a), str(b)) for a, b in v[k]) for k in ("said", "generated")]
-    need(all({a, b} <= ids and a != b for one in pairs for a, b in one), "SAMPLE_REFUSED", "a pair of something that is not here")
-    return List(v["list"], task, pairs[0], pairs[1])
+
+    def comparisons(key: str) -> tuple[Pair, ...]:
+        items = v[key]
+        need(
+            isinstance(items, list)
+            and all(isinstance(p, list) and len(p) == 2 and all(isinstance(i, str) and i in ids for i in p) and p[0] != p[1] for p in items),
+            "SAMPLE_REFUSED",
+            "each pair must name two different candidates",
+        )
+        return tuple((a, b) for a, b in items)
+
+    said, generated = comparisons("said"), comparisons("generated")
+    positive = {a for a, _ in (*said, *generated)}
+    negative = {b for _, b in (*said, *generated)}
+    observed = {i for pair in said for i in pair}
+    need(
+        bool(positive)
+        and v["outcome"] in ("accepted", "tie")
+        and not positive & negative
+        and len(said) == len(set(said))
+        and len(generated) == len(set(generated))
+        and not observed & {b for _, b in generated},
+        "SAMPLE_REFUSED",
+        "inconsistent judgments or generated controls",
+    )
+    need(
+        isinstance(v["unsaid"], list) and all(isinstance(i, str) and i in ids - (positive | negative) for i in v["unsaid"]),
+        "SAMPLE_REFUSED",
+        "unjudged alternatives cannot carry a label",
+    )
+    return List(v["list"], task, said, generated)
+
+
+def _group_permissions(manifest: Mapping[str, Any]) -> dict[str, list[Mapping[str, Any]]]:
+    """Resolve all authoritative group members, including those without a published row."""
+    listed: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    splits: dict[str, str] = {}
+    seen: set[str] = set()
+    for shard in manifest["shards"]:
+        split = shard["split"]
+        need(split in ("train", "validation"), "MANIFEST_REFUSED", "invalid expert split")
+        for own in shard["lists"]:
+            group, source = own["group"], own["source"]
+            need(splits.setdefault(group, split) == split, "MANIFEST_REFUSED", "a source group crosses expert splits")
+            need(source not in seen, "MANIFEST_REFUSED", "a source supplies multiple published rows")
+            seen.add(source)
+            listed[group].append(own)
+    groups = manifest.get("groupPermissions", listed)
+    need(isinstance(groups, Mapping) and groups.keys() == listed.keys(), "MANIFEST_REFUSED", "group permission coverage")
+    keys = ("source", "sourceSha256", "permission")
+    origins = {}
+    for group, members in groups.items():
+        need(isinstance(members, list), "MANIFEST_REFUSED", "group permission records")
+        by_source = {}
+        for own in members:
+            need(
+                isinstance(own, Mapping)
+                and _name(own.get("source"))
+                and _hex(own.get("sourceSha256"))
+                and isinstance(own.get("permission"), str)
+                and bool(own["permission"]),
+                "MANIFEST_REFUSED",
+                "a source has no bound group permission",
+            )
+            source = own["source"]
+            alias = sha256_hex(source)
+            need(alias not in origins, "MANIFEST_REFUSED", "a source belongs to more than one group record")
+            origins[alias] = group
+            by_source[source] = tuple(own[k] for k in keys)
+        need(
+            all(by_source.get(own["source"]) == tuple(own[k] for k in keys) for own in listed[group]),
+            "MANIFEST_REFUSED",
+            "a row does not match its group permission",
+        )
+    need(manifest.get("sourceGroups", origins) == origins, "MANIFEST_REFUSED", "re-export the set with complete group permissions")
+    return dict(groups)
 
 
 def read_lists(root: Path, split: str, manifest_sha256: str, rights: Rights) -> Iterator[List]:
@@ -655,10 +746,7 @@ def read_lists(root: Path, split: str, manifest_sha256: str, rights: Rights) -> 
 
     same_manifest()
     need(manifest["sha256"] == manifest_sha256, "DATASET_CHANGED", "not the set that was named")
-    groups: defaultdict[str, list[Mapping[str, Any]]] = defaultdict(list)
-    for shard in manifest["shards"]:
-        for own in shard["lists"]:
-            groups[own["group"]].append(own)
+    groups = _group_permissions(manifest)
     checked: dict[str, int] = {}
 
     def check_group(group: str) -> None:
@@ -685,6 +773,7 @@ def read_lists(root: Path, split: str, manifest_sha256: str, rights: Rights) -> 
         for own, row in zip(shard["lists"], rows, strict=True):
             check_group(own["group"])
             still(own)
+            need(rights.epoch() == checked[own["group"]], "RIGHTS_WITHDRAWN", "rights changed before release")
             same_manifest()
             yield row
 
@@ -706,9 +795,11 @@ def withdraw(root: Path, sources: Sequence[str]) -> dict[str, Json]:
     # The manifest goes first. If the rest fails, no reader finds the shards any more.
     body = {k: v for k, v in manifest.items() if k != "sha256"}
     body |= {"shards": kept, "withdrawn": sorted({*manifest["withdrawn"], *hashes}), "replaces": manifest["sha256"]}
+    remaining = {own["group"] for shard in kept for own in shard["lists"]}
     if "sourceGroups" in body:
-        remaining = {own["group"] for shard in kept for own in shard["lists"]}
         body["sourceGroups"] = {key: group for key, group in aliases.items() if group in remaining}
+    if "groupPermissions" in body:
+        body["groupPermissions"] = {group: entries for group, entries in manifest["groupPermissions"].items() if group in remaining}
     new = {**body, "sha256": digest_of(body)}
     fresh = root / ".manifest.json.new"
     fresh.write_text(canonical(new) + "\n", "utf-8")
@@ -731,6 +822,17 @@ def eligible(root: Path, manifest_sha256: str, rights: Rights) -> list[str]:
         return ["the set is not there any more"]
     if manifest["sha256"] != manifest_sha256:
         return ["the set was changed by a withdrawal" if manifest["withdrawn"] else "another set"]
-    lists = [own for s in manifest["shards"] for own in s["lists"]]
-    lost = sum(rights.reference(own["source"], own["sourceSha256"], "training") != own["permission"] for own in lists)
-    return [f"{lost} of {len(lists)} sources may not be used any more"] if lost else []
+    try:
+        sources = [own for group in _group_permissions(manifest).values() for own in group]
+    except Refusal:
+        return ["the set lacks complete group permissions"]
+    epoch = rights.epoch()
+    lost = sum(rights.reference(own["source"], own["sourceSha256"], "training") != own["permission"] for own in sources)
+    if rights.epoch() != epoch:
+        return ["rights changed while checking the set"]
+    try:
+        if read_manifest(root)["sha256"] != manifest_sha256:
+            return ["the set changed while checking group permissions"]
+    except (OSError, Refusal):
+        return ["the set is not there any more"]
+    return [f"{lost} of {len(sources)} sources may not be used any more"] if lost else []

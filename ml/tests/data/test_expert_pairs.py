@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import torch
 
-from scenographist_ml.canonical import canonical, sha256_hex
+from scenographist_ml.canonical import canonical, digest_of, sha256_hex
 from scenographist_ml.data import expert_fixture, expert_pairs
 from scenographist_ml.data.candidates import make
 from scenographist_ml.data.expert_fixture import CASES, MadeUpRights, write
@@ -32,7 +32,7 @@ from scenographist_ml.data.expert_pairs import (
     together,
     withdraw,
 )
-from scenographist_ml.data.scene import Op, read_op, read_scene
+from scenographist_ml.data.scene import Constraint, Op, apply_ops, read_op, read_scene
 from scenographist_ml.data.schema import judge
 from scenographist_ml.errors import Refusal
 from scenographist_ml.ranker.batch import NOBODY_SAID, by_people
@@ -413,6 +413,21 @@ def test_rooms_that_nobody_called_related_but_are_copies(made: Made, tmp_path: P
     found = gather(folder, both, MadeUpRights({x.id: x.sha256 for x in both.sources}))
     assert found.refused == {} and {g for g, _ in found.lists} == {"chosen"}
 
+    # Near-copy lineage must still join a cleared source that yields no list.
+    twin.update(outcome="unknown", accepted=[], rejected=[])
+    raw = canonical(twin).encode()
+    (folder / "twin.json").write_bytes(raw)
+    other = replace(other, sha256=sha256_hex(raw), size=len(raw))
+    both = replace(both, sources=(s, other))
+    rights = MadeUpRights({x.id: x.sha256 for x in both.sources})
+    found = gather(folder, both, rights)
+    assert found.refused == {"twin": "nobody-said"}
+    assert found.groups == {"chosen": "chosen", "twin": "chosen"}
+    out = tmp_path / "out"
+    manifest, _ = export(folder, out, both, rights)
+    rights.withdraw("twin")
+    assert eligible(out, str(manifest["sha256"]), rights)
+
 
 def test_bytes_that_changed_after_they_were_cleared(made: Made, tmp_path: Path) -> None:
     folder = tmp_path / "in"
@@ -605,3 +620,163 @@ def test_an_open_reader_stops_when_its_manifest_is_replaced(made: Made, tmp_path
     withdraw(out, [shard["lists"][1]["source"]])
     with refused("DATASET_CHANGED"):
         next(rows)
+
+
+def test_unjudged_lineage_revocation_blocks_reader_and_checkpoint(made: Made, tmp_path: Path) -> None:
+    def linked(v: dict[str, Any]) -> None:
+        by = {s["id"]: s for s in v["sources"]}
+        by["chosen"]["assets"] = by["unknown"]["assets"] = ["shared-origin"]
+
+    intake = intake_of(made, linked)
+    rights = fresh(made[2])
+    directory = tmp_path / "out"
+    manifest, _ = export(made[0], directory, intake, rights)
+    shards: Any = manifest["shards"]
+    shard = next(s for s in shards if any(row["source"] == "chosen" for row in s["lists"]))
+    digest = str(manifest["sha256"])
+    assert eligible(directory, digest, rights) == []
+    rights.withdraw("unknown")
+    assert eligible(directory, digest, rights)
+    with refused("RIGHTS_WITHDRAWN"):
+        list(read_lists(directory, shard["split"], digest, rights))
+
+
+@pytest.mark.parametrize("lineage", ["project", "nearCopyGroup"])
+def test_known_lineage_links_distinct_worlds_before_scene_reads(made: Made, monkeypatch: pytest.MonkeyPatch, lineage: str) -> None:
+    def link(v: dict[str, Any]) -> None:
+        by = {s["id"]: s for s in v["sources"]}
+        by["chosen"][lineage] = by["evaluation-only"][lineage] = "shared-origin"
+
+    intake = intake_of(made, link)
+    groups = together(intake.sources)
+    assert groups["chosen"] == groups["evaluation-only"]
+    opened: list[str] = []
+    actual = expert_pairs._bytes
+
+    def observe(folder: Path, s: expert_pairs.Source) -> bytes:
+        opened.append(s.id)
+        return actual(folder, s)
+
+    monkeypatch.setattr(expert_pairs, "_bytes", observe)
+    result = gather(made[0], intake, fresh(made[2]))
+    assert result.refused["chosen"] == "related-to-held-out"
+    assert not set(opened) & {"chosen", "evaluation-only"}
+
+
+def test_published_labels_cannot_accept_and_reject_one_candidate(made: Made) -> None:
+    s = source(made, "chosen")
+    chosen = judged(read_edit(record(made, s.id), s), s)
+    row: Any = expert_pairs._row(chosen)
+    row["said"].append(list(reversed(row["said"][0])))
+    with refused("SAMPLE_REFUSED"):
+        expert_pairs._read_list(row)
+
+
+def test_synthetic_designer_disagreement_stays_in_two_lists_on_one_side(made: Made, tmp_path: Path) -> None:
+    base = record(made, "chosen")
+    chosen = make(tuple(map(read_op, base["accepted"][0]["ops"])), base["accepted"][0]["cues"])
+    other = next(row for row in base["shown"] if row["id"] == base["rejected"][0])
+    before = read_scene(base["before"])
+    alternate = make(tuple(map(read_op, other["ops"])), other["cues"])
+    after = replace(apply_ops(before, alternate.ops), revision=before.revision + 1)
+    rival = {
+        **base,
+        "source": "other-review",
+        "accepted": [{"ops": other["ops"], "cues": other["cues"]}],
+        "rejected": [chosen.id],
+        "after": after.to_json(),
+        "afterCues": {**base["timing"]["cues"], **other["cues"]},
+    }
+    incoming = tmp_path / "in"
+    incoming.mkdir()
+    original = replace(source(made, "chosen"), contributor="fixture-author-a")
+    raw = canonical(rival).encode()
+    opposed = replace(original, id="other-review", sha256=sha256_hex(raw), size=len(raw), after=after.digest(), contributor="fixture-author-b")
+    (incoming / "chosen.json").write_bytes((made[0] / "chosen.json").read_bytes())
+    (incoming / "other-review.json").write_bytes(raw)
+    intake = replace(made[1], sources=(original, opposed))
+    rights = MadeUpRights({s.id: s.sha256 for s in intake.sources})
+    out = tmp_path / "out"
+    manifest, receipt = export(incoming, out, intake, rights, negatives=False)
+    shards: Any = manifest["shards"]
+    assert len(shards) == 1
+    rows = list(read_lists(out, shards[0]["split"], str(manifest["sha256"]), rights))
+    assert {row.said for row in rows} == {((chosen.id, alternate.id),), ((alternate.id, chosen.id),)}
+    assert receipt["synthetic"] is True
+
+
+def test_a_real_intake_needs_project_even_with_contributor_lineage(made: Made) -> None:
+    def identify(v: dict[str, Any]) -> None:
+        v["synthetic"] = False
+        for row in v["sources"]:
+            row["contributor"] = "fixture-author"
+
+    with refused("INTAKE_REFUSED"):
+        intake_of(made, identify)
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_legacy_manifest_can_read_only_a_fully_bound_group(made: Made, tmp_path: Path, linked: bool) -> None:
+    def link(v: dict[str, Any]) -> None:
+        by = {s["id"]: s for s in v["sources"]}
+        by["chosen"]["project"] = by["unknown"]["project"] = "legacy-origin"
+
+    intake = intake_of(made, link) if linked else made[1]
+    out = tmp_path / "out"
+    rights = fresh(made[2])
+    manifest, _ = export(made[0], out, intake, rights)
+    legacy = {key: value for key, value in manifest.items() if key not in {"groupPermissions", "sha256"}}
+    digest = digest_of(legacy)
+    (out / "manifest.json").write_text(canonical({**legacy, "sha256": digest}))
+    shards: Any = manifest["shards"]
+    shard = next(s for s in shards if any(row["source"] == "chosen" for row in s["lists"]))
+    if linked:
+        assert eligible(out, digest, rights) == ["the set lacks complete group permissions"]
+        with refused("MANIFEST_REFUSED"):
+            list(read_lists(out, shard["split"], digest, rights))
+    else:
+        assert eligible(out, digest, rights) == []
+        assert list(read_lists(out, shard["split"], digest, rights))
+
+
+def test_eligibility_detects_manifest_replacement_during_permission_check(made: Made, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    manifest, _ = export(made[0], out, made[1], fresh(made[2]))
+
+    class Replaced(MadeUpRights):
+        def reference(self, source: str, sha256: str, purpose: str) -> str | None:
+            if not self.asked:
+                withdraw(out, ["chosen"])
+            return super().reference(source, sha256, purpose)
+
+    assert eligible(out, str(manifest["sha256"]), Replaced(dict(made[2].clear))) == ["the set changed while checking group permissions"]
+
+
+def test_generated_alternatives_do_not_rank_guessed_requirements(made: Made) -> None:
+    s = source(made, "chosen")
+    edit = read_edit(record(made, s.id), s)
+    objects = edit.before.objects
+    missing = tuple(Constraint("min-clearance", (obj.id, objects[(i + 1) % len(objects)].id), None) for i, obj in enumerate(objects))
+    assert expert_pairs._generated(edit, set(), "control")
+    assert expert_pairs._generated(replace(edit, task=replace(edit.task, constraints=missing)), set(), "control") == []
+
+
+def test_reader_refuses_a_connected_group_in_two_splits(made: Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(expert_pairs, "SHARD_LISTS", 1)
+
+    def lineage(v: dict[str, Any]) -> None:
+        for row in v["sources"]:
+            if row["id"] in {"chosen", "tie"}:
+                row["project"] = "shared-project"
+
+    directory = tmp_path / "out"
+    rights = fresh(made[2])
+    export(made[0], directory, intake_of(made, lineage), rights)
+    manifest = json.loads((directory / "manifest.json").read_text())
+    shard = next(s for s in manifest["shards"] if s["lists"][0]["source"] == "chosen")
+    shard["split"] = "validation" if shard["split"] == "train" else "train"
+    body = {key: value for key, value in manifest.items() if key != "sha256"}
+    manifest["sha256"] = digest_of(body)
+    (directory / "manifest.json").write_text(canonical(manifest))
+    with pytest.raises(Refusal, match="MANIFEST_REFUSED: a source group crosses expert splits"):
+        list(read_lists(directory, "train", manifest["sha256"], rights))
