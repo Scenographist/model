@@ -96,3 +96,32 @@ A permission names the run, purpose, recipe, data, code, machine, budget and the
 A process killed after naming the files leaves an unscoreable publication. Startup marks the interrupted record failed and removes a complete candidate only when its digest matches the pending publication. A corrupt file is preserved for diagnosis and stays unscoreable. Earlier valid paused epochs and unrelated output directories can be recovered independently. Neither a pause nor a stopped attempt can publish a scorer. Export and subsequent Product admission still require independent authorization.
 
 The CPU fixture injects faults at file writes and synchronization, races writers, and stops between naming and committing the checkpoint. Reproduce from `ml` with `uv run --locked pytest tests/ranker/test_lifecycle.py tests/ranker/test_checkpoint.py tests/ranker/test_report.py`. Keep the patched scorer reader or the existing admission disabled when rolling back the publication change. Discard or reconcile any pending publication before reverting the lifecycle while retaining diagnostics.
+
+## Session 09 expert-pair rehearsal
+
+```bash
+cd ml
+uv run --locked python -m scenographist_ml.ranker.expert_rehearsal
+```
+
+The command compiles the original synthetic expert edits in a temporary directory and opens only the training and
+validation partitions with the fixture's rights adapter. There is no input path argument. The same candidate lists go
+through `wishes/2`, the linear scorer, the compact scorer, and the relational scorer with and without its relations.
+Both relational passes use the same seed and parameter count. A mismatch between either feature builder's mask and
+the hard gate fails the rehearsal.
+
+Only explicit preferences count in the losses and in pairwise accuracy. Score ties earn half credit. NDCG@3 covers
+judged candidates, and the report counts unjudged first choices separately. A margin checks the whole feasible list
+and needs a judged winner to contribute a correctness label. The fixture has four training lists with nine decided
+pairs and two validation lists with three decided pairs. This is too little for a usable confidence threshold.
+There is no optimizer, holdout read, checkpoint or release receipt. The report binds the source and dataset digests,
+seed, batch cap, loss, gradient norms and unchanged model state after normalization. The linear and compact models
+derive their scale from the training split alone. The graph prototype uses its existing fixed transform.
+
+The existing [training runbook](training.md) is executable for the authored scene/cue corpus after approval. Its
+grant verifier currently accepts only the `authored-synthetic` rights basis and its trainer consumes the frozen
+scene/cue format. A reviewed live Rights adapter and trainer integration for Session 09's professional expert pairs,
+project and asset lineage checks, and signed dataset and run approvals are still required. The relational prototype
+also needs a reviewed trainable recipe and checkpoint contract and an independently scored comparison within the
+[frozen cost and quality gates](relational-model-card.md). Keep `planner.rank` on its deterministic scorer.
+The learned shadow worker requires a qualified checkpoint and its own separately reviewed authority and scoped grant.
