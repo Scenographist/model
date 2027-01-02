@@ -141,6 +141,15 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     if (!scope || scope.issueId !== issue.id || scope.baseSha !== issue.baseSha
       || scope.operation !== 'propose-patch' || scope.environment !== 'synthetic-worktree'
       || !Array.isArray(scope.paths) || ![...issue.paths, ...issue.tests].every((p) => safePath(p) && scope.paths.includes(p))) {
+      // The requester no longer has this projection, including the sources already gathered.
+      kept.length = 0;
+      shown.clear();
+      attempts.length = 0;
+      cost.contextBytes = 0;
+      leftOut = 0;
+      specialist = null;
+      plan = null;
+      accepted = null;
       throw new End('declined', 'needs-a-person');
     }
   };

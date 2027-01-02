@@ -190,4 +190,4 @@ still requires the existing role qualification, lease, tool and review checks.
 
 A repair workflow dispatch requires an authenticated `propose-patch` scope from the control plane. The scope binds the
 issue ID, base commit, synthetic worktree, and exact source and test paths. The workflow rechecks it before and after each
-port call. Topic suggestions and Product's measured role qualification retain their separate checks.
+port call and clears buffered projections when authority is withdrawn. Topic suggestions and Product's measured role qualification retain their separate checks.

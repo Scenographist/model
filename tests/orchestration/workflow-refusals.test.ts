@@ -152,3 +152,29 @@ test('withdrawing the current scope discards in-flight evidence before planning'
   assert.deepEqual([run.outcome, run.reason, run.steps.map(({ step }) => step), run.evidence, patch, receipt],
     ['declined', 'needs-a-person', ['route', 'retrieve'], [], null, null]);
 });
+
+test('withdrawal after evidence retrieval also withholds previously buffered citations', async () => {
+  const unexpected = () => assert.fail('an unscoped plan must not reach repair');
+  const issue: Issue = { id: 'framing', text: 'Correct the geometry calculation.', baseSha: 'a'.repeat(40),
+    paths: ['shared/lens/geometry.ts'], tests: ['shared/lens/bounds.test.ts'], component: 'geometry' };
+  const scope = { issueId: issue.id, baseSha: issue.baseSha, operation: 'propose-patch', environment: 'synthetic-worktree',
+    paths: [...issue.paths, ...issue.tests] } as const;
+  const span = { path: issue.paths[0], startLine: 3, endLine: 3, commit: issue.baseSha };
+  let granted = true;
+  const { run, patch, receipt } = await work({
+    clock: systemClock, stopped: () => false,
+    get routingScope() { return granted ? scope : undefined; },
+    authorize: () => ({ granted: true, writer: 'fixture', reason: 'fixture' }),
+    ask: async () => ({ value: { status: 'answered', productSha: issue.baseSha,
+      claims: [{ text: 'The result uses metres.', citations: [{ span, quote: 'return metres' }] }] } as never, spent: null }),
+    recall: () => ({ status: 'insufficient-evidence' }), research: () => [], vouched: unexpected,
+    plan: async ({ evidence }) => {
+      assert.equal(evidence.length, 1);
+      granted = false;
+      return { value: null, spent: null };
+    },
+    repair: unexpected, engineering: { submit: unexpected, issued: unexpected },
+  } as Ports, issue);
+  assert.deepEqual([run.outcome, run.reason, run.specialist, run.evidence, run.cost.contextBytes, patch, receipt],
+    ['declined', 'needs-a-person', null, [], 0, null]);
+});
