@@ -39,3 +39,35 @@ Look through a shared copy before sending it. Counts, dates, costs and common qu
 
 A receipt after a gap is shown as an attempt. Acceptance and cost per accepted
 task wait for a complete sequence of receipts, including earlier failures.
+
+## Specialist qualification
+
+The portfolio view uses the pinned [qualification plan](../../contracts/evaluation/specialist-qualification/plan.v1.json).
+It binds existing reference choices, workload manifests and Product gate definitions before any run. The report
+rechecks each recorded synthetic choice. It reports Wilson intervals on the public examples and paired differences
+only for the same examples scored by both arms. Computed and fixture timings retain their evidence class and device.
+
+From the Model checkout, with a private working directory outside Git and the pinned Product Git object available:
+
+```bash
+node bin/run.mjs src/models/portfolio-evidence.ts > "$work/observation.json"
+(
+  cd ml
+  uv run --locked python -m scenographist_ml.qualification.portfolio \
+    --observation "$work/observation.json" \
+    --cases ../contracts/experience/qualification/portfolio/cases.v1.json > "$work/roles.json"
+)
+node bin/run.mjs scripts/native-bench.ts run "$work/native.json"
+node bin/run.mjs src/reporting/portfolio-main.ts "$product" "$work/roles.json" "$work/report" "$work/native.json"
+```
+
+Omit the native receipt argument to display missing measurements. Open `index.html` locally or use `portfolio.json`
+for automation. The report only includes named workload summaries, selected public probe results, approved policy
+values and digests. Source and Product revisions must agree. Keep the underlying receipts private.
+
+The existing [comparative trials](../evaluation/trials/README.md) handle independently held tasks and the
+[pinned Product parity test](../../tests/ml/product-report.test.ts) checks blind-review and release semantics.
+This page makes no qualification decision. A real foundation or learned arm needs a reviewed admission,
+an independently held uncontaminated task set, matched budgets, and independent scoring. Physical hardware and
+professional blind reviews need their own evidence. The portfolio report excludes raw prompts, answers, reviewer
+identities and device names. Revert the reporting changes and discard the generated folder to roll back.
