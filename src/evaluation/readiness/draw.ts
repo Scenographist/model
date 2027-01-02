@@ -17,10 +17,19 @@ export function drawPilot(frame: Frame, s: Settings, prompts: ReadonlyMap<string
   const e: Problem[] = [...closed(frame, ['schema', 'candidates'], 'frame'), ...closed(s, ['id', 'evidenceClass', 'startSha', 'producer', 'quota', 'limits', 'rollback', 'seed'], 'settings')];
   if (!e.length && (frame.schema !== FRAME_SCHEMA || !Array.isArray(frame.candidates))) e.push(problem('schema', 'frame'));
   if (!e.length && (!isRecord(s.quota) || !isUint(s.seed, 0xffffffff))) e.push(problem('settings', 'settings'));
+  if (!e.length) frame.candidates.forEach((c, i) => e.push(...closed(c, ['task', 'origin', 'owner', 'reviewer', 'scorer'], `frame.candidates[${i}]`)));
   if (!e.length) e.push(...validateTasks(frame.candidates.map((c) => c.task)));
   if (e.length) throw new EvaluationRefused(e);
+  const checkedPrompts = new Map<string, string>();
+  let unchecked = 0;
+  for (const { task } of frame.candidates) {
+    const prompt = prompts.get(task.id);
+    if (prompt !== undefined && sha256(prompt) === task.promptDigest) checkedPrompts.set(task.id, prompt);
+    else if (s.evidenceClass === 'measured') unchecked++;
+  }
+  if (unchecked) throw new EvaluationRefused([problem('frame-prompts-not-checked', 'frame.candidates', `${unchecked} prompts are missing or differ from the frozen frame`)]);
   const order = (id: string): string => sha256(`${s.seed}:${id}`);
-  const left = new Map(distinctTasks(frame.candidates.map((c) => c.task), prompts.size ? findDuplicates(prompts) : []).flatMap((g, i) => g.map((id) => [id, i])));
+  const left = new Map(distinctTasks(frame.candidates.map((c) => c.task), findDuplicates(checkedPrompts)).flatMap((g, i) => g.map((id) => [id, i])));
   const sorted = [...frame.candidates].sort((a, b) => (order(a.task.id) < order(b.task.id) ? -1 : 1)), used = new Set<number>(), tasks: PilotTask[] = [];
   for (const family of TASK_FAMILIES) {
     const want = s.quota[family as TaskFamily] ?? 0;

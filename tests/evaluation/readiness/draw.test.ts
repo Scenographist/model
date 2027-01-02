@@ -44,6 +44,19 @@ test('a plan that was changed after the draw is found', () => {
   assert.deepEqual(codes(drawnFrom(plan, { ...frame, candidates: frame.candidates.slice(1) }, prompts)), ['another-frame']);
 });
 
+test('the measured draw checks even the prompts of candidates left out of the plan', () => {
+  const measured = { ...settings, evidenceClass: 'measured' as const };
+  const plan = drawPilot(frame, measured, prompts);
+  const chosen = new Set(ids(plan)), spare = frame.candidates.find((c) => !chosen.has(c.task.id))!;
+  for (const prompt of [undefined, 'different wording']) {
+    const texts = new Map(prompts);
+    if (prompt === undefined) texts.delete(spare.task.id);
+    else texts.set(spare.task.id, prompt);
+    assert.throws(() => drawPilot(frame, measured, texts), refusedWith('frame-prompts-not-checked'));
+    assert.deepEqual(codes(drawnFrom(plan, frame, texts)), ['frame-prompts-not-checked']);
+  }
+});
+
 test('the command prepares a rehearsal, never says go for it, and shows no prompt', () => {
   const above = mkdtempSync(join(tmpdir(), 'pilot-')), folder = join(above, 'a'), said: string[] = [];
   const run = (command: string, where = folder): number => { said.length = 0; return pilot(command, where, (l) => { said.push(l); }); };
@@ -57,7 +70,7 @@ test('the command prepares a rehearsal, never says go for it, and shows no promp
     assert.equal(run('assess'), 1);
     assert.ok(said.slice(0, 7).every((l) => l.startsWith('synthetic')) && !said.join().includes('Invented rehearsal question'));
 
-    // With every approval, and tasks that call themselves real, the only thing left to stop it is a swapped task.
+    // Locally edited approvals and task labels are insufficient, even when the draw agrees with the frame.
     const real = join(above, 'b'), json = <T>(name: string): T => JSON.parse(readFileSync(join(real, name), 'utf8')) as T, write = (name: string, v: unknown): void => { writeFileSync(join(real, name), JSON.stringify(v)); };
     cpSync(folder, real, { recursive: true });
     rmSync(join(real, 'plan.json'));
@@ -66,8 +79,8 @@ test('the command prepares a rehearsal, never says go for it, and shows no promp
     assert.equal(run('draw', real), 0);
     const plan = json<PilotPlan>('plan.json'), planDigest = pilotDigest(plan);
     write('approvals.json', { owner: { by: 'product-owner', planDigest }, custody: { by: 'custodian', planDigest }, model: 'a'.repeat(64), runtime: 'b'.repeat(64), spend: { amount: 0, currency: 'USD' } });
-    assert.equal(run('check', real), 0, said.join('\n'));
-    assert.match(said.at(-1)!, /^GO\./);
+    assert.equal(run('check', real), 1, said.join('\n'));
+    assert.match(said.at(-1)!, /^NO GO\./);
     const drawn = new Set(ids(plan)), spare = json<Frame>('frame.json').candidates.find((c) => c.task.family === plan.tasks[0]!.task.family && !drawn.has(c.task.id))!;
     write('plan.json', { ...plan, tasks: plan.tasks.map((t, i) => (i ? t : spare)) });
     assert.equal(run('check', real), 1);

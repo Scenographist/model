@@ -62,7 +62,7 @@ test('no empty, partial, stale, contaminated, failing or made-up ledger opens st
   // Only data labelled as measured can meet a gate. These results are invented for the test.
   const made = rehearsalPlan(), real: PilotPlan = { ...made, evidenceClass: 'measured', tasks: made.tasks.map((t) => ({ ...t, origin: 'real' })) }, prompts = rehearsalPrompts(real), eligible = Object.fromEntries(PHASES.map((p) => [p, 'eligible' as const]));
   const judge = (plan: PilotPlan, ledger: Ledger | null, commit = plan.startSha) => {
-    const r = assessReadiness({ commit, attestations: [], retrievalMinimum: null, pilot: { plan, ledger, prompts }, rollbackOwner: 'owner' });
+    const r = assessReadiness({ commit, attestations: [], retrievalMinimum: null, pilot: { plan, ledger, prompts }, rollbackOwner: 'owner' }, { verify: (request) => request.kind === 'results' });
     // Give away L0 and L1, so that only the ledger can hold the stage back.
     const gates = r.gates.map((g) => (['L0', 'L1'].includes(g.level) ? { ...g, state: 'met' as const } : g)), open = gates.filter((g) => g.level === 'L2').every((g) => g.state === 'met');
     const given = { ...r, gates, levels: r.levels.map((l) => ({ ...l, state: ['L0', 'L1'].includes(l.level) || (l.level === 'L2' && open) ? 'ready-for-review' as const : 'not-ready' as const })) };
