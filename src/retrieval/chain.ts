@@ -7,7 +7,7 @@
 // read is left out without a word, and no path goes through it.
 import { requireThat } from "../research/ports.ts";
 import { tokens } from "./code-index.ts";
-import type { NativeAnswer, NativeRetrieval, Reading } from "./native.ts";
+import { JUDGED, type NativeAnswer, type NativeRetrieval, type Reading } from "./native.ts";
 
 /** One relation as its source states it: `uses`, `references`, `call`, or the type of an edge in a scene. */
 export interface Link { readonly from: string; readonly kind: string; readonly to: string }
@@ -43,7 +43,7 @@ export interface ChainHit extends Reading {
   readonly why: { readonly by: "words" } | { readonly by: "part"; readonly part: number } | { readonly by: "link"; readonly path: readonly Link[] };
 }
 export interface ChainAnswer {
-  /** `sufficient` only if the search says so of the whole question, or of every part of it. A link is never a reason to answer. */
+  /** The returned citations contain the hits judged sufficient for the question or for every recognized part. */
   readonly support: "sufficient" | "weak"; readonly barred: NativeAnswer["barred"];
   readonly parts: readonly string[]; readonly hits: readonly ChainHit[]; /** A limit left something out. */ readonly cut: boolean;
 }
@@ -83,14 +83,24 @@ export async function chain(search: Pick<NativeRetrieval, "search" | "read" | "s
   let from = order().slice(0, limits.seeds).map(([id]) => id);
   const followed = new Set(from);
   // A text that this caller may not read counts for nothing: it leaves no gap, moves no weight and carries no path.
-  const near = (id: string): { link: Link; to: string }[] => links.of(id).map((link) => ({ link, to: link.from === id ? link.to : link.from })).filter(({ to }) => search.read(to) !== null);
+  function* near(id: string): Iterable<{ link: Link; to: string }> {
+    for (const link of links.of(id)) {
+      const to = link.from === id ? link.to : link.from;
+      if (search.read(to) !== null) yield { link, to };
+    }
+  }
+  const overDegree = (id: string): boolean => {
+    let count = 0;
+    for (const _ of near(id)) if (++count > limits.degree) return true;
+    return false;
+  };
   for (let hop = 0; hop < limits.hops && from.length; hop++) {
     await search.still();
     const gains = new Map<string, { score: number; link: Link; at: string }>();
     for (const id of from) {
-      const own = found.get(id)!, out = near(id);
+      const own = found.get(id)!, out = [...near(id)];
       for (const { link, to } of out) {
-        if (near(to).length > limits.degree) continue;
+        if (overDegree(to)) continue;
         const gain = LINK * own.score / Math.sqrt(1 + out.length), had = gains.get(to);
         gains.set(to, had ? { ...had, score: had.score + gain } : { score: gain, link, at: id });
       }
@@ -102,6 +112,11 @@ export async function chain(search: Pick<NativeRetrieval, "search" | "read" | "s
   // Everything is asked for once more when it leaves.
   await search.still();
   const hits = order().slice(0, limit).map(([id, { named, why }], i): ChainHit => ({ ...(search.read(id) ?? requireThat(false, "access-withdrawn") as never), rank: i + 1, named, why }));
-  const enough = hits.length > 0 && (whole.support === "sufficient" || (all.length > 1 && !cut && asked.every((a) => a.support === "sufficient")));
-  return { support: whole.barred === null && asked.every((a) => a.barred === null) && enough ? "sufficient" : "weak", barred: whole.barred ?? asked.find((a) => a.barred)?.barred ?? null, parts, hits, cut };
+  const delivered = new Set(hits.map((hit) => hit.id));
+  const keepsSupport = (answer: NativeAnswer): boolean =>
+    answer.support === "sufficient" && answer.hits.length > 0 && answer.hits.slice(0, JUDGED).every((hit) => delivered.has(hit.id));
+  // Ranking the parts together can push the hits a verdict depended on out of the reply.
+  const enough = all.length === 0 ? keepsSupport(whole) : !cut && asked.every(keepsSupport);
+  const barred = whole.barred ?? asked.find((a) => a.barred)?.barred ?? null;
+  return { support: barred === null && enough ? "sufficient" : "weak", barred, parts, hits, cut };
 }

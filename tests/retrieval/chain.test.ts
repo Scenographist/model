@@ -134,3 +134,42 @@ test("an index of a hub keeps every incident link and ignores self-links", () =>
   assert.deepEqual(built.of("leaf-3"), [edges[3]]);
   assert.deepEqual(built.of("hub"), linksFrom(edges, SHA).of("hub"));
 });
+
+test("every recognized part must retain the evidence the search judged", async () => {
+  const q = "What fixes the beam angle? How does the dimmer clamp the level?";
+  const [angle, dimmer] = partsOf(q) as [string, string];
+  const scores = { [q]: { geometry: 4 }, [angle]: { geometry: 4 }, [dimmer]: { lighting: 4 } };
+  const graph = links(["geometry", "uses", "lighting"]);
+  const both = await chain(world(scores).search, graph, q, { limit: 2 });
+  assert.equal(both.support, "sufficient");
+  assert.deepEqual(ids(both), ["geometry", "lighting"]);
+  const clipped = await chain(world(scores).search, graph, q, { limit: 1 });
+  assert.equal(clipped.support, "weak");
+  assert.deepEqual(ids(clipped), ["geometry"]);
+
+  // A related source found by a link does not replace a missing part's direct evidence.
+  const missing = await chain(world({ ...scores, [dimmer]: {} }).search, graph, q);
+  assert.deepEqual(ids(missing), ["geometry", "lighting"]);
+  assert.equal(missing.support, "weak");
+  assert.equal((await chain(world(scores, { weak: [dimmer] }).search, graph, q)).support, "weak");
+});
+
+test("reranked or truncated citations cannot substitute for the whole question's judged hits", async () => {
+  const q = "What sets the cue clock?";
+  const w = world({ [q]: { cue: 4, clock: 3, hardware: 2 } });
+  const result = await chain(w.search, links(), q, { limit: 2 });
+  assert.deepEqual(ids(result), ["cue", "clock"]);
+  assert.equal(result.support, "weak");
+  assert.equal((await chain(w.search, links(), q, { limit: 3 })).support, "sufficient");
+});
+
+test("hub rejection stops after enough authorized incident links", async () => {
+  const q = "How is a cue delayed?", w = world({ [q]: { cue: 4 } }, { hidden: ["hidden"] });
+  const leaves = Array.from({ length: 1_000 }, (_, i): [string, string, string] => ["hub", "uses", `leaf-${i}`]);
+  const read: string[] = [];
+  const answer = await chain({ ...w.search, read: (id) => { read.push(id); return w.search.read(id); } },
+    links(["cue", "uses", "hub"], ["hidden", "uses", "hub"], ...leaves), q, { degree: 2 });
+  assert.deepEqual(ids(answer), ["cue"]);
+  // Only three visible neighbors are needed to prove that the configured limit of two is exceeded.
+  assert.deepEqual(read, ["hub", "cue", "hidden", "leaf-0", "leaf-1", "cue"]);
+});

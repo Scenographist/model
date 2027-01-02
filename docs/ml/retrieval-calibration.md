@@ -76,7 +76,8 @@ It is worth keeping for one thing only: a hit that was found by a link says by w
 
 - **Rights** are asked for before a text counts, at every hop, and once more when it leaves. A hidden text is as if it did not exist: no path goes through it, and it moves no weight or count. A test compares both answers whole.
 - **Links of another commit** are refused before anything is asked.
-- **A link is never a reason to answer.** `sufficient` needs the word of the search about the whole question, or about every part of it.
+- **Support follows the delivered citations.** A question with recognized parts requires a sufficient search for each part and returns the judged citations for every part. A single-part question requires the judged citations of the whole search. Structural links can add context. They carry no answerability verdict.
+- Hub checks stop once the number of authorized neighbors exceeds the configured degree limit.
 - What a limit left out is said (`cut`).
 
 Links of a scene were tested with made-up relations only.
