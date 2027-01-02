@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { sha256 } from '../../src/core/digest.ts';
 import { HEADERS, MAX_LIFETIME_MS, readRequest, readResponse, signatureMatches } from '../../src/service/contract.ts';
+import { Replay, type Nonce } from '../../src/service/replay/replay.ts';
 import { ModelService, PATHS, SKEW_MS } from '../../src/service/service.ts';
 import { ANSWER, cases, code, fresh, KEY, request, setup } from './support.ts';
 
@@ -57,6 +58,58 @@ test('asking again returns the same answer without another run, and another requ
   assert.equal(code(await s.send(request([{ path: '/budget/maxOutputTokens', value: 500 }]))), 'REQUEST_ID_REUSED');
   assert.equal(code(await s.send(request([{ path: '/requestId', value: randomUUID() }]))), 'REQUEST_ID_REUSED');
   assert.equal(code(await s.send(request([{ path: '/cancellationId', value: JSON.parse(body).requestId as string }]))), 'CONTRACT_VIOLATION');
+});
+
+test('a completed retry checks runtime authority after remembering its new nonce', async (t) => {
+  let epoch = 1, revokeOnSpend = false;
+  const s = await setup(() => answered, { epoch: () => epoch, replay: async (clock) => {
+    const replay = Replay.memory(clock);
+    const spend = replay.spend.bind(replay);
+    t.mock.method(replay, 'spend', async (nonce: Nonce): Promise<void> => {
+      await spend(nonce);
+      if (revokeOnSpend) epoch = 2;
+    });
+    return replay;
+  } });
+  const body = request();
+  const completed = await s.ask(body);
+  assert.equal(completed.status, 'completed');
+  assert.deepEqual(await s.ask(body), completed);
+
+  revokeOnSpend = true;
+  const h = s.headers(body), denied = await s.send(body, PATHS.request, h);
+  const envelope = { keyId: 'k1', timestampMs: h[HEADERS.timestampMs]!, nonce: h[HEADERS.nonce]!, signature: denied.headers[HEADERS.signature]! };
+  assert.equal(signatureMatches(KEY, 'response', PATHS.request, envelope, denied.body), true);
+  assert.equal(denied.body, JSON.stringify({ error: { code: 'ADMISSION_STALE' } }));
+  assert.equal(s.prompts.length, 1);
+  assert.equal(code(await s.send(body, PATHS.request, h)), 'REPLAYED');
+});
+
+test('a cancellation after completion withholds the cached proposal', async () => {
+  const s = await setup(() => answered), body = request();
+  const q = readRequest(body);
+  assert.equal((await s.ask(body)).status, 'completed');
+  const cancel = (accountId: string): string => JSON.stringify({ contract: q.contract, kind: 'cancellation', cancellationId: q.cancellationId, accountId });
+  assert.equal((await s.send(cancel('different-account'), PATHS.cancel)).status, 200);
+  assert.equal((await s.ask(body)).status, 'completed');
+  assert.equal((await s.send(cancel(q.caller.accountId), PATHS.cancel)).status, 200);
+  assert.equal((await s.send(body)).body, JSON.stringify({ error: { code: 'CANCELLED' } }));
+  assert.equal(s.prompts.length, 1);
+});
+
+test('a proposal is withheld when its lifetime ends during settlement', async (t) => {
+  const body = request(), expiry = readRequest(body).expiresAtMs;
+  const s = await setup(() => answered, { replay: async (clock) => {
+    const replay = Replay.memory(clock);
+    const settle = replay.settle.bind(replay);
+    t.mock.method(replay, 'settle', async (...args: Parameters<Replay['settle']>): Promise<void> => {
+      await settle(...args);
+      clock.advance(expiry - clock.now());
+    });
+    return replay;
+  } });
+  assert.equal((await s.send(body)).body, JSON.stringify({ error: { code: 'EXPIRED' } }));
+  assert.equal(s.prompts.length, 1);
 });
 
 test('two accounts can use the same ids without reaching each other', async () => {
