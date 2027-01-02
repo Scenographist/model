@@ -75,8 +75,38 @@ test("the native search over a synthetic corpus", needsNative, async (t) => {
     asked.length = 0;
     assert.deepEqual(await index.search("retryDelay"), first);
     assert.ok(first.hits.length > 0);
-    assert.deepEqual(asked, first.hits.map((h) => subjectOf(chunks.find((c) => c.id === h.id)!)));
+    const corpus = chunks.map(subjectOf);
+    assert.deepEqual(asked, [...corpus, ...corpus]);
   });
+  await t.test("same-epoch withdrawal of a non-hit ends the entire ranking scope", async () => {
+    const admission = new FakeAdmission(chunks);
+    let withheld: string | null = null;
+    const scoped = rights(admission, { policy: { decide: ({ subject }) => ({ allow: subject !== withheld, reason: "fixture" }) } });
+    const index = await NativeRetrieval.open(native, chunks, scoped);
+    const first = await index.search("retryDelay", { limit: 1 });
+    const other = chunks.find((c) => c.id !== first.hits[0]!.id)!;
+    const pending = index.search("retryDelay", { limit: 1 });
+    withheld = subjectOf(other);
+    await assert.rejects(pending, code("access-withdrawn"));
+    assert.throws(() => index.documents, code("access-withdrawn"));
+    assert.equal(index.read(first.hits[0]!.id), null);
+    await index.close();
+    await assert.rejects(index.search("retryDelay"), code("access-withdrawn"));
+
+    const reopened = await NativeRetrieval.open(native, chunks, scoped);
+    const fresh = await NativeRetrieval.open(native, chunks.filter((c) => c !== other), scoped);
+    assert.deepEqual(await reopened.search("retryDelay"), await fresh.search("retryDelay"));
+  });
+
+  await t.test("explicit close relinquishes an otherwise current scope", async () => {
+    const index = await NativeRetrieval.open(native, chunks, rights(new FakeAdmission(chunks)));
+    assert.ok(index.read(chunks[0]!.id));
+    const closed = index.close();
+    assert.equal(index.read(chunks[0]!.id), null);
+    assert.throws(() => index.documents, code("access-withdrawn"));
+    await closed;
+  });
+
   await t.test("a near vector is a place to read and no evidence", async () => {
     const unit = (i: number) => Float32Array.from({ length: 8 }, (_, j) => (i === j ? 1 : 0)), of = new Map(chunks.slice(0, 8).map((c, i) => [c.id, unit(i)]));
     const index = await NativeRetrieval.open(native, chunks, rights(new FakeAdmission(chunks)), { encoder: "e", dimension: 8, of });

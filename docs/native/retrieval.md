@@ -261,3 +261,9 @@ cd native && cargo test --release -p sceno-retrieval -- --ignored --nocapture ex
 ## Roll back
 
 Revert the commit. Nothing imports `src/retrieval/native.ts` and nothing is stored.
+
+### Scope expiry and ranking statistics
+
+The scope revalidates every admitted document before ranking and before releasing scores, support, or result counts. A document can influence those outputs even when its citation falls outside the result limit. A denial, epoch change, or stale revision closes the scope. Reopen it with the current permissions to search again.
+
+Closing releases the caller-side corpus copy and conflict lists immediately and closes the worker scope. The adapter keeps the encoder identifier and dimension instead of retaining the supplied vector map. Subject identifiers remain available to recognize repeated invalidation events. Previously delivered citations and memory already released to the allocator are outside this cleanup.

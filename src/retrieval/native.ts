@@ -41,20 +41,26 @@ const bytesOf = (rows: readonly Float32Array[], dimension: number): Uint8Array =
 };
 
 export class NativeRetrieval {
-  readonly documents: number;
   readonly #process: NativeIndexProcess; readonly #rights: Rights; readonly #claim: Readonly<Record<string, unknown>>; readonly #epoch: number;
-  readonly #chunks: ReadonlyMap<string, Held>; readonly #differing: ReadonlyMap<string, readonly string[]>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
-  #withdrawn = false;
-  private constructor(process: NativeIndexProcess, rights: Rights, claim: Readonly<Record<string, unknown>>, epoch: number, chunks: ReadonlyMap<string, Held>, vectors: Vectors | null) {
-    this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks; this.#differing = differing([...chunks.values()].map((h) => h.chunk)); this.#vectors = vectors; this.documents = chunks.size;
+  readonly #chunks: Map<string, Held>; readonly #subjects: ReadonlySet<string>; readonly #differing: Map<string, readonly string[]>; readonly #vectors: Pick<Vectors, "encoder" | "dimension"> | null;
+  #closing: Promise<void> | null = null;
+  private constructor(process: NativeIndexProcess, rights: Rights, claim: Readonly<Record<string, unknown>>, epoch: number, chunks: Map<string, Held>, vectors: Vectors | null) {
+    this.#process = process; this.#rights = rights; this.#claim = claim; this.#epoch = epoch; this.#chunks = chunks;
+    this.#subjects = new Set([...chunks.values()].map(({ subject }) => subject));
+    this.#differing = differing([...chunks.values()].map((h) => h.chunk));
+    this.#vectors = vectors && { encoder: vectors.encoder, dimension: vectors.dimension };
   }
 
   static async open(process: NativeIndexProcess, chunks: readonly Chunk[], rights: Rights, vectors: Vectors | null = null): Promise<NativeRetrieval> {
     const epoch = rights.admission.epoch(), { project, principal, commit } = rights;
     requireThat(Number.isSafeInteger(epoch) && epoch >= 0 && /^[0-9a-f]{40}$/.test(commit), "rights-unknown");
     requireThat(chunks.every((c) => c.kind === "symbol" && intact(c)), "corpus-altered");
-    const held = chunks.map((c): Held => { const chunk = deepFreeze(structuredClone(c)); return { chunk, subject: subjectOf(chunk) }; });
-    const mine = new Map(held.filter((h) => mayUse(h, rights, epoch)).map((h) => [h.chunk.id, h]));
+    requireThat(!rights.head || rights.head() === commit, "stale-commit");
+    const mine = new Map<string, Held>();
+    for (const chunk of chunks) {
+      const subject = subjectOf(chunk);
+      if (mayUse({ chunk, subject }, rights, epoch)) mine.set(chunk.id, { chunk: deepFreeze(structuredClone(chunk)), subject });
+    }
     const documents = [...mine.values()].map(({ chunk: c }) => ({ id: c.id, path: c.locator.source, name: c.keys[0], kind: c.context?.kind ?? "", note: c.context?.note ?? "", header: c.context?.header ?? "", text: c.text }));
     // A vector is derived from its text, so it needs the same right.
     const own = vectors ? [...vectors.of].filter(([id]) => mine.has(id)) : [];
@@ -63,65 +69,90 @@ export class NativeRetrieval {
     const announced = vectors && { encoder: vectors.encoder, dimension: vectors.dimension, documents: own.map(([id]) => id), sha256: digest(raw!) };
     await process.ask({ op: "open", claim, glossary: { ideas: IDEAS, everyday: EVERYDAY_WORDS }, documents, vectors: announced }, raw);
     const made = new NativeRetrieval(process, rights, claim, epoch, mine, vectors);
-    await made.#still();
+    made.#checkScope();
     return made;
   }
 
   /** Whose rights and whose texts these are. */
   get of(): { readonly project: string; readonly principal: string; readonly commit: string } { const { project, principal, commit } = this.#rights; return { project, principal, commit }; }
 
-  /** One text by its ID, or null. A text that this caller may not read and one that doesn't exist look the same. */
+  get documents(): number { this.#checkScope(); return this.#chunks.size; }
+
+  /** One text by its ID, or null if unavailable in the current scope. */
   read(id: string): Reading | null {
-    const own = this.#withdrawn ? undefined : this.#chunks.get(id);
-    return own && mayUse(own, this.#rights, this.#epoch) ? { id, text: own.chunk.text, locator: own.chunk.locator, version: own.chunk.version } : null;
-  }
-  /** Refuses if anything that was found so far may no longer leave. */
-  still(): Promise<void> { return this.#still(); }
-
-  /** What was found under rights that no longer hold is thrown away, and so is the scope. */
-  async #still(): Promise<void> {
-    requireThat(!this.#withdrawn, "access-withdrawn");
-    requireThat(!this.#rights.head || this.#rights.head() === this.#rights.commit, "stale-commit");
-    if (this.#rights.admission.epoch() === this.#epoch) return;
-    await this.close();
-    requireThat(false, "access-withdrawn");
+    if (this.#closing) return null;
+    const { head, commit, admission } = this.#rights;
+    const own = this.#chunks.get(id);
+    if ((head && head() !== commit) || admission.epoch() !== this.#epoch || (own && !mayUse(own, this.#rights, this.#epoch))) {
+      void this.close();
+      return null;
+    }
+    return own ? { id, text: own.chunk.text, locator: own.chunk.locator, version: own.chunk.version } : null;
   }
 
-  /**
-   * Give this to `PolicyEngine.onInvalidate`, for a withdrawal that raises no epoch. A withdrawn text would still
-   * weigh in the rank and the numbers of every other question, so the whole scope ends. Open it again without the text.
-   */
+  /** Revalidate the ranking scope before a structural retrieval hop. */
+  async still(): Promise<void> { this.#checkScope(); }
+
+  #checkIdentity(): void {
+    requireThat(!this.#closing, "access-withdrawn");
+    if (this.#rights.head && this.#rights.head() !== this.#rights.commit) {
+      void this.close();
+      requireThat(false, "stale-commit");
+    }
+    if (this.#rights.admission.epoch() !== this.#epoch) {
+      void this.close();
+      requireThat(false, "access-withdrawn");
+    }
+  }
+
+  #checkScope(): void {
+    this.#checkIdentity();
+    // An unreturned document can still affect ranks, scores and corpus statistics.
+    for (const own of this.#chunks.values()) if (!mayUse(own, this.#rights, this.#epoch)) {
+      void this.close();
+      requireThat(false, "access-withdrawn");
+    }
+    this.#checkIdentity();
+  }
+
+  /** Drop a ranking scope on an invalidation, including changes within the same epoch. */
   invalidate(event: Invalidation): boolean {
     const { project } = this.#rights;
-    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && ![...this.#chunks.values()].some((c) => c.subject === event.digest)))) return false;
-    this.#withdrawn = true;
+    if (event.kind !== "all" && (event.project !== project || (event.kind === "asset" && !this.#subjects.has(event.digest)))) return false;
     void this.close();
     return true;
   }
 
   /** `vector` is the question under the same encoder. Without it only words and names count. */
   async search(text: string, { limit = JUDGED, vector, least, plain = false }: { limit?: number; vector?: { encoder: string; values: Float32Array }; least?: number; /** Rank as `code-index.ts` does, to compare both. */ plain?: boolean } = {}): Promise<NativeAnswer> {
-    await this.#still();
+    this.#checkScope();
     requireThat(least === undefined || (Number.isFinite(least) && Math.abs(least) <= 1), "invalid-limit");
     requireThat(Number.isSafeInteger(limit) && limit >= 1 && limit <= 200, "invalid-limit");
     requireThat(!vector || (this.#vectors !== null && vector.encoder === this.#vectors.encoder), "vector-of-another-encoder");
     const raw = vector && bytesOf([vector.values], vector.values.length);
     const reply = await this.#process.ask(
       { op: "search", claim: this.#claim, text, limit, judged: Math.min(JUDGED, limit), vector: vector ? { encoder: vector.encoder, dimension: vector.values.length, sha256: digest(raw!) } : null, least: least ?? null, plain },
-      raw).catch((error: unknown) => { requireThat(!this.#withdrawn, "access-withdrawn"); throw error; }) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
-    await this.#still();
+      raw).catch((error: unknown) => { this.#checkIdentity(); throw error; }) as { hits: { id: string; named: boolean; lexical: number | null; cosine: number | null }[]; named: number; unknownNames: number; evidence: Evidence };
+    this.#checkScope();
     const { evidence, named, unknownNames } = reply;
     const hits = reply.hits.map((h, i): NativeHit => {
       const own = this.#chunks.get(h.id);
-      // The process may only name what it was given, and the right is asked for again.
-      if (!own || !mayUse(own, this.#rights, this.#epoch)) return requireThat(false, "access-withdrawn") as never;
+      // The process may only name documents from the revalidated scope.
+      requireThat(own, "access-withdrawn");
       const c = own.chunk;
-      return { rank: i + 1, id: c.id, text: c.text, locator: c.locator, version: c.version, named: h.named, differs: (this.#differing.get(c.id) ?? []).filter((id) => mayUse(this.#chunks.get(id) as Held, this.#rights, this.#epoch)), lexical: h.lexical, cosine: h.cosine };
+      return { rank: i + 1, id: c.id, text: c.text, locator: c.locator, version: c.version, named: h.named, differs: [...(this.#differing.get(c.id) ?? [])], lexical: h.lexical, cosine: h.cosine };
     });
     const barred = unanswerable(text);
     return { support: barred === null && hits.length && enough({ evidence, named, unknownNames }) ? "sufficient" : "weak", barred, hits, evidence, named, unknownNames };
   }
-  async close(): Promise<void> { await this.#process.ask({ op: "close", scope: this.#claim["scope"] }).catch(() => {}); }
+  close(): Promise<void> {
+    if (!this.#closing) {
+      this.#chunks.clear();
+      this.#differing.clear();
+      this.#closing = this.#process.ask({ op: "close", scope: this.#claim["scope"] }).then(() => {}, () => {});
+    }
+    return this.#closing;
+  }
 }
 
 /** A frozen copy with the digest that its rights are about. Nothing can change it, so one digest is enough. */
@@ -139,7 +170,7 @@ function mayUse({ chunk: c, subject }: Held, { principal, project, commit, polic
  * from one of them has to say that the other exists. Which one is right is not
  * decided here. Only plain numbers and strings are compared.
  */
-function differing(chunks: Iterable<Chunk>): ReadonlyMap<string, readonly string[]> {
+function differing(chunks: Iterable<Chunk>): Map<string, readonly string[]> {
   const by = new Map<string, { id: string; value: string }[]>();
   for (const c of chunks) {
     const name = c.keys[0] as string;
