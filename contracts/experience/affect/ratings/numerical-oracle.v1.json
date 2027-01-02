@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "ordinal": {
+    "valueCounts": [[1, 10], [3, 10], [5, 10]],
+    "independentParticipants": 30,
+    "median": "3",
+    "iqr": ["1", "5"]
+  },
+  "paired": {
+    "gains": 20,
+    "ties": 10,
+    "losses": 10,
+    "missing": 10,
+    "independentPairs": 40,
+    "dominance": "1/4",
+    "extremeMissingBounds": ["0", "2/5"]
+  },
+  "balancedClusters": {
+    "sceneFamilySigns": [-1, -1, 1, 1],
+    "subjectsPerSceneFamily": 6,
+    "allPossibleWins": [16, 64, 96, 64, 16],
+    "interval": ["-1", "1"],
+    "naiveCannotReachEndpointsWith95PercentCoverage": true
+  }
+}

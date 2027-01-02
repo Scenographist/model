@@ -1,0 +1,1816 @@
+[
+  {
+    "schema": "scenographist-model.affect-journey/v1",
+    "id": "cloud-archive",
+    "revision": {
+      "projectId": "project-1",
+      "sceneId": "scene-1",
+      "revision": 3,
+      "takeId": "cloud-take-3",
+      "takeSha256": "4d32f21a5184fb06bd374aa76f3c0eefe8a57018b6d89436974d1be55eb2c221",
+      "graphSha256": "ff101b6ff14e18636981a17a4d211400046f83d8132eef5cb37c1bb54383c8a5",
+      "dimensionsSha256": "845c6e284dd751dae44fa6fe44c095cf9afaf6c09311af87c28de4cfe62a76c0",
+      "policySha256": "7292b8f22426d752000b6afbbfef12b314a5ce75acfd65b0feba84e5319a4892"
+    },
+    "score": {
+      "ref": "project-1/scene-1#score:playback-score",
+      "timelineSha256": "fade40b4df76bb420f90aed16deac38cfe90ca6eb9214f5f2bda79df57aad300",
+      "clockId": "wall",
+      "end": 12700800000
+    },
+    "essentialIds": [
+      "entry",
+      "reveal",
+      "reflection",
+      "exit"
+    ],
+    "scenarios": [
+      {
+        "id": "main",
+        "variantId": "visitor-mode",
+        "value": "main",
+        "unit": null,
+        "modality": "render"
+      },
+      {
+        "id": "quiet",
+        "variantId": "visitor-mode",
+        "value": "quiet",
+        "unit": null,
+        "modality": "desktop"
+      },
+      {
+        "id": "step-free",
+        "variantId": "visitor-mode",
+        "value": "step-free",
+        "unit": null,
+        "modality": "physical"
+      },
+      {
+        "id": "crowded",
+        "variantId": "crowding",
+        "value": "12",
+        "unit": "count",
+        "modality": "physical"
+      }
+    ],
+    "paths": [
+      {
+        "id": "main",
+        "routeRef": "project-1/scene-1#route:main",
+        "accessAlternatives": [],
+        "scenarioIds": [
+          "main",
+          "quiet",
+          "step-free",
+          "crowded"
+        ],
+        "branch": null,
+        "beats": [
+          {
+            "id": "entry",
+            "phase": "entry",
+            "essentialId": "entry",
+            "stopRef": "project-1/scene-1#stop:main-stop0",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 0,
+              "end": 1411200000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop0/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop0/scene-floor/x",
+              "project-1/scene-1#stop:main-stop0/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop0/scene-world/x",
+              "project-1/scene-1#stop:main-stop0/scene-world/y",
+              "project-1/scene-1#stop:main-stop0/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "anticipation",
+            "phase": "anticipation",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop1",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 1411200000,
+              "end": 2822400000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop1/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop1/scene-floor/x",
+              "project-1/scene-1#stop:main-stop1/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop1/scene-world/x",
+              "project-1/scene-1#stop:main-stop1/scene-world/y",
+              "project-1/scene-1#stop:main-stop1/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "threshold",
+            "phase": "threshold",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop2",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 2822400000,
+              "end": 4233600000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop2/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop2/scene-floor/x",
+              "project-1/scene-1#stop:main-stop2/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop2/scene-world/x",
+              "project-1/scene-1#stop:main-stop2/scene-world/y",
+              "project-1/scene-1#stop:main-stop2/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reveal",
+            "phase": "reveal",
+            "essentialId": "reveal",
+            "stopRef": "project-1/scene-1#stop:main-stop3",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 4233600000,
+              "end": 6350400000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop3/axis-main/s",
+            "routeSpanClaims": [
+              "project-1/scene-1#stop:main-stop2/axis-main/s",
+              "project-1/scene-1#stop:main-stop4/axis-main/s"
+            ],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop3/scene-floor/x",
+              "project-1/scene-1#stop:main-stop3/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop3/scene-world/x",
+              "project-1/scene-1#stop:main-stop3/scene-world/y",
+              "project-1/scene-1#stop:main-stop3/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [
+              {
+                "ref": "project-1/scene-1#cue:wash-up",
+                "channel": "light",
+                "trackRef": "project-1/scene-1#track:wash",
+                "window": {
+                  "start": 4233600000,
+                  "end": 4939200000
+                },
+                "essential": true
+              },
+              {
+                "ref": "project-1/scene-1#cue:bed-start",
+                "channel": "audio",
+                "trackRef": "project-1/scene-1#track:sound",
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:screen-start",
+                "channel": "video",
+                "trackRef": "project-1/scene-1#track:picture",
+                "window": {
+                  "start": 4939200000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:cross-threshold",
+                "channel": "interaction",
+                "trackRef": null,
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              }
+            ],
+            "targets": [
+              {
+                "scenarioId": "main",
+                "recordId": "main-intent-0",
+                "sha256": "798c050959e132989f00ea445dda26a032951a7ee6f17755489c24fc558ea9a5",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite wonder at the threshold."
+              },
+              {
+                "scenarioId": "main",
+                "recordId": "main-intent-1",
+                "sha256": "ec49769a46a5b1811d5401d73ab60d1f203ef91a4b2e14640fe11b3298853f7f",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite tension at the threshold."
+              }
+            ]
+          },
+          {
+            "id": "exploration",
+            "phase": "exploration",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop4",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 5644800000,
+              "end": 7761600000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop4/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop4/scene-floor/x",
+              "project-1/scene-1#stop:main-stop4/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop4/scene-world/x",
+              "project-1/scene-1#stop:main-stop4/scene-world/y",
+              "project-1/scene-1#stop:main-stop4/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "climax",
+            "phase": "climax",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop5",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 7761600000,
+              "end": 9172800000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop5/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop5/scene-floor/x",
+              "project-1/scene-1#stop:main-stop5/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop5/scene-world/x",
+              "project-1/scene-1#stop:main-stop5/scene-world/y",
+              "project-1/scene-1#stop:main-stop5/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reflection",
+            "phase": "reflection",
+            "essentialId": "reflection",
+            "stopRef": "project-1/scene-1#stop:main-stop6",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 9172800000,
+              "end": 10584000000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop6/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop6/scene-floor/x",
+              "project-1/scene-1#stop:main-stop6/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop6/scene-world/x",
+              "project-1/scene-1#stop:main-stop6/scene-world/y",
+              "project-1/scene-1#stop:main-stop6/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "exit",
+            "phase": "exit",
+            "essentialId": "exit",
+            "stopRef": "project-1/scene-1#stop:main-stop7",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 10584000000,
+              "end": 12700800000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop7/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop7/scene-floor/x",
+              "project-1/scene-1#stop:main-stop7/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop7/scene-world/x",
+              "project-1/scene-1#stop:main-stop7/scene-world/y",
+              "project-1/scene-1#stop:main-stop7/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          }
+        ]
+      },
+      {
+        "id": "quiet",
+        "routeRef": "project-1/scene-1#route:quiet",
+        "accessAlternatives": [
+          "quiet",
+          "captions"
+        ],
+        "scenarioIds": [
+          "quiet"
+        ],
+        "branch": {
+          "pathId": "main",
+          "decisionBeatId": "threshold",
+          "continuationBeatId": "threshold"
+        },
+        "beats": [
+          {
+            "id": "entry",
+            "phase": "entry",
+            "essentialId": "entry",
+            "stopRef": "project-1/scene-1#stop:quiet-stop0",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 0,
+              "end": 1411200000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop0/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop0/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop0/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop0/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop0/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop0/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "anticipation",
+            "phase": "anticipation",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop1",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 1411200000,
+              "end": 2822400000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop1/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop1/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop1/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop1/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop1/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop1/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "threshold",
+            "phase": "threshold",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop2",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 2822400000,
+              "end": 4233600000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop2/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop2/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop2/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop2/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop2/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop2/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reveal",
+            "phase": "reveal",
+            "essentialId": "reveal",
+            "stopRef": "project-1/scene-1#stop:quiet-stop3",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 4233600000,
+              "end": 6350400000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop3/axis-quiet/s",
+            "routeSpanClaims": [
+              "project-1/scene-1#stop:quiet-stop2/axis-quiet/s",
+              "project-1/scene-1#stop:quiet-stop4/axis-quiet/s"
+            ],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop3/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop3/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop3/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop3/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop3/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [
+              {
+                "ref": "project-1/scene-1#cue:wash-up",
+                "channel": "light",
+                "trackRef": "project-1/scene-1#track:wash",
+                "window": {
+                  "start": 4233600000,
+                  "end": 4939200000
+                },
+                "essential": true
+              },
+              {
+                "ref": "project-1/scene-1#cue:screen-start",
+                "channel": "video",
+                "trackRef": "project-1/scene-1#track:picture",
+                "window": {
+                  "start": 4939200000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:cross-threshold",
+                "channel": "interaction",
+                "trackRef": null,
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              }
+            ],
+            "targets": [
+              {
+                "scenarioId": "quiet",
+                "recordId": "quiet-intent-0",
+                "sha256": "5e8715015775bf9e4f2785970a24a48b1d4d7fe8c79518d5e179ee69ed20f148",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite calm at the threshold."
+              }
+            ]
+          },
+          {
+            "id": "exploration",
+            "phase": "exploration",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop4",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 5644800000,
+              "end": 7761600000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop4/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop4/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop4/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop4/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop4/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop4/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "climax",
+            "phase": "quiet",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop5",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 7761600000,
+              "end": 9172800000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop5/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop5/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop5/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop5/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop5/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop5/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reflection",
+            "phase": "reflection",
+            "essentialId": "reflection",
+            "stopRef": "project-1/scene-1#stop:quiet-stop6",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 9172800000,
+              "end": 10584000000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop6/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop6/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop6/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop6/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop6/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop6/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "exit",
+            "phase": "exit",
+            "essentialId": "exit",
+            "stopRef": "project-1/scene-1#stop:quiet-stop7",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 10584000000,
+              "end": 12700800000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop7/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop7/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop7/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop7/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop7/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop7/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          }
+        ]
+      },
+      {
+        "id": "step-free",
+        "routeRef": "project-1/scene-1#route:step-free",
+        "accessAlternatives": [
+          "step-free",
+          "non-headset"
+        ],
+        "scenarioIds": [
+          "step-free"
+        ],
+        "branch": {
+          "pathId": "main",
+          "decisionBeatId": "threshold",
+          "continuationBeatId": "threshold"
+        },
+        "beats": [
+          {
+            "id": "entry",
+            "phase": "entry",
+            "essentialId": "entry",
+            "stopRef": "project-1/scene-1#stop:step-free-stop0",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 0,
+              "end": 1411200000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop0/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop0/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop0/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop0/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop0/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop0/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "anticipation",
+            "phase": "anticipation",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop1",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 1411200000,
+              "end": 2822400000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop1/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop1/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop1/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop1/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop1/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop1/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "threshold",
+            "phase": "threshold",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop2",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 2822400000,
+              "end": 4233600000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop2/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop2/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop2/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop2/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop2/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop2/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reveal",
+            "phase": "reveal",
+            "essentialId": "reveal",
+            "stopRef": "project-1/scene-1#stop:step-free-stop3",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 4233600000,
+              "end": 6350400000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop3/axis-step-free/s",
+            "routeSpanClaims": [
+              "project-1/scene-1#stop:step-free-stop2/axis-step-free/s",
+              "project-1/scene-1#stop:step-free-stop4/axis-step-free/s"
+            ],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop3/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop3/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop3/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop3/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop3/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [
+              {
+                "ref": "project-1/scene-1#cue:wash-up",
+                "channel": "light",
+                "trackRef": "project-1/scene-1#track:wash",
+                "window": {
+                  "start": 4233600000,
+                  "end": 4939200000
+                },
+                "essential": true
+              },
+              {
+                "ref": "project-1/scene-1#cue:screen-start",
+                "channel": "video",
+                "trackRef": "project-1/scene-1#track:picture",
+                "window": {
+                  "start": 4939200000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:cross-threshold",
+                "channel": "interaction",
+                "trackRef": null,
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              }
+            ],
+            "targets": [
+              {
+                "scenarioId": "step-free",
+                "recordId": "step-free-intent-0",
+                "sha256": "785c97033a92a4c7aad665c57f51da975a964e1c7660cd152d35dfc28fa0c14f",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite calm at the threshold."
+              }
+            ]
+          },
+          {
+            "id": "exploration",
+            "phase": "exploration",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop4",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 5644800000,
+              "end": 7761600000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop4/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop4/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop4/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop4/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop4/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop4/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "climax",
+            "phase": "climax",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop5",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 7761600000,
+              "end": 9172800000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop5/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop5/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop5/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop5/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop5/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop5/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reflection",
+            "phase": "reflection",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop6",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 9172800000,
+              "end": 10584000000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop6/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop6/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop6/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop6/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop6/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop6/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "exit",
+            "phase": "exit",
+            "essentialId": "exit",
+            "stopRef": "project-1/scene-1#stop:step-free-stop7",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 10584000000,
+              "end": 12700800000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop7/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop7/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop7/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop7/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop7/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop7/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema": "scenographist-model.affect-journey/v1",
+    "id": "cloud-archive",
+    "revision": {
+      "projectId": "project-1",
+      "sceneId": "scene-1",
+      "revision": 4,
+      "takeId": "cloud-take-4",
+      "takeSha256": "8c3f2cf41add0f3a58b2bf58439bde17538b0562790853058078f295ded7f755",
+      "graphSha256": "0a9d878e6ecf8e5e2cdff6f3ce85fdb0929a9b63877cb05f360f54406aeb5ccf",
+      "dimensionsSha256": "3c2ece4e9d5b11f8757a386dcec7b5e5ed2cf9f4e2e1a13578c4812b12583f1e",
+      "policySha256": "7292b8f22426d752000b6afbbfef12b314a5ce75acfd65b0feba84e5319a4892"
+    },
+    "score": {
+      "ref": "project-1/scene-1#score:playback-score",
+      "timelineSha256": "1e57e10bafd28e14650288059e712de4615a2beff8bf3ac7a9ce493168b1c46f",
+      "clockId": "wall",
+      "end": 12700800000
+    },
+    "essentialIds": [
+      "entry",
+      "reveal",
+      "reflection",
+      "exit"
+    ],
+    "scenarios": [
+      {
+        "id": "main",
+        "variantId": "visitor-mode",
+        "value": "main",
+        "unit": null,
+        "modality": "render"
+      },
+      {
+        "id": "quiet",
+        "variantId": "visitor-mode",
+        "value": "quiet",
+        "unit": null,
+        "modality": "desktop"
+      },
+      {
+        "id": "step-free",
+        "variantId": "visitor-mode",
+        "value": "step-free",
+        "unit": null,
+        "modality": "physical"
+      },
+      {
+        "id": "crowded",
+        "variantId": "crowding",
+        "value": "12",
+        "unit": "count",
+        "modality": "physical"
+      }
+    ],
+    "paths": [
+      {
+        "id": "main",
+        "routeRef": "project-1/scene-1#route:main",
+        "accessAlternatives": [],
+        "scenarioIds": [
+          "main",
+          "quiet",
+          "step-free",
+          "crowded"
+        ],
+        "branch": null,
+        "beats": [
+          {
+            "id": "entry",
+            "phase": "entry",
+            "essentialId": "entry",
+            "stopRef": "project-1/scene-1#stop:main-stop0",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 0,
+              "end": 1411200000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop0/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop0/scene-floor/x",
+              "project-1/scene-1#stop:main-stop0/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop0/scene-world/x",
+              "project-1/scene-1#stop:main-stop0/scene-world/y",
+              "project-1/scene-1#stop:main-stop0/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "anticipation",
+            "phase": "anticipation",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop1",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 1411200000,
+              "end": 2822400000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop1/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop1/scene-floor/x",
+              "project-1/scene-1#stop:main-stop1/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop1/scene-world/x",
+              "project-1/scene-1#stop:main-stop1/scene-world/y",
+              "project-1/scene-1#stop:main-stop1/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "threshold",
+            "phase": "threshold",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop2",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 2822400000,
+              "end": 4233600000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop2/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop2/scene-floor/x",
+              "project-1/scene-1#stop:main-stop2/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop2/scene-world/x",
+              "project-1/scene-1#stop:main-stop2/scene-world/y",
+              "project-1/scene-1#stop:main-stop2/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reveal",
+            "phase": "reveal",
+            "essentialId": "reveal",
+            "stopRef": "project-1/scene-1#stop:main-stop3",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 4233600000,
+              "end": 6350400000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop3/axis-main/s",
+            "routeSpanClaims": [
+              "project-1/scene-1#stop:main-stop2/axis-main/s",
+              "project-1/scene-1#stop:main-stop4/axis-main/s"
+            ],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop3/scene-floor/x",
+              "project-1/scene-1#stop:main-stop3/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop3/scene-world/x",
+              "project-1/scene-1#stop:main-stop3/scene-world/y",
+              "project-1/scene-1#stop:main-stop3/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [
+              {
+                "ref": "project-1/scene-1#cue:wash-up",
+                "channel": "light",
+                "trackRef": "project-1/scene-1#track:wash",
+                "window": {
+                  "start": 4233600000,
+                  "end": 4939200000
+                },
+                "essential": true
+              },
+              {
+                "ref": "project-1/scene-1#cue:bed-start",
+                "channel": "audio",
+                "trackRef": "project-1/scene-1#track:sound",
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:screen-start",
+                "channel": "video",
+                "trackRef": "project-1/scene-1#track:picture",
+                "window": {
+                  "start": 4939200000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:cross-threshold",
+                "channel": "interaction",
+                "trackRef": null,
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              }
+            ],
+            "targets": [
+              {
+                "scenarioId": "main",
+                "recordId": "main-intent-0",
+                "sha256": "1ec2ff1dfbcabf06971637ebb722020dd1cc88b2f0b9db142364d94bc4904b5d",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite wonder at the threshold."
+              },
+              {
+                "scenarioId": "main",
+                "recordId": "main-intent-1",
+                "sha256": "f05330989992f72ace93baeef6999c5d0d26eef0b899a81b6a3b9fe4d7e29e04",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite tension at the threshold."
+              }
+            ]
+          },
+          {
+            "id": "exploration",
+            "phase": "exploration",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop4",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 5644800000,
+              "end": 7761600000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop4/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop4/scene-floor/x",
+              "project-1/scene-1#stop:main-stop4/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop4/scene-world/x",
+              "project-1/scene-1#stop:main-stop4/scene-world/y",
+              "project-1/scene-1#stop:main-stop4/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "climax",
+            "phase": "climax",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:main-stop5",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 7761600000,
+              "end": 9172800000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop5/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop5/scene-floor/x",
+              "project-1/scene-1#stop:main-stop5/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop5/scene-world/x",
+              "project-1/scene-1#stop:main-stop5/scene-world/y",
+              "project-1/scene-1#stop:main-stop5/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reflection",
+            "phase": "reflection",
+            "essentialId": "reflection",
+            "stopRef": "project-1/scene-1#stop:main-stop6",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 9172800000,
+              "end": 10584000000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop6/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop6/scene-floor/x",
+              "project-1/scene-1#stop:main-stop6/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop6/scene-world/x",
+              "project-1/scene-1#stop:main-stop6/scene-world/y",
+              "project-1/scene-1#stop:main-stop6/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "exit",
+            "phase": "exit",
+            "essentialId": "exit",
+            "stopRef": "project-1/scene-1#stop:main-stop7",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 10584000000,
+              "end": 12700800000
+            },
+            "stationClaim": "project-1/scene-1#stop:main-stop7/axis-main/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:main-stop7/scene-floor/x",
+              "project-1/scene-1#stop:main-stop7/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:main-stop7/scene-world/x",
+              "project-1/scene-1#stop:main-stop7/scene-world/y",
+              "project-1/scene-1#stop:main-stop7/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          }
+        ]
+      },
+      {
+        "id": "quiet",
+        "routeRef": "project-1/scene-1#route:quiet",
+        "accessAlternatives": [
+          "quiet",
+          "captions"
+        ],
+        "scenarioIds": [
+          "quiet"
+        ],
+        "branch": {
+          "pathId": "main",
+          "decisionBeatId": "threshold",
+          "continuationBeatId": "threshold"
+        },
+        "beats": [
+          {
+            "id": "entry",
+            "phase": "entry",
+            "essentialId": "entry",
+            "stopRef": "project-1/scene-1#stop:quiet-stop0",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 0,
+              "end": 1411200000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop0/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop0/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop0/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop0/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop0/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop0/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "anticipation",
+            "phase": "anticipation",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop1",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 1411200000,
+              "end": 2822400000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop1/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop1/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop1/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop1/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop1/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop1/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "threshold",
+            "phase": "threshold",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop2",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 2822400000,
+              "end": 4233600000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop2/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop2/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop2/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop2/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop2/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop2/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reveal",
+            "phase": "reveal",
+            "essentialId": "reveal",
+            "stopRef": "project-1/scene-1#stop:quiet-stop3",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 4233600000,
+              "end": 6350400000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop3/axis-quiet/s",
+            "routeSpanClaims": [
+              "project-1/scene-1#stop:quiet-stop2/axis-quiet/s",
+              "project-1/scene-1#stop:quiet-stop4/axis-quiet/s"
+            ],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop3/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop3/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop3/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop3/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop3/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [
+              {
+                "ref": "project-1/scene-1#cue:wash-up",
+                "channel": "light",
+                "trackRef": "project-1/scene-1#track:wash",
+                "window": {
+                  "start": 4233600000,
+                  "end": 4939200000
+                },
+                "essential": true
+              },
+              {
+                "ref": "project-1/scene-1#cue:screen-start",
+                "channel": "video",
+                "trackRef": "project-1/scene-1#track:picture",
+                "window": {
+                  "start": 4939200000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:cross-threshold",
+                "channel": "interaction",
+                "trackRef": null,
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              }
+            ],
+            "targets": [
+              {
+                "scenarioId": "quiet",
+                "recordId": "quiet-intent-0",
+                "sha256": "14acf6b4889e502de317d1f28cdc08b5614da39b410a3ce2ddb9dbc11f60db86",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite calm at the threshold."
+              }
+            ]
+          },
+          {
+            "id": "exploration",
+            "phase": "exploration",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop4",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 5644800000,
+              "end": 7761600000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop4/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop4/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop4/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop4/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop4/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop4/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "climax",
+            "phase": "quiet",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:quiet-stop5",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 7761600000,
+              "end": 9172800000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop5/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop5/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop5/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop5/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop5/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop5/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reflection",
+            "phase": "reflection",
+            "essentialId": "reflection",
+            "stopRef": "project-1/scene-1#stop:quiet-stop6",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 9172800000,
+              "end": 10584000000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop6/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop6/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop6/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop6/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop6/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop6/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "exit",
+            "phase": "exit",
+            "essentialId": "exit",
+            "stopRef": "project-1/scene-1#stop:quiet-stop7",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 10584000000,
+              "end": 12700800000
+            },
+            "stationClaim": "project-1/scene-1#stop:quiet-stop7/axis-quiet/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:quiet-stop7/scene-floor/x",
+              "project-1/scene-1#stop:quiet-stop7/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:quiet-stop7/scene-world/x",
+              "project-1/scene-1#stop:quiet-stop7/scene-world/y",
+              "project-1/scene-1#stop:quiet-stop7/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          }
+        ]
+      },
+      {
+        "id": "step-free",
+        "routeRef": "project-1/scene-1#route:step-free",
+        "accessAlternatives": [
+          "step-free",
+          "non-headset"
+        ],
+        "scenarioIds": [
+          "step-free"
+        ],
+        "branch": {
+          "pathId": "main",
+          "decisionBeatId": "threshold",
+          "continuationBeatId": "threshold"
+        },
+        "beats": [
+          {
+            "id": "entry",
+            "phase": "entry",
+            "essentialId": "entry",
+            "stopRef": "project-1/scene-1#stop:step-free-stop0",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 0,
+              "end": 1411200000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop0/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop0/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop0/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop0/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop0/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop0/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "anticipation",
+            "phase": "anticipation",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop1",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 1411200000,
+              "end": 2822400000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop1/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop1/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop1/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop1/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop1/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop1/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "threshold",
+            "phase": "threshold",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop2",
+            "zoneRef": "project-1/scene-1#zone:zone-a",
+            "window": {
+              "start": 2822400000,
+              "end": 4233600000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop2/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop2/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop2/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop2/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop2/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop2/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-a"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reveal",
+            "phase": "reveal",
+            "essentialId": "reveal",
+            "stopRef": "project-1/scene-1#stop:step-free-stop3",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 4233600000,
+              "end": 6350400000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop3/axis-step-free/s",
+            "routeSpanClaims": [
+              "project-1/scene-1#stop:step-free-stop2/axis-step-free/s",
+              "project-1/scene-1#stop:step-free-stop4/axis-step-free/s"
+            ],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop3/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop3/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop3/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop3/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop3/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [
+              {
+                "ref": "project-1/scene-1#cue:wash-up",
+                "channel": "light",
+                "trackRef": "project-1/scene-1#track:wash",
+                "window": {
+                  "start": 4233600000,
+                  "end": 4939200000
+                },
+                "essential": true
+              },
+              {
+                "ref": "project-1/scene-1#cue:screen-start",
+                "channel": "video",
+                "trackRef": "project-1/scene-1#track:picture",
+                "window": {
+                  "start": 4939200000,
+                  "end": 6350400000
+                },
+                "essential": false
+              },
+              {
+                "ref": "project-1/scene-1#cue:cross-threshold",
+                "channel": "interaction",
+                "trackRef": null,
+                "window": {
+                  "start": 4233600000,
+                  "end": 6350400000
+                },
+                "essential": false
+              }
+            ],
+            "targets": [
+              {
+                "scenarioId": "step-free",
+                "recordId": "step-free-intent-0",
+                "sha256": "1d0d87e06d3c9e0f867754fc08c510a1d9d52283f1058f2573ba26990e219284",
+                "weight": "1/2",
+                "priority": 2,
+                "certainty": "tentative",
+                "rationale": "Authored proposal to invite calm at the threshold."
+              }
+            ]
+          },
+          {
+            "id": "exploration",
+            "phase": "exploration",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop4",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 5644800000,
+              "end": 7761600000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop4/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop4/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop4/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop4/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop4/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop4/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "climax",
+            "phase": "climax",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop5",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 7761600000,
+              "end": 9172800000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop5/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop5/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop5/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop5/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop5/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop5/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "reflection",
+            "phase": "reflection",
+            "essentialId": null,
+            "stopRef": "project-1/scene-1#stop:step-free-stop6",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 9172800000,
+              "end": 10584000000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop6/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop6/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop6/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop6/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop6/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop6/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          },
+          {
+            "id": "exit",
+            "phase": "exit",
+            "essentialId": "exit",
+            "stopRef": "project-1/scene-1#stop:step-free-stop7",
+            "zoneRef": "project-1/scene-1#zone:zone-b",
+            "window": {
+              "start": 10584000000,
+              "end": 12700800000
+            },
+            "stationClaim": "project-1/scene-1#stop:step-free-stop7/axis-step-free/s",
+            "routeSpanClaims": [],
+            "planClaims": [
+              "project-1/scene-1#stop:step-free-stop7/scene-floor/x",
+              "project-1/scene-1#stop:step-free-stop7/scene-floor/z"
+            ],
+            "worldClaims": [
+              "project-1/scene-1#stop:step-free-stop7/scene-world/x",
+              "project-1/scene-1#stop:step-free-stop7/scene-world/y",
+              "project-1/scene-1#stop:step-free-stop7/scene-world/z"
+            ],
+            "objectRefs": [
+              "project-1/scene-1#object:plinth-b"
+            ],
+            "cues": [],
+            "targets": []
+          }
+        ]
+      }
+    ]
+  }
+]

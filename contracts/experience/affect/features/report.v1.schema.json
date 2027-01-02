@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Affect environment feature report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "exposure",
+    "features"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scenographist-model.affect-features/v1"
+    },
+    "exposure": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-exposure/v1"
+        }
+      },
+      "required": [
+        "schema"
+      ]
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/feature"
+      },
+      "minItems": 35,
+      "maxItems": 35
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "unit",
+        "status",
+        "value",
+        "method",
+        "interval",
+        "reason",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z]+$"
+        },
+        "unit": {
+          "enum": [
+            "m3",
+            "m",
+            "one",
+            "category-set",
+            "image-height",
+            "lx",
+            "cd/m2",
+            "dB SPL re 20 uPa",
+            "Hz",
+            "s",
+            "sample",
+            "count/s",
+            "px/s",
+            "m/s",
+            "deg",
+            "count"
+          ]
+        },
+        "status": {
+          "enum": [
+            "known",
+            "unknown"
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 0,
+              "maxItems": 128
+            }
+          ]
+        },
+        "method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "enum": [
+            null,
+            "missing-evidence",
+            "rights-withheld",
+            "missing-channel",
+            "uncalibrated",
+            "unsupported",
+            "indeterminate",
+            "insufficient-samples"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/source"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "known"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "source": {
+                "$ref": "#/$defs/source"
+              },
+              "method": {
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 0,
+                    "maxItems": 128
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unknown"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "method": {
+                "type": "null"
+              },
+              "interval": {
+                "type": "null"
+              },
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifactSha256",
+        "dependencies",
+        "basis",
+        "fidelity",
+        "frame",
+        "calibrationSha256",
+        "synthetic",
+        "fragmentSha256",
+        "occupancy"
+      ],
+      "properties": {
+        "artifactSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/digest"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "basis": {
+          "enum": [
+            "authored",
+            "simulated",
+            "physically-measured"
+          ]
+        },
+        "fidelity": {
+          "enum": [
+            "authored",
+            "analytic",
+            "rendered",
+            "device-replay",
+            "physical"
+          ]
+        },
+        "frame": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "calibrationSha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "fragmentSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "occupancy": {
+          "enum": [
+            "unspecified",
+            "empty",
+            "occupied"
+          ]
+        }
+      }
+    }
+  }
+}

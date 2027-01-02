@@ -1,0 +1,103 @@
+{
+  "schema": "scenographist-model.affect-concept-oracle/v1",
+  "synthetic": true,
+  "inputsSeenByModel": false,
+  "cases": {
+    "paper-reliquary": {
+      "preferred": "3-quiet",
+      "review": "Reduce reliance on recorded narration while preserving the ordered reveal."
+    },
+    "glass-folio": {
+      "preferred": "4-reveal",
+      "review": "Prepare a reveal before the lit exhibit is seen."
+    },
+    "salt-columns": {
+      "preferred": "1-sightline",
+      "review": "Open the approach view before layering other effects."
+    },
+    "thread-catalogue": {
+      "preferred": "7-discovery",
+      "review": "Make the second station an exploration beat without removing exit context."
+    },
+    "floating-scrim": {
+      "preferred": "6-threshold",
+      "review": "Keep a deliberately staged threshold as an authored choice."
+    },
+    "orbit-ensemble": {
+      "preferred": "5-choice",
+      "review": "Allow an alternate entry route without requiring a response."
+    },
+    "dusk-machinery": {
+      "preferred": "1-sightline",
+      "review": "Use a clearer line of approach to expose the physical stage frame."
+    },
+    "violet-interval": {
+      "preferred": "3-quiet",
+      "review": "Preserve dramatic tension as secondary while the quieter rehearsal is preferred."
+    },
+    "tile-counter": {
+      "preferred": "7-discovery",
+      "review": "Leave the display order intact and make the focus station explorable."
+    },
+    "reed-market": {
+      "preferred": "5-choice",
+      "review": "Compare a choice of approaches to the demonstration table."
+    },
+    "mirror-shelf": {
+      "preferred": "4-reveal",
+      "review": "Make the second display the authored reveal rather than just changing its finish."
+    },
+    "copper-service": {
+      "preferred": "3-quiet",
+      "review": "Keep the orientation beat available in a quieter checkout approach."
+    },
+    "terrace-lounge": {
+      "preferred": "3-quiet",
+      "review": "Offer a quieter lounge preview while preserving guest orientation."
+    },
+    "rain-reception": {
+      "preferred": "4-reveal",
+      "review": "Prepare guests for the courtyard reveal before entering it."
+    },
+    "night-pavilion": {
+      "preferred": "1-sightline",
+      "review": "Test the spatial view as the first concept for the high volume."
+    },
+    "table-archive": {
+      "preferred": "7-discovery",
+      "review": "Give exploration first priority and retain a quieter comparison."
+    },
+    "paper-parade": {
+      "preferred": "5-choice",
+      "review": "Offer an optional approach rather than increased sensory load."
+    },
+    "field-marker": {
+      "preferred": "6-threshold",
+      "review": "Preserve the authored threshold and the existing exit beats."
+    },
+    "amber-gate": {
+      "preferred": "4-reveal",
+      "review": "Use a staged cue for the reveal before considering finish changes."
+    },
+    "silent-canopy": {
+      "preferred": "3-quiet",
+      "review": "Preserve orientation through the secondary route with captions."
+    },
+    "signal-island": {
+      "preferred": "7-discovery",
+      "review": "Let the story mark the exploration beat and keep a desktop option."
+    },
+    "blackwater-set": {
+      "preferred": "6-threshold",
+      "review": "Retain a deliberate doorway transition without changing the physical cue."
+    },
+    "string-garden": {
+      "preferred": "5-choice",
+      "review": "Offer a route choice first, with another staging option for wonder."
+    },
+    "starlight-concourse": {
+      "preferred": "1-sightline",
+      "review": "Prefer the spatial reveal and retain a non-headset route to review it."
+    }
+  }
+}
