@@ -77,14 +77,66 @@ def confirmed(ref, program, queries, original, candidate):
     return rows
 
 
+def probe_budget(ref, program, budget):
+    """Repeat only the exhausted two-box cases with a feasible lattice witness."""
+    movable, scenes, truths, queries = next(row for row in corpus(ref) if row[0] == 2)
+    before, timings = batches(ref, program, queries)
+    baseline = measure(ref, movable, scenes, truths, queries, before, timings)
+    missing = [row['case'] for row in baseline['missed']]
+    retries = []
+    for case in missing:
+        original = json.loads(queries[case])
+        if budget <= original['budget']:
+            raise ValueError('the retry budget must exceed the original budget')
+        retries.append(json.dumps({**original, 'budget': budget}).encode())
+    revised, times = batches(ref, program, retries)
+    rows = []
+    for case, query, after in zip(missing, retries, revised, strict=True):
+        scene, witness = scenes[case], truths[case]
+        assert witness is not None and ref['fits'](scene, witness)
+        ref['kept_in_fractions'](scene, after)
+        outcome = ref['outcome'](after)
+        assert outcome in ('proved-feasible', 'search-exhausted'), (case, outcome)
+        row = {
+            'case': case, 'witness': witness, 'witnessUnitsPerMetre': ref['UNIT'],
+            'originalQuestionSha256': sha(queries[case]), 'originalReason': before[case]['open'],
+            'retryQuestionSha256': sha(query), 'outcome': outcome, 'retryReason': after['open'],
+        }
+        if outcome == 'proved-feasible':
+            # Exercise the same identity and order handoff as the Python planner before preview.
+            first = {key: after['alternatives'][0][key] for key in ('id', 'moves')}
+            order = json.dumps({'problem': sha(query), 'order': [first]}).encode()
+            accepted, stale = ref['ask'](str(program), [('layout.confirm', [query, order]), ('layout.confirm', [queries[case], order])])
+            assert accepted['problem'] == sha(query)
+            checked, = accepted['order']
+            assert {key: checked[key] for key in first} == first and not checked['failures']
+            assert stale.get('refused') == 'STALE', stale
+            row.update(confirmed=first, originalReplay=stale['refused'])
+        rows.append(row)
+    return {
+        'evidence': 'synthetic', 'programSha256': sha(program.read_bytes()), 'baseline': baseline,
+        'retryBudget': budget, 'retryBatchMeanMsP50': q(times, 0.5), 'diagnostics': rows,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixture-script', type=Path, required=True)
-    parser.add_argument('--original', type=Path, required=True)
+    parser.add_argument('--original', type=Path)
     parser.add_argument('--program', type=Path, required=True)
-    parser.add_argument('--alternate', type=Path, required=True)
+    parser.add_argument('--alternate', type=Path)
+    parser.add_argument('--probe-budget', type=int, help='repeat only two-box misses with a known feasible lattice witness')
     args = parser.parse_args()
+    if args.probe_budget is not None:
+        if args.original or args.alternate or not 2_001 <= args.probe_budget <= 20_000:
+            parser.error('--probe-budget needs a budget from 2001 to 20000 and no comparison workers')
+    elif args.original is None or args.alternate is None:
+        parser.error('comparison requires --original and --alternate')
     ref = runpy.run_path(str(args.fixture_script))
+    if args.probe_budget is not None:
+        report = probe_budget(ref, args.program, args.probe_budget)
+        print(json.dumps({**report, 'fixtureScriptSha256': sha(args.fixture_script.read_bytes())}, indent=2))
+        return
     programs = {'original': args.original, 'current': args.program, 'alternate': args.alternate}
     reports = {label: {'programSha256': sha(path.read_bytes()), 'rows': []} for label, path in programs.items()}
     changes = []
