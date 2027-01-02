@@ -153,7 +153,7 @@ test('withdrawing the current scope discards in-flight evidence before planning'
     ['declined', 'needs-a-person', ['route', 'retrieve'], [], null, null]);
 });
 
-test('withdrawal after evidence retrieval also withholds previously buffered citations', async () => {
+for (const alsoStopped of [false, true]) test(`withdrawal withholds buffered citations even when another check stops the run (${alsoStopped})`, async () => {
   const unexpected = () => assert.fail('an unscoped plan must not reach repair');
   const issue: Issue = { id: 'framing', text: 'Correct the geometry calculation.', baseSha: 'a'.repeat(40),
     paths: ['shared/lens/geometry.ts'], tests: ['shared/lens/bounds.test.ts'], component: 'geometry' };
@@ -162,7 +162,7 @@ test('withdrawal after evidence retrieval also withholds previously buffered cit
   const span = { path: issue.paths[0], startLine: 3, endLine: 3, commit: issue.baseSha };
   let granted = true;
   const { run, patch, receipt } = await work({
-    clock: systemClock, stopped: () => false,
+    clock: systemClock, stopped: () => alsoStopped && !granted,
     get routingScope() { return granted ? scope : undefined; },
     authorize: () => ({ granted: true, writer: 'fixture', reason: 'fixture' }),
     ask: async () => ({ value: { status: 'answered', productSha: issue.baseSha,

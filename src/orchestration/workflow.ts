@@ -135,23 +135,16 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
     if (stopped) throw new End('stopped', 'emergency-stop');
     if (clock.now() - began >= limits.wallMs) throw new End('over-budget', 'wall-time');
   };
+  const hasScope = (): boolean => {
+    try {
+      const scope = ports.routingScope;
+      return !!scope && scope.issueId === issue.id && scope.baseSha === issue.baseSha
+        && scope.operation === 'propose-patch' && scope.environment === 'synthetic-worktree'
+        && Array.isArray(scope.paths) && [...issue.paths, ...issue.tests].every((p) => safePath(p) && scope.paths.includes(p));
+    } catch { return false; }
+  };
   const checkScope = (): void => {
-    let scope: WorkflowRoutingScope | undefined;
-    try { scope = ports.routingScope; } catch { /* an unavailable scope denies dispatch */ }
-    if (!scope || scope.issueId !== issue.id || scope.baseSha !== issue.baseSha
-      || scope.operation !== 'propose-patch' || scope.environment !== 'synthetic-worktree'
-      || !Array.isArray(scope.paths) || ![...issue.paths, ...issue.tests].every((p) => safePath(p) && scope.paths.includes(p))) {
-      // The requester no longer has this projection, including the sources already gathered.
-      kept.length = 0;
-      shown.clear();
-      attempts.length = 0;
-      cost.contextBytes = 0;
-      leftOut = 0;
-      specialist = null;
-      plan = null;
-      accepted = null;
-      throw new End('declined', 'needs-a-person');
-    }
+    if (!hasScope()) throw new End('declined', 'needs-a-person');
   };
   /** One call to the outside. Its answer counts only if it has the right shape, there is still time and nobody has stopped the run. */
   const call = async <T, U>(step: Step, f: () => T | Promise<T>, read: (value: T) => U): Promise<U> => {
@@ -285,6 +278,17 @@ export async function work(ports: Ports, asked: Issue, change: Partial<Limits> =
   } finally {
     cancel();
     controller.abort();
+    if (!hasScope()) {
+      // The requester no longer has this projection, including the sources already gathered.
+      kept.length = 0;
+      shown.clear();
+      attempts.length = 0;
+      cost.contextBytes = 0;
+      leftOut = 0;
+      specialist = null;
+      plan = null;
+      if (outcome === 'verified') { outcome = 'declined'; reason = 'needs-a-person'; }
+    }
   }
   if (outcome !== 'verified') accepted = null;
   const settled = accepted as { receipt: EngineeringReceipt; patch: Buffer } | null, written = plan as Plan | null;
