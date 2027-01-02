@@ -97,7 +97,7 @@ The table above has boxes of one size, anywhere. That suits a tree. `measure_sha
 | all in one place | 0.1 / 0.3 | 173 | **1,386 / 1,442** | 231 | 0.1 / 0.6 | 514 |
 
 - **Long rails** are the bad case that can really happen, in a truss or with pipes: the index is only 2 to 9 times as fast as the loop. At a million rails the slowest 5% of the ways take more than 9 ms, as long as the loop.
-- **Many equal boxes** make "nearest" six times slower than the loop: all are equally near, the lowest number has to win, and the tree visits every one.
+- The baseline visited every item when boxes tied at the same distance. The [tie-aware measurements](#tied-nearest-and-ray-queries) below cover the revised traversal.
 - With **500 boxes**, the limit of the product, the loop takes 1 to 3 µs and the index 0.1 to 4.5 µs. That is no reason for an index.
 - In the heaps most questions fall into empty space and find nothing, so those times are kind to the index.
 - The build takes 36 ms at 100,000 boxes and 2.6 ms at 10,000, for every scene but the last much the same. It asks for memory 27 times, whatever the scene. A question asks for it fewer than 10 times.
@@ -135,3 +135,62 @@ done
 ```
 
 The existing independent tests retain their exact arithmetic controls. `cargo test --locked -p sceno-geometry -p sceno-scene -p sceno-spatial` and its release equivalent covered eight metamorphic cases and the nearly flat, stale, and removed-object regressions. Revert the test and benchmark commits to roll back this review packet.
+
+## Tied nearest and ray queries
+
+Each BVH node records the lowest item ID beneath it. Once the result list is full, an equal lower bound can only
+improve it if the node could contain a lower ID. The traversal still checks filters at each item. Numeric zero bounds
+stay conservative when a negative-zero value could rank ahead of a positive-zero result. The ID table sits apart from
+the travel bounds so ordinary traversal only reads it on ties. The cache's byte counter includes the table.
+
+A regression fixture finds the nearest three and first three ray hits among 65,536 equal boxes in a shared 192-step
+budget. The calculations use a 2 m separation and a ray that enters halfway along its length. Both queries pick IDs 2,
+4 and 6 after applying the layer and exclusion filters. A refused refit rebuild also restores the original boxes and
+bounds before returning its error.
+
+Five alternating release runs per revision used 100,000 boxes and 300 queries of each kind per run. Each run checked
+its first 100 queries of each kind against the flat Rust reference. The table shows medians of the per-run p50 and
+p95 in microseconds on the shared CPU host.
+
+| Shape and operation | Main p50 / p95 | Tie-aware p50 / p95 |
+| --- | ---: | ---: |
+| Coincident boxes, nearest | 1,355.620 / 1,909.760 | 0.611 / 1.533 |
+| Even boxes, nearest | 3.846 / 7.381 | 3.846 / 7.972 |
+| Rails, nearest | 153.490 / 346.669 | 132.589 / 398.196 |
+| Rails, first on a segment | 291.437 / 695.822 | 284.095 / 750.153 |
+
+The large gain applies to equal nonzero bounds. The rail-query tail and the evenly distributed nearest tail were slower in this
+run. Peak RSS for the coincident-box process was 15,128 KiB on main and 15,516 KiB on the candidate. A measurement
+here covers in-process traversal. The [held-buffer benchmarks](../native-migration/buffer-reuse.md) measure the
+copy, serialization and dispatch costs separately.
+
+```sh
+(cd native && cargo build --release --locked -p sceno-spatial --example measure_shapes)
+for shape in same even rails; do
+  native/target/release/examples/measure_shapes 100000 "$shape" 300
+done
+```
+
+[Raw timing receipt](evidence/bvh-ties-2027-01-02.json). The paired runs used Model main
+`a45a6c4cb31b1f1bc0378f46db27598a70ca2650` and the tree diff identified in that receipt. The supported Product pin
+is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. Revert the BVH commit to restore the prior traversal.
+
+### Held-buffer transport probe
+
+The existing #326 probe asked batches of 500 overlap queries across the worker channel. Each listed workload had
+zero reference mismatches. A warm request sent 48,000 bytes of question tensors and zero bytes of geometry.
+The 103,823-box workload loaded 5,398,796 bytes of geometry once and held 12,043,468 bytes in the worker.
+In the separate cold-path stage samples, caller hashing took 3.19 ms p50 and the payload copy took 3.28 ms p50.
+
+| Workload | Cold native p50 | Held native p50 | TypeScript scan p50 | Held TypeScript grid p50 |
+| --- | ---: | ---: | ---: | ---: |
+| 10,648 boxes | 6.26 ms | 2.92 ms | 12.18 ms | 1.93 ms |
+| 103,823 boxes | 44.18 ms | 3.39 ms | 109 ms | 2.72 ms |
+
+The held TypeScript grid still led these overlap batches. These two workloads provide targeted measurements. The complete
+#326 qualification uses the full workload manifest. The worker digest and transport samples are in the same [raw timing
+receipt](evidence/bvh-ties-2027-01-02.json). The host supplied CPU measurements. Physical GPU performance remains unmeasured.
+
+```sh
+node bin/run.mjs scripts/native-buffer-bench.ts /tmp/spatial-ipc.json boxes-10k boxes-100k
+```

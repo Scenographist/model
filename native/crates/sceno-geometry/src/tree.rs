@@ -40,7 +40,7 @@ pub(crate) struct Node {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tree {
     pub(crate) nodes: Vec<Node>,
-    /// Box numbers, leaf by leaf.
+    /// Box numbers, leaf by leaf, followed by the lowest item ID for each node.
     pub(crate) items: Vec<u32>,
     pub(crate) boxes: Vec<Aabb>,
 }
@@ -61,22 +61,27 @@ impl Tree {
     pub fn build(boxes: Vec<Aabb>, work: &mut Work) -> Result<Tree> {
         checked(&boxes)?;
         let n = u32::try_from(boxes.len()).map_err(|_| Error::malformed("too many boxes"))?;
-        let mut items = reserve(boxes.len(), "a tree")?;
+        let entries = boxes.len().checked_mul(2).ok_or_else(|| Error::malformed("too many tree entries"))?;
+        let mut items = reserve(entries, "a tree")?;
         items.extend(0..n);
+        items.resize(entries, 0);
         let mut t = Tree { nodes: reserve(boxes.len(), "a tree")?, items: vec![], boxes };
         if n > 0 {
-            t.split(&mut items, 0, work)?;
+            let (order, min_items) = items.split_at_mut(n as usize);
+            t.split(order, min_items, 0, work)?;
         }
+        items.truncate(n as usize + t.nodes.len());
         t.items = items;
         Ok(t)
     }
-    fn split(&mut self, items: &mut [u32], first: u32, work: &mut Work) -> Result<()> {
+    fn split(&mut self, items: &mut [u32], min_items: &mut [u32], first: u32, work: &mut Work) -> Result<()> {
         work.take(items.len() as u64)?;
         let bounds = items.iter().fold(Aabb::EMPTY, |b, i| b.union(&self.boxes[*i as usize]));
         let here = self.nodes.len();
         if items.len() <= LEAF {
             items.sort_unstable();
             self.nodes.push(Node { bounds, at: first, count: items.len() as u32 });
+            min_items[here] = items[0];
             return Ok(());
         }
         self.nodes.push(Node { bounds, at: 0, count: 0 });
@@ -93,9 +98,12 @@ impl Tree {
             c(*a).total_cmp(&c(*b)).then(a.cmp(b))
         });
         let (left, right) = items.split_at_mut(half);
-        self.split(left, first, work)?;
-        self.nodes[here].at = self.nodes.len() as u32;
-        self.split(right, first + half as u32, work)
+        self.split(left, min_items, first, work)?;
+        let right_at = self.nodes.len();
+        self.nodes[here].at = right_at as u32;
+        self.split(right, min_items, first + half as u32, work)?;
+        min_items[here] = min_items[here + 1].min(min_items[right_at]);
+        Ok(())
     }
     /// Moves the boxes and keeps the shape of the tree. If that has become a poor fit, the tree is built again, which
     /// the answer says. Nothing is ever left out in either case.
@@ -106,7 +114,26 @@ impl Tree {
         checked(&boxes)?;
         work.take(boxes.len() as u64)?;
         let before = self.cost();
-        self.boxes = boxes;
+        let original = std::mem::replace(&mut self.boxes, boxes);
+        self.refit_bounds();
+        if self.cost() <= before * 1.5 {
+            return Ok(false);
+        }
+        match Tree::build(std::mem::take(&mut self.boxes), work) {
+            Ok(next) => {
+                *self = next;
+                Ok(true)
+            }
+            Err(error) => {
+                // A failed rebuild must not invalidate the index held by the caller.
+                self.boxes = original;
+                self.refit_bounds();
+                Err(error)
+            }
+        }
+    }
+
+    fn refit_bounds(&mut self) {
         // A child has a higher number than its parent.
         for i in (0..self.nodes.len()).rev() {
             let n = &self.nodes[i];
@@ -117,11 +144,6 @@ impl Tree {
                 own.iter().fold(Aabb::EMPTY, |b, i| b.union(&self.boxes[*i as usize]))
             };
         }
-        if self.cost() <= before * 1.5 {
-            return Ok(false);
-        }
-        *self = Tree::build(std::mem::take(&mut self.boxes), work)?;
-        Ok(true)
     }
     /// How many nodes an average ray meets, relative to the surface of the whole.
     fn cost(&self) -> f64 {
@@ -147,15 +169,22 @@ impl Tree {
         out.clear();
         let Some(root) = self.nodes.first().and_then(|n| low(&n.bounds)).filter(|_| k > 0) else { return Ok(()) };
         // The worst one is on top, so a new one costs few steps for any `k`.
+        let min_items = &self.items[self.boxes.len()..];
         let mut kept = BinaryHeap::<Kept<T>>::new();
         let mut stack = vec![(root, 0u32)];
         while let Some((at_least, i)) = stack.pop() {
             work.tick()?;
-            // One that is equal can still win by its number.
-            if kept.len() == k && kept.peek().is_some_and(|w| at_least > w.0.1) {
+            let n = &self.nodes[i as usize];
+            if kept.len() == k
+                && kept.peek().is_some_and(|w| {
+                    let (item, score, _) = w.0;
+                    // A numeric zero bound can still contain -0.0, which total_cmp orders before +0.0.
+                    let tie_only = at_least == score && (score != 0.0 || score.is_sign_negative());
+                    at_least > score || (tie_only && min_items[i as usize] >= item)
+                })
+            {
                 continue;
             }
-            let n = &self.nodes[i as usize];
             if n.count > 0 {
                 for item in &self.items[n.at as usize..(n.at + n.count) as usize] {
                     work.tick()?;
@@ -171,8 +200,15 @@ impl Tree {
                 continue;
             }
             let mut near = [i + 1, n.at].map(|c| (low(&self.nodes[c as usize].bounds), c));
-            // The nearer one is looked at first, so it goes on the stack last.
-            if near[0].0 < near[1].0 {
+            // Look at the better bound first. At equal scores, the lower ID can win the tie.
+            let swap = match near[0].0.partial_cmp(&near[1].0) {
+                Some(Ordering::Less) => true,
+                Some(Ordering::Equal) if near[0].0.is_some() => {
+                    min_items[near[0].1 as usize] < min_items[near[1].1 as usize]
+                }
+                _ => false,
+            };
+            if swap {
                 near.swap(0, 1);
             }
             stack.extend(near.iter().filter_map(|(v, c)| v.map(|v| (v, *c))));
