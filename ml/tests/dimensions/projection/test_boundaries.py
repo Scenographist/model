@@ -32,6 +32,18 @@ def test_measurement_requires_the_whole_uncertainty_disc() -> None:
     assert code(lambda: uncertain.back(Point("world", (12.0, 19.5, 3.0), 0.31))) == "REGION_UNCERTAIN"
 
 
+def test_round_trip_residual_preserves_the_forward_survey_bound() -> None:
+    uncertain = replace(SHEET, error=0.2)
+    on_edge = Point("sheet", (0.0, 1.5))
+    projected, residual = uncertain.forward_with_residual(on_edge)
+    assert projected.at == (13.0, 20.0, 3.0)
+    assert projected.error == 0.2
+    assert residual == 0
+    assert code(lambda: uncertain.back(projected)) == "REGION_UNCERTAIN"
+    assert code(lambda: uncertain.forward_with_residual(replace(on_edge, error=0.1))) == "REGION_UNCERTAIN"
+    assert code(lambda: uncertain.forward_with_residual(Point("sheet", (-0.1, 1.5)))) == "OUTSIDE_THE_SURVEY"
+
+
 def camera() -> View:
     return View("registered", "world", "pixels", Camera("fixture", 600, 800, 360, 280, (0.0, 0.0, 0.0), 0.0, 0.0), Frame(800, 640), (), 1.0, SOURCE)
 
