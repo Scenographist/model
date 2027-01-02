@@ -15,7 +15,7 @@ test('an out-of-scope operation stops before the workflow dispatches a tool', as
   const { run, patch, receipt } = await work({
     clock: systemClock,
     stopped: () => false,
-    routingScope: { operation: 'external-change', environment: 'external', paths: [] },
+    routingScope: { issueId: issue.id, baseSha: issue.baseSha, operation: 'external-change', environment: 'external', paths: [] },
     authorize: unexpected,
     vouched: unexpected,
     ask: unexpected,
@@ -90,13 +90,13 @@ test('only a receipt for this very patch, from the engine itself, counts', needs
   assert.equal(await end({ ...real, submit: async () => ({ receipt: { ...receipt, resultTree: 'f'.repeat(40) }, patch }) }), 'evaluate:another-receipt');
   assert.equal(await end({ issued: () => false, submit: async () => ({ receipt, patch }) }), 'evaluate:receipt-not-issued');
   assert.equal(await end({ ...real, submit: async () => ({ receipt, patch: Buffer.from('other') }) }), 'evaluate:receipt-not-issued');
-  const t = await work({ ...s.ports, engineering: { ...real, submit: async () => ({ receipt, patch }) } }, { ...s.issue, id: 'units-2' });
+  const t = await work({ ...s.ports, routingScope: { ...s.ports.routingScope!, issueId: 'units-2' }, engineering: { ...real, submit: async () => ({ receipt, patch }) } }, { ...s.issue, id: 'units-2' });
   assert.equal(t.run.reason, 'evaluate:another-receipt');
 });
 
 test('a patch that works but changes a file the issue does not name is not accepted', needsProduct, async () => {
   for (const over of [{ tests: [] }, { paths: ['shared/lens/other.mjs'] }]) {
-    const s = await rig(), { run, patch, receipt } = await work(s.ports, { ...s.issue, ...over });
+    const s = await rig(), { run, patch, receipt } = await work({ ...s.ports, routingScope: { ...s.ports.routingScope!, paths: [...s.ports.routingScope!.paths, 'shared/lens/other.mjs'] } }, { ...s.issue, ...over });
     assert.deepEqual([run.outcome, run.reason, run.attempts[0]?.outcome, patch, receipt], ['declined', 'patch-outside-the-issue', 'verified', null, null]);
   }
 });
@@ -114,4 +114,69 @@ test('evidence from another commit, a vague permission and a danger found late e
   const s = await rig(), end = async (ports: Partial<Ports>) => { const { run } = await work({ ...s.ports, ...ports }, s.issue); return [run.outcome, run.reason]; };
   assert.deepEqual(await end({ ask: async (q) => { const a = await s.ports.ask(q, new AbortController().signal); return { ...a, value: { ...a.value, productSha: 'f'.repeat(40) } as never }; } }), ['declined', 'evidence-from-another-commit']);
   assert.deepEqual(await end({ authorize: () => ({ granted: 'yes' as never, writer: 'x', reason: '' }) }), ['declined', 'nobody-qualified']);
+});
+
+test('patch routing requires a current issue, revision, source and test grant', async () => {
+  const unexpected = () => assert.fail('an unauthorized request must not reach a port');
+  const issue: Issue = { id: 'framing', text: 'Correct the geometry calculation.',
+    baseSha: 'a'.repeat(40), paths: ['native/crates/sceno-geometry/src/lib.rs'],
+    tests: ['ml/tests/geometry/test_contract.py'], component: 'geometry' };
+  const scope = { issueId: issue.id, baseSha: issue.baseSha, operation: 'propose-patch', environment: 'synthetic-worktree',
+    paths: [...issue.paths, ...issue.tests] } as const;
+  const ports: Ports = {
+    clock: systemClock, stopped: () => false, authorize: unexpected, vouched: unexpected, ask: unexpected, recall: unexpected,
+    research: unexpected, plan: unexpected, repair: unexpected, engineering: { submit: unexpected, issued: unexpected },
+  };
+  for (const binding of [undefined, { ...scope, issueId: 'other' }, { ...scope, baseSha: 'b'.repeat(40) },
+    { ...scope, paths: issue.paths }, { ...scope, paths: issue.tests }, { ...scope, operation: 'inspect' as const }]) {
+    const { run, patch, receipt } = await work(binding ? { ...ports, routingScope: binding } : ports, issue);
+    assert.deepEqual([run.outcome, run.reason, run.specialist, run.steps.map(({ step }) => step), patch, receipt],
+      ['declined', 'needs-a-person', null, ['route'], null, null]);
+  }
+});
+
+test('withdrawing the current scope discards in-flight evidence before planning', async () => {
+  const unexpected = () => assert.fail('withdrawn evidence must not reach a downstream port');
+  const issue: Issue = { id: 'bounds', text: 'Correct the geometry calculation.', baseSha: 'a'.repeat(40),
+    paths: ['shared/lens/geometry.ts'], tests: ['shared/lens/bounds.test.ts'], component: 'geometry' };
+  let granted = true;
+  const { run, patch, receipt } = await work({
+    clock: systemClock, stopped: () => false,
+    get routingScope() { return granted ? { issueId: issue.id, baseSha: issue.baseSha, operation: 'propose-patch' as const,
+      environment: 'synthetic-worktree' as const, paths: [...issue.paths, ...issue.tests] } : undefined; },
+    authorize: () => ({ granted: true, writer: 'fixture', reason: 'fixture' }),
+    ask: async () => { granted = false; return { value: { status: 'refused', reason: 'fixture' } as never, spent: null }; },
+    vouched: unexpected, recall: unexpected, research: unexpected, plan: unexpected, repair: unexpected,
+    engineering: { submit: unexpected, issued: unexpected },
+  } as Ports, issue);
+  assert.deepEqual([run.outcome, run.reason, run.steps.map(({ step }) => step), run.evidence, patch, receipt],
+    ['declined', 'needs-a-person', ['route', 'retrieve'], [], null, null]);
+});
+
+for (const alsoStopped of [false, true]) test(`withdrawal withholds buffered citations even when another check stops the run (${alsoStopped})`, async () => {
+  const unexpected = () => assert.fail('an unscoped plan must not reach repair');
+  const issue: Issue = { id: 'framing', text: 'Correct the geometry calculation.', baseSha: 'a'.repeat(40),
+    paths: ['shared/lens/geometry.ts'], tests: ['shared/lens/bounds.test.ts'], component: 'geometry' };
+  const scope = { issueId: issue.id, baseSha: issue.baseSha, operation: 'propose-patch', environment: 'synthetic-worktree',
+    paths: [...issue.paths, ...issue.tests] } as const;
+  const span = { path: issue.paths[0], startLine: 3, endLine: 3, commit: issue.baseSha };
+  let granted = true;
+  const { run, patch, receipt } = await work({
+    clock: systemClock, stopped: () => alsoStopped && !granted,
+    get routingScope() { return granted ? scope : undefined; },
+    authorize: () => ({ granted: true, writer: 'fixture', reason: 'fixture' }),
+    ask: async () => ({ value: { status: 'answered', productSha: issue.baseSha,
+      claims: [{ text: 'The result uses metres.', citations: [{ span, quote: 'return metres' }] }] } as never, spent: null }),
+    recall: () => ({ status: 'insufficient-evidence' }), research: () => [], vouched: unexpected,
+    plan: async ({ evidence }) => {
+      assert.equal(evidence.length, 1);
+      granted = false;
+      return { value: null, spent: null };
+    },
+    repair: unexpected, engineering: { submit: unexpected, issued: unexpected },
+  } as Ports, issue);
+  assert.deepEqual([run.outcome, run.reason], alsoStopped
+    ? ['stopped', 'emergency-stop'] : ['declined', 'needs-a-person']);
+  assert.deepEqual([run.specialist, run.evidence, run.checks, run.attempts, run.approach, run.cites, run.cost.contextBytes, patch, receipt],
+    [null, [], [], [], null, [], 0, null, null]);
 });

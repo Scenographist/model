@@ -32,6 +32,7 @@ async function rig(adapterOf?: (real: Adapter) => Adapter) {
   });
   const spent = { inputTokens: 1, outputTokens: 1 };
   const ports: Ports = {
+    routingScope: { issueId: issue.id, baseSha: issue.baseSha, operation: 'propose-patch', environment: 'synthetic-worktree', paths: [...issue.paths, ...issue.tests] },
     clock: systemClock, stopped: () => state.stop, vouched: () => [], authorize: () => ({ granted: true, writer: 'agent-geometry-1', reason: 'rehearsal' }),
     ask: async () => ({ value: { status: 'answered', productSha: s.repo.head, claims: [{ text: '`feet` multiplies by 3.', citations: [{ quote: 'export const feet = (m) => m * 3;', span: { path: SRC, startLine: 1, endLine: 1, commit: s.repo.head } }] }] } as never, spent }),
     recall: () => ({ status: 'insufficient-evidence' }), research: () => [],

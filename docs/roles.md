@@ -187,3 +187,7 @@ scoped projection. A patch proposal needs the synthetic worktree environment
 and every requested path in scope. An external change or out-of-scope path goes
 to a person before topic scoring. Issue text can only narrow the route. A route
 still requires the existing role qualification, lease, tool and review checks.
+
+A repair workflow dispatch requires an authenticated `propose-patch` scope from the control plane. The scope binds the
+issue ID, base commit, synthetic worktree, and exact source and test paths. The workflow rechecks it before and after each
+port call and clears buffered projections when authority is withdrawn. Topic suggestions and Product's measured role qualification retain their separate checks.
