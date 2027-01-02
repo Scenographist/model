@@ -31,6 +31,7 @@ The historical Drive prototype targets could not be read, so they are not mapped
 - [ ] The custodian confirms that the hidden answers are outside every repository.
 - [ ] The product admitted a model and a runtime.
 - [ ] The owner approved a spending ceiling, even if it is zero.
+- [ ] A trusted reader confirmed the exact plan and approval records against current Product evidence.
 
 ## Prepare it
 
@@ -53,11 +54,11 @@ The last one says NO GO and why. That is right for a rehearsal.
 For the real pilot, in this order:
 
 1. **The list.** Somebody who will not run the tasks collects more than 50 from the backlog of the product, in `frame.json`. The custodian writes the answers and keeps them elsewhere. The prompts go into `prompts/<task id>.txt`.
-2. **Close it.** Write its digest where everybody can see it. After that nobody changes it.
+2. **Close it.** Record the frame digest outside the checkout. The custodian verifies the prompt digests for every candidate, including candidates the draw leaves out.
 3. **The seed.** Take a number that nobody could know before, such as the first eight hex digits of the next commit on the product's main. Put it in `settings.json` with the number of tasks for each family.
 4. **Draw.** The command prints one digest. There is no second draw: that would be a choice.
 5. **Approve.** The owner approves that digest and a ceiling for spending, the custodian confirms the answers, and the product admits a model and a runtime. All of that goes into `approvals.json`.
-6. **Check.** Only GO allows the first task. A task that was swapped after the draw shows up here.
+6. **Check.** The offline command checks the draw and reports missing approvals. A Product-authorized supervisor must verify the start packet before beginning any task.
 
 ## On the day
 
@@ -92,7 +93,9 @@ A rehearsal uses `rehearsalPlan()` and `rehearsalLedger()`. Its results are labe
 
 ## Limits
 
-- Records are taken at their word. The tool checks that names differ and digests are well formed. It cannot check who wrote a record or whether a receipt is true.
+- The standalone CLI has no trusted Product receipt source. A complete local approvals file still yields NO GO, and a ledger labelled measured stays blocked until independently verified.
+- A trusted caller may supply a `PilotEvidenceAuthority` to `pilotGoNoGo` and `assessReadiness`. For start, the reader confirms the exact commit, plan and approval digests, including the closed draw, task origin, custody, model, runtime and spending authority. For results, it confirms the exact commit, plan and ledger against the approved run and its independent score, review and provenance receipts. It checks revocation on each call. The reader receives digests and the commit, with the original records kept by the custodian.
+- The pinned Product has no verified source for those pilot records. The test reader exercises exact matching with invented receipts. Filling or relabelling a fixture cannot activate the pilot.
 - `qualified` is always `false`. A level changes only when someone other than the producer accepts the receipts in review.
 
 Each recorded gate needs its own receipt. If two gates reference the same

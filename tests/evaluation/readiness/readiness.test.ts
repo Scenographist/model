@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digest, sha256 } from '../../../src/evaluation/contracts/index.ts';
-import { assessReadiness, currentReadiness, distinctPilotTasks, pilotDigest, pilotGoNoGo, PRODUCT_NOTES, rehearsalLedger, rehearsalPlan, rehearsalPrompts, STOP_CONDITIONS, validateLedger, validatePilot, type Attestation, type AttestedGate, type Gate, type Ledger, type LedgerEntry, type PilotApprovals, type PilotPlan, type ReadinessInput } from '../../../src/evaluation/readiness/index.ts';
+import { assessReadiness, currentReadiness, distinctPilotTasks, ledgerDigest, pilotDigest, pilotGoNoGo, PRODUCT_NOTES, rehearsalLedger, rehearsalPlan, rehearsalPrompts, STOP_CONDITIONS, validateLedger, validatePilot, type Attestation, type AttestedGate, type Gate, type Ledger, type LedgerEntry, type PilotApprovals, type PilotEvidenceAuthority, type PilotPlan, type ReadinessInput } from '../../../src/evaluation/readiness/index.ts';
 import { PRODUCT_SHA } from '../../../src/product/pin.ts';
 import { codes, refusedWith } from '../contracts/helpers.ts';
 import { productSkip, productTree } from '../product-tree.ts';
@@ -12,7 +12,9 @@ import { join } from 'node:path';
 const invented = (count = 50): PilotPlan => { const p = rehearsalPlan(count); return { ...p, evidenceClass: 'measured', tasks: p.tasks.map((t) => ({ ...t, origin: 'real' })) }; };
 const ledgerFor = (p: PilotPlan, fails = 0, edit: (x: LedgerEntry, i: number) => LedgerEntry = (x) => x): Ledger => { const l = rehearsalLedger(p, (i) => (i < fails ? 'fail' : 'pass')); return { ...l, evidenceClass: 'measured', entries: l.entries.map((x, i) => edit({ ...x, evidenceClass: 'measured' }, i)) }; };
 const base = (over: Partial<ReadinessInput> = {}): ReadinessInput => ({ commit: PRODUCT_SHA, attestations: [], retrievalMinimum: null, rollbackOwner: 'product-owner', ...over, pilot: over.pilot ? { prompts: rehearsalPrompts(over.pilot.plan), ...over.pilot } : null });
-const gates = (i: Partial<ReadinessInput>): Record<string, Gate> => Object.fromEntries(assessReadiness(base(i)).gates.map((g) => [g.id, g]));
+// The fixture simulates a trusted reader so the gate arithmetic can be tested independently.
+const reviewedFixture: PilotEvidenceAuthority = { verify: (request) => request.kind === 'results' };
+const gates = (i: Partial<ReadinessInput>): Record<string, Gate> => Object.fromEntries(assessReadiness(base(i), reviewedFixture).gates.map((g) => [g.id, g]));
 const attest = (gate: AttestedGate, met = 1, of = 1, over: Partial<Attestation> = {}): Attestation => ({ gate, evidenceClass: 'measured', commit: PRODUCT_SHA, producedBy: 'author', verifiedBy: 'checker', receipt: sha256(gate), met, of, ...over });
 const complete = (): Attestation[] => [attest('L0.provenance', 65, 65), attest('L0.rights', 162, 162), attest('L0.restore'), attest('L1.definition'), attest('L1.symbols', 90, 100), attest('L1.retrieval', 18, 20), attest('L1.stale', 7, 7)];
 const minimum = { met: 9, of: 10, approvedBy: 'product-owner' };
@@ -41,6 +43,23 @@ test('49 tasks are too few and 50 are enough', () => {
   assert.deepEqual(validatePilot(rehearsalPlan(50)), []);
   const p = invented(49);
   assert.equal(gates({ pilot: { plan: p, ledger: ledgerFor(p) } })['L2.tasks']!.state, 'blocked');
+});
+
+test('a measured label and well-formed receipts alone cannot establish a real result', () => {
+  const plan = invented(), ledger = ledgerFor(plan);
+  const assessment = assessReadiness(base({ pilot: { plan, ledger } }));
+  assert.ok(assessment.gates.filter((g) => g.level === 'L2').every((g) => g.state === 'blocked' && codes(g.reasons).includes('unverified-pilot-evidence')));
+
+  let current = true;
+  const exact: PilotEvidenceAuthority = { verify: (request) => current && request.kind === 'results'
+    && request.startSha === plan.startSha && request.planDigest === pilotDigest(plan) && request.ledgerDigest === ledgerDigest(ledger) };
+  const reviewed = assessReadiness(base({ pilot: { plan, ledger } }), exact);
+  assert.ok(reviewed.gates.filter((g) => g.level === 'L2').every((g) => g.state === 'met'));
+  assert.notEqual(reviewed.inputsDigest, assessment.inputsDigest);
+  const changed = ledgerFor(plan, 1);
+  assert.equal(assessReadiness(base({ pilot: { plan, ledger: changed } }), exact).gates.find((g) => g.id === 'L2.tasks')?.state, 'blocked');
+  current = false;
+  assert.equal(assessReadiness(base({ pilot: { plan, ledger } }), exact).inputsDigest, assessment.inputsDigest);
 });
 
 test('of 50 routine tasks, 42 passes fail the 85% gate and 43 meet it', () => {
@@ -154,7 +173,7 @@ test('L0 and L1 need independent, current, unambiguous records', () => {
 
 test('even with everything met, nothing is declared qualified and a missing lower level holds back the rest', () => {
   const p = invented(), pilot = { plan: p, ledger: ledgerFor(p, 5) };
-  const all = assessReadiness(base({ attestations: complete(), retrievalMinimum: minimum, pilot }));
+  const all = assessReadiness(base({ attestations: complete(), retrievalMinimum: minimum, pilot }), reviewedFixture);
   assert.deepEqual(all.levels.map((l) => l.state), ['ready-for-review', 'ready-for-review', 'ready-for-review', 'not-ready', 'not-ready', 'not-ready']);
   assert.equal(all.qualified, false);
   assert.match(all.decision, /qualifies nothing/);
@@ -166,13 +185,19 @@ test('even with everything met, nothing is declared qualified and a missing lowe
 test('the pilot may start only when each approval names this exact plan', () => {
   const p = invented(), d = pilotDigest(p), a: PilotApprovals = { owner: { by: 'product-owner', planDigest: d }, custody: { by: 'custodian', planDigest: d }, model: sha256('model'), runtime: sha256('runtime'), spend: { amount: 0, currency: 'USD' } };
   const texts = rehearsalPrompts(p);
-  assert.equal(pilotGoNoGo(p, a, texts).go, true);
-  assert.equal(pilotGoNoGo(p, a).go, false, 'duplicates were not checked');
+  const exact: PilotEvidenceAuthority = { verify: (request) => request.kind === 'start'
+    && request.startSha === p.startSha && request.planDigest === d && request.approvalsDigest === digest(a) };
+  assert.equal(pilotGoNoGo(p, a, texts, exact).go, true);
+  assert.equal(pilotGoNoGo(p, a, texts).go, false, 'the approvals file is not independent evidence');
+  assert.equal(pilotGoNoGo(p, a, texts, { verify() { throw new Error('unavailable'); } }).go, false);
+  assert.equal(pilotGoNoGo(p, { ...a, model: sha256('other') }, texts, exact).go, false);
+  assert.equal(pilotGoNoGo(p, { ...a, spend: { amount: '100' as unknown as number, currency: 'USD' } }, texts, { verify: () => true }).go, false);
+  assert.equal(pilotGoNoGo(p, a, undefined, exact).go, false, 'duplicates were not checked');
   const open = (x: ReturnType<typeof pilotGoNoGo>) => x.items.filter((i) => !i.ready).map((i) => i.id);
-  assert.deepEqual(open(pilotGoNoGo(p, { owner: null, custody: null, model: null, runtime: null, spend: null }, texts)), ['owner-approval', 'answer-custody', 'admitted-model', 'admitted-runtime', 'spending-ceiling']);
+  assert.deepEqual(open(pilotGoNoGo(p, { owner: null, custody: null, model: null, runtime: null, spend: null }, texts)), ['owner-approval', 'answer-custody', 'admitted-model', 'admitted-runtime', 'spending-ceiling', 'verified-approvals']);
   const edited = { ...p, limits: { ...p.limits, maxWallMs: 1 } };
-  assert.deepEqual(open(pilotGoNoGo(edited, a, texts)), ['owner-approval', 'answer-custody']);
-  assert.deepEqual(open(pilotGoNoGo(p, { ...a, owner: { by: p.producer, planDigest: d } }, texts)), ['owner-approval']);
+  assert.deepEqual(open(pilotGoNoGo(edited, a, texts)), ['owner-approval', 'answer-custody', 'verified-approvals']);
+  assert.deepEqual(open(pilotGoNoGo(p, { ...a, owner: { by: p.producer, planDigest: d } }, texts)), ['owner-approval', 'verified-approvals']);
   const mock = rehearsalPlan(), md = pilotDigest(mock);
   assert.deepEqual(open(pilotGoNoGo(mock, { ...a, owner: { by: 'product-owner', planDigest: md }, custody: { by: 'custodian', planDigest: md } })), ['real-tasks']);
   assert.equal(pilotGoNoGo(null, a).go, false);

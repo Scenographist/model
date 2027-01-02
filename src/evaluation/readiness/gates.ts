@@ -6,7 +6,7 @@
  */
 import { closed, digest, EvaluationRefused, HEX64, ID, isRecord, isUint, matches, oneOf, problem, SHA40, type Problem } from '../contracts/check.ts';
 import { EVIDENCE_CLASSES, type EvidenceClass } from '../contracts/outcome.ts';
-import { stopReason, validateLedger, type Ledger, type LedgerEntry } from './ledger.ts';
+import { ledgerDigest, stopReason, validateLedger, type Ledger, type LedgerEntry } from './ledger.ts';
 import { distinctPilotTasks, MIN_TASKS, pilotDigest, validatePilot, type PilotPlan } from './plan.ts';
 
 export const READINESS_SCHEMA = 'sceno.model.readiness/v1';
@@ -83,6 +83,19 @@ export interface ReadinessInput {
   rollbackOwner: string;
 }
 
+export type PilotEvidenceRequest =
+  | { kind: 'start'; startSha: string; planDigest: string; approvalsDigest: string }
+  | { kind: 'results'; startSha: string; planDigest: string; ledgerDigest: string };
+
+/** A trusted product-side reader. A positive result requires current, independently verified records for the exact request. */
+export interface PilotEvidenceAuthority {
+  verify(request: Readonly<PilotEvidenceRequest>): boolean;
+}
+
+function confirmed(authority: PilotEvidenceAuthority | undefined, request: PilotEvidenceRequest): boolean {
+  try { return authority?.verify(Object.freeze(request)) === true; } catch { return false; }
+}
+
 const atLeast = (met: number, of: number, num: number, den: number): boolean => of > 0 && BigInt(met) * BigInt(den) >= BigInt(num) * BigInt(of);
 const share = (met: number, of: number): string => `${met} of ${of}${of ? ` (${(Math.floor((met / of) * 1000) / 10).toFixed(1)}%)` : ''}`;
 
@@ -122,7 +135,7 @@ const REQUIREMENT: Record<AttestedGate, string> = {
 /** By the reviewer named before the run, who is neither the producer nor the scorer. */
 const independentReview = (x: LedgerEntry, planned: string | undefined): boolean => x.review !== null && x.review.kind === 'person' && x.review.by === planned && x.review.by !== x.producedBy && x.review.by !== x.scoredBy;
 
-function pilotGates(i: ReadinessInput): Gate[] {
+function pilotGates(i: ReadinessInput, authority: PilotEvidenceAuthority | undefined): Gate[] {
   const rows: [string, string, string, 'approval' | 'observation'][] = [
     ['L2.tasks', `At least ${MIN_TASKS} distinct, independently verified real tasks`, 'Preregister the tasks, get the owner to approve the pilot, admit a model, then run and verify them.', 'approval'],
     ['L2.routine', 'At least 85% success on routine tasks', 'Finish every planned routine task. Failures stay in the denominator.', 'observation'],
@@ -144,6 +157,9 @@ function pilotGates(i: ReadinessInput): Gate[] {
   if (!ledger || !ledger.entries?.length) return make('blocked', [`0 of ${plan.tasks.length} tasks run`]);
   const le = validateLedger(ledger, plan);
   if (le.length) return make('blocked', ['the ledger cannot be used'], le);
+  if (ledger.evidenceClass === 'measured' && !confirmed(authority, {
+    kind: 'results', startSha: plan.startSha, planDigest: pilotDigest(plan), ledgerDigest: ledgerDigest(ledger),
+  })) return make('blocked', ['the ledger needs current independent receipt verification'], [problem('unverified-pilot-evidence', 'pilot.ledger')]);
 
   const entry = new Map(ledger.entries.map((x) => [x.taskId, x])), all = ledger.entries, routine = plan.tasks.filter((t) => t.task.taskClass === 'routine');
   const reviewer = new Map(plan.tasks.map((t) => [t.task.id, t.reviewer])), reviewedBy = (x: LedgerEntry): boolean => independentReview(x, reviewer.get(x.taskId));
@@ -166,20 +182,20 @@ function pilotGates(i: ReadinessInput): Gate[] {
   ], [], states);
 }
 
-export function assessReadiness(i: ReadinessInput): Readiness {
+export function assessReadiness(i: ReadinessInput, authority?: PilotEvidenceAuthority): Readiness {
   if (!isRecord(i) || !Array.isArray(i.attestations)) throw new EvaluationRefused([problem('input', 'readiness', 'needs a commit, attestations, a pilot or null and a rollback owner')]);
   const e: Problem[] = [];
   if (!matches(i.commit, SHA40)) e.push(problem('commit', 'input.commit'));
   if (!matches(i.rollbackOwner, ID)) e.push(problem('rollback', 'input.rollbackOwner'));
   for (const a of i.attestations) if (!Object.hasOwn(ATTESTED, a?.gate)) e.push(problem('unknown-gate', String(a?.gate)));
   const gates: Gate[] = [
-    ...(Object.keys(ATTESTED) as AttestedGate[]).map((id) => attested(i, id)), ...pilotGates(i),
+    ...(Object.keys(ATTESTED) as AttestedGate[]).map((id) => attested(i, id)), ...pilotGates(i, authority),
     ...LATER.map(([id, level, requirement, needs, change]): Gate => ({ id, level, requirement, state: 'blocked', observed: 'not assessed here', reasons: [], needs, change, rollbackOwner: i.rollbackOwner })),
   ].map((g) => (e.length ? { ...g, state: 'blocked' as const, reasons: [...e, ...g.reasons], needs: g.needs || 'Correct the input first.', change: g.change ?? 'observation' } : g));
   let open = true;
   const levels = LEVELS.map((level) => { open &&= gates.filter((g) => g.level === level).every((g) => g.state === 'met'); return { level, state: open ? 'ready-for-review' as const : 'not-ready' as const }; });
   return {
-    schema: READINESS_SCHEMA, inputsDigest: digest({ ...i, attestations: [...i.attestations], pilot: i.pilot ? { plan: i.pilot.plan, ledger: i.pilot.ledger } : null }), gates, levels, qualified: false,
+    schema: READINESS_SCHEMA, inputsDigest: digest({ ...i, attestations: [...i.attestations], pilot: i.pilot ? { plan: i.pilot.plan, ledger: i.pilot.ledger, checks: gates.filter((g) => g.level === 'L2').map((g) => g.state) } : null }), gates, levels, qualified: false,
     decision: 'This report qualifies nothing. A level changes only when someone other than the producer accepts the linked receipts in review.',
   };
 }
@@ -197,16 +213,24 @@ export interface PilotApprovals {
   spend: { amount: number; currency: string } | null;
 }
 export interface GoItem { id: string; ready: boolean; needs: string; change: 'approval' | 'observation' }
-export function pilotGoNoGo(plan: PilotPlan | null, a: PilotApprovals, prompts?: ReadonlyMap<string, string>): { go: boolean; evidenceClass: EvidenceClass | null; items: GoItem[]; problems: Problem[]; rollbackOwner: string | null } {
+export function pilotGoNoGo(plan: PilotPlan | null, a: PilotApprovals, prompts?: ReadonlyMap<string, string>, authority?: PilotEvidenceAuthority): { go: boolean; evidenceClass: EvidenceClass | null; items: GoItem[]; problems: Problem[]; rollbackOwner: string | null } {
   const problems = plan ? validatePilot(plan, prompts) : [problem('no-plan', 'pilot')], valid = plan !== null && !problems.length, d = valid ? pilotDigest(plan) : '';
   const items: GoItem[] = [
     { id: 'preregistration', ready: valid, needs: 'A valid plan with at least 50 distinct tasks.', change: 'observation' },
     { id: 'real-tasks', ready: valid && plan.evidenceClass === 'measured', needs: 'Real tasks from the product backlog. A synthetic plan can only be rehearsed.', change: 'observation' },
-    { id: 'owner-approval', ready: valid && a.owner !== null && matches(a.owner.by, ID) && a.owner.by !== plan.producer && a.owner.planDigest === d, needs: 'The owner approves this exact plan digest.', change: 'approval' },
-    { id: 'answer-custody', ready: valid && a.custody !== null && a.custody.planDigest === d && plan.tasks.every((t) => t.scorer === a.custody!.by), needs: 'The custodian confirms that the hidden answers are stored outside every repository.', change: 'approval' },
-    { id: 'admitted-model', ready: matches(a.model, HEX64), needs: 'The product admits a model generation.', change: 'approval' },
-    { id: 'admitted-runtime', ready: matches(a.runtime, HEX64), needs: 'The product admits a runtime.', change: 'approval' },
-    { id: 'spending-ceiling', ready: valid && a.spend !== null && a.spend.currency === plan.limits.maxSpend.currency && a.spend.amount >= plan.limits.maxSpend.amount, needs: 'The owner approves a ceiling that covers the plan, even if it is zero.', change: 'approval' },
+    { id: 'owner-approval', ready: valid && matches(a?.owner?.by, ID) && a.owner.by !== plan.producer && a.owner.planDigest === d, needs: 'The owner approves this exact plan digest.', change: 'approval' },
+    { id: 'answer-custody', ready: valid && a?.custody?.planDigest === d && plan.tasks.every((t) => t.scorer === a.custody!.by), needs: 'The custodian confirms that the hidden answers are stored outside every repository.', change: 'approval' },
+    { id: 'admitted-model', ready: matches(a?.model, HEX64), needs: 'The product admits a model generation.', change: 'approval' },
+    { id: 'admitted-runtime', ready: matches(a?.runtime, HEX64), needs: 'The product admits a runtime.', change: 'approval' },
+    { id: 'spending-ceiling', ready: valid && a?.spend?.currency === plan.limits.maxSpend.currency && isUint(a.spend.amount) && a.spend.amount >= plan.limits.maxSpend.amount, needs: 'The owner approves a ceiling that covers the plan, even if it is zero.', change: 'approval' },
   ];
+  if (valid && plan.evidenceClass === 'measured') items.push({
+    id: 'verified-approvals',
+    ready: items.every((x) => x.ready) && confirmed(authority, {
+      kind: 'start', startSha: plan.startSha, planDigest: d, approvalsDigest: digest(a),
+    }),
+    needs: 'An authorized product reader confirms current owner, custody, model, runtime and spending approvals for this exact plan.',
+    change: 'approval',
+  });
   return { go: items.every((x) => x.ready), evidenceClass: plan?.evidenceClass ?? null, items: items.map((x) => (x.ready ? { ...x, needs: '' } : x)), problems, rollbackOwner: valid ? plan.rollback.owner : null };
 }
