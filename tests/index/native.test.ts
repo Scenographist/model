@@ -194,63 +194,62 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
     const receipt = JSON.parse(run.stdout) as { files: number; oversizeFiles: number; languages: Record<string, { files: number }> };
     assert.deepEqual([receipt.files, receipt.oversizeFiles, Object.values(receipt.languages).reduce((sum, language) => sum + language.files, 0)], [11, 1, 12]);
   });
-});
+  await t.test("native call traversal uses symbol identity, bounded hops and frozen Git lines", async (t) => {
+    const repo = new SyntheticRepo(), native = await NativeIndexProcess.start(binary);
+    t.after(() => { native.close(); repo.remove(); });
+    const route = "exhibition/route.py", cues = "exhibition/cue.py";
+    const commit = repo.commit({
+      [route]: "from exhibition.cue import stage\n\ndef entry():\n    stage()\n\nentry()\n",
+      [cues]: "from exhibition.missing import fallback\n\ndef stage():\n    finish()\n    fallback()\n\ndef finish():\n    stage()\n",
+      "unrelated.py": "def stage():\n    pass\n",
+      "native.rs": "pub fn native_root() {}\n",
+    });
+    const rights = new Rights(), index = await NativeIndex.open(native, repo.reader(commit), rights);
+    const [entry] = (await index.lookup("entry", { path: route })).symbols;
+    const [stage] = (await index.lookup("stage", { path: cues })).symbols;
+    const [finish] = (await index.lookup("finish", { path: cues })).symbols;
 
-test("native call traversal uses symbol identity, bounded hops and frozen Git lines", needsNative, async (t) => {
-  const repo = new SyntheticRepo(), native = await NativeIndexProcess.start(binary);
-  t.after(() => { native.close(); repo.remove(); });
-  const route = "exhibition/route.py", cues = "exhibition/cue.py";
-  const commit = repo.commit({
-    [route]: "from exhibition.cue import stage\n\ndef entry():\n    stage()\n\nentry()\n",
-    [cues]: "from exhibition.missing import fallback\n\ndef stage():\n    finish()\n    fallback()\n\ndef finish():\n    stage()\n",
-    "unrelated.py": "def stage():\n    pass\n",
-    "native.rs": "pub fn native_root() {}\n",
+    const outgoing = await index.callGraph("entry", { commit, direction: "callees", depth: 10 });
+    const describe = ({ caller, callee, status, source }: typeof outgoing.sites[number]) => [
+      caller, callee, status, source.path, source.startLine, index.quote(source),
+    ];
+    assert.deepEqual(outgoing.sites.map(describe), [
+      [entry!.id, stage!.id, "resolved", route, 4, "    stage()"],
+      [stage!.id, finish!.id, "resolved", cues, 4, "    finish()"],
+      [stage!.id, null, "unknown", cues, 5, "    fallback()"],
+      [finish!.id, stage!.id, "resolved", cues, 8, "    stage()"],
+    ]);
+    assert.equal(outgoing.complete, false);
+    assert.equal(outgoing.truncated, false);
+    for (const { source } of outgoing.sites) {
+      assert.equal(source.commit, commit);
+      assert.equal(source.blob, repo.reader(commit).entry(source.path)?.blob);
+      assert.equal(source.startLine, source.endLine);
+    }
+    const incoming = await index.callGraph("stage", { commit, path: cues, direction: "callers", depth: 3 });
+    assert.deepEqual(incoming.sites.map(describe), [
+      [finish!.id, stage!.id, "resolved", cues, 8, "    stage()"],
+      [entry!.id, stage!.id, "resolved", route, 4, "    stage()"],
+      [stage!.id, finish!.id, "resolved", cues, 4, "    finish()"],
+      [null, entry!.id, "resolved", route, 6, "entry()"],
+    ]);
+    const options = { commit, direction: "callees" } as const;
+    assert.deepEqual((await index.callGraph("entry", options)).sites, outgoing.sites.slice(0, 1));
+    assert.equal((await index.callGraph("entry", { ...options, depth: 3, nodes: 1 })).truncated, true);
+    const capped = await index.callGraph("entry", { ...options, depth: 3, sites: 1 });
+    assert.deepEqual([capped.sites, capped.truncated], [outgoing.sites.slice(0, 1), true]);
+    await assert.rejects(index.callGraph("stage", options), code("ambiguous-symbol"));
+    await assert.rejects(index.callGraph("deleted", options), code("unknown-symbol"));
+    await assert.rejects(index.callGraph("native_root", options), code("unsupported-language"));
+    await assert.rejects(index.callGraph("entry", { ...options, depth: 999 }), code("invalid-limit"));
+    const next = repo.commit({ [route]: "def revised(): pass\n" });
+    await assert.rejects(index.callGraph("entry", { ...options, commit: next }), code("stale-revision"));
+    const current = await NativeIndex.open(native, repo.reader(next), rights);
+    assert.throws(() => current.quote(outgoing.sites[0]!.source), code("stale-revision"));
+    await assert.rejects(current.callGraph("entry", { ...options, commit: next }), code("unknown-symbol"));
+    rights.denied = /cue\.py$/;
+    await assert.rejects(index.callGraph("entry", options), code("access-withdrawn"));
   });
-  const rights = new Rights(), index = await NativeIndex.open(native, repo.reader(commit), rights);
-  const [entry] = (await index.lookup("entry", { path: route })).symbols;
-  const [stage] = (await index.lookup("stage", { path: cues })).symbols;
-  const [finish] = (await index.lookup("finish", { path: cues })).symbols;
-
-  const outgoing = await index.callGraph("entry", { commit, direction: "callees", depth: 10 });
-  const describe = ({ caller, callee, status, source }: typeof outgoing.sites[number]) => [
-    caller, callee, status, source.path, source.startLine, index.quote(source),
-  ];
-  assert.deepEqual(outgoing.sites.map(describe), [
-    [entry!.id, stage!.id, "resolved", route, 4, "    stage()"],
-    [stage!.id, finish!.id, "resolved", cues, 4, "    finish()"],
-    [stage!.id, null, "unknown", cues, 5, "    fallback()"],
-    [finish!.id, stage!.id, "resolved", cues, 8, "    stage()"],
-  ]);
-  assert.equal(outgoing.complete, false);
-  assert.equal(outgoing.truncated, false);
-  for (const { source } of outgoing.sites) {
-    assert.equal(source.commit, commit);
-    assert.equal(source.blob, repo.reader(commit).entry(source.path)?.blob);
-    assert.equal(source.startLine, source.endLine);
-  }
-  const incoming = await index.callGraph("stage", { commit, path: cues, direction: "callers", depth: 3 });
-  assert.deepEqual(incoming.sites.map(describe), [
-    [finish!.id, stage!.id, "resolved", cues, 8, "    stage()"],
-    [entry!.id, stage!.id, "resolved", route, 4, "    stage()"],
-    [stage!.id, finish!.id, "resolved", cues, 4, "    finish()"],
-    [null, entry!.id, "resolved", route, 6, "entry()"],
-  ]);
-  const options = { commit, direction: "callees" } as const;
-  assert.deepEqual((await index.callGraph("entry", options)).sites, outgoing.sites.slice(0, 1));
-  assert.equal((await index.callGraph("entry", { ...options, depth: 3, nodes: 1 })).truncated, true);
-  const capped = await index.callGraph("entry", { ...options, depth: 3, sites: 1 });
-  assert.deepEqual([capped.sites, capped.truncated], [outgoing.sites.slice(0, 1), true]);
-  await assert.rejects(index.callGraph("stage", options), code("ambiguous-symbol"));
-  await assert.rejects(index.callGraph("deleted", options), code("unknown-symbol"));
-  await assert.rejects(index.callGraph("native_root", options), code("unsupported-language"));
-  await assert.rejects(index.callGraph("entry", { ...options, depth: 999 }), code("invalid-limit"));
-  const next = repo.commit({ [route]: "def revised(): pass\n" });
-  await assert.rejects(index.callGraph("entry", { ...options, commit: next }), code("stale-revision"));
-  const current = await NativeIndex.open(native, repo.reader(next), rights);
-  assert.throws(() => current.quote(outgoing.sites[0]!.source), code("stale-revision"));
-  await assert.rejects(current.callGraph("entry", { ...options, commit: next }), code("unknown-symbol"));
-  rights.denied = /cue\.py$/;
-  await assert.rejects(index.callGraph("entry", options), code("access-withdrawn"));
 });
 
 test("another build, no build and a program that misbehaves all refuse", async (t) => {
