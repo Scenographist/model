@@ -1,0 +1,55 @@
+{
+ "curriculumSha256": "2cd32cc592111366b8539aa45a8b93fffcb60ba4179af3aa7b5466e11e214837",
+ "publicHoldoutWithheld": 108,
+ "rights": {
+  "basis": "authored-synthetic",
+  "privateMaterial": false,
+  "synthetic": true,
+  "training": "not-granted"
+ },
+ "schema": "scenographist-model.curriculum-rankings/v1",
+ "sealedHoldout": "external",
+ "sha256": "9020114f133f6b36d671f553aab0d37cf31314f76e992a8b9c1e8fdcb3059ab3",
+ "splits": {
+  "train": {
+   "domains": {
+    "architecture": 36,
+    "exhibition-museum": 36,
+    "film-virtual-production": 36,
+    "games": 36,
+    "immersive": 36,
+    "stage-concert": 36
+   },
+   "feasibilityPairs": 5246,
+   "labelsSha256": "77f8b499feeca8694dd43cc7df01b766b9a49ba26b956e85cd2068fb620af1c7",
+   "outcomes": {
+    "ask": 24,
+    "gate-mismatch": 24,
+    "rank": 144,
+    "reject-all": 24
+   },
+   "preferencePairs": 515,
+   "tiedTopTiers": 0
+  },
+  "validation": {
+   "domains": {
+    "architecture": 18,
+    "exhibition-museum": 18,
+    "film-virtual-production": 18,
+    "games": 18,
+    "immersive": 18,
+    "stage-concert": 18
+   },
+   "feasibilityPairs": 2675,
+   "labelsSha256": "922df7e2de17ed70cf509d5dfe00bf57d63f7f7f5975e95ff252f443b44a6b7f",
+   "outcomes": {
+    "ask": 12,
+    "gate-mismatch": 12,
+    "rank": 72,
+    "reject-all": 12
+   },
+   "preferencePairs": 268,
+   "tiedTopTiers": 0
+  }
+ }
+}

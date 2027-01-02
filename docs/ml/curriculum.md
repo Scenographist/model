@@ -99,3 +99,25 @@ About 25 seconds on 4 cores.
 Work of professionals, answers of reviewers, a sealed holdout, a permission to train, rights of assets, and sound and
 light levels. The last three have no field in a scene, so no rule can check them. To go back, delete the folder and the
 command. Nothing else reads them.
+
+## Paired and listwise development view
+
+The ranking projection regenerates the frozen curriculum first. It checks room and kit lineage, original kit assets, cross-kit near copies and the recorded decisions before releasing a development split. The two outputs keep input samples and supervision separate. Top-formula alternatives form the preferred listwise tier. Pair supervision orders that tier above the other usable options. Equal top scores stay unordered. Hard-check pairs are reported independently, from usable edits to infeasible edits.
+
+Missing facts produce an ask, and impossible tasks produce reject-all. Both stay outside the preference pairs. Gate disagreements, including clear glass, carry an explicit status and produce neither kind of pair. The existing public challenge corpus and #390 relation-pair controls retain their separate evaluation roles. Visitor observations and designer judgments use their own purpose-specific intake.
+
+| Development split | Cases | Ranked | Ask | Reject-all | Gate mismatch | Preference pairs | Feasibility pairs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Train | 216 | 144 | 24 | 24 | 24 | 515 | 5,246 |
+| Validation | 108 | 72 | 12 | 12 | 12 | 268 | 2,675 |
+
+The 108 public holdout cases are withheld from this command's outputs. A separate custodian can supply only digests of sealed samples, families, kits and asset origins through `--sealed-digests`. A match refuses the projection. The custodian still needs to check undeclared near copies on their side, and the repository has no independent sealed set or reviewed training grant for these rows.
+
+```bash
+cd ml
+uv run --locked python -m scenographist_ml.curriculum.rankings --check
+uv run --locked python -m scenographist_ml.curriculum.rankings --emit train
+uv run --locked python -m scenographist_ml.curriculum.rankings --emit validation
+```
+
+The check regenerates receipt `9020114f133f6b36d671f553aab0d37cf31314f76e992a8b9c1e8fdcb3059ab3` on Model base `a45a6c4cb31b1f1bc0378f46db27598a70ca2650`. One Linux x86-64 run on locked Python 3.13 measured 39.5 seconds and 27,904 KiB peak parent RSS. The Product pin is `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. Reverting the projection removes its command and receipt while preserving the original curriculum manifest and report.
