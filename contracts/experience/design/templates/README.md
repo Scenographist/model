@@ -66,3 +66,16 @@ asset and its lineage. A late withdrawal leaves a dimensional placeholder
 for that slot. An unavailable required slot withholds the edit, while
 unrelated authorized media remain visible in the review. Preparing a fresh
 preview can consider alternative assets again.
+
+## Folded Lantern scenic study
+
+[The recipe](folded-lantern.v1.json) places two upright fins and a low plinth in three separate editable object slots. The authored dimensions are kept when the recipe is moved to another room or rotated with its calibrated frame. The unchanged scene retains its locked divider. A native route check chooses a bypass with the specified 1.4 m passage width and 2.2 m headroom. The example uses original synthetic geometry and its route proof covers only the specified blockout.
+
+The tests fit the same parts in two calibrated rooms, refuse an undersized room, and check independently calculated positions. The pinned Product replay verifies the three additions, the unchanged objects and settings, stale revision refusal and exact undo.
+
+```sh
+cd ml
+uv run --locked python -m tests.design.templates.test_folded_lantern --program ../native/target/release/sceno-native > /tmp/folded-lantern-preview.json
+cd ..
+node --import ./src/testing/deny-network.ts bin/run.mjs scripts/scenic-template-replay.ts /tmp/folded-lantern-preview.json
+```
