@@ -112,13 +112,20 @@ export class ModelService {
       return { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', [HEADERS.signature]: sign(who.key, 'response', input.path, rest, body) }, body };
     };
     try {
+      let reply: { accepted: boolean } | { request: ServiceRequest; answer: ServiceResponse };
       try {
-        if (input.path === PATHS.cancel) return signed(200, JSON.stringify({ accepted: await this.#cancel(input.body, who) }));
-        return signed(200, JSON.stringify(await this.#answer(input.body, who, signal)));
+        if (input.path === PATHS.cancel) reply = { accepted: await this.#cancel(input.body, who) };
+        else {
+          const request = readRequest(input.body);
+          reply = { request, answer: await this.#answer(request, sha256(input.body), who, signal) };
+        }
       } finally {
         // Also a refused message uses its nonce up, before anybody hears of it.
         await this.#spend(who);
       }
+      if ('accepted' in reply) return signed(200, JSON.stringify(reply));
+      this.#checkRelease(reply.request, reply.answer);
+      return signed(200, JSON.stringify(reply.answer));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return signed(STATUS[error.code] ?? 400, JSON.stringify({ error: { code: error.code } }));
@@ -141,8 +148,17 @@ export class ModelService {
     return true;
   }
 
-  async #answer(body: string, who: Sender, signal: AbortSignal): Promise<ServiceResponse> {
-    const request = readRequest(body), digest = sha256(body), now = this.#replay.now();
+  /** A finished run is replayable only while it can still be disclosed. Check after durable writes and before signing. */
+  #checkRelease(request: ServiceRequest, answer: ServiceResponse): void {
+    if (answer.status !== 'completed') return;
+    if (this.#replay.now() >= request.expiresAtMs) throw new Refusal('EXPIRED', 'the request is over');
+    if (this.#replay.isCancelled(scoped(request.caller.accountId, request.cancellationId))) throw new Refusal('CANCELLED', 'the account cancelled');
+    const withheld = this.#o.gateway.withheld();
+    if (withheld) throw new Refusal(withheld, 'the permission ended before the answer was signed');
+  }
+
+  async #answer(request: ServiceRequest, digest: string, who: Sender, signal: AbortSignal): Promise<ServiceResponse> {
+    const now = this.#replay.now();
     if (now >= request.expiresAtMs) throw new Refusal('EXPIRED', 'the request is over');
     if (now + SKEW_MS < request.issuedAtMs) throw new Refusal('NOT_YET_VALID', 'the request is from the future');
     // A run is found by its request and by its cancellation; both belong to one account.

@@ -35,7 +35,7 @@ No field says "apply". The service has no address, key or binding for the produc
 ## Rules worth knowing
 
 - **Signature.** HMAC-SHA256 over the contract, direction, path, key id, time, nonce and body digest. A bad key, time, nonce or signature all give the same `401`. The response is signed with the request's nonce.
-- **Replay.** A nonce works once. The same request with a new nonce returns the first answer without running again, as long as the same process lives. The same id with other bytes is `REQUEST_ID_REUSED`.
+- **Replay.** A nonce works once. The same request with a new nonce returns the first answer without running again while the process, request and runtime grant remain current. A cancellation also withholds an already completed answer. The service checks after recording the nonce and before signing, so a refusal contains no proposal or tool evidence. The same id with other bytes is `REQUEST_ID_REUSED`.
 - **Cancelling.** Only the account that asked can cancel. A cancellation that arrives before its request still counts. When every caller has hung up, the service asks the runtime to stop. With a durable claim, reconcile the outcome before submitting new work.
 - **One at a time.** A second request gets `BUSY`. Queues belong to the product.
 - **No fallback.** Another model or revision is `MODEL_NOT_SERVED`. After a protocol error or a timeout the runtime stays down until it is started again: `RUNTIME_DOWN`.
