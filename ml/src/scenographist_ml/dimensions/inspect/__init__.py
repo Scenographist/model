@@ -135,8 +135,15 @@ def _world(scene: InspectionScene, element: Element) -> Point | None:
     return Point(scene.route.target, tuple(v / 1_000 for v in element.world_mm), element.error_mm / 1_000)
 
 
+def _route_allowed(scene: InspectionScene, gate: Gate) -> bool:
+    scope = gate.expected
+    return "route" in scope.readable and (not scene.route.purposes or scope.purpose in scene.route.purposes)
+
+
 def _resolve(scene: InspectionScene, selector: Selection, gate: Gate) -> Element:
     need(selector.view in {"route", "plan", "world", "section", "timeline", "image"}, "SELECTION_REFUSED", "unknown view")
+    if selector.view == "route":
+        need(_route_allowed(scene, gate), "PURPOSE_REFUSED", "the route is outside scope")
     key = "cue_id" if selector.view == "timeline" else "id"
     if selector.view == "timeline":
         need(selector.key in gate.expected.readable, "TARGET_UNAVAILABLE", "the selection is not available")
@@ -148,8 +155,8 @@ def _resolve(scene: InspectionScene, selector: Selection, gate: Gate) -> Element
         need(selector.depth_m is not None, "DEPTH_NEEDED", "a pixel needs a checked depth")
         if scene.camera is None or selector.pixel is None or selector.depth_m is None:
             raise Refusal("CAMERA_NEEDED", "a pixel needs its calibrated camera and depth")
-        need(not scene.camera.purposes or gate.expected.purpose in scene.camera.purposes, "PURPOSE_REFUSED", "the camera is outside scope")
-        inferred = at_depth(scene.camera, Point(scene.camera.target, selector.pixel), selector.depth_m, 0)
+        need(scene.camera.source == scene.route.target, "WRONG_FRAME", "the image is registered in another world frame")
+        inferred = at_depth(scene.camera, Point(scene.camera.target, selector.pixel), selector.depth_m, 0, purpose=gate.expected.purpose)
         target = _world(scene, element)
         need(
             target is not None and math.dist(inferred.at, target.at) <= inferred.error + target.error + 1e-9,
@@ -160,9 +167,14 @@ def _resolve(scene: InspectionScene, selector: Selection, gate: Gate) -> Element
 
 
 def _project(p: Point, step: Rigid | View | None, purpose: str) -> Point | None:
-    if step is None:
+    if isinstance(step, View):
+        if step.source != p.frame:
+            return None
+        frame = step.target
+    elif step is not None and step.flat and step.target == p.frame:
+        frame = step.source
+    else:
         return None
-    frame = step.target if isinstance(step, View) else step.source
     got, refused = Chain([step]).trace(p, frame, purpose)
     return None if refused else got
 
@@ -198,7 +210,7 @@ def _inspect(scene: InspectionScene, request: Request, element: Element, gate: G
     queries = 0
     permitted = gate.expected.readable
     if p is not None:
-        if "route" in permitted:
+        if _route_allowed(scene, gate):
             stop()
             route = tuple(RouteHit(s.branch, s.occurrence, s.s, s.off) for s in scene.route.stations(p.at, p.error + scene.route.error))
             queries = 1
@@ -242,7 +254,8 @@ def _validate(scene: InspectionScene, request: Request, gate: Gate, current: Cal
         "choose an available authored visitor mode",
     )
     need(
-        request.section is None or (scene.section is not None and scene.section.source == request.section),
+        request.section is None
+        or ("section-frame" in gate.expected.readable and scene.section is not None and scene.section.source == request.section),
         "SECTION_NEEDED",
         "select the authored section",
     )
@@ -270,6 +283,7 @@ def _physical(scene: InspectionScene, element: Element, edit: Edit, gate: Gate) 
     if step is None:
         raise Refusal("SCALE_NEEDED", "the plan has no calibrated scale")
     need("plan-frame" in gate.expected.readable, "PURPOSE_REFUSED", "the plan is outside scope")
+    need(step.flat and step.target == p.frame, "WRONG_FRAME", "the plan must use the authored world frame")
     if delta is None or len(delta) != 2 or not all(math.isfinite(v) for v in delta):
         raise Refusal("EDIT_REFUSED", "supply two finite plan millimetres")
     chain = Chain([step])
@@ -320,12 +334,18 @@ def preview(
     if (
         scene.scenario is not None
         and scene.partition == element.id
-        and scene.scenario.partition_mm == element.world_mm[0]
         and proposed[1:] == element.world_mm[1:]
         and "partition" in gate.expected.readable & gate.expected.editable
     ):
+        scenario = scene.scenario
+        need(
+            (scenario.route, scenario.plan, scenario.section) == (scene.route, scene.plan, scene.section)
+            and (scenario.partition_mm, *scenario.partition_yz_mm) == element.world_mm,
+            "REFERENCE_MISMATCH",
+            "the scenario and inspector must use the same route, drawings and partition anchor",
+        )
         left, right = VariantChoice(request.variant), VariantChoice(request.variant, Change("partition", proposed[0]))
-        effects = compare(scene.scenario, scene.axis, left, right, request.tick, gate=gate, stop=stop)
+        effects = compare(scenario, scene.axis, left, right, request.tick, gate=gate, stop=stop)
     _bound(scene, request, gate, current)
     return Preview(before, after, (_move(element.id, proposed),), (_move(element.id, element.world_mm),), effects)
 

@@ -382,7 +382,7 @@
       "before": {
         "route-length": {
           "status": "computed",
-          "value": 7000.0,
+          "value": 8000.0,
           "unit": "mm",
           "sources": [
             "route"
@@ -392,7 +392,7 @@
         },
         "route-time": {
           "status": "computed",
-          "value": 4939200000,
+          "value": 5644800000,
           "unit": "tick",
           "sources": [
             "route-length",
@@ -405,7 +405,7 @@
           "status": "computed",
           "value": [
             1000,
-            0,
+            100,
             0
           ],
           "unit": "mm",
@@ -433,7 +433,7 @@
           "status": "computed",
           "value": [
             20.0,
-            0.0
+            2.0
           ],
           "unit": "mm",
           "sources": [
@@ -542,7 +542,7 @@
       "after": {
         "route-length": {
           "status": "computed",
-          "value": 7000.0,
+          "value": 8000.0,
           "unit": "mm",
           "sources": [
             "route"
@@ -552,7 +552,7 @@
         },
         "route-time": {
           "status": "computed",
-          "value": 4939200000,
+          "value": 5644800000,
           "unit": "tick",
           "sources": [
             "route-length",
@@ -565,7 +565,7 @@
           "status": "computed",
           "value": [
             1500,
-            0,
+            100,
             0
           ],
           "unit": "mm",
@@ -593,7 +593,7 @@
           "status": "computed",
           "value": [
             30.0,
-            0.0
+            2.0
           ],
           "unit": "mm",
           "sources": [
@@ -709,7 +709,7 @@
             "status": "computed",
             "value": [
               1000,
-              0,
+              100,
               0
             ],
             "unit": "mm",
@@ -723,7 +723,7 @@
             "status": "computed",
             "value": [
               1500,
-              0,
+              100,
               0
             ],
             "unit": "mm",
@@ -779,7 +779,7 @@
             "status": "computed",
             "value": [
               20.0,
-              0.0
+              2.0
             ],
             "unit": "mm",
             "sources": [
@@ -793,7 +793,7 @@
             "status": "computed",
             "value": [
               30.0,
-              0.0
+              2.0
             ],
             "unit": "mm",
             "sources": [

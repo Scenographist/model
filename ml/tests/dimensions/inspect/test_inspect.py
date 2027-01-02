@@ -23,7 +23,8 @@ PHOTO = View(
     "photo", "world", "photo-pixels", Camera("lens", 1400.0, 1400.0, 960.0, 540.0, (1.5, 1.7, 9.0), 0.0, 10.0),
     Frame(1080, 1920, orientation=6), ((40.0, 60.0, 1000.0, 1800.0),), 0.05, SOURCE,
 )  # fmt: skip
-SCENE = InspectionScene(FIXTURE.project, FIXTURE.take, FIXTURE.revision, ROUTE, PLAN, FIXTURE.section, (DOOR, WALL), AXIS, FIXTURE, "wall", PHOTO)
+SCENARIO = replace(FIXTURE, route=ROUTE, plan=PLAN, partition_yz_mm=(100, 0))
+SCENE = InspectionScene(FIXTURE.project, FIXTURE.take, FIXTURE.revision, ROUTE, PLAN, FIXTURE.section, (DOOR, WALL), AXIS, SCENARIO, "wall", PHOTO)
 PERMISSION = replace(ACCESS, readable=ACCESS.readable | {"door", "wall", "arrival", "reveal", "camera"}, editable=ACCESS.editable | {"wall"})
 GATE = Gate(PERMISSION, lambda: PERMISSION, lambda: 100)
 
@@ -142,3 +143,44 @@ def test_withheld_views_and_cues_do_not_leak_through_a_known_element() -> None:
     by_cue = ask("timeline", "reveal")
     with pytest.raises(Refusal, match="TARGET_UNAVAILABLE"):
         inspect(SCENE, by_cue, gate, current=lambda: by_cue)
+
+
+def test_route_purpose_restricts_occurrences_in_other_views() -> None:
+    scene = replace(SCENE, route=replace(ROUTE, purposes=("survey",)))
+    by_world = ask("world", "door")
+    info = inspect(scene, by_world, GATE, current=lambda: by_world)
+    assert info.world_mm == (2_000, 0, 0)
+    assert info.route == ()
+    by_route = ask("route", "door", 1)
+    with pytest.raises(Refusal, match="PURPOSE_REFUSED"):
+        inspect(scene, by_route, GATE, current=lambda: by_route)
+
+
+def test_scoped_camera_can_resolve_pixels_and_requires_the_scene_frame() -> None:
+    request = ask("world", "door")
+    camera = replace(PHOTO, purposes=("inspect",))
+    scene = replace(SCENE, camera=camera)
+    info = inspect(scene, request, GATE, current=lambda: request)
+    assert info.photo_px is not None
+    depth = camera.ahead((2, 0, 0))
+    image = replace(request, selection=Selection("image", "door", pixel=info.photo_px, depth_m=depth))
+    assert inspect(scene, image, GATE, current=lambda: image).element == "door"
+    other = replace(scene, camera=replace(camera, source="gltf:local"))
+    with pytest.raises(Refusal, match="WRONG_FRAME"):
+        inspect(other, image, GATE, current=lambda: image)
+
+
+def test_preview_refuses_a_plan_whose_source_is_the_world_name() -> None:
+    request = ask("plan", "wall")
+    other = replace(SCENE, plan=replace(PLAN, source="world", target="gltf:local"))
+    assert inspect(other, request, GATE, current=lambda: request).plan_mm is None
+    with pytest.raises(Refusal, match="WRONG_FRAME"):
+        preview(other, request, Edit("translate-plan", (10.0, 0.0)), GATE, current=lambda: request)
+
+
+def test_preview_refuses_a_scenario_with_a_different_projection() -> None:
+    request = ask("plan", "wall")
+    assert SCENE.scenario is not None
+    stale = replace(SCENE.scenario, plan=replace(PLAN, scale=100.0))
+    with pytest.raises(Refusal, match="REFERENCE_MISMATCH"):
+        preview(replace(SCENE, scenario=stale), request, Edit("translate-plan", (10.0, 0.0)), GATE, current=lambda: request)
