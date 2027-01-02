@@ -215,3 +215,15 @@ def test_the_failures_of_270_are_reproduced_and_nothing_passes() -> None:
         verdicts: Any = [*made["verdicts"].values(), *(v["verdict"] for v in made.get("calibrated", {}).values())]  # type: ignore[union-attr,call-overload,index]
         assert not any(v["met"] for v in verdicts)
     assert "calibrated" not in c.report(sealed, fit=False)
+
+
+def test_a_missing_score_is_a_refusal_even_when_the_threshold_is_negative() -> None:
+    scored = raw("a/1")
+    missing = raw("a/2")
+    missing["arms"]["chain"]["confidence"] = None
+    other = raw("b/1")
+    examples = rows(scored, missing, other)
+    assert c.threshold_for([(None, True), (0.25, True), (0.4, True)], refused_by_mistake=0.34) == 0.25
+    assert not c.above("chain", -1.0)(examples[1])
+    fit = c.across_sets(examples, lambda _: lambda r: r.arms["chain"].confidence, refused_by_mistake=0.2)
+    assert not fit(examples[1])
