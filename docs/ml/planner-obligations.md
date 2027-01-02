@@ -15,3 +15,23 @@ cd ml && uv run --locked pytest tests/planner/test_obligations.py
 To replay the public historical choices, extract `docs/ml/evidence/outcome-arms.json` and `contracts/evaluation/scene-outcomes/typed.v1.json` from the exact #352 merge with `git show`. Pass them to `uv run --locked python -m tests.planner.obligation_replay --receipt <receipt> --typed <typed-fixture>` from `ml/`.
 
 Revert the isolated module and its tests to disable this opt-in path. Production admission and independent language and planner review remain separate.
+
+## Completion and visibility
+
+The bounded reader's sightline and occlusion statements now survive into the obligation contract. The gate uses the existing straight-line check against solid scene bounds. It abstains for nested occluders whose world transforms the check cannot resolve. Complete object protections compare all stored fields and reject changes to an ancestor frame that would move the protected object. A visibility-only request can return `satisfied` with the measured scene digest if the frozen scene meets the requirement, hard constraints and any exact cue objective. A missing measurement, authorization change, or unresolved hard constraint prevents that result. The decision digest describes a verified scene or hypothetical after-scene. Product still owns applying the proposal and any manual cue handoff.
+
+The paired development replay uses 12 original written gallery and stage cases. It compares the deterministic reader with the same reader supplied with unique matches from the typed `scene.find` tool over a synthetic authorized alias catalog. Both arms use the obligation gate. Independently authored expected positions, yaw, protection and cue ticks are compared with the replayed scene and exact handoff. The unavailable asset, ambiguous lookup, condition, contradiction, missing amount and locked object all have expected stop reasons. The fixture contains no external research or learned artifact.
+
+| Arm | Correct outcomes | Valid edits or handoffs | Correct stops | Steps per valid outcome | Tool calls | Model tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Deterministic | 11/12 | 5/5 | 6/6 | 1.6 | 0 | 0 |
+| Scene lookup assisted | 12/12 | 6/6 | 6/6 | 1.5 | 2 | 0 |
+
+One synthetic alias lookup avoided an extra question. The ambiguous lookup still required clarification. These cases measure the bounded adapters on public fixtures. General retrieval performance and foundation-model quality require separate evidence. Runtime and learned-ranker authority remain unreviewed, so both model-backed arms are blocked.
+
+```bash
+cd ml
+PYTHONPATH=src uv run --locked python -m tests.planner.measure_brief_plans
+```
+
+This replay is based on Model `a45a6c4cb31b1f1bc0378f46db27598a70ca2650` and uses the existing Product contract pin `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. It evaluates in-process proposals and has no Product write path. Revert this isolated change to restore the previous opt-in adapter.

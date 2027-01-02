@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Any, Literal, cast
@@ -11,14 +12,16 @@ from ..brief.reader import Reading
 from ..brief.world import World, exact, gap
 from ..canonical import digest_of, sha256_hex
 from ..data.candidates import Candidate, make
-from ..data.scene import TICKS_PER_SECOND, apply_ops, half_extents, read_op
-from ..data.schema import Task
+from ..data.scene import KINDS, TICKS_PER_SECOND, Scene, SceneObject, apply_ops, half_extents, in_the_way, read_op, unknown_constraints
+from ..data.schema import Task, judge
 from ..errors import Refusal
 from .baseline import Response, Revision, revision_of
 from .pipeline import Context, Live, Outside, Proposal, Request, run
 from .tools import Budget
 
-type Kind = Literal["coordinate", "lower-edge", "height-delta", "centre-distance", "edge-gap", "facing", "yaw", "unchanged", "cue-at", "manual"]
+type Kind = Literal[
+    "coordinate", "lower-edge", "height-delta", "centre-distance", "edge-gap", "facing", "yaw", "unchanged", "cue-at", "sightline", "hidden", "manual"
+]
 type Frame = Literal["scene", "parent"]
 type Relation = Literal["exact", "at-most", "at-least"]
 
@@ -35,7 +38,7 @@ class Obligation:
     frame: Frame = "scene"
     axis: Literal["x", "y", "z"] | None = None
     relation: Relation = "exact"
-    field: Literal["position", "rotation", "size", "material", "parent"] | None = None
+    field: Literal["object", "position", "rotation", "size", "material", "parent"] | None = None
     tolerance_source: str | None = None
 
 
@@ -71,10 +74,11 @@ class Finding:
 
 @dataclass(frozen=True, slots=True)
 class Decision:
-    status: Literal["proposed", "manual", "ask", "abstained", "refused", "cancelled"]
+    status: Literal["proposed", "satisfied", "manual", "ask", "abstained", "refused", "cancelled"]
     reason: str | None
     findings: tuple[Finding, ...] = ()
     proposal: Proposal | None = None
+    after_scene_sha256: str | None = None
 
 
 _LENGTH = {"m": Fraction(1), "cm": Fraction(1, 100), "mm": Fraction(1, 1_000)}
@@ -83,15 +87,39 @@ AXES: tuple[Literal["x", "y", "z"], ...] = ("x", "y", "z")
 _AXES = {"x": 0, "y": 1, "z": 2}
 
 
-def _measure(task: Task, candidate: Candidate, rules: tuple[Obligation, ...]) -> tuple[Finding, ...]:
-    before = task.scene.by_id()
-    after = apply_ops(task.scene, candidate.ops).by_id()
+def _same_parent_frame(original: SceneObject, current: SceneObject, before: Mapping[str, SceneObject], after: Mapping[str, SceneObject]) -> bool:
+    parent, visited = original.parent, set()
+    if parent != current.parent:
+        return False
+    while parent is not None:
+        a, b = before.get(parent), after.get(parent)
+        if a is None or b is None or parent in visited or (a.position, a.rotation, a.size, a.parent) != (b.position, b.rotation, b.size, b.parent):
+            return False
+        visited.add(parent)
+        parent = a.parent
+    return True
+
+
+def _measure(task: Task, candidate: Candidate, scene: Scene, rules: tuple[Obligation, ...]) -> tuple[Finding, ...]:
+    before, after = task.scene.by_id(), scene.by_id()
     failures = []
     for rule in rules:
         target, ref = after.get(rule.target), after.get(rule.reference or "")
         if rule.kind == "unchanged" and target is not None:
-            if rule.field is None or getattr(target, rule.field) != getattr(before[rule.target], rule.field):
+            original = before[rule.target]
+            same = (
+                target == original
+                if rule.field == "object"
+                else rule.field is not None and getattr(target, rule.field) == getattr(original, rule.field)
+            )
+            if not same:
                 failures.append(Finding(rule, "protected-field-changed"))
+            elif (
+                rule.frame == "scene"
+                and rule.field in ("object", "position", "rotation", "size")
+                and not _same_parent_frame(original, target, before, after)
+            ):
+                failures.append(Finding(rule, "protected-frame-changed"))
             continue
         if rule.kind == "cue-at":
             got = Fraction(candidate.cues.get(rule.target, task.timing.cues[rule.target]))
@@ -102,6 +130,12 @@ def _measure(task: Task, candidate: Candidate, rules: tuple[Obligation, ...]) ->
         else:
             if rule.frame == "scene" and (target.parent is not None or (ref is not None and ref.parent is not None)):
                 failures.append(Finding(rule, "world-transform-unavailable"))
+                continue
+            if rule.kind in ("sightline", "hidden"):
+                if rule.frame != "scene" or ref is None or any(o.parent is not None and KINDS[o.kind][0] for o in scene.objects):
+                    failures.append(Finding(rule, "measurement-unavailable"))
+                elif bool(in_the_way(scene, target, ref)) == (rule.kind == "sightline"):
+                    failures.append(Finding(rule, "requirement-not-met"))
                 continue
             if rule.frame == "parent" and ref is not None and (target.parent is None or target.parent != ref.parent):
                 failures.append(Finding(rule, "incompatible-parent-frame"))
@@ -160,6 +194,12 @@ def _unresolved(request: Request, contract: Contract) -> Finding | None:
             return Finding(rule, "unknown-target")
         if rule.reference is not None and rule.reference not in names:
             return Finding(rule, "unknown-reference")
+        if rule.kind in {"facing", "centre-distance", "edge-gap", "sightline", "hidden"} and (
+            rule.reference is None or rule.reference == rule.target
+        ):
+            return Finding(rule, "missing-reference")
+        if rule.kind in ("sightline", "hidden"):
+            continue
         if rule.kind == "unchanged":
             if rule.field is None:
                 return Finding(rule, "missing-field")
@@ -171,8 +211,6 @@ def _unresolved(request: Request, contract: Contract) -> Finding | None:
             return Finding(rule, "unsupported-unit")
         if rule.tolerance < 0 or (rule.tolerance and not rule.tolerance_source):
             return Finding(rule, "missing-tolerance-source")
-        if rule.kind in {"facing", "centre-distance", "edge-gap"} and (rule.reference is None or rule.reference == rule.target):
-            return Finding(rule, "missing-reference")
         if rule.kind == "coordinate" and rule.axis is None:
             return Finding(rule, "missing-axis")
     return None
@@ -196,7 +234,7 @@ def verify(request: Request, contract: Contract, outside: Outside, *, context: C
             if outside.cancelled() or outside.clock() - started >= budget.max_seconds:
                 raise Refusal("CANCELLED" if outside.cancelled() else "BUDGET_EXCEEDED", "obligation checks stopped")
             try:
-                failures = _measure(whole, candidate, contract.obligations)
+                failures = _measure(whole, candidate, apply_ops(whole.scene, candidate.ops), contract.obligations)
             except Refusal:
                 # The planner also checks the applicability of offered scene operations.
                 continue
@@ -212,13 +250,19 @@ def verify(request: Request, contract: Contract, outside: Outside, *, context: C
     proposed = run(request, replace(outside, ranking=replace(outside.ranking, rank=rank)), context=context, budget=budget)
     handoff = proposed.body.get("handoff")
     manual = proposed.reason == "cue-needs-a-person" and isinstance(handoff, dict) and isinstance(handoff.get("candidateId"), str)
-    if proposed.status != "proposed" and not manual:
+    already = (
+        proposed.status == "abstained"
+        and proposed.reason == "no-candidates"
+        and bool(contract.obligations)
+        and not (task.candidates or request.may_change or request.shifts or request.slides)
+    )
+    if proposed.status != "proposed" and not manual and not already:
         findings = next(iter(rejected.values()), ())
         return Decision(proposed.status, "REQUIREMENT_UNMET" if findings and proposed.status == "abstained" else proposed.reason, findings)
 
     edit = handoff["heldEdit"] if manual and isinstance(handoff, dict) else proposed.body.get("edit")
     operations: object
-    if manual and edit is None:
+    if already or (manual and edit is None):
         operations = []
     elif isinstance(edit, dict) and isinstance(edit.get("body"), dict):
         body = cast(dict[str, Any], edit["body"])
@@ -231,11 +275,19 @@ def verify(request: Request, contract: Contract, outside: Outside, *, context: C
     try:
         # The existing pipeline produces closed action and cue rows.
         selected = make(tuple(read_op(o["op"]) for o in operations), {c["cueId"]: c["toTick"] for c in cast(list[dict[str, Any]], times)})
-        findings = _measure(task, selected, contract.obligations)
+        scene = apply_ops(task.scene, selected.ops)
+        findings = _measure(task, selected, scene, contract.obligations)
     except (Refusal, KeyError, TypeError):
         return Decision("refused", "INVALID_EDIT")
     if findings:
         return Decision("abstained", "REQUIREMENT_UNMET", findings)
+    if already:
+        if unknown_constraints(task.constraints):
+            return Decision("ask", "unknown-requirement")
+        if not judge(task, selected).feasible or any(
+            goal.kind == "cue" and task.timing.cues.get(goal.refs[0]) != goal.value for goal in task.objectives
+        ):
+            return Decision("abstained", "REQUIREMENT_UNMET")
     if outside.cancelled():
         return Decision("cancelled", "CANCELLED")
     if outside.clock() - started >= budget.max_seconds:
@@ -246,7 +298,12 @@ def verify(request: Request, contract: Contract, outside: Outside, *, context: C
         return Decision("refused", "CONTEXT_EXPIRED")
     if not outside.permitted(request.project, task.scene.id, sorted({*(o.target for o in selected.ops), *selected.cues})):
         return Decision("refused", "NOT_PERMITTED")
-    return Decision("manual" if manual else "proposed", proposed.reason, proposal=proposed)
+    if outside.live() != Live(contract.scene, contract.document, contract.epoch):
+        return Decision("refused", "STALE_OBLIGATIONS")
+    if already:
+        return Decision("satisfied", None, after_scene_sha256=scene.digest())
+    # A handoff is a checked hypothetical scene. The caller still owns applying it.
+    return Decision("manual" if manual else "proposed", proposed.reason, proposal=proposed, after_scene_sha256=scene.digest())
 
 
 def from_brief(reading: Reading, world: World, request: Request) -> Contract:
@@ -269,8 +326,7 @@ def from_brief(reading: Reading, world: World, request: Request) -> Contract:
                 if target in world.timing.cues:
                     obligations.append(Obligation("cue-at", target, want.span, Fraction(world.timing.cues[target]), "ticks"))
                 else:
-                    for field in ("position", "rotation", "size", "material", "parent"):
-                        obligations.append(Obligation("unchanged", target, want.span, field=field))
+                    obligations.append(Obligation("unchanged", target, want.span, field="object"))
         elif want.kind == "move" and want.by is not None:
             target = want.ids[0]
             x, y, z = world.scene.by_id()[target].position
@@ -292,6 +348,9 @@ def from_brief(reading: Reading, world: World, request: Request) -> Contract:
                     relation="exact" if want.frame == "exact" else "at-least",
                 )
             )
+        elif want.kind in ("sees", "hides"):
+            target, reference = want.ids
+            obligations.append(Obligation("sightline" if want.kind == "sees" else "hidden", target, want.span, reference=reference))
         elif want.kind == "turn" and want.value is not None and want.ids[0] not in turned:
             target = want.ids[0]
             turned.add(target)
