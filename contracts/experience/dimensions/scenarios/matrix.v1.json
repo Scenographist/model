@@ -1,0 +1,950 @@
+{
+  "schema": "scenographist-model.scenario-matrix/v1",
+  "evidence": "original synthetic fixtures",
+  "axis": "visitor-mode",
+  "tick": 8467200000,
+  "rows": [
+    {
+      "scene": "gallery",
+      "baseline": {
+        "route-length": {
+          "status": "computed",
+          "value": 7000.0,
+          "unit": "mm",
+          "sources": [
+            "route"
+          ],
+          "uncertainty": 2.7284841053187847e-12,
+          "reason": null
+        },
+        "route-time": {
+          "status": "computed",
+          "value": 4939200000,
+          "unit": "tick",
+          "sources": [
+            "route-length",
+            "pace"
+          ],
+          "uncertainty": 1.9252183847129345e-06,
+          "reason": null
+        },
+        "world": {
+          "status": "computed",
+          "value": [
+            1000,
+            0,
+            0
+          ],
+          "unit": "mm",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "plan": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "plan-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "section": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "section-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "volume": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "m3",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "SOLID_EVIDENCE_NEEDED"
+        },
+        "sightline": {
+          "status": "computed",
+          "value": false,
+          "unit": "visible",
+          "sources": [
+            "partition",
+            "eye-height",
+            "probe"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "camera": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "px",
+          "sources": [
+            "world"
+          ],
+          "uncertainty": null,
+          "reason": "CAMERA_NEEDED"
+        },
+        "acoustics": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "unknown",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+        },
+        "occupancy": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "count",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": null,
+          "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+        },
+        "visitor-time": {
+          "status": "computed",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "absolute-cue": {
+          "status": "authored",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "cue"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "cue-channel": {
+          "status": "authored",
+          "value": "spoken",
+          "unit": "channel",
+          "sources": [
+            "cue",
+            "visitor-mode"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "media-grade": {
+          "status": "authored",
+          "value": "neutral",
+          "unit": "grade",
+          "sources": [
+            "grade"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        }
+      },
+      "effects": {
+        "quiet": {
+          "cue-channel": {
+            "status": "authored",
+            "value": "caption",
+            "unit": "channel",
+            "sources": [
+              "cue",
+              "visitor-mode"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "partition": {
+          "world": {
+            "status": "computed",
+            "value": [
+              1500,
+              0,
+              0
+            ],
+            "unit": "mm",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "plan": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "plan-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "section": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "section-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "volume": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "m3",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "SOLID_EVIDENCE_NEEDED"
+          },
+          "sightline": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "camera": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "px",
+            "sources": [
+              "world"
+            ],
+            "uncertainty": null,
+            "reason": "CAMERA_NEEDED"
+          },
+          "acoustics": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "unknown",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+          }
+        },
+        "arrival": {
+          "occupancy": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "count",
+            "sources": [
+              "arrival",
+              "score-time"
+            ],
+            "uncertainty": null,
+            "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+          },
+          "visitor-time": {
+            "status": "computed",
+            "value": 7761600000,
+            "unit": "tick",
+            "sources": [
+              "arrival",
+              "score-time"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "seated": {
+          "sightline": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "grade": {
+          "media-grade": {
+            "status": "authored",
+            "value": "cool",
+            "unit": "grade",
+            "sources": [
+              "grade"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "scene": "stage",
+      "baseline": {
+        "route-length": {
+          "status": "computed",
+          "value": 7000.0,
+          "unit": "mm",
+          "sources": [
+            "route"
+          ],
+          "uncertainty": 2.7284841053187847e-12,
+          "reason": null
+        },
+        "route-time": {
+          "status": "computed",
+          "value": 4939200000,
+          "unit": "tick",
+          "sources": [
+            "route-length",
+            "pace"
+          ],
+          "uncertainty": 1.9252183847129345e-06,
+          "reason": null
+        },
+        "world": {
+          "status": "computed",
+          "value": [
+            1000,
+            0,
+            0
+          ],
+          "unit": "mm",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "plan": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "plan-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "section": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "section-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "volume": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "m3",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "SOLID_EVIDENCE_NEEDED"
+        },
+        "sightline": {
+          "status": "computed",
+          "value": false,
+          "unit": "visible",
+          "sources": [
+            "partition",
+            "eye-height",
+            "probe"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "camera": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "px",
+          "sources": [
+            "world"
+          ],
+          "uncertainty": null,
+          "reason": "CAMERA_NEEDED"
+        },
+        "acoustics": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "unknown",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+        },
+        "occupancy": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "count",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": null,
+          "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+        },
+        "visitor-time": {
+          "status": "computed",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "absolute-cue": {
+          "status": "authored",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "cue"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "cue-channel": {
+          "status": "authored",
+          "value": "spoken",
+          "unit": "channel",
+          "sources": [
+            "cue",
+            "visitor-mode"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "media-grade": {
+          "status": "authored",
+          "value": "neutral",
+          "unit": "grade",
+          "sources": [
+            "grade"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        }
+      },
+      "effects": {
+        "quiet": {
+          "cue-channel": {
+            "status": "authored",
+            "value": "caption",
+            "unit": "channel",
+            "sources": [
+              "cue",
+              "visitor-mode"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "partition": {
+          "world": {
+            "status": "computed",
+            "value": [
+              1500,
+              0,
+              0
+            ],
+            "unit": "mm",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "plan": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "plan-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "section": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "section-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "volume": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "m3",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "SOLID_EVIDENCE_NEEDED"
+          },
+          "sightline": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "camera": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "px",
+            "sources": [
+              "world"
+            ],
+            "uncertainty": null,
+            "reason": "CAMERA_NEEDED"
+          },
+          "acoustics": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "unknown",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+          }
+        },
+        "arrival": {
+          "occupancy": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "count",
+            "sources": [
+              "arrival",
+              "score-time"
+            ],
+            "uncertainty": null,
+            "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+          },
+          "visitor-time": {
+            "status": "computed",
+            "value": 7761600000,
+            "unit": "tick",
+            "sources": [
+              "arrival",
+              "score-time"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "seated": {
+          "sightline": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "grade": {
+          "media-grade": {
+            "status": "authored",
+            "value": "cool",
+            "unit": "grade",
+            "sources": [
+              "grade"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "scene": "exhibition",
+      "baseline": {
+        "route-length": {
+          "status": "computed",
+          "value": 8000.0,
+          "unit": "mm",
+          "sources": [
+            "route"
+          ],
+          "uncertainty": 2.7284841053187847e-12,
+          "reason": null
+        },
+        "route-time": {
+          "status": "computed",
+          "value": 5644800000,
+          "unit": "tick",
+          "sources": [
+            "route-length",
+            "pace"
+          ],
+          "uncertainty": 1.9252183847129345e-06,
+          "reason": null
+        },
+        "world": {
+          "status": "computed",
+          "value": [
+            1000,
+            0,
+            0
+          ],
+          "unit": "mm",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "plan": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "plan-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "section": {
+          "status": "computed",
+          "value": [
+            20.0,
+            0.0
+          ],
+          "unit": "mm",
+          "sources": [
+            "world",
+            "section-frame"
+          ],
+          "uncertainty": 0.0,
+          "reason": null
+        },
+        "volume": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "m3",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "SOLID_EVIDENCE_NEEDED"
+        },
+        "sightline": {
+          "status": "computed",
+          "value": false,
+          "unit": "visible",
+          "sources": [
+            "partition",
+            "eye-height",
+            "probe"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "camera": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "px",
+          "sources": [
+            "world"
+          ],
+          "uncertainty": null,
+          "reason": "CAMERA_NEEDED"
+        },
+        "acoustics": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "unknown",
+          "sources": [
+            "partition"
+          ],
+          "uncertainty": null,
+          "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+        },
+        "occupancy": {
+          "status": "unavailable",
+          "value": null,
+          "unit": "count",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": null,
+          "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+        },
+        "visitor-time": {
+          "status": "computed",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "arrival",
+            "score-time"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "absolute-cue": {
+          "status": "authored",
+          "value": 8467200000,
+          "unit": "tick",
+          "sources": [
+            "cue"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "cue-channel": {
+          "status": "authored",
+          "value": "spoken",
+          "unit": "channel",
+          "sources": [
+            "cue",
+            "visitor-mode"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        },
+        "media-grade": {
+          "status": "authored",
+          "value": "neutral",
+          "unit": "grade",
+          "sources": [
+            "grade"
+          ],
+          "uncertainty": 0,
+          "reason": null
+        }
+      },
+      "effects": {
+        "quiet": {
+          "cue-channel": {
+            "status": "authored",
+            "value": "caption",
+            "unit": "channel",
+            "sources": [
+              "cue",
+              "visitor-mode"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "partition": {
+          "world": {
+            "status": "computed",
+            "value": [
+              1500,
+              0,
+              0
+            ],
+            "unit": "mm",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "plan": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "plan-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "section": {
+            "status": "computed",
+            "value": [
+              30.0,
+              0.0
+            ],
+            "unit": "mm",
+            "sources": [
+              "world",
+              "section-frame"
+            ],
+            "uncertainty": 0.0,
+            "reason": null
+          },
+          "volume": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "m3",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "SOLID_EVIDENCE_NEEDED"
+          },
+          "sightline": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          },
+          "camera": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "px",
+            "sources": [
+              "world"
+            ],
+            "uncertainty": null,
+            "reason": "CAMERA_NEEDED"
+          },
+          "acoustics": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "unknown",
+            "sources": [
+              "partition"
+            ],
+            "uncertainty": null,
+            "reason": "ACOUSTIC_EVIDENCE_NEEDED"
+          }
+        },
+        "arrival": {
+          "occupancy": {
+            "status": "unavailable",
+            "value": null,
+            "unit": "count",
+            "sources": [
+              "arrival",
+              "score-time"
+            ],
+            "uncertainty": null,
+            "reason": "OCCUPANCY_EVIDENCE_NEEDED"
+          },
+          "visitor-time": {
+            "status": "computed",
+            "value": 7761600000,
+            "unit": "tick",
+            "sources": [
+              "arrival",
+              "score-time"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "seated": {
+          "sightline": {
+            "status": "computed",
+            "value": true,
+            "unit": "visible",
+            "sources": [
+              "partition",
+              "eye-height",
+              "probe"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        },
+        "grade": {
+          "media-grade": {
+            "status": "authored",
+            "value": "cool",
+            "unit": "grade",
+            "sources": [
+              "grade"
+            ],
+            "uncertainty": 0,
+            "reason": null
+          }
+        }
+      }
+    }
+  ]
+}
