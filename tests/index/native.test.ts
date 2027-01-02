@@ -21,7 +21,7 @@ const FILES = {
   "src/a.ts": "export const a = 1;\n", "wrangler.toml": "secret = 'hunter2'\n", "big.json": `[${" ".repeat(1024 * 1024)}]`,
 };
 class Rights implements NativeScope {
-  now = 1; readonly project = "p"; readonly principal: string; readonly denied: RegExp;
+  now = 1; readonly project = "p"; readonly principal: string; denied: RegExp;
   constructor(principal = "me", denied = /^$/) { this.principal = principal; this.denied = denied; }
   epoch(): number { return this.now; }
   allowed({ path }: { path: string }): boolean { return !this.denied.test(path); }
@@ -103,6 +103,22 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
     const old = new Rights();
     await assert.rejects(NativeIndex.open(native, reader, old), code("stale-epoch"));
   });
+  await t.test("file withdrawal blocks retained citations and future results at the same epoch", async () => {
+    const rights = new Rights("reviewer");
+    rights.now = 2;
+    const index = await NativeIndex.open(native, reader, rights);
+    const [weld] = (await index.lookup("weld")).symbols, span = index.spanOf(weld!);
+    const pending = index.references(weld!.id);
+    rights.denied = /mesh\.py$/;
+    await assert.rejects(pending, code("access-withdrawn"));
+    assert.throws(() => index.quote(span), code("access-withdrawn"));
+    assert.throws(() => index.spanOf(weld!), code("access-withdrawn"));
+    assert.throws(() => index.textOf(weld!), code("access-withdrawn"));
+    assert.throws(() => index.languages, code("access-withdrawn"));
+    rights.denied = /^$/;
+    await assert.rejects(index.lookup("weld"), code("access-withdrawn"));
+    assert.equal((await (await NativeIndex.open(native, reader, rights)).lookup("weld")).symbols.length, 1);
+  });
   await t.test("queries and paths of scripts are read only when asked for, inside the caller's rights", async () => {
     const other = new SyntheticRepo(), fresh = await NativeIndexProcess.start(binary);
     after(() => { fresh.close(); other.remove(); });
@@ -177,6 +193,62 @@ test("the native index over a synthetic repository", needsNative, async (t) => {
     assert.equal(run.status, 0, run.stderr);
     const receipt = JSON.parse(run.stdout) as { files: number; oversizeFiles: number; languages: Record<string, { files: number }> };
     assert.deepEqual([receipt.files, receipt.oversizeFiles, Object.values(receipt.languages).reduce((sum, language) => sum + language.files, 0)], [11, 1, 12]);
+  });
+  await t.test("native call traversal uses symbol identity, bounded hops and frozen Git lines", async (t) => {
+    const repo = new SyntheticRepo(), native = await NativeIndexProcess.start(binary);
+    t.after(() => { native.close(); repo.remove(); });
+    const route = "exhibition/route.py", cues = "exhibition/cue.py";
+    const commit = repo.commit({
+      [route]: "from exhibition.cue import stage\n\ndef entry():\n    stage()\n\nentry()\n",
+      [cues]: "from exhibition.missing import fallback\n\ndef stage():\n    finish()\n    fallback()\n\ndef finish():\n    stage()\n",
+      "unrelated.py": "def stage():\n    pass\n",
+      "native.rs": "pub fn native_root() {}\n",
+    });
+    const rights = new Rights(), index = await NativeIndex.open(native, repo.reader(commit), rights);
+    const [entry] = (await index.lookup("entry", { path: route })).symbols;
+    const [stage] = (await index.lookup("stage", { path: cues })).symbols;
+    const [finish] = (await index.lookup("finish", { path: cues })).symbols;
+
+    const outgoing = await index.callGraph("entry", { commit, direction: "callees", depth: 10 });
+    const describe = ({ caller, callee, status, source }: typeof outgoing.sites[number]) => [
+      caller, callee, status, source.path, source.startLine, index.quote(source),
+    ];
+    assert.deepEqual(outgoing.sites.map(describe), [
+      [entry!.id, stage!.id, "resolved", route, 4, "    stage()"],
+      [stage!.id, finish!.id, "resolved", cues, 4, "    finish()"],
+      [stage!.id, null, "unknown", cues, 5, "    fallback()"],
+      [finish!.id, stage!.id, "resolved", cues, 8, "    stage()"],
+    ]);
+    assert.equal(outgoing.complete, false);
+    assert.equal(outgoing.truncated, false);
+    for (const { source } of outgoing.sites) {
+      assert.equal(source.commit, commit);
+      assert.equal(source.blob, repo.reader(commit).entry(source.path)?.blob);
+      assert.equal(source.startLine, source.endLine);
+    }
+    const incoming = await index.callGraph("stage", { commit, path: cues, direction: "callers", depth: 3 });
+    assert.deepEqual(incoming.sites.map(describe), [
+      [finish!.id, stage!.id, "resolved", cues, 8, "    stage()"],
+      [entry!.id, stage!.id, "resolved", route, 4, "    stage()"],
+      [stage!.id, finish!.id, "resolved", cues, 4, "    finish()"],
+      [null, entry!.id, "resolved", route, 6, "entry()"],
+    ]);
+    const options = { commit, direction: "callees" } as const;
+    assert.deepEqual((await index.callGraph("entry", options)).sites, outgoing.sites.slice(0, 1));
+    assert.equal((await index.callGraph("entry", { ...options, depth: 3, nodes: 1 })).truncated, true);
+    const capped = await index.callGraph("entry", { ...options, depth: 3, sites: 1 });
+    assert.deepEqual([capped.sites, capped.truncated], [outgoing.sites.slice(0, 1), true]);
+    await assert.rejects(index.callGraph("stage", options), code("ambiguous-symbol"));
+    await assert.rejects(index.callGraph("deleted", options), code("unknown-symbol"));
+    await assert.rejects(index.callGraph("native_root", options), code("unsupported-language"));
+    await assert.rejects(index.callGraph("entry", { ...options, depth: 999 }), code("invalid-limit"));
+    const next = repo.commit({ [route]: "def revised(): pass\n" });
+    await assert.rejects(index.callGraph("entry", { ...options, commit: next }), code("stale-revision"));
+    const current = await NativeIndex.open(native, repo.reader(next), rights);
+    assert.throws(() => current.quote(outgoing.sites[0]!.source), code("stale-revision"));
+    await assert.rejects(current.callGraph("entry", { ...options, commit: next }), code("unknown-symbol"));
+    rights.denied = /cue\.py$/;
+    await assert.rejects(index.callGraph("entry", options), code("access-withdrawn"));
   });
 });
 

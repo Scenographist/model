@@ -55,6 +55,19 @@ export interface NativeRelation {
   /** `unknown` is also the answer for a target that this caller may not read. */
   readonly status: "resolved" | "ambiguous" | "unknown"; readonly path: string | null; readonly symbol: string | null;
 }
+export interface NativeCallSite {
+  /** Null represents a module-level caller or an unresolved callee. */
+  readonly caller: string | null; readonly callee: string | null;
+  readonly status: NativeRelation["status"]; readonly source: SourceSpan;
+}
+export interface NativeCallGraph {
+  readonly root: NativeSymbol; readonly direction: "callers" | "callees";
+  readonly sites: readonly NativeCallSite[];
+  /** A query budget or a native page limit prevented further traversal. */
+  readonly truncated: boolean;
+  /** The structural parser does not resolve all calls. */
+  readonly complete: false;
+}
 export interface LanguageTally { readonly files: number; readonly symbols: number; readonly relations: number; readonly unboundCalls: number; /** Strings that begin as a query and can't be read, or whose table is put in while the program runs. */ readonly unreadQueries: number; readonly states: Readonly<Record<string, number>>; readonly notComplete: readonly { readonly path: string; readonly state: string; readonly errorLines: readonly number[] }[] }
 export interface NativeBuild { /** SHA-256 of the program that ran. */ readonly sha256: string; readonly parsers: Readonly<Record<string, string>> }
 /** JSON.stringify writes a lone surrogate as an escape, and nothing else that begins with `\ud8` to `\udf`. */
@@ -156,56 +169,108 @@ export interface NativeScope {
   readonly project: string; readonly principal: string;
   /** Rights as they are now. It is read again after every answer. */
   epoch(): number;
-  /** Asked once per file before anything of it is sent. */
+  /** Current file policy, checked during admission and again before giving out results. */
   allowed(file: { readonly path: string; readonly blob: string }): boolean;
 }
+type AdmittedFile = Pick<TreeEntry, "path" | "blob">;
+
+function permitted(scope: NativeScope, file: AdmittedFile): boolean {
+  try { return scope.allowed({ path: file.path, blob: file.blob }) === true; }
+  catch { return false; }
+}
+
+function graphLimit(value: number, max: number): number {
+  if (count(value) === 0 || value > max) throw new Refusal("invalid-limit", `a call graph limit must be between 1 and ${max}`);
+  return value;
+}
+
+function checkLines(start: number, end: number, length: number): void {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end > length) {
+    throw new Refusal("unknown-span", "the lines are outside the source file");
+  }
+}
+
 let scopes = 0;
 
 /** The files one principal may read at one commit, and questions about exactly those. */
 export class NativeIndex {
   readonly commit: string;
-  readonly languages: Readonly<Record<string, LanguageTally>>;
-  /** Files that were parsed for this index. The others were already known. */
-  readonly sent: number;
   readonly #process: NativeIndexProcess; readonly #reader: GitObjectReader; readonly #scope: NativeScope; readonly #claim: Record<string, unknown>;
-  private constructor(process: NativeIndexProcess, reader: GitObjectReader, scope: NativeScope, claim: Record<string, unknown>, languages: Record<string, LanguageTally>, sent: number) {
-    this.#process = process; this.#reader = reader; this.#scope = scope; this.#claim = claim; this.commit = reader.commit; this.languages = languages; this.sent = sent;
+  readonly #files: ReadonlyMap<string, AdmittedFile>;
+  readonly #languages: Readonly<Record<string, LanguageTally>>;
+  readonly #sent: number;
+  #withdrawn = false;
+  private constructor(process: NativeIndexProcess, reader: GitObjectReader, scope: NativeScope, claim: Record<string, unknown>, files: readonly AdmittedFile[], languages: Record<string, LanguageTally>, sent: number) {
+    this.#process = process; this.#reader = reader; this.#scope = scope; this.#claim = claim; this.commit = reader.commit;
+    this.#files = new Map(files.map((file) => [file.path, file])); this.#languages = languages; this.#sent = sent;
   }
 
   /** `scripts` adds TypeScript and JavaScript, only for the queries and paths in their strings. No declaration comes from there. */
   static async open(process: NativeIndexProcess, reader: GitObjectReader, scope: NativeScope, { scripts = false }: { scripts?: boolean } = {}): Promise<NativeIndex> {
     const epoch = scope.epoch(), { project, principal } = scope;
-    const files = nativeSourceFiles(reader.entries, scripts).filter(({ path, blob }) => scope.allowed({ path, blob }) === true);
+    const files = nativeSourceFiles(reader.entries, scripts).filter((file) => permitted(scope, file));
     const entries = files.map(({ path, blob }) => ({ path, blob }));
+    const check = (files: readonly AdmittedFile[]) => {
+      if (project !== scope.project || principal !== scope.principal ||
+          epoch !== scope.epoch() || files.some((file) => !permitted(scope, file))) {
+        throw new Refusal("access-withdrawn", "rights changed while opening the index");
+      }
+    };
+    check(entries);
     const { need } = await process.ask({ op: "need", project, epoch, files: entries }) as { need: number[] };
+    check(entries);
     const wanted = need.map((i) => files[i]!), small = wanted.filter((f) => (f.bytes ?? 0) <= MAX_NATIVE_SOURCE_BYTES);
     reader.prefetch(small.map((f) => f.path));
     for (const f of wanted) {
+      check([f]);
       const head = { project, epoch, path: f.path, blob: f.blob };
       if ((f.bytes ?? 0) > MAX_NATIVE_SOURCE_BYTES) { await process.ask({ op: "skip", ...head, size: f.bytes }); continue; }
       const bytes = reader.read(f.path);
       if (SCRIPT.test(f.path)) await process.ask({ op: "put-found", ...head, ...foundIn(f.path, bytes), bytes: bytes.length }, bytes);
       else await process.ask({ op: "put", ...head, bytes: bytes.length }, bytes);
     }
+    check(entries);
     const claim = { scope: `s${++scopes}`, project, principal, commit: reader.commit, epoch };
     const { languages } = await process.ask({ op: "open", claim, files: entries }) as { languages: Record<string, LanguageTally> };
-    const index = new NativeIndex(process, reader, scope, claim, languages, wanted.length);
+    const index = new NativeIndex(process, reader, scope, claim, entries, languages, wanted.length);
     index.#still();
     return index;
   }
 
   /** An answer that was made under rights that no longer hold is thrown away. */
-  #still(): void {
-    const now = this.#scope.epoch();
-    if (now === this.#claim["epoch"]) return;
-    void this.close();
+  #still(files: Iterable<AdmittedFile> = this.#files.values()): void {
+    if (!this.#withdrawn) {
+      const { project, principal } = this.#scope;
+      if (project === this.#claim["project"] && principal === this.#claim["principal"] && this.#scope.epoch() === this.#claim["epoch"]) {
+        let allowed = true;
+        for (const file of files) if (!permitted(this.#scope, file)) { allowed = false; break; }
+        if (allowed) return;
+      }
+      this.#withdrawn = true;
+      void this.close();
+    }
     throw new Refusal("access-withdrawn", "rights changed; open the index again");
+  }
+  get languages(): Readonly<Record<string, LanguageTally>> { this.#still(); return this.#languages; }
+  /** Files that were parsed for this index. The others were already known. */
+  get sent(): number { this.#still(); return this.#sent; }
+
+  #source(path: string, blob?: string): AdmittedFile {
+    const file = this.#files.get(path);
+    this.#still(file ? [file] : []);
+    if (!file) throw new Refusal("unknown-path", "the source is outside the index");
+    if (blob !== undefined && blob !== file.blob) throw new Refusal("blob-mismatch", "the source is of another version of its file");
+    return file;
+  }
+  #lines(path: string): string[] {
+    const lines = this.#reader.text(path).split(/\r?\n/);
+    if (lines.at(-1) === "") lines.pop();
+    return lines;
   }
   async #ask<T>(request: Record<string, unknown>): Promise<T> {
     this.#still();
-    const answer = await this.#process.ask({ ...request, claim: this.#claim });
-    this.#still();
-    return answer as T;
+    try { return await this.#process.ask({ ...request, claim: this.#claim }) as T; }
+    finally { this.#still(); }
   }
 
   /** An exact name, whole or its last part. All of them are given; none is picked. */
@@ -236,14 +301,76 @@ export class NativeIndex {
   }
   async relations(path: string, limit = PAGE): Promise<{ relations: readonly NativeRelation[]; truncated: boolean }> { return this.#ask({ op: "outgoing", path, limit: count(limit) }); }
 
+  /** Follow Python calls by native symbol ID. Each hop retains the line containing the call. */
+  async callGraph(name: string, {
+    commit, direction, path, depth = 1, nodes = 64, sites = 128,
+  }: { commit: string; direction: NativeCallGraph["direction"]; path?: string; depth?: number; nodes?: number; sites?: number }): Promise<NativeCallGraph> {
+    this.#still();
+    if (commit !== this.commit) throw new Refusal("stale-revision", "the call graph belongs to another revision");
+    if (direction !== "callers" && direction !== "callees") throw new Refusal("invalid-direction", "choose callers or callees");
+    graphLimit(depth, 10); graphLimit(nodes, 128); graphLimit(sites, 512);
+
+    const { symbols, truncated: extra } = await this.lookup(name, { ...(path === undefined ? {} : { path }), limit: 2 });
+    const [root] = symbols;
+    if (!root) throw new Refusal("unknown-symbol", "no declaration has this name");
+    if (extra || symbols.length !== 1) throw new Refusal("ambiguous-symbol", "more than one declaration has this name");
+    if (root.language !== "python") throw new Refusal("unsupported-language", "native call traversal is available for Python");
+
+    const queue = [{ id: root.id, path: root.path, depth: 0 }], visited = new Set([root.id]);
+    const results: NativeCallSite[] = [], emitted = new Set<string>(), lineCounts = new Map<string, number>();
+    let truncated = false;
+    traverse: for (const symbol of queue) {
+      const incoming = direction === "callers" ? await this.references(symbol.id) : null;
+      const outgoing = incoming ? null : await this.relations(symbol.path);
+      truncated ||= incoming?.truncated ?? outgoing?.truncated ?? false;
+      const calls = incoming
+        ? incoming.references.filter((ref) => ref.kind === "call").map((ref) => ({
+          caller: ref.within, callee: symbol.id, status: "resolved" as const, path: ref.path, blob: ref.blob, line: ref.line, nextPath: ref.path,
+        }))
+        : outgoing!.relations.filter((ref) => ref.kind === "call" && ref.within === symbol.id).map((ref) => ({
+          caller: symbol.id, callee: ref.symbol, status: ref.status, path: symbol.path, blob: undefined, line: ref.line, nextPath: ref.path,
+        }));
+      for (const { caller, callee, status, path, blob, line, nextPath } of calls) {
+        const key = JSON.stringify([caller, callee, status, path, line]);
+        if (emitted.has(key)) continue;
+        if (results.length === sites) { truncated = true; break traverse; }
+        const file = this.#source(path, blob);
+        const source = { commit, path, blob: file.blob, startLine: line, endLine: line };
+        let lineCount = lineCounts.get(path);
+        if (lineCount === undefined) { lineCount = this.#lines(path).length; lineCounts.set(path, lineCount); }
+        checkLines(line, line, lineCount);
+        emitted.add(key);
+        results.push({ caller, callee, status, source });
+        const nextId = incoming ? caller : callee;
+        if (nextId && nextPath && !visited.has(nextId) && symbol.depth + 1 < depth) {
+          if (queue.length === nodes) { truncated = true; continue; }
+          visited.add(nextId);
+          queue.push({ id: nextId, path: nextPath, depth: symbol.depth + 1 });
+        }
+      }
+    }
+    this.#still();
+    return { root, direction, sites: results, truncated, complete: false };
+  }
+
   /** Whose rights and whose files these are. */
   get of(): { readonly project: string; readonly principal: string; readonly commit: string } { return { project: this.#scope.project, principal: this.#scope.principal, commit: this.commit }; }
-  spanOf(s: NativeSymbol): SourceSpan { return { commit: this.commit, path: s.path, blob: s.blob, startLine: s.startLine, endLine: s.endLine }; }
+  spanOf(s: NativeSymbol): SourceSpan {
+    this.#source(s.path, s.blob);
+    return { commit: this.commit, path: s.path, blob: s.blob, startLine: s.startLine, endLine: s.endLine };
+  }
+  /** Resolve a line citation against the authorized Git object. */
+  quote(span: SourceSpan): string {
+    this.#still([]);
+    if (span.commit !== this.commit) throw new Refusal("stale-revision", "the span is of another revision");
+    this.#source(span.path, span.blob);
+    const lines = this.#lines(span.path);
+    checkLines(span.startLine, span.endLine, lines.length);
+    return lines.slice(span.startLine - 1, span.endLine).join("\n");
+  }
   /** The text of a declaration, read from Git and compared with the digest that the native side gave. */
   textOf(s: NativeSymbol): string {
-    this.#still();
-    const entry = this.#reader.entry(s.path);
-    if (entry?.blob !== s.blob) throw new Refusal("blob-mismatch", "the declaration is of another version of its file");
+    this.#source(s.path, s.blob);
     const bytes = this.#reader.read(s.path).subarray(s.startByte, s.endByte);
     if (createHash("sha256").update(bytes).digest("hex") !== s.digest) throw new Refusal("quote-mismatch", "the declaration is not at its place");
     return bytes.toString("utf8");
@@ -258,15 +385,17 @@ export class NativeIndex {
     const records: RetrievalSymbol[] = [], omitted: { key: string; reason: string }[] = [], files = new Map<string, readonly string[]>();
     for (const s of await this.symbols()) {
       if (!include(s.path) || s.kind === "key" || s.kind === "table" && s.language === "toml") continue;
+      this.#source(s.path, s.blob);
       const key = `${s.path}#${s.name}`;
       if (s.dropped) { omitted.push({ key, reason: "removed by a later migration" }); continue; }
       let lines = files.get(s.path);
-      if (!lines) { const all = this.#reader.text(s.path).split(/\r?\n/); if (all.at(-1) === "") all.pop(); files.set(s.path, lines = all); }
+      if (!lines) files.set(s.path, lines = this.#lines(s.path));
       const text = lines.slice(s.startLine - 1, s.endLine).join("\n");
       if (!text.trim() || text.length > MAX_RECORD_TEXT) { omitted.push({ key, reason: `longer than ${MAX_RECORD_TEXT} characters` }); continue; }
       records.push({ symbol: s.renamedTo ?? s.name, kind: s.kind, signature: (lines[s.nameLine - 1] ?? "").trim().slice(0, 200), path: s.path, startLine: s.startLine, endLine: s.endLine, blob: s.blob, commit: this.commit, text, stale: false,
         note: noteAbove(lines, s.startLine, s.path), header: headerOf(lines, s.path) });
     }
+    this.#still();
     return { records, omitted };
   }
 }

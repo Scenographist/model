@@ -167,6 +167,8 @@ jobs:
       - if: needs.plan.outputs.protocol == 'true' && hashFiles('native/crates/sceno-ffi/Cargo.toml', 'tests/native/kernel.test.ts') != ''
         run: |
           (cd native && cargo build --locked --release)
+          test -x native/target/release/sceno-index
+          SCENO_INDEX_BIN="$PWD/native/target/release/sceno-index" node bin/run-tests.mjs tests/index/native.test.ts
           node bin/run-tests.mjs tests/native/*.test.ts tests/service/native.test.ts tests/service/native-chain.test.ts
       # A wrong answer fails. A slow one does not: runners differ too much for that.
       - if: needs.plan.outputs.protocol == 'true' && hashFiles('scripts/native-bench.ts') != ''

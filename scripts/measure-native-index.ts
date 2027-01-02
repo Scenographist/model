@@ -1,4 +1,4 @@
-// Measures the native index: measure-native-index.ts <product> [--commit <sha>] [--before <sha>] [--against <second list>] [--links <out.json>] [--compiler]
+// Measures the native index: measure-native-index.ts <product> [--commit <sha>] [--before <sha>] [--against <second list>] [--links <out.json>] [--compiler] [--calls]
 // Coverage counts against the second reference list (tests/index/second-reference). --compiler also times the TypeScript index.
 // --links also reads the strings of TypeScript, times that apart, and writes every relation for tests/index/second-reference/links.py.
 // --before opens an older commit first and times the step from there.
@@ -7,10 +7,11 @@ import { MAX_NATIVE_SOURCE_BYTES, nativeSourceFiles, NativeIndex, NativeIndexPro
 import { openIndex } from "../src/index/index.ts";
 import { SCRIPT } from "../src/index/script-texts.ts";
 import { buildInventory, digestOf, GitObjectReader, openProduct, readLock } from "../src/product/index.ts";
+import { runGit } from "../src/product/git-objects.ts";
 
 interface List { commit: string; declarations: { language: string; path: string; name: string; kind: string; line: number; nameLine: number }[] }
 const [repo, ...rest] = process.argv.slice(2), option = (name: string) => { const i = rest.indexOf(name); return i < 0 ? undefined : rest[i + 1]; };
-if (!repo) throw new Error("usage: measure-native-index.ts <product> [--commit <sha>] [--before <sha>] [--against <list.json>] [--links <out.json>] [--compiler]");
+if (!repo) throw new Error("usage: measure-native-index.ts <product> [--commit <sha>] [--before <sha>] [--against <list.json>] [--links <out.json>] [--compiler] [--calls]");
 const binary = process.env["SCENO_INDEX_BIN"] ?? new URL("../native/target/release/sceno-index", import.meta.url).pathname;
 const sha = option("--commit"), open = () => (sha ? new GitObjectReader(repo, sha) : openProduct(repo, readLock(new URL("../contracts/product-lock.json", import.meta.url))));
 const round = (n: number) => Math.round(n * 100) / 100, at = (v: number[], share: number) => round([...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * share))]!);
@@ -51,6 +52,44 @@ async function pidOf(path: string): Promise<number> {
   const { readdirSync, readlinkSync, realpathSync } = await import("node:fs"), want = realpathSync(path);
   for (const p of readdirSync("/proc")) if (/^\d+$/.test(p)) try { if (readlinkSync(`/proc/${p}/exe`) === want && Number(/PPid:\s+(\d+)/.exec(readFileSync(`/proc/${p}/status`, "utf8"))?.[1]) === process.pid && !/State:\s+Z/.test(readFileSync(`/proc/${p}/status`, "utf8"))) return Number(p); } catch { /* it ended, or it is somebody else's */ }
   throw new Error("the process is gone");
+}
+
+if (rest.includes("--calls")) {
+  const occurrences = new Map<string, number>();
+  const keyOf = (path: string, name: string) => `${path}\0${name}`;
+  for (const { path, name } of symbols) {
+    for (const key of new Set([keyOf(path, name), keyOf(path, name.split(".").at(-1)!)])) {
+      occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+    }
+  }
+  const roots = symbols.filter((s) => s.language === "python" && s.kind === "function" && occurrences.get(keyOf(s.path, s.name)) === 1)
+    .filter((_, i) => i % 5 === 0);
+  const files = new Map<string, { blob: string; lines: string[] }>();
+  const timings = {}, depth = 3;
+  for (const direction of ["callers", "callees"] as const) {
+    const times: number[] = [];
+    let citations = 0, wrong = 0, truncated = 0, nonempty = 0;
+    for (const { name, path } of roots) {
+      const time = performance.now(), graph = await index.callGraph(name, { commit: reader.commit, path, direction, depth });
+      times.push(performance.now() - time);
+      if (graph.truncated) truncated++;
+      if (graph.sites.length) nonempty++;
+      for (const { source } of graph.sites) {
+        let file = files.get(source.path);
+        if (!file) {
+          const spec = `${reader.commit}:${source.path}`;
+          const git = (...args: string[]) => runGit(reader.repo, args).toString("utf8");
+          file = { blob: git("rev-parse", spec).trim(), lines: git("show", spec).split(/\r?\n/) };
+          files.set(source.path, file);
+        }
+        citations++;
+        if (source.commit !== reader.commit || file.blob !== source.blob || index.quote(source) !== file.lines[source.startLine - 1]) wrong++;
+      }
+    }
+    Object.assign(timings, { [direction]: { p50: at(times, 0.5), p95: at(times, 0.95), nonempty, truncated, citations, wrong } });
+  }
+  if (!roots.length) throw new Error("the selected revision has no unambiguous Python call roots");
+  out["callGraph"] = { depth, roots: roots.length, ms: timings, memoryMiB: { adapterPeak: round(peak("self")), workerPeak: round(peak(await pidOf(binary))) } };
 }
 
 // So that the next one is the only one that runs.

@@ -85,7 +85,7 @@ The benchmark uses the adapter's tracked file selection, including C/C++, shader
 - **No reach.** The process has no arguments, no environment and no path to open. It gets the bytes of files that `allowed` admitted, and checks each one against its Git ID.
 - **Incremental.** An extract belongs to project, blob and language. A new commit sends only blobs that aren't known.
 - **Scopes.** A question names scope, project, principal, commit and epoch, and all must match. Names are resolved inside the scope, so a target in a denied file reads `unknown`, like one that doesn't exist. Counts cover allowed files only.
-- **Revocation.** A higher epoch deletes every extract and scope of the project. `NativeIndex` reads the epoch again after each answer and throws away one made under old rights.
+- **Revocation.** A higher epoch deletes every extract and scope of the project. `NativeIndex` rechecks the epoch and admitted files around queries and checks source authorization before resolving citations. A detected withdrawal closes the scope. Open a new scope with current rights to resume.
 - **Identity.** The ID comes from path, language, kind, name and order among equals. It stays the same when lines move. `digest` tells whether the text changed.
 - **SQL** files in a `migrations` folder run in order. So a declaration knows whether a later file drops it, or what it is called now. If one file of the folder can't be read to its end, `dropped` is null for all that no other file drops: nobody knows what the unreadable part removes.
 - **Relations.** SQL: `column-of`, `references`, `index-on`, `trigger-on`, `reads`, `writes`, `alters`, `renames`, `drops`. Python: `import`, `import-all`, `call`, `inherits`. Strings: `reads`, `writes`, `query`, `path`, `starts`. Each says `resolved`, `ambiguous` or `unknown`.
@@ -94,6 +94,7 @@ The benchmark uses the adapter's tracked file selection, including C/C++, shader
 - **Paths** resolve only to a file that exists at the commit and may be read. One from where the program runs resolves only when the root and the file's folder don't both have it. A file that names itself is left out.
 - **`self.m()`, `cls.m()` and `x = C(); x.m()`** resolve when the class or its single line of bases has the method, no subclass overrides it, and nothing in the file assigns an attribute of that name. Otherwise they stay unbound or say `ambiguous`.
 - **`tests(id)`** gives the test files that name a declaration, and apart from them those that import its whole file. It reads text: it doesn't say that a test ran. For TypeScript, `SymbolIndex.tests` answers.
+- **`callGraph(name, { commit, direction, path, depth })`** follows Python call relations by symbol ID. Use the full expected commit and supply `path` when a name occurs in several files. The traversal records module-level callers and visible unresolved callees without following them. Each site has a Git commit, path, blob and line, which `quote` resolves. Sites with identical endpoints, status and source line share a citation. The default is one hop, with a ceiling of ten hops, 128 expanded declarations and 512 sites. Hitting a site, expansion or native page limit can make the result `truncated`. Every result is partial because dynamic calls may be unavailable.
 - **States:** `complete`, `partial`, `too-large`, `not-utf8`, `timed-out`, `failed`. What the grammar couldn't read is never guessed, and `languages[…].notComplete` gives the file and the lines.
 - **Configuration** gives keys two levels deep, never values. A pair with an error in it, or without a plain key, is left out.
 - **A Python name bound in two ways**, such as `try: import a as x` and `except ImportError: import b as x`, is bound to neither. In a package, `import json` isn't the `json.py` beside it.
@@ -128,8 +129,10 @@ node bin/run-tests.mjs tests/index/native.test.ts
 ```
 
 ```bash
-node bin/run.mjs scripts/measure-native-index.ts ../scenographist --against list.json --compiler
+node bin/run.mjs scripts/measure-native-index.ts ../scenographist --against list.json --compiler --calls
 ```
+
+`--calls` measures three-hop caller and callee queries and verifies the returned citations with Git. The local operator can use `sceno-model symbols native-callers` and `sceno-model symbols native-callees` against the pinned Product revision. For TypeScript, continue to use `sceno-model symbols callers`, `uses` and `impact`.
 
 `list.json` comes from `tests/index/second-reference/enumerate.py`.
 
