@@ -395,6 +395,20 @@ def prepare(
     every: int = TICKS,
 ) -> Packet:
     """Compile a read-only, variant-aware review packet. Stock is supplied by the authority adapter."""
+    packet, _ = _prepare(plan, line, events, wall, stock, active=active, every=every)
+    return packet
+
+
+def _prepare(
+    plan: Plan,
+    line: Timeline,
+    events: tuple[Event, ...],
+    wall: tuple[int, ...],
+    stock: ReviewStock,
+    *,
+    active: bool,
+    every: int,
+) -> tuple[Packet, audioscape.Preview]:
     if (
         not _digest(plan.take)
         or not _digest(plan.scene)
@@ -418,7 +432,7 @@ def prepare(
         fired[fire.cue].append(fire)
     media = _media(plan, video, stock, preview)
     cues, audits = _story(plan, line, media.times, fired, active=active)
-    return Packet(
+    packet = Packet(
         plan=plan,
         score_digest=line.digest,
         cues=cues,
@@ -433,3 +447,4 @@ def prepare(
         verified_frames=media.verified,
         sound=SoundReceipt(peak_dbfs=preview.peak_dbfs, rms_dbfs=preview.rms_dbfs, clipped_samples=preview.clipped_samples),
     )
+    return packet, preview

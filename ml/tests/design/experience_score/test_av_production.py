@@ -1,9 +1,13 @@
 """Original two-room rehearsal shared by golden reference and export tests."""
 
+import json
+import shutil
+import subprocess
 import wave
 from dataclasses import replace
 from fractions import Fraction
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +15,7 @@ import pytest
 
 from scenographist_ml.canonical import canonical
 from scenographist_ml.design.experience_score import Beat, Cue, Edge, Story, Variant
+from scenographist_ml.design.experience_score.delivery import DecodedFrame, Reference, prepare_reference, verify_delivery
 from scenographist_ml.design.experience_score.production import (
     EditStem,
     EffectEdit,
@@ -301,3 +306,193 @@ def test_export(tmp_path: Path) -> None:
         pcm = np.frombuffer(file.readframes(14000), dtype="<i2").reshape(-1, 2)
     assert np.flatnonzero(pcm.any(axis=1)).tolist() == [4000, 4002]
     assert np.load(target / "effect-5.npy", allow_pickle=False).shape == (2, 3, 3)
+
+
+# Hand-enumerated presentation, excluding editorial handles and choosing the incoming shot at each cut.
+CUT = (("entry", 3), ("entry", 4), ("middle", 5), ("middle", 6), ("end", 3), ("end", 4), ("end", 5))
+CUT_CHOICES = {2: "middle", 4: "end"}
+PPM = b"P6\n3 2\n255\n"
+
+
+def _reference() -> tuple[Packet, Reference]:
+    plan, timeline, events, stock = fixture()
+    return prepare_reference(plan, timeline, events, (3 * FRAME, TICKS // 2, TICKS), stock, active=True, overlap_shots=CUT_CHOICES, every=TICKS // 2)
+
+
+def _write_wave(pcm: bytes, *, rate: int = 48000) -> bytes:
+    stream = BytesIO()
+    with wave.open(stream, "wb") as writer:
+        writer.setparams((2, 2, rate, 0, "NONE", "not compressed"))
+        writer.writeframes(pcm)
+    return stream.getvalue()
+
+
+def _receive(
+    reference: Reference,
+    frames: tuple[DecodedFrame, ...],
+    wav: bytes,
+    *,
+    authorized: bool = True,
+    audio_start: Fraction = Fraction(0),
+    packet_digest: str | None = None,
+) -> None:
+    receipt = verify_delivery(
+        reference,
+        packet_digest=reference.packet_digest if packet_digest is None else packet_digest,
+        authorized=authorized,
+        frames=frames,
+        wave_bytes=wav,
+        audio_start=audio_start,
+    )
+    assert (receipt.video_frames, receipt.audio_samples) == (7, 14000)
+    assert receipt.reference_digest == reference.digest
+
+
+def _exported_cut(tmp_path: Path) -> tuple[tuple[DecodedFrame, ...], bytes]:
+    path = tmp_path / "av"
+    export_fixture(path)
+    frames = tuple(
+        DecodedFrame(at=Fraction(index, 24), duration=Fraction(1, 24), ppm=(path / f"{shot}-{frame}.ppm").read_bytes())
+        for index, (shot, frame) in enumerate(CUT)
+    )
+    return frames, (path / "sound-48000-stereo.wav").read_bytes()
+
+
+def test_frozen_receiver_checks_real_ppm_and_wave_bytes(tmp_path: Path) -> None:
+    packet, reference = _reference()
+    assert reference.packet_digest == packet.digest
+    assert tuple((shot, frame) for shot, frame, _ in reference.pictures) == CUT
+    assert _reference()[1].digest == reference.digest
+    frames, wav = _exported_cut(tmp_path)
+    _receive(reference, frames, wav)
+
+    with pytest.raises(ValueError, match="different time origin"):
+        _receive(reference, frames, wav, audio_start=Fraction(1, 48000))
+    with pytest.raises(ValueError, match="stale delivery"):
+        _receive(reference, frames, wav, packet_digest="0" * 64)
+    with pytest.raises(ValueError, match="current delivery rights"):
+        _receive(reference, (), b"", authorized=False)
+    with pytest.raises(ValueError, match="incomplete delivery"):
+        _receive(reference, frames[:-1], wav)
+    with pytest.raises(ValueError, match="incomplete delivery"):
+        _receive(reference, frames, b"")
+    with pytest.raises(ValueError, match="WAVE length"):
+        _receive(reference, frames, wav[:-1])
+    with pytest.raises(ValueError, match="WAVE format"):
+        _receive(reference, frames, _write_wave(wav[44:], rate=44100))
+    with pytest.raises(ValueError, match="clock differs at frame 6"):
+        _receive(reference, (*frames[:-1], replace(frames[-1], duration=Fraction(1, 25))), wav)
+    with pytest.raises(ValueError, match="clock differs at frame 2"):
+        _receive(reference, (*frames[:2], replace(frames[2], at=Fraction(4001, 48000)), *frames[3:]), wav)
+    with pytest.raises(ValueError, match="pixels differ at frame 2"):
+        _receive(reference, (*frames[:2], replace(frames[2], ppm=frames[3].ppm), *frames[3:]), wav)
+    with pytest.raises(ValueError, match="PCM differs"):
+        # Delay the entire decoded track by one sample frame at unchanged duration.
+        _receive(reference, frames, _write_wave(b"\0" * 4 + wav[44:-4]))
+
+
+def test_reference_requires_current_pictures_and_explicit_overlap_choices() -> None:
+    plan, timeline, events, stock = fixture()
+    frames = stock.frames
+    assert frames is not None
+    wall = (TICKS,)
+    with pytest.raises(ValueError, match="active review"):
+        prepare_reference(plan, timeline, events, wall, stock, active=False, overlap_shots=CUT_CHOICES)
+    with pytest.raises(ValueError, match="admitted pictures"):
+        prepare_reference(
+            plan, timeline, events, wall, replace(stock, frames=replace(frames, authorized=False)), active=True, overlap_shots=CUT_CHOICES
+        )
+    with pytest.raises(ValueError, match="each overlapping"):
+        prepare_reference(plan, timeline, events, wall, stock, active=True, overlap_shots={2: "middle"})
+    with pytest.raises(ValueError, match="ambiguous or unavailable cut decision"):
+        prepare_reference(plan, timeline, events, wall, stock, active=True, overlap_shots={2: "end", 4: "end"})
+    subset = replace(frames, frames=tuple(f for f in frames.frames if (f.shot_id, f.source_frame) != CUT[2]))
+    with pytest.raises(ValueError, match="missing admitted picture at frame 2"):
+        prepare_reference(plan, timeline, events, wall, replace(stock, frames=subset), active=True, overlap_shots=CUT_CHOICES)
+
+    stem = stock.stems[0]
+    unavailable = replace(stock, stems=(replace(stem, authorized=False),))
+    with pytest.raises(ValueError, match="essential sound unavailable"):
+        prepare_reference(plan, timeline, events, wall, unavailable, active=True, overlap_shots=CUT_CHOICES)
+    over = replace(plan, sound=replace(plan.sound, sources=tuple(replace(source, gain_db=24) for source in plan.sound.sources)))
+    with pytest.raises(ValueError, match="mix is out of range"):
+        prepare_reference(over, timeline, events, wall, stock, active=True, overlap_shots=CUT_CHOICES)
+    opening, middle, ending = plan.video.shots
+    track = film.Audio(asset_id=stem.asset_id, version=stem.version, authorized=True, source_start=0, offset_samples=0, available_samples=8000)
+    change = replace(plan, video=replace(plan.video, shots=(opening, replace(middle, audio=track), ending)))
+    editor = EditStem(asset_id=stem.asset_id, version=stem.version, digest=stem.digest, samples=8000, authorized=True)
+    with pytest.raises(ValueError, match="editorial audio mix requires manual"):
+        prepare_reference(change, timeline, events, wall, replace(stock, editorial_stems=(editor,)), active=True, overlap_shots=CUT_CHOICES)
+
+
+def test_lossless_mux_decodes_with_exact_av_timestamps(tmp_path: Path) -> None:
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("local FFmpeg or FFprobe is unavailable for the optional software mux check")
+    _, reference = _reference()
+    frames, _ = _exported_cut(tmp_path)
+    raw_video, muxed = tmp_path / "original.rgb", tmp_path / "delivery.nut"
+    raw_video.write_bytes(b"".join(frame.ppm.removeprefix(PPM) for frame in frames))
+    common = [ffmpeg, "-nostdin", "-v", "error", "-threads", "1"]
+    subprocess.run(
+        [
+            *common,
+            "-f",
+            "rawvideo",
+            "-pixel_format",
+            "rgb24",
+            "-video_size",
+            "3x2",
+            "-framerate",
+            "24",
+            "-i",
+            str(raw_video),
+            "-i",
+            str(tmp_path / "av" / "sound-48000-stereo.wav"),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c:v",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "nut",
+            str(muxed),
+        ],
+        check=True,
+        timeout=20,
+    )
+    report = json.loads(
+        subprocess.check_output([ffprobe, "-v", "error", "-show_streams", "-show_frames", "-of", "json", str(muxed)], timeout=20),
+    )
+    video, audio = report["streams"]
+    assert (video["codec_type"], video["width"], video["height"], video["pix_fmt"]) == ("video", 3, 2, "rgb24")
+    assert (audio["codec_type"], audio["sample_rate"], audio["channels"], audio["sample_fmt"]) == ("audio", "48000", 2, "s16")
+    decoded_video = subprocess.check_output(
+        [*common, "-i", str(muxed), "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], timeout=20
+    )
+    decoded_audio = subprocess.check_output([*common, "-i", str(muxed), "-map", "0:a:0", "-f", "s16le", "-"], timeout=20)
+    video_timing = [frame for frame in report["frames"] if frame["media_type"] == "video"]
+    assert len(decoded_video) == 18 * len(video_timing) == 126
+    received = tuple(
+        DecodedFrame(
+            at=frame["pts"] * Fraction(video["time_base"]),
+            duration=(frame["duration"] if "duration" in frame else frame["pkt_duration"]) * Fraction(video["time_base"]),
+            ppm=PPM + decoded_video[index * 18 : (index + 1) * 18],
+        )
+        for index, frame in enumerate(video_timing)
+    )
+    audio_timing = [frame for frame in report["frames"] if frame["media_type"] == "audio"]
+    samples = 0
+    for frame in audio_timing:
+        assert frame["pts"] * Fraction(audio["time_base"]) == Fraction(samples, 48000)
+        samples += frame["nb_samples"]
+    assert samples == 14000
+    pcm = np.frombuffer(decoded_audio, dtype="<i2").reshape(-1, 2)
+    assert np.flatnonzero(pcm.any(axis=1)).tolist() == [4000, 4002]
+    assert tuple(frame.at for frame in received) == tuple(Fraction(i, 24) for i in range(7))
+    _receive(reference, received, _write_wave(decoded_audio), audio_start=audio_timing[0]["pts"] * Fraction(audio["time_base"]))
