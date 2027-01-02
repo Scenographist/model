@@ -759,3 +759,24 @@ def test_generated_alternatives_do_not_rank_guessed_requirements(made: Made) -> 
     missing = tuple(Constraint("min-clearance", (obj.id, objects[(i + 1) % len(objects)].id), None) for i, obj in enumerate(objects))
     assert expert_pairs._generated(edit, set(), "control")
     assert expert_pairs._generated(replace(edit, task=replace(edit.task, constraints=missing)), set(), "control") == []
+
+
+def test_reader_refuses_a_connected_group_in_two_splits(made: Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(expert_pairs, "SHARD_LISTS", 1)
+
+    def lineage(v: dict[str, Any]) -> None:
+        for row in v["sources"]:
+            if row["id"] in {"chosen", "tie"}:
+                row["project"] = "shared-project"
+
+    directory = tmp_path / "out"
+    rights = fresh(made[2])
+    export(made[0], directory, intake_of(made, lineage), rights)
+    manifest = json.loads((directory / "manifest.json").read_text())
+    shard = next(s for s in manifest["shards"] if s["lists"][0]["source"] == "chosen")
+    shard["split"] = "validation" if shard["split"] == "train" else "train"
+    body = {key: value for key, value in manifest.items() if key != "sha256"}
+    manifest["sha256"] = digest_of(body)
+    (directory / "manifest.json").write_text(canonical(manifest))
+    with pytest.raises(Refusal, match="MANIFEST_REFUSED: a source group crosses expert splits"):
+        list(read_lists(directory, "train", manifest["sha256"], rights))

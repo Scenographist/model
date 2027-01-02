@@ -75,7 +75,7 @@ uv run --locked sceno-ml expert-pairs --root .. --check
 
 ## When somebody withdraws
 
-`read_lists` checks the manifest's `groupPermissions` before opening a shard. These bindings cover the whole group, including unjudged or rejected-all sources that supply no training rows. Checkpoint eligibility uses the same bindings. An authority epoch change
+`read_lists` checks the manifest's `groupPermissions` before opening a shard. The reader also rejects a group that crosses partitions in the named manifest. These bindings cover the whole group, including unjudged or rejected-all sources that supply no training rows. Checkpoint eligibility uses the same bindings. An authority epoch change
 invalidates cached checks. The reader rechecks each list's source and verifies that the named manifest still exists
 before returning a list.
 

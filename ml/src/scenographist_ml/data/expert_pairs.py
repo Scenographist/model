@@ -675,9 +675,17 @@ def _read_list(value: object) -> List:
 def _group_permissions(manifest: Mapping[str, Any]) -> dict[str, list[Mapping[str, Any]]]:
     """Resolve all authoritative group members, including those without a published row."""
     listed: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    splits: dict[str, str] = {}
+    seen: set[str] = set()
     for shard in manifest["shards"]:
+        split = shard["split"]
+        need(split in ("train", "validation"), "MANIFEST_REFUSED", "invalid expert split")
         for own in shard["lists"]:
-            listed[own["group"]].append(own)
+            group, source = own["group"], own["source"]
+            need(splits.setdefault(group, split) == split, "MANIFEST_REFUSED", "a source group crosses expert splits")
+            need(source not in seen, "MANIFEST_REFUSED", "a source supplies multiple published rows")
+            seen.add(source)
+            listed[group].append(own)
     groups = manifest.get("groupPermissions", listed)
     need(isinstance(groups, Mapping) and groups.keys() == listed.keys(), "MANIFEST_REFUSED", "group permission coverage")
     keys = ("source", "sourceSha256", "permission")
