@@ -1,0 +1,91 @@
+{
+  "schema": "sceno.model.specialist-qualification-plan/v1",
+  "productSha": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "engineeringPolicySha256": "a7c80cd43aeec316e5ef478150a49014d347b950c143eb728981e1ee969d55ca",
+  "productRankerThresholdsSha256": "99c349a4efca2bb98d4b2a8006b7e585195eb81fe4cd18d1461e6bb6b8432b68",
+  "rankerFixtureSha256": "93154ed618cf1bc99a7ebdccdf4c537d74d393f9d88fb12f6bfcffa5b0b1c75e",
+  "portfolioCasesSha256": "3eeb61e8ddbaa4229d774d25c862cd4c12a6fb886c7dfc139c79c424c318452d",
+  "nativeManifestSha256": "cefb4b0fd7ef118687cd7de45e89c090a18bd983cd1388dbec55c445f90c544d",
+  "domains": [
+    {
+      "id": "software-engineering",
+      "title": "Software engineering",
+      "roles": [
+        "code-architecture"
+      ],
+      "workloads": [
+        "retrieval-declarations"
+      ]
+    },
+    {
+      "id": "architectural-reasoning",
+      "title": "Architectural reasoning",
+      "roles": [],
+      "workloads": [
+        "solver-gaps",
+        "planner-orders"
+      ]
+    },
+    {
+      "id": "geometry",
+      "title": "Geometry",
+      "roles": [
+        "geometry"
+      ],
+      "workloads": [
+        "mesh-topology-10k",
+        "mesh-topology-100k",
+        "mesh-solid-10k",
+        "mesh-solid-100k"
+      ]
+    },
+    {
+      "id": "spatial-reasoning",
+      "title": "Spatial reasoning",
+      "roles": [
+        "scene-ranking"
+      ],
+      "workloads": [
+        "spatial-boxes"
+      ]
+    },
+    {
+      "id": "multimodal-understanding",
+      "title": "Multimodal understanding",
+      "roles": [
+        "visual-reasoning"
+      ],
+      "workloads": [
+        "gpu-rays-software",
+        "gpu-rays",
+        "render-still"
+      ]
+    },
+    {
+      "id": "creative-direction",
+      "title": "Creative direction",
+      "roles": [
+        "image",
+        "object"
+      ],
+      "workloads": []
+    },
+    {
+      "id": "audiovisual-planning",
+      "title": "Audiovisual planning",
+      "roles": [
+        "audio",
+        "video"
+      ],
+      "workloads": []
+    },
+    {
+      "id": "technical-documentation",
+      "title": "Technical documentation",
+      "roles": [
+        "grounded-language"
+      ],
+      "workloads": []
+    }
+  ]
+}
