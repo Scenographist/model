@@ -4,6 +4,8 @@ The shell creates a reviewable proposal from typed, purpose-authorized vector ob
 
 Each room uses two control marks and an independent checkpoint away from the control line. The transform acts only inside one convex measured region. Site XZ coordinates, ring orientation, per-wall control uncertainty, plan round-trip residual, checkpoint residual and signed area are reported. A generated wall is assumed and its room area is qualified accordingly. Openings are editable plan spans with host-wall stations where witnessed. An occluded opening has no span or width. Floor elevations and clear heights come from independent section observations. Conflicting readings remain visible with their source IDs and residual. An admitted metric image can corroborate an independent point by lens, depth and object identity. Photos supply no missing shell dimensions.
 
+An admitted photo can corroborate an independent anchor only when the metric and picture residuals fit their tolerances after including the registered covariance. The screening radius is four times the largest standard deviation in each space. It is a local uncertainty check and does not qualify field calibration. When a depth step, a different object or missing depth occupies at least a quarter of the bilinear pixel footprint, the result records an edge abstention and releases no anchor residual. A depth step in the same object is also an abstention. Rights and camera identity are rechecked before releasing either a result or an abstention.
+
 A new control or checkpoint changes the corresponding registration digest. A Product-authored correction stays in site coordinates and can survive a new drawing registration. If the drawing and correction disagree, the review shows both spans and a residual. A refused registration retains the unprojected manual correction with the refusal. Product owns any scene edit, its approval and removal. Existing Product measurement restrictions apply. The Product pin uses an orientation-preserving calibration, so the mirrored gallery is qualified only in the model fixture.
 
 ## Acceptance replay
@@ -30,3 +32,11 @@ npm run check
 ```
 
 All source material is synthetic. Production vector classification and a live Product importer remain outside this rehearsal. Real survey accuracy, unlabeled or unsupported drawing layers, and any physical or regulatory use remain unqualified. The proposal may be discarded, and the optional model module can be reverted without migrating Product scenes. This slice uses the existing locked dependencies.
+
+## Opening clearance evidence
+
+An opening can carry independently checked clear-height readings from authorized sections. The proposal keeps the full envelope for agreeing readings, with source and witness IDs. Non-overlapping readings remain disputed. An unregistered plan keeps the opening IDs and any separately qualified section heights, with plan widths and positions unresolved. Measured plan spans include the summed positional uncertainty of their two jamb anchors. Clearance bounds are for design review within the calibrated frames.
+
+### Section bounds and registered frames
+
+Qualified floor and room-height observations carry their witness IDs and the envelope of all supported readings, expanded by their declared uncertainty. Cross-checks from multiple sources must agree with one another within the registration tolerance. A conflict stays disputed and carries no numeric interval. An accepted plan also returns its registered page-to-site axis basis, scale, origin and mirror flag. The transform describes the same registration as the per-room digest.
