@@ -1,0 +1,968 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scenographist cohort estimator",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/plan"
+    },
+    {
+      "$ref": "#/$defs/packet"
+    },
+    {
+      "$ref": "#/$defs/query"
+    },
+    {
+      "$ref": "#/$defs/report"
+    },
+    {
+      "$ref": "#/$defs/refused"
+    },
+    {
+      "$ref": "#/$defs/estimated"
+    }
+  ],
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "project",
+        "construct",
+        "levels",
+        "instrumentSha256",
+        "synthetic",
+        "seed",
+        "baseline",
+        "margin",
+        "alpha",
+        "maxCalibrationError",
+        "minCoverage",
+        "maxBand",
+        "minClusters",
+        "minCohort"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-predictor-plan/v1"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "construct": {
+          "enum": [
+            "valence",
+            "arousal",
+            "comfort",
+            "perceived-agency",
+            "immersion",
+            "presence",
+            "belonging",
+            "atmosphere",
+            "soundscape"
+          ]
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^-?[0-9]+([./][0-9]+)?$"
+          },
+          "minItems": 3,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "instrumentSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "baseline": {
+          "enum": [
+            "empirical",
+            "ridge",
+            "ordinal",
+            "context"
+          ]
+        },
+        "margin": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 0.2
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.2
+        },
+        "maxCalibrationError": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 0.12
+        },
+        "minCoverage": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1
+        },
+        "maxBand": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.6
+        },
+        "minClusters": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 128
+        },
+        "minCohort": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 128
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "synthetic": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "minClusters": {
+                "minimum": 20
+              },
+              "minCohort": {
+                "minimum": 15
+              }
+            }
+          }
+        }
+      ]
+    },
+    "packet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "project",
+        "split",
+        "planSha256",
+        "manifestSha256",
+        "custodySha256",
+        "synthetic",
+        "cohorts"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-predictor-cohorts/v1"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "split": {
+          "enum": [
+            "development",
+            "calibration",
+            "holdout"
+          ]
+        },
+        "planSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "manifestSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "custodySha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "cohorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "condition",
+              "family",
+              "component",
+              "lineage",
+              "participants",
+              "counts",
+              "ratingSha256"
+            ],
+            "properties": {
+              "condition": {
+                "$ref": "#/$defs/query"
+              },
+              "family": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "component": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "lineage": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 8
+              },
+              "participants": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "minItems": 8,
+                "maxItems": 128,
+                "uniqueItems": true
+              },
+              "counts": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 128
+                },
+                "minItems": 3,
+                "maxItems": 7
+              },
+              "ratingSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 512
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "exposure",
+        "locale",
+        "context",
+        "population",
+        "features",
+        "featureSha256",
+        "featureProtocolSha256",
+        "relationSha256"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-predictor-exposure/v1"
+        },
+        "exposure": {
+          "$ref": "../schema/affect.v1.schema.json#/$defs/exposure"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+        },
+        "context": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "population": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "features": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enclosureVolume",
+            "illuminance",
+            "soundLevel",
+            "cueDensity",
+            "targetReachability",
+            "dependencyReachability"
+          ],
+          "properties": {
+            "enclosureVolume": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000.0
+                }
+              ]
+            },
+            "illuminance": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000.0
+                }
+              ]
+            },
+            "soundLevel": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": -300,
+                  "maximum": 180
+                }
+              ]
+            },
+            "cueDensity": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              ]
+            },
+            "targetReachability": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              ]
+            },
+            "dependencyReachability": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              ]
+            }
+          }
+        },
+        "featureSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "featureProtocolSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "relationSha256": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          ]
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "evidence",
+        "primaryMetric",
+        "baseline",
+        "preregistrationSha256",
+        "holdoutSha256",
+        "modelSha256",
+        "state",
+        "reason",
+        "arms",
+        "improvements",
+        "abstentions",
+        "contexts",
+        "aggregateOnly",
+        "sha256"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-predictor-evaluation/v1"
+        },
+        "evidence": {
+          "enum": [
+            "synthetic-regression",
+            "custodian-authorized-human-evaluation"
+          ]
+        },
+        "primaryMetric": {
+          "const": "ranked-probability-score"
+        },
+        "baseline": {
+          "enum": [
+            "empirical",
+            "ridge",
+            "ordinal",
+            "context"
+          ]
+        },
+        "preregistrationSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "holdoutSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "modelSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "state": {
+          "enum": [
+            "awaiting-release-approval",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "SYNTHETIC_EVIDENCE_ONLY",
+            "NO_QUALIFIED_CONTEXT",
+            null
+          ]
+        },
+        "arms": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "empirical",
+                "ridge",
+                "ordinal",
+                "context",
+                "relational"
+              ],
+              "properties": {
+                "empirical": {
+                  "$ref": "#/$defs/metric"
+                },
+                "ridge": {
+                  "$ref": "#/$defs/metric"
+                },
+                "ordinal": {
+                  "$ref": "#/$defs/metric"
+                },
+                "context": {
+                  "$ref": "#/$defs/metric"
+                },
+                "relational": {
+                  "$ref": "#/$defs/metric"
+                }
+              }
+            }
+          ]
+        },
+        "improvements": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "empirical",
+                "ridge",
+                "ordinal",
+                "context"
+              ],
+              "properties": {
+                "empirical": {
+                  "$ref": "#/$defs/gain"
+                },
+                "ridge": {
+                  "$ref": "#/$defs/gain"
+                },
+                "ordinal": {
+                  "$ref": "#/$defs/gain"
+                },
+                "context": {
+                  "$ref": "#/$defs/gain"
+                }
+              }
+            }
+          ]
+        },
+        "abstentions": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "empirical",
+                "ridge",
+                "ordinal",
+                "context",
+                "relational"
+              ],
+              "properties": {
+                "empirical": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                },
+                "ridge": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                },
+                "ordinal": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                },
+                "context": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                },
+                "relational": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stratumSha256",
+              "modality",
+              "scenario",
+              "metrics",
+              "improvement",
+              "gateReasons"
+            ],
+            "properties": {
+              "stratumSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "modality": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "scenario": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "empirical",
+                  "ridge",
+                  "ordinal",
+                  "context",
+                  "relational"
+                ],
+                "properties": {
+                  "empirical": {
+                    "$ref": "#/$defs/metric"
+                  },
+                  "ridge": {
+                    "$ref": "#/$defs/metric"
+                  },
+                  "ordinal": {
+                    "$ref": "#/$defs/metric"
+                  },
+                  "context": {
+                    "$ref": "#/$defs/metric"
+                  },
+                  "relational": {
+                    "$ref": "#/$defs/metric"
+                  }
+                }
+              },
+              "improvement": {
+                "$ref": "#/$defs/gain"
+              },
+              "gateReasons": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "minItems": 0,
+                "maxItems": 8,
+                "uniqueItems": true
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 512
+        },
+        "aggregateOnly": {
+          "const": true
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cohorts",
+        "clusters",
+        "predicted",
+        "coverage",
+        "rps",
+        "ordinalLogLoss",
+        "normalizedAbsoluteError",
+        "intervalCoverage",
+        "cdfCalibrationError",
+        "riskCoverage"
+      ],
+      "properties": {
+        "cohorts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "predicted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rps": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "ordinalLogLoss": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ]
+        },
+        "normalizedAbsoluteError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "intervalCoverage": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "cdfCalibrationError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "riskCoverage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "maxRadius",
+              "coverage",
+              "risk"
+            ],
+            "properties": {
+              "maxRadius": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "coverage": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "risk": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ]
+              }
+            }
+          },
+          "minItems": 5,
+          "maxItems": 5
+        }
+      }
+    },
+    "gain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pairs",
+        "clusters",
+        "gain",
+        "interval"
+      ],
+      "properties": {
+        "pairs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        "gain": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            }
+          ]
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        }
+      }
+    },
+    "refused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "status",
+        "aggregateOnly",
+        "reason"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-cohort-estimate/v1"
+        },
+        "status": {
+          "const": "unknown"
+        },
+        "aggregateOnly": {
+          "const": true
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        }
+      }
+    },
+    "estimated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "status",
+        "reason",
+        "aggregateOnly",
+        "exposureSha256",
+        "qualificationSha256",
+        "levels",
+        "probabilities",
+        "cdfIntervals",
+        "nominalCoverage"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-cohort-estimate/v1"
+        },
+        "status": {
+          "const": "estimated"
+        },
+        "reason": {
+          "type": "null"
+        },
+        "aggregateOnly": {
+          "const": true
+        },
+        "exposureSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "qualificationSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^-?[0-9]+([./][0-9]+)?$"
+          },
+          "minItems": 3,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "probabilities": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 7
+        },
+        "cdfIntervals": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 6
+        },
+        "nominalCoverage": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 0.95
+        }
+      }
+    }
+  }
+}

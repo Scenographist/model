@@ -1,0 +1,1633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scenographist private affect review",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/packet"
+    },
+    {
+      "$ref": "#/$defs/comparison"
+    },
+    {
+      "$ref": "#/$defs/inspector"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-review-request/v1"
+        },
+        "revision": {
+          "$ref": "../journey/journey.v1.schema.json#/$defs/revision"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "primary": {
+          "type": "object",
+          "properties": {
+            "pathId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "scenarioId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            }
+          },
+          "required": [
+            "pathId",
+            "scenarioId"
+          ],
+          "additionalProperties": false
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "pathId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "scenarioId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                }
+              },
+              "required": [
+                "pathId",
+                "scenarioId"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "wallTick": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "enum": [
+                    "route",
+                    "plan",
+                    "world",
+                    "timeline",
+                    "scenario"
+                  ]
+                },
+                "beatId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                }
+              },
+              "required": [
+                "view",
+                "beatId"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "access": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "step-free",
+              "quiet",
+              "captions",
+              "seated",
+              "reduced-motion",
+              "non-headset"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "occasion": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        }
+      },
+      "required": [
+        "schema",
+        "revision",
+        "generation",
+        "primary",
+        "fallback",
+        "wallTick",
+        "focus",
+        "access",
+        "locale",
+        "occasion"
+      ],
+      "additionalProperties": false
+    },
+    "packet": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-review/v1"
+        },
+        "audience": {
+          "const": "private-workspace"
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "revision": {
+          "$ref": "../journey/journey.v1.schema.json#/$defs/revision"
+        },
+        "workspaceScopeSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "journeySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "score": {
+          "$ref": "../journey/journey.v1.schema.json#/$defs/score"
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "pathId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "scenario": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/scenario"
+            },
+            "wallTick": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "fallback": {
+              "enum": [
+                null,
+                "immersive-unavailable",
+                "access-alternative"
+              ]
+            },
+            "access": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "step-free",
+                  "quiet",
+                  "captions",
+                  "seated",
+                  "reduced-motion",
+                  "non-headset"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 6
+            },
+            "focus": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "view": {
+                      "enum": [
+                        "route",
+                        "plan",
+                        "world",
+                        "timeline",
+                        "scenario"
+                      ]
+                    },
+                    "beatId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "view",
+                    "beatId"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "pathId",
+            "scenario",
+            "wallTick",
+            "fallback",
+            "access",
+            "focus"
+          ],
+          "additionalProperties": false
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/beat"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "panel": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "off",
+                "eligible",
+                "opted-in",
+                "opted-out",
+                "withdrawn",
+                "expired"
+              ]
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "opt-in",
+                  "skip",
+                  "withdraw"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 2
+            },
+            "voluntary": {
+              "const": true
+            },
+            "purpose": {
+              "const": "evaluation"
+            },
+            "authority": {
+              "const": "product"
+            }
+          },
+          "required": [
+            "state",
+            "actions",
+            "voluntary",
+            "purpose",
+            "authority"
+          ],
+          "additionalProperties": false
+        },
+        "prediction": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "disabled"
+            },
+            "reason": {
+              "const": "independent-qualification-required"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "audience",
+        "synthetic",
+        "generation",
+        "revision",
+        "workspaceScopeSha256",
+        "journeySha256",
+        "score",
+        "selection",
+        "beats",
+        "panel",
+        "prediction",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "comparison": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-review-comparison/v1"
+        },
+        "before": {
+          "type": "object",
+          "properties": {
+            "reviewSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "revision": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/revision"
+            },
+            "selection": {
+              "type": "object",
+              "properties": {
+                "pathId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "scenario": {
+                  "$ref": "../journey/journey.v1.schema.json#/$defs/scenario"
+                },
+                "wallTick": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "fallback": {
+                  "enum": [
+                    null,
+                    "immersive-unavailable",
+                    "access-alternative"
+                  ]
+                },
+                "access": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "step-free",
+                      "quiet",
+                      "captions",
+                      "seated",
+                      "reduced-motion",
+                      "non-headset"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 6
+                },
+                "focus": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "view": {
+                          "enum": [
+                            "route",
+                            "plan",
+                            "world",
+                            "timeline",
+                            "scenario"
+                          ]
+                        },
+                        "beatId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                        }
+                      },
+                      "required": [
+                        "view",
+                        "beatId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "pathId",
+                "scenario",
+                "wallTick",
+                "fallback",
+                "access",
+                "focus"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "reviewSha256",
+            "revision",
+            "selection"
+          ],
+          "additionalProperties": false
+        },
+        "after": {
+          "type": "object",
+          "properties": {
+            "reviewSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "revision": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/revision"
+            },
+            "selection": {
+              "type": "object",
+              "properties": {
+                "pathId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "scenario": {
+                  "$ref": "../journey/journey.v1.schema.json#/$defs/scenario"
+                },
+                "wallTick": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "fallback": {
+                  "enum": [
+                    null,
+                    "immersive-unavailable",
+                    "access-alternative"
+                  ]
+                },
+                "access": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "step-free",
+                      "quiet",
+                      "captions",
+                      "seated",
+                      "reduced-motion",
+                      "non-headset"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 6
+                },
+                "focus": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "view": {
+                          "enum": [
+                            "route",
+                            "plan",
+                            "world",
+                            "timeline",
+                            "scenario"
+                          ]
+                        },
+                        "beatId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                        }
+                      },
+                      "required": [
+                        "view",
+                        "beatId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "pathId",
+                "scenario",
+                "wallTick",
+                "fallback",
+                "access",
+                "focus"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "reviewSha256",
+            "revision",
+            "selection"
+          ],
+          "additionalProperties": false
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "essentialId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "beforeLocationSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "afterLocationSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "changed": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "interval",
+                    "scenario",
+                    "station",
+                    "plan",
+                    "world"
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 5
+              },
+              "measurements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "change": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "unit",
+                    "change"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 0,
+                "maxItems": 64
+              }
+            },
+            "required": [
+              "essentialId",
+              "beforeLocationSha256",
+              "afterLocationSha256",
+              "changed",
+              "measurements"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "ratings": {
+          "enum": [
+            "separate-cohorts",
+            "separate-take-or-scenario"
+          ]
+        },
+        "prediction": {
+          "const": "disabled"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "before",
+        "after",
+        "beats",
+        "ratings",
+        "prediction",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "inspector": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-inspector/v1"
+        },
+        "reviewSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "viewOrder": {
+          "const": [
+            "route",
+            "plan",
+            "world",
+            "timeline",
+            "scenario"
+          ]
+        },
+        "columnOrder": {
+          "const": [
+            "phase",
+            "route",
+            "plan",
+            "world",
+            "timeline",
+            "scenario",
+            "caption",
+            "evidenceStatus"
+          ]
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "enum": [
+                    "route",
+                    "plan",
+                    "world",
+                    "timeline",
+                    "scenario"
+                  ]
+                },
+                "beatId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                }
+              },
+              "required": [
+                "view",
+                "beatId"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "beatId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "phase": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "locationSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "views": {
+                "type": "object",
+                "properties": {
+                  "route": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "stopRef": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "station": {
+                        "$ref": "../journey/journey.v1.schema.json#/$defs/coordinate"
+                      },
+                      "segmentM": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(/[0-9]+)?$"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "stopRef",
+                      "station",
+                      "segmentM"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "plan": {
+                    "$ref": "../journey/journey.v1.schema.json#/$defs/coordinate"
+                  },
+                  "world": {
+                    "$ref": "../journey/journey.v1.schema.json#/$defs/coordinate"
+                  },
+                  "timeline": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "clockId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "clockId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "scenario": {
+                    "$ref": "../journey/journey.v1.schema.json#/$defs/scenario"
+                  }
+                },
+                "required": [
+                  "route",
+                  "plan",
+                  "world",
+                  "timeline",
+                  "scenario"
+                ],
+                "additionalProperties": false
+              },
+              "caption": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "sourceSha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "sourceSha256"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "evidenceStatus": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              }
+            },
+            "required": [
+              "beatId",
+              "phase",
+              "locationSha256",
+              "active",
+              "views",
+              "caption",
+              "evidenceStatus"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "audience": {
+          "const": "private-workspace"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "reviewSha256",
+        "viewOrder",
+        "columnOrder",
+        "focus",
+        "rows",
+        "audience",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "beat": {
+      "type": "object",
+      "properties": {
+        "beatId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "essentialId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            }
+          ]
+        },
+        "phase": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "location": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/revision"
+            },
+            "pathId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "routeRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "stopRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "zoneRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scenario": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/scenario"
+            },
+            "interval": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "end": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "clockId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "clockId"
+              ],
+              "additionalProperties": false
+            },
+            "station": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/coordinate"
+            },
+            "segmentM": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(/[0-9]+)?$"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "plan": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/coordinate"
+            },
+            "world": {
+              "$ref": "../journey/journey.v1.schema.json#/$defs/coordinate"
+            }
+          },
+          "required": [
+            "revision",
+            "pathId",
+            "routeRef",
+            "stopRef",
+            "zoneRef",
+            "scenario",
+            "interval",
+            "station",
+            "segmentM",
+            "plan",
+            "world"
+          ],
+          "additionalProperties": false
+        },
+        "locationSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "authored": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "basis": {
+                "const": "authored"
+              },
+              "readings": {
+                "type": "array",
+                "items": {
+                  "$ref": "../schema/affect.v1.schema.json#/$defs/reading"
+                },
+                "minItems": 1,
+                "maxItems": 32
+              }
+            },
+            "required": [
+              "basis",
+              "readings"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "authoredStatus": {
+          "enum": [
+            "missing",
+            "unresolved",
+            "authored"
+          ]
+        },
+        "authoredConflicts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        },
+        "elementRefs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "channel": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "window": {
+                "$ref": "../journey/journey.v1.schema.json#/$defs/window"
+              },
+              "essential": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ref",
+              "channel",
+              "window",
+              "essential"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/evidence"
+            }
+          ]
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400
+                },
+                "sourceSha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "text",
+                "sourceSha256"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "beatId",
+        "essentialId",
+        "phase",
+        "location",
+        "locationSha256",
+        "active",
+        "authored",
+        "authoredStatus",
+        "authoredConflicts",
+        "elementRefs",
+        "cues",
+        "evidence",
+        "caption"
+      ],
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "exposureSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "exposure": {
+          "$ref": "../schema/affect.v1.schema.json#/$defs/exposure"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "occasion": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "measurementStatus": {
+          "enum": [
+            "unavailable",
+            "available"
+          ]
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/measurement"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hypothesis"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        },
+        "concepts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/concept"
+          },
+          "minItems": 0,
+          "maxItems": 4
+        },
+        "ratingStatus": {
+          "enum": [
+            "off",
+            "eligible",
+            "opted-out",
+            "withdrawn",
+            "expired",
+            "unavailable",
+            "insufficient",
+            "available"
+          ]
+        },
+        "ratings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rating"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "exposureSha256",
+        "exposure",
+        "locale",
+        "occasion",
+        "measurementStatus",
+        "measurements",
+        "hypotheses",
+        "concepts",
+        "ratingStatus",
+        "ratings"
+      ],
+      "additionalProperties": false
+    },
+    "concept": {
+      "type": "object",
+      "properties": {
+        "conceptId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "approach": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "intentions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "kind": {
+          "enum": [
+            "planner-edit",
+            "presentation-preview",
+            "journey-edit"
+          ]
+        },
+        "targetRefs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "previewSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidateExposureSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "visitorOutcome": {
+          "const": "unmeasured"
+        },
+        "beforeSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "afterSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "reversible": {
+          "const": true
+        }
+      },
+      "required": [
+        "conceptId",
+        "channel",
+        "approach",
+        "intentions",
+        "kind",
+        "targetRefs",
+        "previewSha256",
+        "sourceSha256",
+        "candidateExposureSha256",
+        "visitorOutcome",
+        "beforeSha256",
+        "afterSha256",
+        "reversible"
+      ],
+      "additionalProperties": false
+    },
+    "hypothesis": {
+      "type": "object",
+      "properties": {
+        "hypothesisId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "intention": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "applicability": {
+          "enum": [
+            "matched-population-and-exposure",
+            "limited-transfer",
+            "unknown"
+          ]
+        },
+        "status": {
+          "enum": [
+            "qualified-reference",
+            "conflicting-evidence",
+            "untested-hypothesis"
+          ]
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "item": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "location": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidenceClass": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "reportedDirection": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "item",
+              "reference",
+              "revision",
+              "location",
+              "evidenceClass",
+              "reportedDirection"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 4
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "visitorOutcome": {
+          "const": "unmeasured"
+        }
+      },
+      "required": [
+        "hypothesisId",
+        "intention",
+        "channel",
+        "applicability",
+        "status",
+        "citations",
+        "sourceSha256",
+        "visitorOutcome"
+      ],
+      "additionalProperties": false
+    },
+    "measurement": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "name",
+            "unit",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "const": "known"
+            },
+            "value": {
+              "type": "number"
+            },
+            "interval": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "basis": {
+              "enum": [
+                "authored",
+                "simulated",
+                "physically-measured"
+              ]
+            },
+            "frameId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                }
+              ]
+            },
+            "method": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "calibrationSha256": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              ]
+            },
+            "evidenceSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "name",
+            "unit",
+            "status",
+            "value",
+            "interval",
+            "basis",
+            "frameId",
+            "method",
+            "calibrationSha256",
+            "evidenceSha256"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "rating": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "construct": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "status": {
+              "const": "suppressed"
+            }
+          },
+          "required": [
+            "construct",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "construct": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "status": {
+              "const": "reported"
+            },
+            "sourceSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "cohortSize": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "distribution": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "participants": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "participants"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 64
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "../schema/affect.v1.schema.json#/$defs/scale"
+                }
+              ]
+            },
+            "interval": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "lower": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(/[0-9]+)?$"
+                    },
+                    "upper": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(/[0-9]+)?$"
+                    },
+                    "confidence": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(/[0-9]+)?$"
+                    },
+                    "method": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                    }
+                  },
+                  "required": [
+                    "lower",
+                    "upper",
+                    "confidence",
+                    "method"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "modality": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            }
+          },
+          "required": [
+            "construct",
+            "status",
+            "sourceSha256",
+            "cohortSize",
+            "distribution",
+            "scale",
+            "interval",
+            "modality"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

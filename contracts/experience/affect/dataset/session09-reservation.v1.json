@@ -1,0 +1,94 @@
+{
+  "cases": [
+    {
+      "domain": "virtual-world",
+      "exposureSha256": "b6b0db0de489122bb438a545b303d7b1cc6bc5ffb2751f486aa619c9cf7d3ee2",
+      "family": "cairn-network",
+      "id": "cairn-network-1",
+      "sourceSha256": "3db67ad41d40c9b95379385b112dae56439d6aae05d126d5c6b7528b99a19392"
+    },
+    {
+      "domain": "virtual-world",
+      "exposureSha256": "1b68faf87afcc5f06853971fe2a3afab22f3026aac6b715600a0762c2954df8d",
+      "family": "cairn-network",
+      "id": "cairn-network-2",
+      "sourceSha256": "5e09c08815b99381084a47f5bd9d44a28e5cb81493bc4e2938bf4f8cc8bcc9fa"
+    },
+    {
+      "domain": "hospitality",
+      "exposureSha256": "466b1a34d63c2c9d91752e97dc7cbc3be465d29cbcabd4b98809bc93e7c9a774",
+      "family": "copper-hostel",
+      "id": "copper-hostel-1",
+      "sourceSha256": "4c3c3958b48fad9eceb128096c3cfe42715c8f7a040bb70f72fa427e35fcd134"
+    },
+    {
+      "domain": "hospitality",
+      "exposureSha256": "dd080c5c0f8821fbb204669a004f2bf47fd7c9741576f05c098a8db4e4333e4f",
+      "family": "copper-hostel",
+      "id": "copper-hostel-2",
+      "sourceSha256": "c06ff71f855dc3f44b265ff12936e575eebc7138c1918ad209b597a32fb82030"
+    },
+    {
+      "domain": "architecture",
+      "exposureSha256": "a51b2416e804929f22fbaf00baee95101bed7d2cceb1eea5bae06b8aaab4a7ec",
+      "family": "daybreak-court",
+      "id": "daybreak-court-1",
+      "sourceSha256": "1c5077f93182fee7e4c3352ddd40fa9592e0afb2ea9dd413ad6c27a8289c9bd8"
+    },
+    {
+      "domain": "architecture",
+      "exposureSha256": "188d95657397e6fef6b3ce8a7a3dee76cee8626fa48166413a360d67a0bab3ed",
+      "family": "daybreak-court",
+      "id": "daybreak-court-2",
+      "sourceSha256": "c3debe32b030c294faa463872d299576307a38ad54c2a8072549493f727c201f"
+    },
+    {
+      "domain": "museum-exhibition",
+      "exposureSha256": "afdb86c9493058e07e57642c9f160b1f93ff2ab54584f1e82b30fecaf06fb163",
+      "family": "mica-cabinet",
+      "id": "mica-cabinet-1",
+      "sourceSha256": "c2c77cde1ef8d8fcbf4955c4004def72e05f68b50ead70ce4c17b3ecccffde1f"
+    },
+    {
+      "domain": "museum-exhibition",
+      "exposureSha256": "b829d97b36b1d3809ee79f6887ce0420b19cd1d3f18ba5258e6e8c00ccb9dc79",
+      "family": "mica-cabinet",
+      "id": "mica-cabinet-2",
+      "sourceSha256": "6a02fd2fe6be30572856e13296ec9d862422c2d1eea4ce17b48518c3efa61d4b"
+    },
+    {
+      "domain": "museum-exhibition",
+      "exposureSha256": "11f2362a75456e613ef14b8b873f108c59a2f454b82e18cb403c289697ad8b8a",
+      "family": "ore-gallery",
+      "id": "ore-gallery-1",
+      "sourceSha256": "814ff8311faafe15d07fb783ea85eaa6ff5c447a7e8078ec56ab92064507dd39"
+    },
+    {
+      "domain": "museum-exhibition",
+      "exposureSha256": "f348c2137f23ba42050a41c1fbd30fe8f5dd85d1d3d3f6567c039d1eb50506e8",
+      "family": "ore-gallery",
+      "id": "ore-gallery-2",
+      "sourceSha256": "e79a1f8f935ce87e1999e5f28ef10893f64c7b203314540766dabecc27e82c94"
+    },
+    {
+      "domain": "architecture",
+      "exposureSha256": "f7041ba1f8a5624aafa24d6415be6f235d6439b069282154d9ea73183b4a921e",
+      "family": "rain-loggia",
+      "id": "rain-loggia-1",
+      "sourceSha256": "af2b2b8c1af36f042165d931bc46edc5191ff4af024cc46403ec9015a6f70388"
+    },
+    {
+      "domain": "architecture",
+      "exposureSha256": "c6d6d5bdc74af52838b4600d246c43ecaca924f0d55daafbefd58e9fff503561",
+      "family": "rain-loggia",
+      "id": "rain-loggia-2",
+      "sourceSha256": "d61921da15e516eca3a23e0969dd8cfbc33970c5ad64a02a1d7e8cc6b14b3d7d"
+    }
+  ],
+  "datasetSha256": "afbf3d0e6389ee7194215ab163c057dbdc6adf5fc492574486994e4d103e4c23",
+  "independentlyQualified": false,
+  "schema": "scenographist-model.affect-dataset-reservation/v1",
+  "sha256": "34ed453025fc599ea473cf21b86c847f0ce27d92d91e860c43aee03169083d32",
+  "state": "public-regression",
+  "synthetic": true
+}

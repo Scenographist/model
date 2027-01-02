@@ -1,0 +1,2114 @@
+{
+  "catalogueId": "experience-atlas-v1",
+  "catalogueSha256": "f53b2c899dee2f6ebb47f0e2639bbf6b87515aad6f0bc3a430963d854e71caa3",
+  "custody": false,
+  "entries": [
+    {
+      "admissionSha256": "2e268914f0302e6ed8d341b65e9d8aaf8d949d216550bd8e8350ce19f4a18573",
+      "assets": [],
+      "component": "d851cd255136eef828a7d725930b74dc5eea54cab3aedd8ffb1518cd8e789ea9",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "virtual-world",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "aa3b1683ae7ab0f6833927ee33b1003898bd8d254386f2b031e9b46ad2c105ff",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "VR",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": "4c3fedf5c35358dfeb7b872c37e80f2a6044bda756be7ed1c5a45c1c7837c9cc",
+          "render": "e50a9ec1dc5ea8b908678debd015dbef25543915ee1450231836f533ea64874e"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "cairn-network",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "cairn-network-1",
+        "takeSha256": "861b1968f74a7bde608bed9416188fc3e411d96f97ad1afd77f11c2269066374"
+      },
+      "family": "cairn-network",
+      "id": "cairn-network-1",
+      "intention": "orientation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "6300",
+        "routeLegLengthsSquaredMm2": [
+          50000000,
+          16000000,
+          50000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "3dac0bce7bf8db5511549fa7b0e38603feacd85ff1f6996c256a20dc2670a721",
+      "sourceSha256": "3db67ad41d40c9b95379385b112dae56439d6aae05d126d5c6b7528b99a19392",
+      "venue": "cairn-observatory",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "67e5dc4f1f320796bbbc520c8735db0640a17544e67b039da342dac45d66fdaa",
+      "assets": [],
+      "component": "d851cd255136eef828a7d725930b74dc5eea54cab3aedd8ffb1518cd8e789ea9",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "virtual-world",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "2b3611ecf5c085491cded67f1dca4e6e9ed3f0dd276e5d307c317952a87b0129",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "VR",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": "4c3fedf5c35358dfeb7b872c37e80f2a6044bda756be7ed1c5a45c1c7837c9cc",
+          "render": "e50a9ec1dc5ea8b908678debd015dbef25543915ee1450231836f533ea64874e"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "cairn-network",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "cairn-network-2",
+        "takeSha256": "86b25284793765be8d190679049ac84a5740dc567d2b48341bca3d38020a45db"
+      },
+      "family": "cairn-network",
+      "id": "cairn-network-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "6300",
+        "routeLegLengthsSquaredMm2": [
+          53000000,
+          16000000,
+          53000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "614eecedc0004eff11f7150eabfa7a99f1935b000da742089678c3fb3ebc4c6b",
+      "sourceSha256": "5e09c08815b99381084a47f5bd9d44a28e5cb81493bc4e2938bf4f8cc8bcc9fa",
+      "venue": "cairn-observatory",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "777de106a1e0b4078ea03b7ceaa2c86bf3fbd5d0c2c2535f6514ba8b89975f4f",
+      "assets": [],
+      "component": "9b2e4de7b476b4877b0c354d2946a79ff6b92ef35e2df877bdbb4f6a2d9408e3",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "hospitality",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "48df449b2a27cadb980709e9b88e6b2e29ccba6b8bc73129c7fa3b109bf0eed7",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "copper-hostel",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "copper-hostel-1",
+        "takeSha256": "f213d2d90e440dbf4adb3ca91e54c4c191ce8d1caf305b247e9e3d1f3b863510"
+      },
+      "family": "copper-hostel",
+      "id": "copper-hostel-1",
+      "intention": "welcome",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "pt-PT",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "4480",
+        "routeLegLengthsSquaredMm2": [
+          17000000,
+          16000000,
+          17000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "cbbc99c5a1796bb586feb1cea28448ae9c383b0f4dfdc27c39659d877e01e300",
+      "sourceSha256": "4c3c3958b48fad9eceb128096c3cfe42715c8f7a040bb70f72fa427e35fcd134",
+      "venue": "copper-house",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "ba557ca6e5b0ec67ab4a6421e7435133ee1da1e04f26108ced81f4fcefb0feee",
+      "assets": [],
+      "component": "9b2e4de7b476b4877b0c354d2946a79ff6b92ef35e2df877bdbb4f6a2d9408e3",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "hospitality",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "efecccdb57a643575faebf78dd7e1c2090a444e9437c378e27a67f7fb7c9ccf0",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "copper-hostel",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "copper-hostel-2",
+        "takeSha256": "c8c355314759bef4dc35635cb7df9b351d414c03fd66ebd2918cc435dce7723a"
+      },
+      "family": "copper-hostel",
+      "id": "copper-hostel-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "pt-PT",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "4480",
+        "routeLegLengthsSquaredMm2": [
+          20000000,
+          16000000,
+          20000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "45d33d5fc0fe4336860e425b22442dbf4f34265dd3a88e9e833fe14643487569",
+      "sourceSha256": "c06ff71f855dc3f44b265ff12936e575eebc7138c1918ad209b597a32fb82030",
+      "venue": "copper-house",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "a3e3414fa7fe53590ef013f1c5f013c55a288d15390bad9595450a7e8854e105",
+      "assets": [],
+      "component": "92b0c09213bc40ce80622ffef9af66514d3106996a9e3608c3fb13b6428d3249",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "architecture",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "a02d6d2d6682c7c1737ed0f56483f530b49c2ba064b110ad58152b437e1d0165",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "daybreak-court",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "daybreak-court-1",
+        "takeSha256": "87b635321f5ae6fe073b246a575ad50f16cef615a6c6a46dc28353159a592b58"
+      },
+      "family": "daybreak-court",
+      "id": "daybreak-court-1",
+      "intention": "orientation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "3744",
+        "routeLegLengthsSquaredMm2": [
+          10000000,
+          16000000,
+          10000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "1558768082b5c79963f2f1b18283fbdba46860eef169f8a668af7955a2f59669",
+      "sourceSha256": "1c5077f93182fee7e4c3352ddd40fa9592e0afb2ea9dd413ad6c27a8289c9bd8",
+      "venue": "lattice-campus",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "eba5843dcc27f1582df8b5499946fae24320b139cf11f145e0cd484c81f268bc",
+      "assets": [],
+      "component": "92b0c09213bc40ce80622ffef9af66514d3106996a9e3608c3fb13b6428d3249",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "architecture",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "578b32f39240e24070873782780ae62c91191810e59017bdad05995c3611e0c9",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "daybreak-court",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "daybreak-court-2",
+        "takeSha256": "9183601949988c1a025a024af75b185ce0bb044e3e7334231f2c3c90c5b6348f"
+      },
+      "family": "daybreak-court",
+      "id": "daybreak-court-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "3744",
+        "routeLegLengthsSquaredMm2": [
+          13000000,
+          16000000,
+          13000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "d384966fc2515a3df95eeacdd873533238296ad7f4c6a0bc6b67b6c8c463d1d4",
+      "sourceSha256": "c3debe32b030c294faa463872d299576307a38ad54c2a8072549493f727c201f",
+      "venue": "lattice-campus",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "087b3d4e0f2bfc48db9e8ac3f1bfef846f358b47cef4507306fc7a122f8675d3",
+      "assets": [],
+      "component": "c7dcde7258eade044680bfca4db8025080a14ecce29bba5f85cc4c71c238bcb5",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "immersive-installation",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "446a3ba70bb05435620324bccf2fb7bb390a53ad9888cd0dab3cb3dcfb7c4f6f",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "echo-drift",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "echo-drift-1",
+        "takeSha256": "55309bdbe2c8ad72a770f2f0ed6ff2e95632f8990827783d28c25d7d8b6d26bc"
+      },
+      "family": "echo-drift",
+      "id": "echo-drift-1",
+      "intention": "reflection",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "pt-PT",
+      "partition": "development",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "4512",
+        "routeLegLengthsSquaredMm2": [
+          37000000,
+          16000000,
+          37000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "c2ca7bbc83a250b4b22f73d99afc8f179e169a91c27e3fc3822dafb04581f4f5",
+      "sourceSha256": "bb2f4e349a0a7125748e9ebb45a69e59e8218029d838e2e7f4b6625ffe88a25d",
+      "venue": "meridian-lab",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "d19a3aa6a81a38ffe759019958413107a6b6fda3f15248ce5c51be88ca102e31",
+      "assets": [],
+      "component": "c7dcde7258eade044680bfca4db8025080a14ecce29bba5f85cc4c71c238bcb5",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "immersive-installation",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "54c986f8450a56976661fc42a20cc0cf068c12b49ca5854bc012e3e44720fc4d",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "echo-drift",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "echo-drift-2",
+        "takeSha256": "6372f4de0b03d52ffb6f09e0e7455d58da76c443713e48b7741e3d7b66e6069e"
+      },
+      "family": "echo-drift",
+      "id": "echo-drift-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "pt-PT",
+      "partition": "development",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "4512",
+        "routeLegLengthsSquaredMm2": [
+          40000000,
+          16000000,
+          40000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "7288cf73b61ed0cf2eb09ed72ba8d92383340653cc7ab74efa09802056288302",
+      "sourceSha256": "3d84ba100552e08b33ffb4ae6ebf77fc7ce018b435df78bf9a46616d0a4a5996",
+      "venue": "meridian-lab",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "405fc8692458936f7a596f9fd57e63a02e86edaa1380abc0d888c2e4e4be2ed7",
+      "assets": [],
+      "component": "0fc49d9412526bd61ca6b1752f6d70517a7eb30d049e8c57a2cc7f0a0e28e4c3",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "immersive-installation",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "36d943c46e91ee314861d6346d1661a090444997009a6a98e1d390ff16e0671f",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "glass-current",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "glass-current-1",
+        "takeSha256": "add038da2b10857c1606aeb845000265a92b8861ea972b7f548c8359cca65e96"
+      },
+      "family": "glass-current",
+      "id": "glass-current-1",
+      "intention": "dwell",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "development",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "4928",
+        "routeLegLengthsSquaredMm2": [
+          37000000,
+          16000000,
+          37000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "02a002fac24da5c8b5314bb308ba1e78a67ddc53195602e652a4b1bdcbce82da",
+      "sourceSha256": "e6d1d45be7afef629d71b25ec9c8e0889f1c10382fb9e975b36c219b9b7fdaed",
+      "venue": "tidal-lab",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "988a454c28ee25f53405559a481e4881ff1261f28cf1eebc8406a1d58c4a3c9b",
+      "assets": [],
+      "component": "0fc49d9412526bd61ca6b1752f6d70517a7eb30d049e8c57a2cc7f0a0e28e4c3",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "immersive-installation",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "c2bf910b6a4731639f5ee5e2049ec4e2ec9830f2b74180c45e3f8e1b7c48b2f5",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "glass-current",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "glass-current-2",
+        "takeSha256": "0d363c004858c9cbc694919205c6fd389787f85f61585128e76ab59f4f1b6eed"
+      },
+      "family": "glass-current",
+      "id": "glass-current-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "development",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "4928",
+        "routeLegLengthsSquaredMm2": [
+          40000000,
+          16000000,
+          40000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "2ecac976e39e847e6c23931f8aab30412f0f56dd06b9c17b873e61c07e98783c",
+      "sourceSha256": "88fe5f17fe5f5b8fecca6457632f91bb65ff5d6674a8454292a08f1ac4119bf4",
+      "venue": "tidal-lab",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "75fc2a4167b916d8e8734ccb86abb6cab526c512ba9bfb03af40248d43fb906e",
+      "assets": [],
+      "component": "ceac6195065450e570f0ba30756cc9acdc29bcfb74d330400fc4ad0155010738",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "stage",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "e7e8ec6db95b65da2c2db2468fa320952f52b94828177d015c95c3af9349a3e3",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "render",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "cae9118d1bb5506a162ec27d36904099378bdcd35c6cc03bfca1099498b62909"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "horizon-curtain",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "horizon-curtain-1",
+        "takeSha256": "da0e04ffdef644150db7dbd242c610579cecb9422239f65697b49d32a4da3e53"
+      },
+      "family": "horizon-curtain",
+      "id": "horizon-curtain-1",
+      "intention": "release",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "validation",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "5740",
+        "routeLegLengthsSquaredMm2": [
+          26000000,
+          16000000,
+          26000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "44b20742218de219532ede44efcad2f4c96b96842177317f7d2f079d9a606ef6",
+      "sourceSha256": "a7797e8f796af78e75aa7804551808f1aac2268576e99aa5cd6cce9a0d4f80fe",
+      "venue": "fir-stage",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "1326b59e1a5ab293233eeb93b3ce7f037888f1744d93327d8b4df023b9d34d07",
+      "assets": [],
+      "component": "ceac6195065450e570f0ba30756cc9acdc29bcfb74d330400fc4ad0155010738",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "stage",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "2ebe45c2b9ac6830ffaebca80df8ae6808d5e78a78b6aeda526b4cc7bbf3bf96",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "render",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "cae9118d1bb5506a162ec27d36904099378bdcd35c6cc03bfca1099498b62909"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "horizon-curtain",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "horizon-curtain-2",
+        "takeSha256": "24c619d16784ea6191341f1e5a8e1094571708f0aa824bd117dbd95982c6f923"
+      },
+      "family": "horizon-curtain",
+      "id": "horizon-curtain-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "validation",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "5740",
+        "routeLegLengthsSquaredMm2": [
+          29000000,
+          16000000,
+          29000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "fce7b48214b395a9ccb75da72c2be2d387fd0760e0670b8fc2f57555a169d7df",
+      "sourceSha256": "e112989bada52cfc5663678e0874d14a535dd417782161fcb23fa537165636c5",
+      "venue": "fir-stage",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "ef432e8914cf76af75373116cc73b10057eee09f2f264c377579459650bfca3f",
+      "assets": [],
+      "component": "c7ab9087ae049ede56267ec7ebcd53d58361c5d90a9aef6c7fe08573059d1f73",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "virtual-world",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "63bdbc7321f08f7a45b16511b8ea787e707f529ac5717fb813e2d237a43f58f4",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "lantern-terraces",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "lantern-terraces-1",
+        "takeSha256": "66eea3409da5f80520d46245906895afbec94c17b5cb514c4180dbe592659115"
+      },
+      "family": "lantern-terraces",
+      "id": "lantern-terraces-1",
+      "intention": "release",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "validation",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "8480",
+        "routeLegLengthsSquaredMm2": [
+          50000000,
+          16000000,
+          50000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "3b32a4185a4a32ed19c6e6dd3b053a36c71f11c0bed267cc479b27a8f984e6d3",
+      "sourceSha256": "be46b4071c9740282ac118058e44f273dac992d7c4d0b49e2dd9a0731afc90fa",
+      "venue": "lantern-observatory",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "c365389a1ff8fb1a20f006d17166ed3ff2e05167d8204cf99edf541a6306857b",
+      "assets": [],
+      "component": "c7ab9087ae049ede56267ec7ebcd53d58361c5d90a9aef6c7fe08573059d1f73",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "virtual-world",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "51eba7b0194a304ea2a6e2cc67361a00420d0f101bf799257c6e409518aacff3",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "lantern-terraces",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "lantern-terraces-2",
+        "takeSha256": "7ace63b4a6ac4e8dbc69e9569e4bc2d7228573fb02621510e9be9fc886674ea1"
+      },
+      "family": "lantern-terraces",
+      "id": "lantern-terraces-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "validation",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "8480",
+        "routeLegLengthsSquaredMm2": [
+          53000000,
+          16000000,
+          53000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "d20ed82eb476b099e016a0db281066e50f5aed2c569cfd4ab85891d66ef72ca3",
+      "sourceSha256": "9e935f0310e561a329ab9520004547b2ebaf894781fdfd7f73a119528a577cd9",
+      "venue": "lantern-observatory",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "a53c4a670d8dfc4f53ed1037497400172b846c9b5b178d39d96a967c42d8d7b6",
+      "assets": [],
+      "component": "44a0680a8cf3088272023cb4ad8151e8869a47a86394871e1ec338f91b41762a",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "hospitality",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "7cda9a6be74565033ae4b0453dd0732aea501c3e8e6edfe5cfa6c1d976abb3c4",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "linen-atrium",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "linen-atrium-1",
+        "takeSha256": "e2ac67c72a3039b0de79992841cda300b1da157ac65020b9befef6a2d661c165"
+      },
+      "family": "linen-atrium",
+      "id": "linen-atrium-1",
+      "intention": "welcome",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "development",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "3136",
+        "routeLegLengthsSquaredMm2": [
+          17000000,
+          16000000,
+          17000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "b11ecc48df2b7855bf108205c498973e99effab4b4beadf8782fbc63e71dc344",
+      "sourceSha256": "8a683c67ad44994bfee9131098ca2bd481d0c7904417422883b4e3b1343fb248",
+      "venue": "paper-house",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "4c813dd2e5987cee62203b94654f3b5ae1377c526cd7b2aa9b05c5a58dd1993f",
+      "assets": [],
+      "component": "44a0680a8cf3088272023cb4ad8151e8869a47a86394871e1ec338f91b41762a",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "hospitality",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "7307f8b3b3184cc0965b1c1e197dba7fcf8b823e807a69632e694549149408a2",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "linen-atrium",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "linen-atrium-2",
+        "takeSha256": "ea7270810772b35aef0dea6d8e223befa49d34b41534c65b7ecc02cb7474d584"
+      },
+      "family": "linen-atrium",
+      "id": "linen-atrium-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "development",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "3136",
+        "routeLegLengthsSquaredMm2": [
+          20000000,
+          16000000,
+          20000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "dda42166ae5b09729bba1d7f5ab9cda0520fac61443a013d9f266659e5d455b1",
+      "sourceSha256": "658102178b4b4ab26b5c797c88b18a50e1f6e8556fe8a3007b204d084d91efd2",
+      "venue": "paper-house",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "e3325c99cf66b820f6edb53a5dce2aacd03c142fb6431273adb16a929ec7432d",
+      "assets": [],
+      "component": "7a1075334e98570aebe37599b834405dd61d6253186ecc8f47f40e4101739691",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "museum-exhibition",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "8f0046a204c6ee2885ac7e5ddc99d5a574d223b05deb6ef5f427531308754da2",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "mica-cabinet",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "mica-cabinet-1",
+        "takeSha256": "467e0d4fd0870e6fc0775f5eabb45346d760885f67c4dece159e40da2c4179cc"
+      },
+      "family": "mica-cabinet",
+      "id": "mica-cabinet-1",
+      "intention": "reflection",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "1680",
+        "routeLegLengthsSquaredMm2": [
+          5000000,
+          16000000,
+          5000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "5de5139bf76a95fb11a8e933c836e5125774fad25722c665f6e360009540fdb9",
+      "sourceSha256": "c2c77cde1ef8d8fcbf4955c4004def72e05f68b50ead70ce4c17b3ecccffde1f",
+      "venue": "cedar-institute",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "5b1f5e61f3325439e8d757ed2f03bf10077ef3399148cdd0361c2fa94b194893",
+      "assets": [],
+      "component": "7a1075334e98570aebe37599b834405dd61d6253186ecc8f47f40e4101739691",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "museum-exhibition",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "e2f49778265a2d1d8105a6aee9bda4b8cb3fcea58dfaf894e5d9e174c1a60b8d",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "desktop",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "3f98024e0ef1041f54e6a1652ae2019d3a9dc1b7dd387ccdef2daa993518488f"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "mica-cabinet",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "mica-cabinet-2",
+        "takeSha256": "8dbd510a5db65e11d37e40ed239f14bbaa1644e473951b838d6f9e277ebb3286"
+      },
+      "family": "mica-cabinet",
+      "id": "mica-cabinet-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "1680",
+        "routeLegLengthsSquaredMm2": [
+          8000000,
+          16000000,
+          8000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "7a60b1b313fa2a3fdbebde1ecf7db7409bd1c68545b96a0b6fc11f388395044c",
+      "sourceSha256": "6a02fd2fe6be30572856e13296ec9d862422c2d1eea4ce17b48518c3efa61d4b",
+      "venue": "cedar-institute",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "4f1af1192c16fdd18bcd7603c9133bac968b01c16bb834c716e01b19ee53c214",
+      "assets": [],
+      "component": "f15ccd78f636b4972da38dd4fa95e2e05a4c274ab749d0b7dd6e8f6014337dca",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "museum-exhibition",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "c7647f74ae1b360d6e06755b01bc7807af6ac67701b414eb8f8602bcb853f514",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "ore-gallery",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "ore-gallery-1",
+        "takeSha256": "b647bb869fb637fc9e15dbdbf20964c3ebbd9d9476b6a3854c61561ad34a077b"
+      },
+      "family": "ore-gallery",
+      "id": "ore-gallery-1",
+      "intention": "dwell",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "2576",
+        "routeLegLengthsSquaredMm2": [
+          5000000,
+          16000000,
+          5000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "9c448debc1b2f008417a3530e92fcce99cbf65de570a7f83a064ebcc98956a48",
+      "sourceSha256": "814ff8311faafe15d07fb783ea85eaa6ff5c447a7e8078ec56ab92064507dd39",
+      "venue": "ore-institute",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "0f501e45deae24e6a84fd68cd49c09e58483ef065d996a1025ca641e55bdf6d7",
+      "assets": [],
+      "component": "f15ccd78f636b4972da38dd4fa95e2e05a4c274ab749d0b7dd6e8f6014337dca",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "museum-exhibition",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "1db0a4260d1066477862455f7b11efdbffbf42b7a8f32bb9c355387a661f864f",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "ore-gallery",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "ore-gallery-2",
+        "takeSha256": "7fe591e505fbb1aeafbabb0c1e1c7e27a20b9b417cdc78966060cc51db6509dc"
+      },
+      "family": "ore-gallery",
+      "id": "ore-gallery-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "2576",
+        "routeLegLengthsSquaredMm2": [
+          8000000,
+          16000000,
+          8000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "b6a8550a36b5221fec44d51a5b33945976d5bede7e9f71640ead6601b2207a65",
+      "sourceSha256": "e79a1f8f935ce87e1999e5f28ef10893f64c7b203314540766dabecc27e82c94",
+      "venue": "ore-institute",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "7c3b862066caa31c29bb43c8bdd22ccf1d2fdab4925c7c61522c99139ce26b0f",
+      "assets": [],
+      "component": "db2567c97d605428f70f45c41b5858916ae4e5858f20be9e72c625350d694afd",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "architecture",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "50cc58f9b6af7e39d9c5d76b5adfa2a88bbda39be9dddebb00cb4c2a3dcec61b",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "rain-loggia",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "rain-loggia-1",
+        "takeSha256": "4dbe28a541eaac67e9a55ac790e6c853be44f82dc21652f5b62c3f0efc78e89a"
+      },
+      "family": "rain-loggia",
+      "id": "rain-loggia-1",
+      "intention": "reflection",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "fr-FR",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "3480",
+        "routeLegLengthsSquaredMm2": [
+          10000000,
+          16000000,
+          10000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "0ee465d08b462ab279fcb1b5d5ff62a81ffcaac6f42a1d6cc49a672f15c5dba9",
+      "sourceSha256": "af2b2b8c1af36f042165d931bc46edc5191ff4af024cc46403ec9015a6f70388",
+      "venue": "rain-campus",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "7347a03308a1956128aa11b18fb2010ebf8b5c0746d52eef572f1e9165064221",
+      "assets": [],
+      "component": "db2567c97d605428f70f45c41b5858916ae4e5858f20be9e72c625350d694afd",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "architecture",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "75a81453de6493d563ed3c89ede2323fa93688c80c4eeaa6f1b3d8f348cecb03",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "physical",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": null
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "rain-loggia",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "rain-loggia-2",
+        "takeSha256": "58ae9fda735c57dbcf0cb99653f6a24f53a2c65fe31b381d0df3dfd645f92ce3"
+      },
+      "family": "rain-loggia",
+      "id": "rain-loggia-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "fr-FR",
+      "partition": "holdout",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "3480",
+        "routeLegLengthsSquaredMm2": [
+          13000000,
+          16000000,
+          13000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "430dd7ea4f023e693b9f6d177e236982e9c87f66dd72364a92eeb98090389f22",
+      "sourceSha256": "d61921da15e516eca3a23e0969dd8cfbc33970c5ad64a02a1d7e8cc6b14b3d7d",
+      "venue": "rain-campus",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "64e6100b6149f70949ded3912600b94f8986f780f7f99a43dde4cb02f42545ab",
+      "assets": [],
+      "component": "64452c483e687b84ff020819f50f140a50062e56d85c31a4ef5e170cfe13487d",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "stage",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "db336270c2aa6fc996ccb80e7da511fc5196f53ccfb8bd04aca2e70c8e22b0c9",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "render",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "cae9118d1bb5506a162ec27d36904099378bdcd35c6cc03bfca1099498b62909"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 1,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "reference",
+          "unit": "one",
+          "value": "1/4",
+          "variantId": "gain"
+        },
+        "sceneId": "suspended-wing",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "suspended-wing-1",
+        "takeSha256": "39ae3747bd589541fd5b8f97a18289ae62c86709529b856772051a55a6e95582"
+      },
+      "family": "suspended-wing",
+      "id": "suspended-wing-1",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "validation",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#94654a"
+        ],
+        "roomEnvelopeM3": "4104",
+        "routeLegLengthsSquaredMm2": [
+          26000000,
+          16000000,
+          26000000
+        ],
+        "timeCueTicks": [
+          96000,
+          240000
+        ]
+      },
+      "rightsReceiptSha256": "cc21afc0136e2426b0e745f3c86e47998647d77a2e1f1ea03695d9b6cb36b7ed",
+      "sourceSha256": "aaccd1108a04bbd3445d833e7e2b1a928cbf425240b7c92ddf7a850d095cfa04",
+      "venue": "quill-stage",
+      "withdrawn": false
+    },
+    {
+      "admissionSha256": "45dd3a1564b499da285a2486af14bb8a089ab2af23853e92f5fcd9d2c39b95fc",
+      "assets": [],
+      "component": "64452c483e687b84ff020819f50f140a50062e56d85c31a4ef5e170cfe13487d",
+      "consent": {
+        "ledgerSha256": null,
+        "purposes": [],
+        "state": "not-applicable"
+      },
+      "domain": "stage",
+      "exposure": {
+        "clock": {
+          "end": "432000",
+          "id": "show",
+          "start": "240000"
+        },
+        "graphSha256": "151d063c3fd191e3c768d72d69dc7ccdb24a826533b4678c9f6695d200edd813",
+        "instrument": {
+          "id": "authored-atlas-reference",
+          "sha256": "303ec175ff0ac711338eb217a526c29a0d50f30a82373cd9eafb563880a0a013",
+          "version": "v1"
+        },
+        "modality": "render",
+        "policySha256": "0416812e2b135987c216d95bde85ce47f0eee78dcdb0f0afea8b57ff809d2f12",
+        "profiles": {
+          "audio": "9120cd01ee588f92dc305e13a0c01876600f3f3e8f8d09cdb6ced365ff212281",
+          "device": null,
+          "render": "cae9118d1bb5506a162ec27d36904099378bdcd35c6cc03bfca1099498b62909"
+        },
+        "projectId": "synthetic-experience-atlas",
+        "revision": 2,
+        "roomId": "focus",
+        "routeId": "main",
+        "scenario": {
+          "id": "retimed-shift",
+          "unit": "one",
+          "value": "1/2",
+          "variantId": "gain"
+        },
+        "sceneId": "suspended-wing",
+        "schema": "scenographist-model.affect-exposure/v1",
+        "stationId": "focus-stop",
+        "takeId": "suspended-wing-2",
+        "takeSha256": "295fd916972d0320210cce1ef0a6517a98cd7a572bdb75a50faf4a5817890b83"
+      },
+      "family": "suspended-wing",
+      "id": "suspended-wing-2",
+      "intention": "anticipation",
+      "kind": "authored-synthetic-reference",
+      "licence": "original-fixture",
+      "locale": "en-GB",
+      "partition": "validation",
+      "purposes": [
+        "evaluation"
+      ],
+      "reference": {
+        "controlledScoreParameters": [
+          "gain",
+          "intensity"
+        ],
+        "materialColoursSRGB": [
+          "#466f9b"
+        ],
+        "roomEnvelopeM3": "4104",
+        "routeLegLengthsSquaredMm2": [
+          29000000,
+          16000000,
+          29000000
+        ],
+        "timeCueTicks": [
+          144000,
+          288000
+        ]
+      },
+      "rightsReceiptSha256": "58fafb1622ec3742747482a607ab257c4df00e2af3bd2f08acd43532e5aef1a9",
+      "sourceSha256": "8aff762f2ee812f977d5f80fbe1040e7e32ce6e114605bfe6a75b72e3dbd739d",
+      "venue": "quill-stage",
+      "withdrawn": false
+    }
+  ],
+  "excluded": {},
+  "humanLabels": 0,
+  "partitionProfile": {
+    "development": {
+      "domain": {
+        "absentFromPartition": [
+          "architecture",
+          "museum-exhibition",
+          "stage",
+          "virtual-world"
+        ],
+        "counts": {
+          "hospitality": 2,
+          "immersive-installation": 4
+        },
+        "outOfDevelopment": []
+      },
+      "locale": {
+        "absentFromPartition": [
+          "fr-FR"
+        ],
+        "counts": {
+          "en-GB": 4,
+          "pt-PT": 2
+        },
+        "outOfDevelopment": []
+      },
+      "modality": {
+        "absentFromPartition": [
+          "VR",
+          "render"
+        ],
+        "counts": {
+          "desktop": 2,
+          "physical": 4
+        },
+        "outOfDevelopment": []
+      },
+      "venue": {
+        "absentFromPartition": [
+          "cairn-observatory",
+          "cedar-institute",
+          "copper-house",
+          "fir-stage",
+          "lantern-observatory",
+          "lattice-campus",
+          "ore-institute",
+          "quill-stage",
+          "rain-campus"
+        ],
+        "counts": {
+          "meridian-lab": 2,
+          "paper-house": 2,
+          "tidal-lab": 2
+        },
+        "outOfDevelopment": []
+      }
+    },
+    "holdout": {
+      "domain": {
+        "absentFromPartition": [
+          "immersive-installation",
+          "stage"
+        ],
+        "counts": {
+          "architecture": 4,
+          "hospitality": 2,
+          "museum-exhibition": 4,
+          "virtual-world": 2
+        },
+        "outOfDevelopment": [
+          "architecture",
+          "museum-exhibition",
+          "virtual-world"
+        ]
+      },
+      "locale": {
+        "absentFromPartition": [],
+        "counts": {
+          "en-GB": 8,
+          "fr-FR": 2,
+          "pt-PT": 2
+        },
+        "outOfDevelopment": [
+          "fr-FR"
+        ]
+      },
+      "modality": {
+        "absentFromPartition": [
+          "render"
+        ],
+        "counts": {
+          "VR": 2,
+          "desktop": 6,
+          "physical": 4
+        },
+        "outOfDevelopment": [
+          "VR"
+        ]
+      },
+      "venue": {
+        "absentFromPartition": [
+          "fir-stage",
+          "lantern-observatory",
+          "meridian-lab",
+          "paper-house",
+          "quill-stage",
+          "tidal-lab"
+        ],
+        "counts": {
+          "cairn-observatory": 2,
+          "cedar-institute": 2,
+          "copper-house": 2,
+          "lattice-campus": 2,
+          "ore-institute": 2,
+          "rain-campus": 2
+        },
+        "outOfDevelopment": [
+          "cairn-observatory",
+          "cedar-institute",
+          "copper-house",
+          "lattice-campus",
+          "ore-institute",
+          "rain-campus"
+        ]
+      }
+    },
+    "validation": {
+      "domain": {
+        "absentFromPartition": [
+          "architecture",
+          "hospitality",
+          "immersive-installation",
+          "museum-exhibition"
+        ],
+        "counts": {
+          "stage": 4,
+          "virtual-world": 2
+        },
+        "outOfDevelopment": [
+          "stage",
+          "virtual-world"
+        ]
+      },
+      "locale": {
+        "absentFromPartition": [
+          "fr-FR",
+          "pt-PT"
+        ],
+        "counts": {
+          "en-GB": 6
+        },
+        "outOfDevelopment": []
+      },
+      "modality": {
+        "absentFromPartition": [
+          "VR",
+          "physical"
+        ],
+        "counts": {
+          "desktop": 2,
+          "render": 4
+        },
+        "outOfDevelopment": [
+          "render"
+        ]
+      },
+      "venue": {
+        "absentFromPartition": [
+          "cairn-observatory",
+          "cedar-institute",
+          "copper-house",
+          "lattice-campus",
+          "meridian-lab",
+          "ore-institute",
+          "paper-house",
+          "rain-campus",
+          "tidal-lab"
+        ],
+        "counts": {
+          "fir-stage": 2,
+          "lantern-observatory": 2,
+          "quill-stage": 2
+        },
+        "outOfDevelopment": [
+          "fir-stage",
+          "lantern-observatory",
+          "quill-stage"
+        ]
+      }
+    }
+  },
+  "productCommit": "0c3769060f444938eb1e9a7a3e7d8a85b444665f",
+  "project": "synthetic-experience-atlas",
+  "purpose": "evaluation",
+  "rightsEpoch": 1,
+  "schema": "scenographist-model.affect-dataset-manifest/v1",
+  "sha256": "afbf3d0e6389ee7194215ab163c057dbdc6adf5fc492574486994e4d103e4c23",
+  "splitPolicy": {
+    "holdoutLocales": [
+      "fr-FR"
+    ],
+    "holdoutModalities": [
+      "VR"
+    ],
+    "holdoutVenues": [
+      "ore-institute"
+    ],
+    "seed": "experience-atlas-12"
+  },
+  "synthetic": true
+}

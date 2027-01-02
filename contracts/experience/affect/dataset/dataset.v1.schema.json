@@ -1,0 +1,1572 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic affect dataset catalogue and release contracts",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/catalogue"
+    },
+    {
+      "$ref": "#/$defs/manifest"
+    },
+    {
+      "$ref": "#/$defs/reservation"
+    },
+    {
+      "$ref": "#/$defs/offer"
+    },
+    {
+      "$ref": "#/$defs/tombstone"
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "id",
+        "domain",
+        "family",
+        "venue",
+        "locale",
+        "intention",
+        "exposure",
+        "assets",
+        "sourceSha256",
+        "licence",
+        "purposes",
+        "withdrawn"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "domain": {
+          "enum": [
+            "museum-exhibition",
+            "architecture",
+            "hospitality",
+            "stage",
+            "immersive-installation",
+            "virtual-world"
+          ]
+        },
+        "family": {
+          "$ref": "#/$defs/identifier"
+        },
+        "venue": {
+          "$ref": "#/$defs/identifier"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+        },
+        "intention": {
+          "enum": [
+            "orientation",
+            "welcome",
+            "anticipation",
+            "reflection",
+            "dwell",
+            "release"
+          ]
+        },
+        "exposure": {
+          "type": "object",
+          "required": [
+            "schema",
+            "projectId",
+            "sceneId",
+            "revision",
+            "takeId",
+            "takeSha256",
+            "graphSha256",
+            "routeId",
+            "stationId",
+            "roomId",
+            "clock",
+            "scenario",
+            "modality",
+            "profiles",
+            "instrument",
+            "policySha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "scenographist-model.affect-exposure/v1"
+            },
+            "projectId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "sceneId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "takeId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "takeSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "graphSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "routeId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "stationId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "roomId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "clock": {
+              "type": "object",
+              "required": [
+                "id",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+                }
+              }
+            },
+            "scenario": {
+              "type": "object",
+              "required": [
+                "id",
+                "variantId",
+                "value",
+                "unit"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "variantId": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "unit": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/identifier"
+                    }
+                  ]
+                }
+              }
+            },
+            "modality": {
+              "enum": [
+                "physical",
+                "render",
+                "desktop",
+                "VR",
+                "AR"
+              ]
+            },
+            "profiles": {
+              "type": "object",
+              "required": [
+                "render",
+                "device",
+                "audio"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "render": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                },
+                "device": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                },
+                "audio": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                }
+              }
+            },
+            "instrument": {
+              "type": "object",
+              "required": [
+                "id",
+                "version",
+                "sha256"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "version": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/digest"
+                }
+              }
+            },
+            "policySha256": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "sha256",
+              "originSha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "sha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "originSha256": {
+                "$ref": "#/$defs/digest"
+              }
+            }
+          },
+          "maxItems": 32
+        },
+        "sourceSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "licence": {
+          "enum": [
+            "original-fixture",
+            "CC0-1.0",
+            "CC-BY-4.0",
+            "documented-permission"
+          ]
+        },
+        "purposes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "evaluation",
+              "research"
+            ]
+          },
+          "maxItems": 2
+        },
+        "withdrawn": {
+          "type": "boolean"
+        }
+      }
+    },
+    "referenceEntry": {
+      "type": "object",
+      "required": [
+        "id",
+        "domain",
+        "family",
+        "venue",
+        "locale",
+        "intention",
+        "exposure",
+        "assets",
+        "sourceSha256",
+        "licence",
+        "purposes",
+        "withdrawn",
+        "kind",
+        "partition",
+        "component",
+        "admissionSha256",
+        "rightsReceiptSha256",
+        "consent",
+        "reference"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "domain": {
+          "enum": [
+            "museum-exhibition",
+            "architecture",
+            "hospitality",
+            "stage",
+            "immersive-installation",
+            "virtual-world"
+          ]
+        },
+        "family": {
+          "$ref": "#/$defs/identifier"
+        },
+        "venue": {
+          "$ref": "#/$defs/identifier"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+        },
+        "intention": {
+          "enum": [
+            "orientation",
+            "welcome",
+            "anticipation",
+            "reflection",
+            "dwell",
+            "release"
+          ]
+        },
+        "exposure": {
+          "type": "object",
+          "required": [
+            "schema",
+            "projectId",
+            "sceneId",
+            "revision",
+            "takeId",
+            "takeSha256",
+            "graphSha256",
+            "routeId",
+            "stationId",
+            "roomId",
+            "clock",
+            "scenario",
+            "modality",
+            "profiles",
+            "instrument",
+            "policySha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "scenographist-model.affect-exposure/v1"
+            },
+            "projectId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "sceneId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "takeId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "takeSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "graphSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "routeId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "stationId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "roomId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "clock": {
+              "type": "object",
+              "required": [
+                "id",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+                }
+              }
+            },
+            "scenario": {
+              "type": "object",
+              "required": [
+                "id",
+                "variantId",
+                "value",
+                "unit"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "variantId": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "unit": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/identifier"
+                    }
+                  ]
+                }
+              }
+            },
+            "modality": {
+              "enum": [
+                "physical",
+                "render",
+                "desktop",
+                "VR",
+                "AR"
+              ]
+            },
+            "profiles": {
+              "type": "object",
+              "required": [
+                "render",
+                "device",
+                "audio"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "render": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                },
+                "device": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                },
+                "audio": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/digest"
+                    }
+                  ]
+                }
+              }
+            },
+            "instrument": {
+              "type": "object",
+              "required": [
+                "id",
+                "version",
+                "sha256"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "version": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/digest"
+                }
+              }
+            },
+            "policySha256": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "sha256",
+              "originSha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "sha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "originSha256": {
+                "$ref": "#/$defs/digest"
+              }
+            }
+          },
+          "maxItems": 32
+        },
+        "sourceSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "licence": {
+          "enum": [
+            "original-fixture",
+            "CC0-1.0",
+            "CC-BY-4.0",
+            "documented-permission"
+          ]
+        },
+        "purposes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "evaluation",
+              "research"
+            ]
+          },
+          "maxItems": 2
+        },
+        "withdrawn": {
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "authored-synthetic-reference"
+        },
+        "partition": {
+          "enum": [
+            "development",
+            "validation",
+            "holdout"
+          ]
+        },
+        "component": {
+          "$ref": "#/$defs/digest"
+        },
+        "admissionSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "rightsReceiptSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "consent": {
+          "type": "object",
+          "required": [
+            "state",
+            "ledgerSha256",
+            "purposes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "not-applicable"
+            },
+            "ledgerSha256": {
+              "type": "null"
+            },
+            "purposes": {
+              "const": []
+            }
+          }
+        },
+        "reference": {
+          "type": "object",
+          "required": [
+            "roomEnvelopeM3",
+            "routeLegLengthsSquaredMm2",
+            "materialColoursSRGB",
+            "timeCueTicks",
+            "controlledScoreParameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "roomEnvelopeM3": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+            },
+            "routeLegLengthsSquaredMm2": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "maxItems": 63
+            },
+            "materialColoursSRGB": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              }
+            },
+            "timeCueTicks": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "controlledScoreParameters": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "gain",
+                  "intensity"
+                ]
+              },
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    },
+    "trace": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "source",
+        "partition",
+        "component",
+        "participantGroup",
+        "locale",
+        "occasion",
+        "withdrawn",
+        "consent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/digest"
+        },
+        "kind": {
+          "const": "authorized-synthetic-study-metadata"
+        },
+        "source": {
+          "$ref": "#/$defs/identifier"
+        },
+        "partition": {
+          "enum": [
+            "development",
+            "validation",
+            "holdout"
+          ]
+        },
+        "component": {
+          "$ref": "#/$defs/digest"
+        },
+        "participantGroup": {
+          "$ref": "#/$defs/digest"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+        },
+        "occasion": {
+          "enum": [
+            "baseline",
+            "segment",
+            "end"
+          ]
+        },
+        "withdrawn": {
+          "const": false
+        },
+        "consent": {
+          "type": "object",
+          "required": [
+            "state",
+            "ledgerSha256",
+            "purposes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "active"
+            },
+            "ledgerSha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "purposes": {
+              "const": [
+                "evaluation"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "catalogue": {
+      "type": "object",
+      "required": [
+        "schema",
+        "synthetic",
+        "id",
+        "project",
+        "productCommit",
+        "split",
+        "entries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-dataset-catalogue/v1"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "project": {
+          "$ref": "#/$defs/identifier"
+        },
+        "productCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "split": {
+          "type": "object",
+          "required": [
+            "seed",
+            "holdoutVenues",
+            "holdoutLocales",
+            "holdoutModalities"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "seed": {
+              "$ref": "#/$defs/identifier"
+            },
+            "holdoutVenues": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "maxItems": 32
+            },
+            "holdoutLocales": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+              },
+              "maxItems": 16
+            },
+            "holdoutModalities": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "physical",
+                  "render",
+                  "desktop",
+                  "VR",
+                  "AR"
+                ]
+              },
+              "maxItems": 5
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "maxItems": 256
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "required": [
+        "schema",
+        "catalogueId",
+        "catalogueSha256",
+        "project",
+        "productCommit",
+        "rightsEpoch",
+        "purpose",
+        "synthetic",
+        "humanLabels",
+        "custody",
+        "splitPolicy",
+        "partitionProfile",
+        "excluded",
+        "entries",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-dataset-manifest/v1"
+        },
+        "catalogueId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "catalogueSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "project": {
+          "$ref": "#/$defs/identifier"
+        },
+        "productCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "rightsEpoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "purpose": {
+          "enum": [
+            "evaluation",
+            "research"
+          ]
+        },
+        "synthetic": {
+          "const": true
+        },
+        "humanLabels": {
+          "const": 0
+        },
+        "custody": {
+          "type": "boolean"
+        },
+        "splitPolicy": {
+          "type": "object",
+          "required": [
+            "seed",
+            "holdoutVenues",
+            "holdoutLocales",
+            "holdoutModalities"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "seed": {
+              "$ref": "#/$defs/identifier"
+            },
+            "holdoutVenues": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "maxItems": 32
+            },
+            "holdoutLocales": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+              },
+              "maxItems": 16
+            },
+            "holdoutModalities": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "physical",
+                  "render",
+                  "desktop",
+                  "VR",
+                  "AR"
+                ]
+              },
+              "maxItems": 5
+            }
+          }
+        },
+        "partitionProfile": {
+          "type": "object",
+          "required": [
+            "development",
+            "validation",
+            "holdout"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "development": {
+              "type": "object",
+              "required": [
+                "domain",
+                "locale",
+                "modality",
+                "venue"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "domain": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "locale": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "modality": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "venue": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "validation": {
+              "type": "object",
+              "required": [
+                "domain",
+                "locale",
+                "modality",
+                "venue"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "domain": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "locale": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "modality": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "venue": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "holdout": {
+              "type": "object",
+              "required": [
+                "domain",
+                "locale",
+                "modality",
+                "venue"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "domain": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "locale": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "modality": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                },
+                "venue": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "absentFromPartition",
+                    "outOfDevelopment"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "absentFromPartition": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "outOfDevelopment": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "excluded": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/referenceEntry"
+              },
+              {
+                "$ref": "#/$defs/trace"
+              }
+            ]
+          },
+          "maxItems": 1280
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "custody": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/referenceEntry"
+                },
+                "maxItems": 256
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reservation": {
+      "type": "object",
+      "required": [
+        "schema",
+        "datasetSha256",
+        "synthetic",
+        "state",
+        "independentlyQualified",
+        "cases",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-dataset-reservation/v1"
+        },
+        "datasetSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "state": {
+          "const": "public-regression"
+        },
+        "independentlyQualified": {
+          "const": false
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "domain",
+              "family",
+              "exposureSha256",
+              "sourceSha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "domain": {
+                "enum": [
+                  "museum-exhibition",
+                  "architecture",
+                  "hospitality",
+                  "stage",
+                  "immersive-installation",
+                  "virtual-world"
+                ]
+              },
+              "family": {
+                "$ref": "#/$defs/identifier"
+              },
+              "exposureSha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "sourceSha256": {
+                "$ref": "#/$defs/digest"
+              }
+            }
+          }
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "offer": {
+      "type": "object",
+      "required": [
+        "schema",
+        "synthetic",
+        "state",
+        "independentlyQualified",
+        "attestationSha256",
+        "commitments",
+        "families",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-dataset-holdout-offer/v1"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "state": {
+          "const": "ready-for-independent-review"
+        },
+        "independentlyQualified": {
+          "const": false
+        },
+        "attestationSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "commitments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/digest"
+          },
+          "maxItems": 256
+        },
+        "families": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "tombstone": {
+      "type": "object",
+      "required": [
+        "schema",
+        "source",
+        "project",
+        "state",
+        "invalidatedManifestSha256",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-dataset-tombstone/v1"
+        },
+        "source": {
+          "$ref": "#/$defs/identifier"
+        },
+        "project": {
+          "$ref": "#/$defs/identifier"
+        },
+        "state": {
+          "const": "withdrawn"
+        },
+        "invalidatedManifestSha256": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/digest"
+          },
+          "maxItems": 2
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  }
+}

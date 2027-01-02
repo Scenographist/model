@@ -1,0 +1,56 @@
+{
+  "schema": "scenographist-model.affect-predictor-synthetic-fixture/v1",
+  "evidence": "original deterministic regression oracle; zero human labels",
+  "partitions": {
+    "development": 48,
+    "calibration": 64,
+    "holdout": 32
+  },
+  "shuffleSeed": 19,
+  "outcomes": [
+    [
+      13,
+      6,
+      3,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      3,
+      6,
+      13
+    ],
+    [
+      3,
+      5,
+      8,
+      5,
+      3
+    ]
+  ],
+  "preregistration": {
+    "schema": "scenographist-model.affect-predictor-plan/v1",
+    "project": "authored-affect-study",
+    "construct": "comfort",
+    "levels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "instrumentSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "synthetic": true,
+    "seed": 2117,
+    "baseline": "ordinal",
+    "margin": 0.015,
+    "alpha": 0.2,
+    "maxCalibrationError": 0.1,
+    "minCoverage": 0.85,
+    "maxBand": 0.48,
+    "minClusters": 16,
+    "minCohort": 12
+  }
+}

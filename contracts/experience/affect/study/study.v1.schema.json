@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic visitor study protocol, blinded packet, and separate custodian key",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/protocol"
+    },
+    {
+      "$ref": "#/$defs/packet"
+    },
+    {
+      "$ref": "#/$defs/key"
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "fraction": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+    },
+    "instrument": {
+      "type": "object",
+      "required": [
+        "id",
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "version": {
+          "$ref": "#/$defs/identifier"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "prompt": {
+      "type": "object",
+      "required": [
+        "construct",
+        "scale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "construct": {
+          "$ref": "#/$defs/identifier"
+        },
+        "scale": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "unit",
+                "lower",
+                "upper",
+                "step",
+                "polarity"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "ordinal",
+                    "continuous"
+                  ]
+                },
+                "unit": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "lower": {
+                  "$ref": "#/$defs/fraction"
+                },
+                "upper": {
+                  "$ref": "#/$defs/fraction"
+                },
+                "step": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/fraction"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "polarity": {
+                  "enum": [
+                    "higher-more",
+                    "higher-less"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "required": [
+        "condition",
+        "source",
+        "neutral",
+        "exposures"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "$ref": "#/$defs/identifier"
+        },
+        "source": {
+          "$ref": "#/$defs/identifier"
+        },
+        "neutral": {
+          "type": "boolean"
+        },
+        "exposures": {
+          "type": "object",
+          "required": [
+            "segment",
+            "end"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "segment": {
+              "$ref": "#/$defs/digest"
+            },
+            "end": {
+              "$ref": "#/$defs/digest"
+            },
+            "baseline": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        }
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "required": [
+        "schema",
+        "synthetic",
+        "id",
+        "instrument",
+        "rightsSha256",
+        "evidenceSha256",
+        "locales",
+        "minAge",
+        "collectUntilMs",
+        "retainUntilMs",
+        "breakMs",
+        "prompts",
+        "blocks",
+        "analysis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-study-protocol/v1"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "instrument": {
+          "$ref": "#/$defs/instrument"
+        },
+        "rightsSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "evidenceSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "locales": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+          },
+          "minItems": 1,
+          "maxItems": 12
+        },
+        "minAge": {
+          "type": "integer",
+          "minimum": 18,
+          "maximum": 120
+        },
+        "collectUntilMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "retainUntilMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "breakMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 900000
+        },
+        "prompts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/prompt"
+          },
+          "minItems": 1,
+          "maxItems": 24
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "family",
+              "planned",
+              "fallbackFor",
+              "arms"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "family": {
+                "$ref": "#/$defs/identifier"
+              },
+              "planned": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "fallbackFor": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "arms": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/arm"
+                },
+                "minItems": 3,
+                "maxItems": 6
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 24
+        },
+        "analysis": {
+          "type": "object",
+          "required": [
+            "primaryConstruct",
+            "reference",
+            "comparison",
+            "primaryOccasion",
+            "direction",
+            "question",
+            "hypothesis",
+            "estimand",
+            "sampleSizeBasis",
+            "missingness",
+            "confounds",
+            "exclusions",
+            "maxMissing",
+            "minCohort",
+            "bootstrapRounds"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "primaryConstruct": {
+              "$ref": "#/$defs/identifier"
+            },
+            "reference": {
+              "$ref": "#/$defs/identifier"
+            },
+            "comparison": {
+              "$ref": "#/$defs/identifier"
+            },
+            "primaryOccasion": {
+              "enum": [
+                "baseline",
+                "segment",
+                "end"
+              ]
+            },
+            "direction": {
+              "enum": [
+                "increase",
+                "decrease",
+                "two-sided"
+              ]
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "hypothesis": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "estimand": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "sampleSizeBasis": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "missingness": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "confounds": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "exclusions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "maxMissing": {
+              "$ref": "#/$defs/fraction"
+            },
+            "minCohort": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 128
+            },
+            "bootstrapRounds": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 4000
+            }
+          }
+        }
+      }
+    },
+    "packet": {
+      "type": "object",
+      "required": [
+        "schema",
+        "synthetic",
+        "assignment",
+        "instrument",
+        "locales",
+        "breakMs",
+        "canSkip",
+        "canStop",
+        "prompts",
+        "accessibility",
+        "visits",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-study-packet/v1"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "assignment": {
+          "$ref": "#/$defs/digest"
+        },
+        "instrument": {
+          "$ref": "#/$defs/instrument"
+        },
+        "locales": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,6}$"
+          },
+          "minItems": 1,
+          "maxItems": 12
+        },
+        "breakMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 900000
+        },
+        "canSkip": {
+          "const": true
+        },
+        "canStop": {
+          "const": true
+        },
+        "prompts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/prompt"
+          },
+          "minItems": 1,
+          "maxItems": 24
+        },
+        "accessibility": {
+          "type": "object",
+          "required": [
+            "modality",
+            "desktopAlternativeAvailable"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "modality": {
+              "enum": [
+                "physical",
+                "render",
+                "desktop",
+                "VR",
+                "AR"
+              ]
+            },
+            "desktopAlternativeAvailable": {
+              "type": "boolean"
+            }
+          }
+        },
+        "visits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "occasions"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/digest"
+              },
+              "occasions": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "baseline",
+                    "segment",
+                    "end"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 3
+              }
+            }
+          },
+          "minItems": 3,
+          "maxItems": 6
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "key": {
+      "type": "object",
+      "required": [
+        "schema",
+        "protocolSha256",
+        "synthetic",
+        "assignments",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "scenographist-model.affect-study-key/v1"
+        },
+        "protocolSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "synthetic": {
+          "const": true
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "block",
+              "family",
+              "packetSha256",
+              "visits"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/digest"
+              },
+              "block": {
+                "$ref": "#/$defs/identifier"
+              },
+              "family": {
+                "$ref": "#/$defs/identifier"
+              },
+              "packetSha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "visits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "condition",
+                    "source",
+                    "neutral",
+                    "exposures"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/digest"
+                    },
+                    "condition": {
+                      "$ref": "#/$defs/identifier"
+                    },
+                    "source": {
+                      "$ref": "#/$defs/identifier"
+                    },
+                    "neutral": {
+                      "type": "boolean"
+                    },
+                    "exposures": {
+                      "type": "object",
+                      "required": [
+                        "segment",
+                        "end"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "segment": {
+                          "$ref": "#/$defs/digest"
+                        },
+                        "end": {
+                          "$ref": "#/$defs/digest"
+                        },
+                        "baseline": {
+                          "$ref": "#/$defs/digest"
+                        }
+                      }
+                    }
+                  }
+                },
+                "minItems": 3,
+                "maxItems": 6
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 192
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  }
+}

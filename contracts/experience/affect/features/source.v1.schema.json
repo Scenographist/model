@@ -1,0 +1,1049 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Affect feature source fragment v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "exposureSha256",
+    "family",
+    "artifactSha256",
+    "dependencies",
+    "basis",
+    "fidelity",
+    "frame",
+    "calibrationSha256",
+    "synthetic",
+    "data",
+    "occupancy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scenographist-model.affect-feature-source/v1"
+    },
+    "exposureSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "family": {
+      "enum": [
+        "space",
+        "sight",
+        "materials",
+        "image",
+        "lighting",
+        "acoustics",
+        "timing",
+        "motion",
+        "route",
+        "visual-transition"
+      ]
+    },
+    "artifactSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/digest"
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "basis": {
+      "enum": [
+        "authored",
+        "simulated",
+        "physically-measured"
+      ]
+    },
+    "fidelity": {
+      "enum": [
+        "authored",
+        "analytic",
+        "rendered",
+        "device-replay",
+        "physical"
+      ]
+    },
+    "frame": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "calibrationSha256": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/digest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "data": {
+      "type": "object"
+    },
+    "occupancy": {
+      "enum": [
+        "unspecified",
+        "empty",
+        "occupied"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "space"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/space"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "sight"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/sight"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "materials"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/materials"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "image"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/image"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "lighting"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/lighting"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "acoustics"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/acoustics"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "timing"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/timing"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "motion"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/motion"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "route"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/route"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "visual-transition"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/visual-transition"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shape",
+        "sizeM",
+        "sizeErrorM"
+      ],
+      "properties": {
+        "shape": {
+          "enum": [
+            "rectangular-enclosure",
+            "unsupported"
+          ]
+        },
+        "sizeM": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sizeErrorM": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "sight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "viewSha256",
+        "question",
+        "answer",
+        "distanceErrorM"
+      ],
+      "properties": {
+        "viewSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "question": {
+          "type": "string",
+          "maxLength": 49152
+        },
+        "answer": {
+          "type": "object"
+        },
+        "distanceErrorM": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "materials": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "surfaces"
+      ],
+      "properties": {
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "reflectance",
+              "roughness"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "textile",
+                  "timber",
+                  "metal",
+                  "glass",
+                  "mineral",
+                  "polymer",
+                  "other"
+                ]
+              },
+              "reflectance": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "roughness": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 128
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size",
+        "rgbKind",
+        "colorSpace",
+        "rgb",
+        "depthM",
+        "depthErrorM",
+        "horizonRow"
+      ],
+      "properties": {
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "rgbKind": {
+          "enum": [
+            "base",
+            "lit"
+          ]
+        },
+        "colorSpace": {
+          "enum": [
+            "linear-srgb",
+            "srgb",
+            "unsupported"
+          ]
+        },
+        "rgb": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 1,
+              "maxItems": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depthM": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1,
+              "maxItems": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depthErrorM": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "horizonRow": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "input"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "target",
+            "meter",
+            "point-source"
+          ]
+        },
+        "input": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "target"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "dimmerFraction"
+                ],
+                "properties": {
+                  "dimmerFraction": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "meter"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "lux",
+                  "luxError",
+                  "luminanceCdM2",
+                  "luminanceError"
+                ],
+                "properties": {
+                  "lux": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "luxError": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "luminanceCdM2": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "luminanceError": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "point-source"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pointM",
+                  "normal",
+                  "lamps",
+                  "occluders",
+                  "errorLx"
+                ],
+                "properties": {
+                  "pointM": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "normal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "lamps": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "minItems": 0,
+                    "maxItems": 64
+                  },
+                  "occluders": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "minItems": 0,
+                    "maxItems": 512
+                  },
+                  "errorLx": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "acoustics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "input",
+        "categories"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "categories",
+            "mono-pcm",
+            "free-field"
+          ]
+        },
+        "input": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "human-activity",
+              "natural",
+              "mechanical",
+              "media",
+              "other"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 5
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "categories"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "mono-pcm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "samples",
+                  "sampleRateHz",
+                  "pascalPerFullScale",
+                  "levelErrorDb"
+                ],
+                "properties": {
+                  "samples": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 1,
+                    "maxItems": 48000
+                  },
+                  "sampleRateHz": {
+                    "type": "integer"
+                  },
+                  "pascalPerFullScale": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "levelErrorDb": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "free-field"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "referenceDbSpl",
+                  "referenceDistanceM",
+                  "distanceM",
+                  "speedMps",
+                  "sampleRateHz",
+                  "levelErrorDb",
+                  "arrivalErrorS"
+                ],
+                "properties": {
+                  "referenceDbSpl": {
+                    "type": "number"
+                  },
+                  "referenceDistanceM": {
+                    "type": "number"
+                  },
+                  "distanceM": {
+                    "type": "number"
+                  },
+                  "speedMps": {
+                    "type": "number"
+                  },
+                  "sampleRateHz": {
+                    "type": "integer"
+                  },
+                  "levelErrorDb": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "arrivalErrorS": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cueMarks",
+        "avPairs"
+      ],
+      "properties": {
+        "cueMarks": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^-?[0-9]+([./][0-9]+)?$"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "minItems": 0,
+              "maxItems": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avPairs": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^-?[0-9]+([./][0-9]+)?$"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "minItems": 0,
+              "maxItems": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "samples",
+        "errorPx"
+      ],
+      "properties": {
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^-?[0-9]+([./][0-9]+)?$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 2000
+        },
+        "errorPx": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cornersM",
+        "cornerErrorM",
+        "transition",
+        "interactions"
+      ],
+      "properties": {
+        "cornersM": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 2,
+              "maxItems": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cornerErrorM": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "transition": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interactions": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "kind"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "pause",
+                      "branch",
+                      "touch",
+                      "trigger",
+                      "observe",
+                      "exit"
+                    ]
+                  }
+                }
+              },
+              "minItems": 0,
+              "maxItems": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "visual-transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size",
+        "previous",
+        "current",
+        "previousSha256",
+        "currentSha256"
+      ],
+      "properties": {
+        "size": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 8
+          }
+        },
+        "previous": {
+          "type": "array",
+          "minItems": 64,
+          "maxItems": 4096,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "current": {
+          "type": "array",
+          "minItems": 64,
+          "maxItems": 4096,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "previousSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "currentSha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  }
+}
