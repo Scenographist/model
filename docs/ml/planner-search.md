@@ -100,3 +100,11 @@ A trial behind the switch, by somebody who decides that. It does not show that a
 ## Taking it back
 
 Leave the switch off. Nothing else imports the package, so reverting the change removes it, and no stored data has to be converted.
+
+## Replan scope
+
+A prior receipt can be reused only within the same project and scene. Replanning accepts later revisions and authority epochs because it verifies retained operations against current state. A receipt issued in a later revision or authority epoch is refused when the state has rolled back. Scope refusals release neither earlier steps nor the earlier plan digest.
+
+These checks apply to in-process proposal receipts. Product still owns idempotent execution, persistence and acceptance of a worker's result. The supported pin remains `0c3769060f444938eb1e9a7a3e7d8a85b444665f`. See [the Product rehearsal](plan-revision-replay.md) for what is available at that pin.
+
+Rollback is a revert of this isolated change. The existing disabled-by-default search flag and persisted Product contracts are unaffected.

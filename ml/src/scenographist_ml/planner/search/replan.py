@@ -46,6 +46,22 @@ def replan(old: Plan, problem: Problem, outside: Outside, limits: Limits = Limit
 
     def work() -> Plan:
         need(old.status == "planned", "NOTHING_TO_REVISE", "there is no finished plan to start from")
+        scope = old.body.get("scene")
+        need(
+            isinstance(scope, Mapping) and scope.get("projectId") == s.problem.project and scope.get("sceneId") == s.problem.task.scene.id,
+            "PLAN_SCOPE",
+            "the prior plan belongs to another project or scene",
+        )
+        assert isinstance(scope, Mapping)  # noqa: S101 - narrowed by the scope check
+        prior_revision, prior_epoch = scope.get("revision"), old.body.get("epoch")
+        need(
+            type(prior_revision) is int
+            and prior_revision <= s.problem.task.scene.revision
+            and type(prior_epoch) is int
+            and prior_epoch <= s.problem.epoch,
+            "PLAN_AHEAD",
+            "the prior plan names a later scene revision or authority epoch",
+        )
         start, steps, failed = s.root(), {x.id: x for x in s.problem.steps}, set[str]()
         while True:
             gone = touched(old.steps, steps, s.facts, failed)

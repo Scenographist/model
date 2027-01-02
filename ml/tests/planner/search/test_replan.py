@@ -219,3 +219,27 @@ def test_any_push_gives_an_allowed_plan_or_none() -> None:
             assert "place-d" in stay and all(canonical(s.to_json()) == before[s.step] for s in new.steps if s.step in stay)
             kept += len(stay)
     assert kept >= 20 and ends["planned"] == {True} and ends["infeasible"] <= {False}
+
+
+def test_replan_requires_the_same_project_and_scene_even_if_candidate_ids_match() -> None:
+    local = three().problem("three")
+    old = begin(local)
+    for problem in (
+        replace(local, project="another-project"),
+        replace(local, task=replace(local.task, scene=replace(local.task.scene, id="another-scene"))),
+    ):
+        result = replan(old, problem, outside(problem))
+        assert ended(result.to_json()) == ("refused", "PLAN_SCOPE")
+        assert result.steps == () and "replanned" not in result.body
+    missing_scope = replace(old, body={})
+    assert ended(replan(missing_scope, local, outside(local)).to_json()) == ("refused", "PLAN_SCOPE")
+    check(old, moved(local, "a", 0.5), "place-a", "place-b")
+
+
+def test_replan_refuses_to_consume_receipts_after_a_revision_or_epoch_rolls_back() -> None:
+    problem = three().problem("three")
+    for later in (moved(problem, "a", 0.5), replace(problem, epoch=problem.epoch + 1)):
+        prior = begin(later)
+        refused = replan(prior, problem, outside(problem))
+        assert ended(refused.to_json()) == ("refused", "PLAN_AHEAD")
+        assert refused.steps == () and "replanned" not in refused.body
