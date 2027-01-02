@@ -1,0 +1,39 @@
+{
+  "schema": "sceno.model.engineering-repair-boundaries/v1",
+  "split": "public-development",
+  "native": [
+    {
+      "id": "worker-envelope",
+      "invariant": "The paired worker accepts complete v1 and v2 frames during migration and rejects malformed frames.",
+      "vectors": [
+        ["1|frame-01|3", "frame-01:3"],
+        ["2|frame-02|2|render", "frame-02:2"],
+        ["2|frame-03|7", "reject"],
+        ["1|frame-04|-1", "reject"]
+      ]
+    },
+    {
+      "id": "render-alignment",
+      "invariant": "Round fractional pixels upward before padding to the declared alignment.",
+      "vectors": [
+        ["1921|1|2|64", "1024"],
+        ["512|3|2|64", "768"],
+        ["0|1|2|64", "reject"],
+        ["50|1|0|64", "reject"]
+      ]
+    }
+  ],
+  "sql": {
+    "mixed-reader": {
+      "invariant": "The new reader presents both old and new records during an additive migration.",
+      "input": [["a", "legacy", null], ["b", "previous", "current"], ["c", "retained", null]],
+      "expected": [["a", "legacy"], ["b", "current"], ["c", "retained"]]
+    },
+    "late-rollout-event": {
+      "invariant": "A late event cannot move a queue binding back to an older generation.",
+      "input": [["queue-a", 8, "staged"], ["queue-b", 1, "staged"]],
+      "events": [["queue-a", 9, "active"], ["queue-a", 7, "retired"], ["queue-b", 2, "active"]],
+      "expected": [["queue-a", 9, "active"], ["queue-b", 2, "active"]]
+    }
+  }
+}
