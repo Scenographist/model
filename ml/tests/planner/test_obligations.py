@@ -12,7 +12,7 @@ from scenographist_ml.brief.reader import ground
 from scenographist_ml.brief.request import request as read_request
 from scenographist_ml.brief.world import World
 from scenographist_ml.data.candidates import Candidate, make
-from scenographist_ml.data.scene import TICKS_PER_SECOND, Op, Scene, SceneObject
+from scenographist_ml.data.scene import TICKS_PER_SECOND, Constraint, Op, Scene, SceneObject
 from scenographist_ml.data.schema import Objective, Task, Timing
 from scenographist_ml.planner.baseline import revision_of
 from scenographist_ml.planner.obligations import Contract, Obligation, from_brief, verify
@@ -224,3 +224,33 @@ def test_a_nested_occluder_cannot_be_used_as_a_world_space_visibility_witness() 
     q = read_request(reading, world, "demo", "a" * 64, 1)
     result = verify(q, from_brief(reading, world, q), outside(q))
     assert result.status == "abstained" and result.findings[0].reason == "measurement-unavailable"
+
+
+@pytest.mark.parametrize("west_width", [4.0, 2.7])
+def test_one_brief_moves_objects_in_two_rooms_or_withholds_the_whole_edit(west_width: float) -> None:
+    objects = (
+        replace(object_at("east-room", 4, 1, 0), kind="volume", size=(4, 4, 2)),
+        replace(object_at("west-room", -4, 1, 0), kind="volume", size=(west_width, 4, 2)),
+        replace(object_at("east-lantern", 5, 0.25, 0), name="east lantern"),
+        replace(object_at("west-lantern", -5, 0.25, 0), name="west lantern"),
+        replace(object_at("east-mark", 4, 0.25, 0), name="east mark"),
+        replace(object_at("west-mark", -4, 0.25, 0), name="west mark"),
+    )
+    before = Scene("two-rooms", 1, "interior", (24, 24, 10), objects)
+    may_change = {i: frozenset({"position"}) for i in ("east-lantern", "west-lantern")}
+    world = World(before, Timing(0, {}), may_change=may_change)
+    brief = "Move the east lantern 50 cm away from the east mark. Move the west lantern 250 mm away from the west mark."
+    reading = ground(brief, "en", world)
+    assert reading.status == "proceed"
+    q = read_request(reading, world, "demo", "a" * 64, 1)
+    rules = (Constraint("inside-zone", ("east-room", "east-lantern")), Constraint("inside-zone", ("west-room", "west-lantern")))
+    q = replace(q, task=replace(q.task, constraints=rules))
+    result = verify(q, from_brief(reading, world, q), outside(q))
+    if west_width < 3:
+        # The west lantern would extend to x=-5.5, past its room edge at -5.35.
+        assert result.status == "abstained" and result.proposal is None and result.after_scene_sha256 is None
+    else:
+        expected = replace(
+            before, objects=(*objects[:2], replace(objects[2], position=(5.5, 0.25, 0)), replace(objects[3], position=(-5.25, 0.25, 0)), *objects[4:])
+        )
+        assert result.status == "proposed" and result.after_scene_sha256 == expected.digest()

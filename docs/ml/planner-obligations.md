@@ -27,6 +27,8 @@ The paired development replay uses 12 original written gallery and stage cases. 
 | Deterministic | 11/12 | 5/5 | 6/6 | 1.6 | 0 | 0 |
 | Scene lookup assisted | 12/12 | 6/6 | 6/6 | 1.5 | 2 | 0 |
 
+A separate two-room fixture verifies the complete edit for 50 cm and 250 mm moves, and withholds it when the second room is too narrow.
+
 One synthetic alias lookup avoided an extra question. The ambiguous lookup still required clarification. These cases measure the bounded adapters on public fixtures. General retrieval performance and foundation-model quality require separate evidence. Runtime and learned-ranker authority remain unreviewed, so both model-backed arms are blocked.
 
 ```bash
